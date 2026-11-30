@@ -328,6 +328,8 @@ details summary{cursor:pointer;color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .chips button{border:none;border-radius:8px}
 .chips button.on{background:var(--sel);color:var(--accent);font-weight:600}
+.pg td.est{font-style:italic;background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(120,120,120,.18) 5px 6px)}
+.pg tr.idle td{padding-top:1px;padding-bottom:1px;font-size:12px}.pg td.idl{background:var(--bg);color:var(--muted);text-align:center}.pg td.idl.lead{opacity:.6}.pg td.idl.est{background:var(--badbg);color:var(--bad);font-weight:700}.pg td.idlab{color:var(--bad);font-weight:600}.pg tr.estsum td{font-style:italic;color:var(--bad)}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}
 .pchip{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:5px 14px;cursor:pointer}
 .pchip.on{background:var(--sel);border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -433,7 +435,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.21</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.23</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -606,6 +608,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
       <label class="small"><span data-t="pFrom"></span> <input type="date" id="pFrom"></label>
       <label class="small"><span data-t="pWeeks"></span> <select id="pWeeks" style="width:auto"><option>2</option><option selected>4</option><option>8</option></select></label>
       <label class="small"><span data-t="pFlat"></span> <input type="number" id="pFlat" value="10" min="0" max="50" style="width:64px"> %</label>
+      <label class="small"><span data-t="lbPct"></span> <input type="number" id="pStruct" value="60" min="10" max="100" style="width:64px"> %</label>
       <input type="text" id="pQ" style="min-width:160px">
       <label class="small"><input type="checkbox" id="pAll"> <span data-t="pShowAll"></span></label>
       <span class="muted small" id="pInfo" style="margin-left:auto"></span>
@@ -655,6 +658,14 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <script>// ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    idleFillOn: 'Ước tính cho ngày chưa xếp mã (Advance B)', idleCap: 'tối đa', idleLegend: '{0} khoảng trống giữa hai mã. Ngày làm việc; — chưa xếp mã (Not Set up), số đỏ = ước tính: mã sau bắt đầu sớm hơn (mã sau chưa có dữ liệu thì kéo mã trước; cuối kế hoạch kéo dài mã cuối, tối đa cùng số ngày), · đầu kế hoạch (bỏ qua).',
+    pcEst: 'Trong đó ước tính', rsThEst: 'Trong đó ước tính (ngày xấu nhất)', idleNoCap: 'Quá giới hạn {0} ngày làm việc: chưa xếp mã, không tính',
+    rsBTitle: 'Bảng tóm tắt cho Giám sát', rsBShort: 'Nhóm máy thiếu', rsBShortTxt: '{0} / {1} nhóm. Ngày thiếu sớm nhất {2} ({3}). Thiếu nhiều nhất: {4} −{5} ({6})', rsBReview: 'IE Tech đã duyệt (theo PU)', rsBOver: 'Dòng quá hạn chưa duyệt', rsBAct: 'Hành động', rsBActTxt: '{0} đã chốt, {1} dự kiến', rsBEst: 'Phần ước tính trong ngày xấu nhất', rsBEstTxt: '{0} máy ({1}%) là ước tính (ngày chưa xếp mã)',
+    lbHead: 'Nhãn', lbPct: 'Ngưỡng STRUCTURAL: thiếu từ', lb_STRUCTURAL: 'STRUCTURAL (thiếu cả kỳ)', lb_PEAK: 'PEAK (thiếu cao điểm)', lb_PREPONLY: 'PREP ONLY (chỉ do chuẩn bị)', lb_OK: 'OK (đủ máy)', lbTip: 'Sản xuất riêng đã thiếu {0}% số ngày ({1} ngày), thiếu nhiều nhất {2} máy. Số ngày đã gồm ngày ước tính.', rsBLabels: 'Nhãn nhóm máy',
+    idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
+    idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
+    idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
+    tFillNote: 'Gồm ước tính cho ngày chưa xếp mã (Advance B, tối đa {0} ngày làm việc). Số màu đỏ ở dòng “Chưa xếp mã” là ước tính.',
     pcPct: '% chuẩn bị theo ngày (D-1, D-2, …)', pcPctTip: 'Tỷ lệ số máy chuẩn bị theo ngày trước ngày vào chuyền: D-1, D-2, D-3… Ví dụ 100, 70, 30. Nhiều ngày hơn số tỷ lệ thì lấy tỷ lệ cuối.', dPctLbl: '% theo ngày',
     busyData: 'Đang tải dữ liệu…', busyExcel: 'Đang đọc file Excel…', busyScan: 'Đang quét layout…', busyXl: 'Đang tạo file Excel…', busySend: 'Đang gửi đề xuất…', busyPrep: 'Đang tính nhu cầu máy…',
     poolFollow: 'bộ gộp do IE Báo cáo máy quy định (chỉ xem; bạn vẫn tạo được bộ gộp riêng)', poolFromCons: 'IE Báo cáo máy', poolXl: '⬇ Excel', poolStep1: 'Chọn các loại máy dùng thay nhau (số = thứ tự mượn máy)', poolSearch: 'Tìm loại máy…', poolSelected: 'Đã chọn', poolStep2: 'Loại máy nào được mượn máy dư của loại nào', poolAllPairs: 'Mọi cặp', poolNoPairs: 'Bỏ hết', poolOrderHint: 'Bấm loại máy để bật / tắt. Thứ tự mượn theo số ở bước ①.', poolBorrow: '{0} thiếu → mượn máy dư từ:', poolSent: 'đã gửi kèm {0} bộ gộp đang bật', poolLost: 'IE Tech chỉ thấy bộ gộp khi mở chi tiết đủ các loại máy của nó, còn thiếu: {0}', poolShortRow: 'đang thiếu', poolSpareRow: 'máy dư', poolBtn: '🔗 Gộp loại máy', poolTitle: 'Gộp loại máy dùng thay nhau', poolIntro: 'Chọn các loại máy có thể dùng thay nhau (ví dụ máy zigzag có cắt chỉ và zigzag thường). Máy dư của loại này bù cho loại kia đang thiếu: 1 máy = 1 máy, chưa tính SAM tăng thêm. Các loại máy vẫn hiện riêng; bộ gộp chỉ hiện khi bạn bật.',
@@ -853,6 +864,14 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    idleFillOn: 'Estimate the empty days (Advance B)', idleCap: 'up to', idleLegend: '{0} gaps between two styles. Working days; — empty (Not Set up), red number = estimated: the next style starts earlier (next style without data: the previous style is dragged; after the last style the last style is dragged, up to the same number of days), · before the first style (ignored).',
+    pcEst: 'Of which estimate', rsThEst: 'Of which estimate (worst day)', idleNoCap: 'Beyond the {0} working day limit: unplanned, not counted',
+    rsBTitle: 'Summary board for the Supervisor', rsBShort: 'Machine groups short', rsBShortTxt: '{0} of {1} groups. First short day {2} ({3}). Largest gap: {4} −{5} ({6})', rsBReview: 'IE Tech reviewed (by PU)', rsBOver: 'Overdue rows not reviewed', rsBAct: 'Actions', rsBActTxt: '{0} confirmed, {1} planned', rsBEst: 'Estimated part of the worst day', rsBEstTxt: '{0} machines ({1}%) are estimates (empty line days)',
+    lbHead: 'Label', lbPct: 'STRUCTURAL when short on', lb_STRUCTURAL: 'STRUCTURAL', lb_PEAK: 'PEAK', lb_PREPONLY: 'PREP ONLY', lb_OK: 'OK', lbTip: 'Production alone is short on {0}% of the days ({1} days), largest gap {2} machines. Days include the estimated ones.', rsBLabels: 'Machine group labels',
+    idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
+    idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
+    idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
+    tFillNote: 'Includes the estimate for the empty days (Advance B, up to {0} working days). Red numbers on the "Empty (Not Set up)" row are estimates.',
     pcPct: 'Prep % by day (D-1, D-2, …)', pcPctTip: 'Share of the prep machines on each day before loading: D-1, D-2, D-3… for example 100, 70, 30. More days than percentages use the last percentage.', dPctLbl: '% by day',
     busyData: 'Loading data…', busyExcel: 'Reading the Excel file…', busyScan: 'Scanning layouts…', busyXl: 'Creating the Excel file…', busySend: 'Sending the proposal…', busyPrep: 'Calculating machine demand…',
     poolFollow: 'pools set by the Consolidator (view only; you can still build your own)', poolFromCons: 'Consolidator', poolXl: '⬇ Excel', poolStep1: 'Choose the machine types that can replace each other (number = borrowing order)', poolSearch: 'Search machine type…', poolSelected: 'Selected', poolStep2: 'Which machine type may borrow spare machines from which', poolAllPairs: 'All pairs', poolNoPairs: 'None', poolOrderHint: 'Click a machine type to switch it on / off. The borrowing order follows the numbers of step ①.', poolBorrow: '{0} short → borrows spare machines from:', poolSent: '{0} pool(s) that are on were sent with it', poolLost: 'IE Tech sees a pool only when all its machine types are opened in detail, missing: {0}', poolShortRow: 'short', poolSpareRow: 'spare', poolBtn: '🔗 Combine machine types', poolTitle: 'Combine machine types that can replace each other', poolIntro: 'Choose the machine types that can replace each other (for example a zigzag with trimmer and a normal zigzag). Spare machines of one type cover the shortage of another: 1 machine = 1 machine, the extra SAM is not counted yet. Every machine type is still shown separately; a pool is shown only when you switch it on.',
@@ -1660,12 +1679,21 @@ function planChanges(oldM, newM, fromKey, hasData) {
   return out;
 }
 // risk ranking: available vs peak daily demand (+ flat %) over the next N days
-function rankGroups(mbl, avail, fromKey, nDays, flat) {
+// v7.23: label of a machine group. prod / total = machines needed per day (production only / with prep and spare), days = working days of the window.
+// STRUCTURAL: production alone is short on >= pct % of the days; PEAK: on fewer days; PREPONLY: production fits (gap of 1 machine or less) and only prep / spare make it short; OK.
+function structPct() { try { var v = +localStorage.getItem('mdb_struct'); return v >= 10 && v <= 100 ? v : 60; } catch (e) { return 60; } }
+function groupLabel(prod, total, days, avail, pct) {
+  if (avail == null || !days.length) return { label: '', share: 0, prodDays: 0, gap: 0 };
+  var gap = 0, pd = days.filter(function (d) { var q = prod[d] || 0; if (q > avail && q - avail > gap) gap = q - avail; return q > avail; }), td = days.filter(function (d) { return (total[d] || 0) > avail; });
+  var share = Math.round(100 * pd.length / days.length);
+  return { label: gap > 1 ? (share >= (pct || 60) ? 'STRUCTURAL' : 'PEAK') : (td.length ? 'PREPONLY' : 'OK'), share: share, prodDays: pd.length, gap: gap };
+}
+function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
   var to = fromKey + nDays * 864e5, out = [];
   Object.keys(mbl.byGroup).forEach(function (g) {
-    var peak = 0, first = null, a = avail[g];
-    mbl.dates.forEach(function (d) { if (d < fromKey || d > to || new Date(d).getUTCDay() === 0) return; var need = Math.ceil((mbl.byGroup[g][d] || 0) * (1 + flat)); if (need > peak) peak = need; if (a != null && need > a && first == null) first = d; });
-    out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first });
+    var peak = 0, first = null, a = avail[g], pk = null, pr = {}, tt = {}, dl = [];
+    mbl.dates.forEach(function (d) { if (d < fromKey || d > to || new Date(d).getUTCDay() === 0) return; dl.push(d); pr[d] = mbl.byGroup[g][d] || 0; tt[d] = Math.ceil(pr[d] * (1 + flat)); var need = Math.ceil((mbl.byGroup[g][d] || 0) * (1 + flat)); if (need > peak) { peak = need; pk = d; } if (a != null && need > a && first == null) first = d; });
+    out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first, est: pk == null ? 0 : estQtyOfMbl(mbl, g, pk), lab: groupLabel(pr, tt, dl, a, pct) });
   });
   return out.sort(function (x, y) { return (x.bal == null) - (y.bal == null) || x.bal - y.bal || x.group.localeCompare(y.group); });
 }
@@ -1854,11 +1882,11 @@ function groupGrid(mbl, group, prepRows, avail, fromKey, toKey, puMap, ends) {
     prepRows.forEach(function (x) { if (x.group === group && x.line === line && x.loadActual) shiftProduction(styles, x, x.load, x.loadActual, days, function (d) { return d; }); });
     prepRows.forEach(function (x) { if (x.group === group && x.line === line && x.qtyAct != null) applyLayoutQty(styles, x, days, function (d) { return d; }); });
     var e0 = run0 && ends[line + '|' + run0]; if (e0 && e0.endDate) adjustRunningEnd(styles, run0, Date.parse(e0.endDate + 'T00:00:00Z'), days, function (d) { return d; });
-    if (Object.keys(styles).length) lines[line] = { styles: styles, prep: [] };
+    if (Object.keys(styles).length) lines[line] = { styles: styles, prep: [], idle: (mbl.idleBy || {})[line] || {}, est: (mbl.est || {})[line] || {} };
     Object.keys(styles).forEach(function (s) { Object.keys(styles[s]).forEach(function (d) { prodTot[d] = (prodTot[d] || 0) + styles[s][d]; }); });
   });
   prepRows.filter(function (x) { return x.group === group; }).forEach(function (x) {
-    var L = lines[x.line] = lines[x.line] || { styles: {}, prep: [] }; L.prep.push(x);
+    var L = lines[x.line] = lines[x.line] || { styles: {}, prep: [], idle: (mbl.idleBy || {})[x.line] || {}, est: (mbl.est || {})[x.line] || {} }; L.prep.push(x);
     x.days.forEach(function (d, i) { var q = prepQtyAt(x, i); if (q) prepTot[d] = (prepTot[d] || 0) + q; });
   });
   var order = Object.keys(lines).sort(function (a, b) { return puOf(puMap, a).localeCompare(puOf(puMap, b)) || a.localeCompare(b); });
@@ -1991,6 +2019,47 @@ function poolModel(def, models, days) {
     out.tot[d] = tb; out.shortAfter[d] = sa;
   });
   return out;
+}
+
+// ===================== EMPTY LINE DAYS ("Not Set up") + ADVANCE B (v7.22) =====================
+// The MC Report / plan drop the "Not Set up" rows, so a line is EMPTY on a working day when it has no entry that day but has entries before and / or after.
+// kind: gap = between two styles, lead = before the first style (ignored), trail = after the last style of the plan.
+// Estimate (decided with the user): a gap of up to `cap` working days takes the machines of the style AFTER it ("Advance B"; the next style then starts earlier and its changeover prep follows);
+// if that style has no machine data the style BEFORE it is dragged; after the last style the last style is dragged to the end of the plan; longer gaps and leading days stay empty (listed for Planning).
+function entryQty(e) { var n = 0; if (e) Object.keys(e).forEach(function (s) { Object.keys(e[s]).forEach(function (g) { n += e[s][g] || 0; }); }); return n; }
+function idleInfo(mbl, on, cap) {
+  var D = mbl.dates, out = { list: [], by: {}, on: !!on, cap: cap };
+  Object.keys(mbl.lines).forEach(function (line) {
+    var L = mbl.lines[line], own = D.filter(function (d) { return L[d]; }); if (!own.length) return;
+    var firstOwn = own[0], lastOwn = own[own.length - 1], i = 0;
+    while (i < D.length) {
+      if (L[D[i]]) { i++; continue; }
+      var j = i; while (j + 1 < D.length && !L[D[j + 1]]) j++;
+      var days = D.slice(i, j + 1), kind = D[i] < firstOwn ? 'lead' : (D[i] > lastOwn ? 'trail' : 'gap'), a = i > 0 ? D[i - 1] : null, b = j + 1 < D.length ? D[j + 1] : null;
+      var src = 'none', srcDay = null;
+      if (on) {
+        if (kind === 'gap' && days.length <= cap) { if (entryQty(L[b]) > 0) { src = 'B'; srcDay = b; } else if (entryQty(L[a]) > 0) { src = 'A'; srcDay = a; } }
+        else if (kind === 'trail' && entryQty(L[a]) > 0) { src = 'drag'; srcDay = a; }
+      }
+      var mk = function (ds, sc, sd, capped) { return { line: line, kind: kind, days: ds, n: ds.length, from: ds[0], to: ds[ds.length - 1], A: a != null && L[a] ? Object.keys(L[a]) : [], B: b != null && L[b] ? Object.keys(L[b]) : [], src: sc, srcDay: sd, capped: !!capped, perDay: sc === 'none' ? 0 : entryQty(L[sd]) }; };
+      var recs = src === 'drag' && days.length > cap ? [mk(days.slice(0, cap), 'drag', srcDay), mk(days.slice(cap), 'none', null, true)] : [mk(days, src, srcDay)];     // v7.23: the tail after the last style is dragged for at most `cap` working days, the rest stays unplanned (not counted)
+      var m = out.by[line] = out.by[line] || {};
+      recs.forEach(function (r) { out.list.push(r); r.days.forEach(function (d) { m[d] = { kind: kind, est: r.src !== 'none' }; }); });
+      i = j + 1;
+    }
+  });
+  out.list.sort(function (x, y) { return x.line.localeCompare(y.line) || x.from - y.from; });
+  return out;
+}
+// estimated machines of one group on one day (cells made by withFill)
+function estQtyOfMbl(mbl, g, d) { var n = 0; if (!mbl.est) return 0; Object.keys(mbl.est).forEach(function (l) { if (!mbl.est[l][d]) return; var e = mbl.lines[l][d]; if (e) Object.keys(e).forEach(function (s) { n += e[s][g] || 0; }); }); return n; }
+// the same data with the estimated days added (est[line][day] marks them); the grids draw those cells differently
+function withFill(mbl, info) {
+  var lines = {}, est = {}, byGroup = {};
+  Object.keys(mbl.lines).forEach(function (l) { lines[l] = Object.assign({}, mbl.lines[l]); });
+  info.list.forEach(function (r) { if (r.src === 'none') return; var entry = mbl.lines[r.line][r.srcDay]; r.days.forEach(function (d) { lines[r.line][d] = entry; (est[r.line] = est[r.line] || {})[d] = true; }); });
+  Object.keys(lines).forEach(function (l) { Object.keys(lines[l]).forEach(function (d) { var D = lines[l][d]; Object.keys(D).forEach(function (st) { Object.keys(D[st]).forEach(function (g) { var B = byGroup[g] = byGroup[g] || {}; B[d] = (B[d] || 0) + D[st][g]; }); }); }); });
+  return Object.assign({}, mbl, { lines: lines, byGroup: byGroup, est: est, idleBy: info.by, idle: info });
 }
 </script>
 <script>// ===================== APP =====================
@@ -2492,7 +2561,13 @@ loadKeeps(null);
 renderAll();
 </script>
 <script>// ===================== STEP 4 UI: machine group analysis + prep =====================
-function SRC() { if (!REF.demand && REF.planRows && REF.db) REF.demand = buildDemand(REF.planRows, effDb(), REF.groups || {}); return REF.demand || REF.mbl; }
+// v7.22: the demand with the empty line days ("Not Set up") found, and estimated by Advance B when the switch is on (see idleInfo / withFill in prep.js)
+function SRC() {
+  if (!REF.demand && REF.planRows && REF.db) REF.demand = buildDemand(REF.planRows, effDb(), REF.groups || {});
+  var base = REF.demand || REF.mbl; if (!base) return base;
+  var f = PS.fill, v = REF.fv; if (v && v.base === base && v.on === f.on && v.cap === f.cap) return v.out;
+  var out = withFill(base, idleInfo(base, f.on, f.cap)); REF.fv = { base: base, on: f.on, cap: f.cap, out: out }; return out;
+}
 // Database used for the demand: the MC Report's MACHINE DATABASE plus the changes approved and saved in this session (not yet pasted into Table1 / refreshed in the MC Report).
 function effDb() {
   var O = REF.dbOver; if (!O || !Object.keys(O.items).length) return REF.db;
@@ -2508,7 +2583,8 @@ function addDbOverlay(items, user) {
   if (PS.rows) { PS.rows = null; PS.open = []; $('pDetail').innerHTML = ''; $('pMsg').textContent = t('ovRecalc'); }
   if (window.prepRender && !$('step4').hidden) prepRender();
 }
-var PS = { rules: JSON.parse(JSON.stringify(PREP_DEFAULT)), shared: [], reviews: [], sel: {}, rows: null, onlyPrep: true, groups: [] };
+var PS = { rules: JSON.parse(JSON.stringify(PREP_DEFAULT)), shared: [], reviews: [], sel: {}, rows: null, onlyPrep: true, groups: [], fill: { on: true, cap: 14 } };
+try { var _f = JSON.parse(localStorage.getItem('mdb_fill') || 'null'); if (_f && typeof _f.on === 'boolean') PS.fill = { on: _f.on, cap: Math.max(1, Math.min(60, +_f.cap || 14)) }; } catch (e) { }
 function pDay(k, wd) { var d = new Date(k), p = function (x) { return String(x).padStart(2, '0'); }; return (wd ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getUTCDay()] + ' ' : '') + p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1); }
 function pIso(k) { var d = new Date(k); return d.toISOString().slice(0, 10); }
 async function pReadDir(root, path) {
@@ -2534,7 +2610,7 @@ window.prepInit = function () {
 };
 function rankRows() {
   var r = pRange(), q = ($('pQ').value || '').trim().toUpperCase();
-  var all = rankGroups(SRC(), REF.avail || {}, r.from, Math.round((r.to - r.from) / 864e5) + 1, r.flat);
+  var all = rankGroups(SRC(), REF.avail || {}, r.from, Math.round((r.to - r.from) / 864e5) + 1, r.flat, structPct());
   PS.groups = all.map(function (x) { return x.group; });
   return all.filter(function (x) { return (!q || x.group.toUpperCase().indexOf(q) >= 0) && ($('pAll').checked || q || PS.sel[x.group] || (x.bal != null && x.bal < 0)); });
 }
@@ -2545,10 +2621,10 @@ window.prepRender = function () {
   var M = SRC(), D = M.dates;
   $('pInfo').textContent = t('pInfo', [Object.keys(M.byGroup).length, Object.keys(M.lines).length, pDay(D[0]), pDay(D[D.length - 1])]);
   var rows = rankRows();
-  $('pRank').innerHTML = '<tr><th>' + t('pcSel') + '</th><th class="l">' + t('pcGroup') + '</th><th>' + t('pcAvail') + '</th><th>' + t('pcPeak') + '</th><th>' + t('pcBal') + '</th><th>' + t('pcFirst') + '</th><th>' + t('pcRatio') + '</th><th>' + t('pcDays') + '</th><th>' + t('pcPct') + '</th></tr>' +
+  $('pRank').innerHTML = '<tr><th>' + t('pcSel') + '</th><th class="l">' + t('pcGroup') + '</th><th>' + t('pcAvail') + '</th><th>' + t('pcPeak') + '</th><th>' + t('pcEst') + '</th><th>' + t('lbHead') + '</th><th>' + t('pcBal') + '</th><th>' + t('pcFirst') + '</th><th>' + t('pcRatio') + '</th><th>' + t('pcDays') + '</th><th>' + t('pcPct') + '</th></tr>' +
     rows.map(function (x) {
       var g = esc(x.group), ra = PS.rules.ratios[x.group], dy = (PS.rules.daysBy || {})[x.group] || PS.rules.days;
-      return '<tr><td><input type="checkbox" data-pg="' + g + '"' + (PS.sel[x.group] ? ' checked' : '') + '></td><td><b>' + g + '</b></td><td>' + (x.avail == null ? '<span class="muted">' + t('pNoAvail') + '</span>' : x.avail) + '</td><td>' + x.peak + '</td>' +
+      return '<tr><td><input type="checkbox" data-pg="' + g + '"' + (PS.sel[x.group] ? ' checked' : '') + '></td><td><b>' + g + '</b></td><td>' + (x.avail == null ? '<span class="muted">' + t('pNoAvail') + '</span>' : x.avail) + '</td><td>' + x.peak + '</td><td class="' + (x.est ? 'st-bad' : 'muted') + '">' + (x.est || '') + '</td><td>' + lblTag(x.lab) + '</td>' +
         '<td class="' + (x.bal != null && x.bal < 0 ? 'st-bad' : '') + '"><b>' + (x.bal == null ? '' : x.bal) + '</b></td><td>' + (x.first ? pDay(x.first, true) : '') + '</td>' +
         '<td><input type="number" min="0" max="100" style="width:70px" data-pr="' + g + '" value="' + (ra != null ? Math.round(ra * 100) : '') + '"></td>' +
         '<td><input type="number" min="1" max="10" style="width:56px" data-pd="' + g + '" value="' + dy + '"></td>' +
@@ -2557,6 +2633,10 @@ window.prepRender = function () {
   if (PS.rows) renderDetail();
 };
 ['pFrom', 'pWeeks', 'pFlat', 'pAll'].forEach(function (id) { $(id).onchange = function () { prepRender(); }; });
+try { $('pStruct').value = structPct(); } catch (e) { }
+$('pStruct').onchange = function () { var v = Math.min(100, Math.max(10, +$('pStruct').value || 60)); $('pStruct').value = v; try { localStorage.setItem('mdb_struct', String(v)); } catch (e) { } prepRender(); };
+// label tag of a group (STRUCTURAL / PEAK / PREP ONLY / OK), with the share of short days in the tooltip
+function lblTag(l) { if (!l || !l.label) return ''; var c = { STRUCTURAL: 't-bad', PEAK: 't-warn', PREPONLY: 't-info', OK: 't-ok' }[l.label]; return '<span class="tag ' + c + '" title="' + esc(t('lbTip', [l.share, l.prodDays, l.gap])) + '">' + esc(t('lb_' + l.label)) + (l.label === 'STRUCTURAL' || l.label === 'PEAK' ? ' ' + l.share + '%' : '') + '</span>'; }
 $('pQ').oninput = function () { prepRender(); };
 $('pRank').onchange = function (e) {
   var el = e.target;
@@ -2612,7 +2692,7 @@ function puTotals(G) {
 function puNameC(p) { return !p || p === '?' ? t('noPu') : p; }
 function gridOf(g) { CHG_DATES = changeoverDates(PS.reviews); var r = pRange(); return groupGrid(SRC(), g, PS.rows, REF.avail || {}, r.from, r.to, REF.pu || {}, latestEnds(PS.ends)); }
 function renderDetail() {
-  var html = '<label class="small"><input type="checkbox" id="pOnly"' + (PS.onlyPrep ? ' checked' : '') + '> ' + esc(t('pgOnlyPrep')) + '</label>';
+  var html = idleCtlHtml() + '<label class="small"><input type="checkbox" id="pOnly"' + (PS.onlyPrep ? ' checked' : '') + '> ' + esc(t('pgOnlyPrep')) + '</label>';
   PS.open.forEach(function (g) {
     var G = gridOf(g), mine = PS.rows.filter(function (x) { return x.group === g; });
     var shortDays = G.days.filter(function (d) { return G.bal[d] != null && G.bal[d] < 0; }).map(function (d) { return pDay(d); });
@@ -2632,8 +2712,9 @@ function renderDetail() {
           html += '<tr><td class="s1"></td><td class="l s2">' + (first ? '<b>' + esc(line) + '</b>' : '') + '</td><td class="l s3" style="color:var(--warn)">' + esc(t('pgPrepOf', [s])) + ' <span class="muted small">' + esc(t('prLoad', [pDay(x.loadActual || x.load)])) + '</span> ' + statusTag(x) + '</td>' + G.days.map(function (d) { return prepCell(x, d); }).join('') + '</tr>'; first = false;
         });
         if (!L.styles[s]) return;
-        html += '<tr><td class="s1"></td><td class="l s2">' + (first ? '<b>' + esc(line) + '</b>' : '') + '</td><td class="l s3">' + esc(s) + '</td>' + G.days.map(function (d) { return '<td>' + (L.styles[s][d] || '') + '</td>'; }).join('') + '</tr>'; first = false;
+        html += '<tr><td class="s1"></td><td class="l s2">' + (first ? '<b>' + esc(line) + '</b>' : '') + '</td><td class="l s3">' + esc(s) + '</td>' + G.days.map(function (d) { return '<td>' + (L.est && L.est[d] ? '' : (L.styles[s][d] || '')) + '</td>'; }).join('') + '</tr>'; first = false;
       });
+      html += idleRowHtml(line, first, G.days, function (d) { return (L.idle || {})[d]; }, function (d) { return estQtyOn(L, d); });
     });
     var tot = function (lbl, m, neg) { return '<tr class="tot"><td class="s1"></td><td class="s2"></td><td class="l s3">' + esc(lbl) + '</td>' + G.days.map(function (d) { var v = typeof m === 'function' ? m(d) : m[d]; return '<td class="' + (neg && v != null && v < 0 ? 'neg' : '') + '">' + (v == null ? '' : v) + '</td>'; }).join('') + '</tr>'; };
     var PT = puTotals(G);
@@ -2643,14 +2724,15 @@ function renderDetail() {
         '<tr class="pusum"><td class="s1"></td><td class="s2"></td><td class="l s3">' + esc(t('pgPuSum', [puNameC(p), t('pgPrep')])) + '</td>' + G.days.map(function (d) { return '<td>' + (o.prep[d] || 0) + '</td>'; }).join('') + '</tr>' +
         '<tr class="tot"><td class="s1"></td><td class="s2"></td><td class="l s3">' + esc(t('pgPuSum', [puNameC(p), t('pgTotal')])) + '</td>' + G.days.map(function (d) { return '<td>' + ((o.prod[d] || 0) + (o.prep[d] || 0)) + '</td>'; }).join('') + '</tr>';
     });
-    html += tot(t('pgProd'), G.prod) + tot(t('pgPrep'), function (d) { return G.prep[d] || 0; }) + tot(t('pgTotal'), G.total) + tot(t('pgAvail'), function () { return G.avail; }) + partRows(g, G) + tot(t('pgBal'), G.bal, true);
+    html += tot(t('pgProd'), G.prod) + estRowHtml(G, G.days) + tot(t('pgPrep'), function (d) { return G.prep[d] || 0; }) + tot(t('pgTotal'), G.total) + tot(t('pgAvail'), function () { return G.avail; }) + partRows(g, G) + tot(t('pgBal'), G.bal, true);
     html += '</table></div></div>';
   });
+  html += idleCardHtml();
   html += '<div id="pPool"></div>';
   html += '<div class="row" style="margin-top:10px"><button class="primary" id="pSend">' + esc(t('pSend')) + '</button><button id="pExport">' + esc(t('pExport')) + '</button><span class="muted small" id="pMsg2"></span></div>';
   $('pDetail').innerHTML = html;
   $('pOnly').onchange = function (e) { PS.onlyPrep = e.target.checked; renderDetail(); };
-  poolMount($('pPool'), poolCtxPrep());
+  poolMount($('pPool'), poolCtxPrep()); idleBind();
   $('pSend').onclick = function () { prepSend().catch(function (e) { $('pMsg2').textContent = e.message; }); };
   $('pExport').onclick = function () { prepExport().catch(function (e) { $('pMsg2').textContent = e.message; alert(t('xlErr', [e.message])); }); };
 }
@@ -2666,13 +2748,14 @@ async function prepSend() {
     var G = gridOf(g), lines = {};
     Object.keys(G.lines).forEach(function (l) {
       var st = {}; Object.keys(G.lines[l].styles).forEach(function (s) { var m = {}; Object.keys(G.lines[l].styles[s]).forEach(function (d) { m[pIso(+d)] = G.lines[l].styles[s][d]; }); st[s] = m; });
-      lines[l] = { pu: puOf(REF.pu || {}, l), styles: st };
+      var idl = {}, estm = {}; Object.keys(G.lines[l].idle || {}).forEach(function (d) { if (G.days.indexOf(+d) >= 0) idl[pIso(+d)] = G.lines[l].idle[d]; }); Object.keys(G.lines[l].est || {}).forEach(function (d) { if (G.days.indexOf(+d) >= 0) estm[pIso(+d)] = 1; });
+      lines[l] = { pu: puOf(REF.pu || {}, l), styles: st, idle: idl, est: estm };
     });
     grid[g] = { days: G.days.map(pIso), avail: G.avail == null ? null : G.avail, parts: availParts(g), lines: lines };
   });
   var d = await (await LCDIR.getDirectoryHandle('prep', { create: true })).getDirectoryHandle('proposals', { create: true });
   var h = await d.getFileHandle(st + '_' + user.replace(/[^\w\-]+/g, '_') + '.json', { create: true }), w = await h.createWritable();
-  await w.write(JSON.stringify({ at: now.toISOString(), by: user, groups: PS.open, from: pIso(pRange().from), rows: rows, grid: grid, groupMap: REF.groups || {},
+  await w.write(JSON.stringify({ at: now.toISOString(), by: user, groups: PS.open, fill: { on: PS.fill.on, cap: PS.fill.cap }, from: pIso(pRange().from), rows: rows, grid: grid, groupMap: REF.groups || {},
     pools: poolToSend(), dbBasis: REF.dbOver && Object.keys(REF.dbOver.items).length ? { overlay: Object.keys(REF.dbOver.items).length, at: REF.dbOver.at, by: REF.dbOver.by, styles: Object.keys(REF.dbOver.names).map(function (k) { return REF.dbOver.names[k]; }).slice(0, 40) } : null })); await w.close();
   var pl = poolToSend(), lost = []; pl.forEach(function (d) { d.members.forEach(function (g) { if (PS.open.indexOf(g) < 0 && lost.indexOf(g) < 0) lost.push(g); }); });
   $('pMsg2').textContent = t('pSent', [rows.filter(function (x) { return !x.same; }).length]) + (pl.length ? ' · ' + t('poolSent', [pl.length]) : '') + (lost.length ? ' · ' + t('poolLost', [lost.join(', ')]) : '');
@@ -2719,7 +2802,7 @@ async function prepExport() {
     ws.getColumn(3).width = 34; ws.getColumn(2).width = 9; ws.getColumn(4).width = 7;
     SH[g] = { name: ws.name, bal: FR.bal, total: FR.total, avail: FR.avail, G: G };
   });
-  poolExportSheets(wb, SH);
+  poolExportSheets(wb, SH); idleSheet(wb);
   function addPrep(ws, G, pu, line, x) {
     var skip = x.status === 'AUTO_SKIP' || x.status === 'REMOVED';
     // skipped / removed prep = 0 in Excel (never a number that a SUM could pick up by mistake)
@@ -2814,6 +2897,65 @@ function poolExportSheets(wb, SH) {
     var ws = wb.addWorksheet(('POOL ' + def.members.join('+')).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31));
     poolFillSheet(ws, def, models, days, function (g, kind, j) { return "'" + SH[g].name.replace(/'/g, "''") + "'!" + ws.getColumn(5 + j).letter + SH[g][kind]; });
   });
+}
+
+// ---------- v7.22: empty line days ("Not Set up"): grey row in the grids, switch + list card + Excel ----------
+function idleCtlHtml() {
+  var f = PS.fill, I = (SRC() || {}).idle || { list: [] }, nGap = I.list.filter(function (r) { return r.kind === 'gap'; }).length;
+  return '<div class="row" id="pFillBar" style="margin:6px 0"><label class="small"><input type="checkbox" id="pFillOn"' + (f.on ? ' checked' : '') + '> <b>' + esc(t('idleFillOn')) + '</b></label>' +
+    '<label class="small">' + esc(t('idleCap')) + ' <input type="number" id="pFillCap" min="1" max="60" style="width:62px" value="' + f.cap + '"></label>' +
+    '<span class="muted small">' + esc(t('idleLegend', [nGap])) + '</span></div>';
+}
+// one grey row under the styles of a line: gap / leading / trailing empty days; "≈" = filled by the estimate
+function estQtyOn(L, d) { if (!(L.est && L.est[d])) return 0; var s = 0; Object.keys(L.styles || {}).forEach(function (k) { s += L.styles[k][d] || 0; }); return s; }
+function estTotals(G, days) { var per = {}, all = 0; days.forEach(function (d) { var s = 0; Object.keys(G.lines).forEach(function (l) { s += estQtyOn(G.lines[l], d); }); per[d] = s; all += s; }); return { per: per, all: all }; }
+function estRowHtml(G, days) { var E = estTotals(G, days); if (!E.all) return ''; return '<tr class="estsum"><td class="s1"></td><td class="s2"></td><td class="l s3">' + esc(t('idleEstRow', [E.all])) + '</td>' + days.map(function (d) { return '<td>' + (E.per[d] || '') + '</td>'; }).join('') + '</tr>'; }
+function idleRowHtml(line, first, days, get, qty) {
+  var any = days.some(function (d) { return get(d); }); if (!any) return '';
+  return '<tr class="idle"><td class="s1"></td><td class="l s2"></td><td class="l s3 idlab">' + esc(t('idleRow')) + '</td>' + days.map(function (d) {
+    var c = get(d); if (!c) return '<td></td>';
+    return c.est ? '<td class="idl est" title="' + esc(t('idleEstTip')) + '">' + ((qty && qty(d)) || '≈') + '</td>' : '<td class="idl' + (c.kind === 'lead' ? ' lead' : '') + '" title="' + esc(t('idleK_' + c.kind)) + '">' + (c.kind === 'lead' ? '·' : '—') + '</td>';
+  }).join('') + '</tr>';
+}
+function idleHow(r) { return r.capped ? t('idleNoCap', [PS.fill.cap]) : r.src === 'B' ? t('idleSrcB') : r.src === 'A' ? t('idleSrcA') : r.src === 'drag' ? t('idleSrcDrag') : (r.kind === 'lead' ? t('idleNoLead') : (PS.fill.on ? t('idleNoLong', [PS.fill.cap]) : t('idleNoOff'))); }
+function idleRows() {
+  var I = (SRC() || {}).idle || { list: [] }, pu = ($('pIdlePU') || {}).value || '';
+  return I.list.filter(function (r) { return !pu || puOf(REF.pu || {}, r.line) === pu; });
+}
+function idleCardHtml() {
+  var I = (SRC() || {}).idle; if (!I) return '';
+  var pus = {}; I.list.forEach(function (r) { pus[puOf(REF.pu || {}, r.line)] = 1; }); var sel = PS.idlePU || '';
+  var rows = idleRows().filter(function (r) { return !sel || puOf(REF.pu || {}, r.line) === sel; });
+  var tot = I.list.length, filled = I.list.filter(function (r) { return r.src !== 'none'; }).length, estQ = I.list.reduce(function (a, r) { return a + (r.src !== 'none' ? (r.perDay || 0) * r.n : 0); }, 0);
+  var h = '<div class="gblock"><div class="row"><h3 style="margin:8px 0">' + esc(t('idleTitle')) + '</h3><span class="muted small">' + esc(t('idleSummary', [tot, filled]) + ' · ' + t('idleEstQty', [estQ])) + '</span><span style="margin-left:auto"></span>' +
+    '<select id="pIdlePU"><option value="">' + esc(t('idleAllPU')) + '</option>' + Object.keys(pus).sort().map(function (p) { return '<option value="' + esc(p) + '"' + (p === sel ? ' selected' : '') + '>' + esc(puNameC(p)) + '</option>'; }).join('') + '</select>' +
+    '<button id="pIdleX">' + esc(t('idleExport')) + '</button></div>' +
+    '<div class="tw" style="max-height:44vh"><table class="pg"><tr><th class="l">PU</th><th class="l">' + esc(t('pgLine')) + '</th><th>' + esc(t('idleFrom')) + '</th><th>' + esc(t('idleTo')) + '</th><th>' + esc(t('idleN')) + '</th><th class="l">' + esc(t('idleKind')) + '</th><th class="l">' + esc(t('idleBefore')) + '</th><th class="l">' + esc(t('idleAfter')) + '</th><th class="l">' + esc(t('idleHow')) + '</th><th>' + esc(t('idlePer')) + '</th></tr>';
+  rows.slice(0, 400).forEach(function (r) {
+    h += '<tr><td class="l">' + esc(puNameC(puOf(REF.pu || {}, r.line))) + '</td><td class="l"><b>' + esc(r.line) + '</b></td><td>' + pDay(r.from, true) + '</td><td>' + pDay(r.to, true) + '</td><td>' + r.n + '</td><td class="l">' + esc(t('idleK_' + r.kind)) + '</td><td class="l">' + esc(r.A.join(' + ')) + '</td><td class="l">' + esc(r.B.join(' + ')) + '</td><td class="l' + (r.src === 'none' ? ' muted' : '') + '">' + esc(idleHow(r)) + '</td><td>' + (r.perDay || '') + '</td></tr>';
+  });
+  if (!rows.length) h += '<tr><td class="l muted" colspan="10">' + esc(t('idleNone')) + '</td></tr>';
+  if (rows.length > 400) h += '<tr><td class="l muted" colspan="10">… ' + (rows.length - 400) + '</td></tr>';
+  return h + '</table></div></div>';
+}
+function idleBind() {
+  var on = $('pFillOn'), cap = $('pFillCap'); if (!on) return;
+  var apply = function () { PS.fill = { on: on.checked, cap: Math.max(1, Math.min(60, +cap.value || 14)) }; try { localStorage.setItem('mdb_fill', JSON.stringify(PS.fill)); } catch (e) { } $('pOpen').onclick(); };
+  on.onchange = apply; cap.onchange = apply;
+  var sel = $('pIdlePU'); if (sel) sel.onchange = function () { PS.idlePU = sel.value; renderDetail(); };
+  var x = $('pIdleX'); if (x) x.onclick = function () { idleExport().catch(function (e) { alert(t('xlErr', [e.message])); }); };
+}
+function idleSheet(wb) {
+  var ws = wb.addWorksheet('NOT SET UP');
+  ws.addRow(['PU', t('pgLine'), t('idleFrom'), t('idleTo'), t('idleN'), t('idleKind'), t('idleBefore'), t('idleAfter'), t('idleHow'), t('idlePer')]).font = { bold: true };
+  idleRows().forEach(function (r) { ws.addRow([puOf(REF.pu || {}, r.line), r.line, new Date(r.from), new Date(r.to), r.n, t('idleK_' + r.kind), r.A.join(' + '), r.B.join(' + '), idleHow(r), r.perDay || null]); });
+  ws.getColumn(3).numFmt = 'dd/mm/yyyy'; ws.getColumn(4).numFmt = 'dd/mm/yyyy'; [1, 2, 3, 4, 5, 6].forEach(function (c) { ws.getColumn(c).width = c === 6 ? 22 : 12; }); ws.getColumn(7).width = 28; ws.getColumn(8).width = 28; ws.getColumn(9).width = 40;
+  ws.views = [{ state: 'frozen', ySplit: 1 }]; ws.autoFilter = { from: 'A1', to: 'J1' };
+}
+async function idleExport() {
+  var wb = new ExcelJS.Workbook(); idleSheet(wb);
+  var buf = await wb.xlsx.writeBuffer(), a = document.createElement('a'), d0 = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = 'NOT_SET_UP_' + d0.getFullYear() + p(d0.getMonth() + 1) + p(d0.getDate()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
 }
 </script>
 <script>// ===================== ROLE: IE Tech (prep review on the day grid + variation notices) =====================
@@ -2952,7 +3094,7 @@ function latestGrid(g) {
   var ps = TS.props.filter(function (p) { return p.grid && p.grid[g]; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
   if (!ps.length) return null;
   var G = ps[0].grid[g], sun = function (d) { return new Date(typeof d === 'number' ? d : d + 'T00:00:00Z').getUTCDay() === 0; };
-  return Object.assign({}, G, { days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null });      // no Sundays (also in proposals sent before this version)
+  return Object.assign({}, G, { days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
 }
 function noticeStatus(n) { var r = TS.res.concat(PS.noticeRes || []).filter(function (x) { return x.id === n.id; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).pop(); return r || null; }
 function puSort(p) { return !p || p === '?' ? 1 : 0; }
@@ -2971,10 +3113,9 @@ function fillTechPus() {
 }
 function techRender() {
   if (ROLE !== 'tech') return;
-  fillTechPus();
   $('tLines').placeholder = t('tLinesPh');
   if (!TS.dir) { $('tConn').textContent = ''; $('tGrid').innerHTML = '<div class="empty">' + esc(t('prNeedConn')) + '</div>'; $('tKpis').innerHTML = ''; $('tNotices').innerHTML = ''; return; }
-  TS.rows = techRows();
+  TS.rows = techRows(); fillTechPus();                                                  // PU choices come from the rows just read (before v7.22 they were built from the previous render, so the first screen after connecting had none)
   $('tConn').textContent = '✓ ' + t('tConnected', [TS.rows.length, TS.reviews.length]); $('tConn').className = 'st-ok small';
   var pu = $('tPU').value;
   var groups = {}; TS.props.forEach(function (p) { (p.groups || []).forEach(function (g) { groups[g] = 1; }); });
@@ -3028,9 +3169,10 @@ function techRender() {
       });
       if (!L.styles[s] && !(runInfo[l] && runInfo[l].style === s)) return;
       var Ls = L.styles[s] || {};
-      h += '<tr><td class="s1"></td><td class="l s2">' + (shown ? '' : '<b>' + esc(l) + '</b>') + '</td><td class="l s3">' + esc(s) + endTag(l, s) + '</td>' + days.map(function (d) { return '<td>' + (Ls[d] || '') + '</td>'; }).join('') + '</tr>';
+      h += '<tr><td class="s1"></td><td class="l s2">' + (shown ? '' : '<b>' + esc(l) + '</b>') + '</td><td class="l s3">' + esc(s) + endTag(l, s) + '</td>' + days.map(function (d) { return '<td>' + (L.est && L.est[d] ? '' : (Ls[d] || '')) + '</td>'; }).join('') + '</tr>';
       shown = true;
     });
+    h += idleRowHtml(l, shown, days, function (d) { return (L.idle || {})[d]; }, function (d) { return estQtyOn(L, d); });
   });
   // totals per PU (all lines of the group), then total, available and balance
   var pus = {}; Object.keys(G.lines).forEach(function (l) { pus[G.lines[l].pu] = 1; });
@@ -3040,13 +3182,14 @@ function techRender() {
     h += trow(t('pgPuSum', [puName(p), t('pgProd')]), function (d) { return prod[p + '|' + d] || 0; }, 'pusum') + trow(t('pgPuSum', [puName(p), t('pgPrep')]), function (d) { return prep[p + '|' + d] || 0; }, 'pusum') +
       trow(t('pgPuSum', [puName(p), t('pgTotal')]), function (d) { return (prod[p + '|' + d] || 0) + (prep[p + '|' + d] || 0); }, 'tot');
   });
-  h += trow(t('pgTotal'), function (d) { return (totP[d] || 0) + (totR[d] || 0); }, 'tot') + trow(t('pgAvail'), function () { return G.avail; }, 'tot');
+  h += estRowHtml(G, days) + trow(t('pgTotal'), function (d) { return (totP[d] || 0) + (totR[d] || 0); }, 'tot') + trow(t('pgAvail'), function () { return G.avail; }, 'tot');
   (G.parts || []).forEach(function (p) { h += trow((p.sign > 0 ? '+ ' : '− ') + p.name, function () { return p.sign * p.qty; }, 'part'); });
   h += trow(t('pgBal'), function (d) { return G.avail == null ? null : G.avail - (totP[d] || 0) - (totR[d] || 0); }, 'tot', true) + '</table></div>';
   var tw0 = $('tGrid').querySelector('.tw'), gk = g + '|' + pu + '|' + $('tLines').value, keep = TS.gridKey === gk && !!tw0;
   var sT = keep ? tw0.scrollTop : 0, sL = keep ? tw0.scrollLeft : 0, pY = window.scrollY, pX = window.scrollX;     // approving a row must not throw the user back to the top
   var basisNote = G0.basis && G0.basis.overlay ? '<div class="muted small" style="margin:0 0 6px;padding:6px 10px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:6px">' + esc(t('tBasis', [G0.basis.overlay, String(G0.basis.at || '').slice(0, 16).replace('T', ' '), G0.basis.by || '-'])) + '</div>' : '';
-  $('tGrid').innerHTML = basisNote + h; TS.gridKey = gk;
+  var fillNote = G0.fill && G0.fill.on ? '<div class="muted small" style="margin:0 0 6px">' + esc(t('tFillNote', [G0.fill.cap])) + '</div>' : '';
+  $('tGrid').innerHTML = basisNote + fillNote + h; TS.gridKey = gk;
   var tw1 = $('tGrid').querySelector('.tw'); if (tw1) { tw1.scrollTop = sT; tw1.scrollLeft = sL; }
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
@@ -3345,6 +3488,28 @@ function rsCompute() {
   return out.sort(function (a, b) { return b.s.gap - a.s.gap || a.g.localeCompare(b.g); });
 }
 function rsShortCount() { try { return TS.props && TS.props.length ? rsCompute().filter(function (x) { return x.s.gap > 0; }).length : 0; } catch (e) { return 0; } }
+// machines of the worst day that are estimates (empty line days), from the proposal grid
+function rsEstOn(x, d) { var n = 0; if (!d || !x.G0) return 0; Object.keys(x.G0.lines || {}).forEach(function (l) { n += estQtyOn(x.G0.lines[l], d); }); return n; }
+function rsEstCell(x) { var n = x.s.gap > 0 ? rsEstOn(x, x.s.worst) : 0; return n ? '<span class="st-bad">' + n + '</span>' : ''; }
+// v7.23: five lines for the Supervisor (read-only screen): groups short, review progress, overdue rows, actions, estimated share
+function rsBoard(M) {
+  var short = M.filter(function (x) { return x.s.gap > 0; }), first = null, worst = null;
+  short.forEach(function (x) { if (x.s.first && (!first || x.s.first < first.d)) first = { d: x.s.first, g: x.g }; if (!worst || x.s.gap > worst.gap) worst = { gap: x.s.gap, g: x.g, d: x.s.worst }; });
+  var pu = {}, over = 0; M.forEach(function (x) { x.rows.forEach(function (r) { if (r.status === 'AUTO_SKIP') return; var p = r.pu || '?', o = pu[p] = pu[p] || { n: 0, done: 0 }; o.n++; if (r.status !== 'PENDING') o.done++; else if (r.overdue) over++; }); });
+  var pus = Object.keys(pu).sort(function (a, b) { return puSort(a) - puSort(b) || a.localeCompare(b); }).map(function (p) { return puName(p) + ' ' + (pu[p].n ? Math.round(100 * pu[p].done / pu[p].n) : 0) + '% (' + pu[p].done + '/' + pu[p].n + ')'; });
+  var act = (RS.actions || []).filter(function (a) { return a.status !== 'CANCELLED'; }), conf = act.filter(function (a) { return a.status === 'CONFIRMED'; }).length;
+  var est = 0, dem = 0; short.forEach(function (x) { est += rsEstOn(x, x.s.worst); dem += (x.M.avail || 0) + x.s.gap; });
+  var li = function (k, body) { return '<div class="row" style="gap:10px;margin:3px 0"><b style="min-width:210px">' + esc(t(k)) + '</b><span>' + body + '</span></div>'; };
+  return '<div class="gblock" id="rsBoard" style="margin:6px 0 10px"><h3 style="margin:4px 0 6px">' + esc(t('rsBTitle')) + '</h3>' +
+    li('rsBShort', short.length ? esc(t('rsBShortTxt', [short.length, M.length, d2(first.d), first.g, worst.g, worst.gap, d2(worst.d)])) : '<span class="st-ok">' + esc(t('rsEnough')) + '</span>') +
+    li('rsBLabels', esc(['STRUCTURAL', 'PEAK', 'PREPONLY'].map(function (k) { return M.filter(function (x) { return rsLabel(x).label === k; }).length + ' ' + t('lb_' + k); }).join(' · '))) +
+    li('rsBReview', esc(pus.join(' · ') || '-')) +
+    li('rsBOver', over ? '<span class="st-bad">' + over + '</span>' : '0') +
+    li('rsBAct', esc(t('rsBActTxt', [conf, act.length - conf]))) +
+    li('rsBEst', dem && est ? esc(t('rsBEstTxt', [est, Math.round(100 * est / dem)])) : '0') + '</div>';
+}
+// label of a group over the days of its table: production alone (prep taken out) against what is usable
+function rsLabel(x) { var tot = {}; x.M.days.forEach(function (d) { tot[d] = (x.M.prod[d] || 0) + (x.M.prep[d] || 0); }); return groupLabel(x.M.prod, tot, x.M.days, x.M.avail, structPct()); }
 function rsRange(s) { return s.first ? d2(s.first) + (s.last !== s.first ? ' – ' + d2(s.last) : '') : ''; }
 function rsGapCell(s, ok) { return s.gap > 0 ? '<span class="st-bad"><b>−' + s.gap + '</b> (' + esc(d2(s.worst)) + ')</span>' : '<span class="st-ok">' + esc(ok || t('rsEnough')) + '</span>'; }
 function rsSelected() { return RS.cache.filter(function (x) { return !RS.selG || RS.selG[x.g]; }); }
@@ -3531,9 +3696,10 @@ function rsHtml(edit) {
   var dl = Object.keys(done).map(function (k) { var c = done[k]; return c.by + ' · ' + (c.pu || t('tAll')) + ' · ' + String(c.at).slice(5, 16).replace('T', ' ') + (c.pending ? ' (' + t('pDonePend', [c.pending]) + ')' : ''); });
   h += '<div class="muted small" style="margin:4px 0 8px">' + esc(t('rsInfo', [p0.by || '-', String(p0.at).slice(0, 16).replace('T', ' ')])) + ' · ' + esc(dl.length ? t('rsDone', [dl.join('; ')]) : t('rsNoDone')) +
     (p0.dbBasis && p0.dbBasis.overlay ? ' · <span class="st-bad">' + esc(t('tBasis', [p0.dbBasis.overlay, String(p0.dbBasis.at || '').slice(0, 16).replace('T', ' '), p0.dbBasis.by || '-'])) + '</span>' : '') + '</div>';
-  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
+  if (!edit) h += rsBoard(M);
+  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('lbHead') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThEst') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
     M.map(function (x) {
-      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
+      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + lblTag(rsLabel(x)) + '</td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsEstCell(x) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
     }).join('') + '</table></div>';
   h += rsControls();
   var sel = rsSelected(), shown = 0;

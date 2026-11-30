@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.21: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.23: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -175,7 +175,7 @@
 <h3>6.1 Open the screen</h3>
 <ul>
 <li><b>Consolidator:</b> the tab <b>Remaining shortage</b> (the data folder must be connected; the number on the tab = machine groups still short).</li>
-<li><b>Supervisor (view only):</b> click the role <b>Supervisor</b> &rarr; <span class="btn">Choose data folder…</span> (or "🔁 Reuse") &rarr; choose the shared <code>data</code> folder. No MC Report or Master plan needed.</li></ul>
+<li><b>Supervisor (view only):</b> click the role <b>Supervisor</b> &rarr; <span class="btn">Choose data folder…</span> (or "🔁 Reuse") &rarr; choose the shared <code>data</code> folder. No MC Report or Master plan needed. From v7.23 the screen opens with the <b>Summary board for the Supervisor</b> (5 lines): machine groups short (first short day, largest gap), % of rows reviewed by IE Tech per PU, overdue rows not reviewed, actions confirmed / planned, estimated part of the worst day.</li></ul>
 <p>The numbers come from the latest proposal of each machine group and IE Tech's decisions, using <b>exactly the calculation of the IE Tech table</b>. Click <span class="btn">Refresh</span> to read again when someone has just saved.</p>
 <h3>6.2 View the numbers: horizontal table by day</h3>
 <figure><a href="img/ibm-24-residual.png"><img src="img/ibm-24-residual.png" alt="Remaining shortage" loading="lazy"></a><figcaption>The summary table of the machine groups at the top; below it the <b>horizontal</b> table (days in columns) of every machine group, like the IE Tech table. Red frames: the choose buttons.</figcaption></figure>
@@ -229,6 +229,16 @@
 <ul>
 <li>Closing does <b>not lock</b> the data. If IE Tech or the Consolidator changes something afterwards, the row shows "N changes after closing"; then close again.</li>
 <li>The closing record is stored in <code>data\prep\closed</code>.</li></ul>
+<h3>Empty line days (Not Set up)</h3>
+<p>The plan has days when a line is empty ("Not Set up"). From v7.22 the tool shows them in the <b>Shortage &amp; prep</b> tab (after "Open detail") and in the IE Tech screen:</p>
+<ul><li><b>A grey row "Empty (Not Set up)"</b> under every line: <b>—</b> an empty day between two styles that is not estimated, <b>·</b> an empty day at the start of the plan (ignored). The row label is red; an estimated day shows the <b>estimated machine quantity on this same row</b> (red), and the style row stays blank on those days. Under the table a row <b>"Of which estimated quantity"</b> gives the total machine-days; the list card shows the total too.</li>
+<li><b>Advance B estimate</b> (switch "Estimate the empty days", on by default, up to 14 working days): a gap between two styles takes the <b>machines of the next style</b> (the next style starts earlier; its loading date and prep days move with it). If the next style has no machine data, the previous style is dragged. After the last style of a line, the last style is <b>dragged to the end of the plan</b>. Gaps longer than the maximum and the days at the start of the plan are <b>not filled</b> (Planning decides). Switch it off to get the numbers as in the MC Report.</li>
+<li><b>The card "Empty line periods"</b> below the tables: one row per period (PU, line, from, to, working days, kind, style before, style after, how counted, machines/day), filter by PU, button <span class="btn">⬇ Excel</span>. The Excel of the tab also has a sheet <code>NOT SET UP</code>.</li>
+<li><b>Machine group labels (from v7.23):</b> the group selection table and the Remaining shortage table have a column <b>Label</b>: <b>STRUCTURAL</b> = production alone is short on 60% of the days or more (the line can be changed in the box "STRUCTURAL when short on"); <b>PEAK</b> = short on fewer days; <b>PREP ONLY</b> = production fits (short by 1 machine or less), short only when prep / the spare % are added; <b>OK</b>. The days include the estimated ones. The line "Machine group labels" on the Supervisor board counts each kind.</li>
+<li><b>From v7.23:</b> the tail after the last style of a line is also dragged for <b>at most the number of days above</b> (default 14); the rest is <b>unplanned</b>, shown as "—", not counted in the demand. The group selection table has a column <b>Of which estimate</b> (estimated machines on the day of highest demand), and the Remaining shortage tab has the same for the worst day.</li>
+<li>The proposal sent to IE Tech carries the estimate (IE Tech sees a note and the red numbers), so both screens show the same numbers.</li></ul>
+<figure><a href="img/ibm-31-idle-grid.png"><img src="img/ibm-31-idle-grid.png" alt="Empty row" loading="lazy"></a><figcaption>The "Empty (Not Set up)" row is red; the estimated machine quantity is written on this row.</figcaption></figure>
+<figure><a href="img/ibm-32-idle-card.png"><img src="img/ibm-32-idle-card.png" alt="Empty periods card" loading="lazy"></a><figcaption>The card "Empty line periods", with the total estimated machine-days.</figcaption></figure>
 <h3>Combine machine types that can replace each other</h3>
 <p>Some machine types can replace each other (for example a zigzag with trimmer and a normal zigzag: with no trimmer machine the job can still run on a normal one, but it needs more SAM). Click <span class="btn">🔗 Combine machine types</span> (in the <b>Shortage &amp; prep</b> tab below the tables, in the <b>IE Tech screen</b> and in the <b>Remaining shortage</b> tab of the Consolidator and the Supervisor). Every role can create pools:</p>
 <ol><li><b>① Choose the machine types:</b> click the machine-type buttons (there is a search box). The number on a button is the <b>borrowing order</b>. A machine type can be in several pools.</li>

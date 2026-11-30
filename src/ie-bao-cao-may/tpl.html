@@ -62,6 +62,8 @@ details summary{cursor:pointer;color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .chips button{border:none;border-radius:8px}
 .chips button.on{background:var(--sel);color:var(--accent);font-weight:600}
+.pg td.est{font-style:italic;background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(120,120,120,.18) 5px 6px)}
+.pg tr.idle td{padding-top:1px;padding-bottom:1px;font-size:12px}.pg td.idl{background:var(--bg);color:var(--muted);text-align:center}.pg td.idl.lead{opacity:.6}.pg td.idl.est{background:var(--badbg);color:var(--bad);font-weight:700}.pg td.idlab{color:var(--bad);font-weight:600}.pg tr.estsum td{font-style:italic;color:var(--bad)}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}
 .pchip{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:5px 14px;cursor:pointer}
 .pchip.on{background:var(--sel);border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -340,6 +342,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
       <label class="small"><span data-t="pFrom"></span> <input type="date" id="pFrom"></label>
       <label class="small"><span data-t="pWeeks"></span> <select id="pWeeks" style="width:auto"><option>2</option><option selected>4</option><option>8</option></select></label>
       <label class="small"><span data-t="pFlat"></span> <input type="number" id="pFlat" value="10" min="0" max="50" style="width:64px"> %</label>
+      <label class="small"><span data-t="lbPct"></span> <input type="number" id="pStruct" value="60" min="10" max="100" style="width:64px"> %</label>
       <input type="text" id="pQ" style="min-width:160px">
       <label class="small"><input type="checkbox" id="pAll"> <span data-t="pShowAll"></span></label>
       <span class="muted small" id="pInfo" style="margin-left:auto"></span>

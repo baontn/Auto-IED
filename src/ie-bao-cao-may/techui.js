@@ -134,7 +134,7 @@ function latestGrid(g) {
   var ps = TS.props.filter(function (p) { return p.grid && p.grid[g]; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
   if (!ps.length) return null;
   var G = ps[0].grid[g], sun = function (d) { return new Date(typeof d === 'number' ? d : d + 'T00:00:00Z').getUTCDay() === 0; };
-  return Object.assign({}, G, { days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null });      // no Sundays (also in proposals sent before this version)
+  return Object.assign({}, G, { days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
 }
 function noticeStatus(n) { var r = TS.res.concat(PS.noticeRes || []).filter(function (x) { return x.id === n.id; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).pop(); return r || null; }
 function puSort(p) { return !p || p === '?' ? 1 : 0; }
@@ -153,10 +153,9 @@ function fillTechPus() {
 }
 function techRender() {
   if (ROLE !== 'tech') return;
-  fillTechPus();
   $('tLines').placeholder = t('tLinesPh');
   if (!TS.dir) { $('tConn').textContent = ''; $('tGrid').innerHTML = '<div class="empty">' + esc(t('prNeedConn')) + '</div>'; $('tKpis').innerHTML = ''; $('tNotices').innerHTML = ''; return; }
-  TS.rows = techRows();
+  TS.rows = techRows(); fillTechPus();                                                  // PU choices come from the rows just read (before v7.22 they were built from the previous render, so the first screen after connecting had none)
   $('tConn').textContent = '✓ ' + t('tConnected', [TS.rows.length, TS.reviews.length]); $('tConn').className = 'st-ok small';
   var pu = $('tPU').value;
   var groups = {}; TS.props.forEach(function (p) { (p.groups || []).forEach(function (g) { groups[g] = 1; }); });
@@ -210,9 +209,10 @@ function techRender() {
       });
       if (!L.styles[s] && !(runInfo[l] && runInfo[l].style === s)) return;
       var Ls = L.styles[s] || {};
-      h += '<tr><td class="s1"></td><td class="l s2">' + (shown ? '' : '<b>' + esc(l) + '</b>') + '</td><td class="l s3">' + esc(s) + endTag(l, s) + '</td>' + days.map(function (d) { return '<td>' + (Ls[d] || '') + '</td>'; }).join('') + '</tr>';
+      h += '<tr><td class="s1"></td><td class="l s2">' + (shown ? '' : '<b>' + esc(l) + '</b>') + '</td><td class="l s3">' + esc(s) + endTag(l, s) + '</td>' + days.map(function (d) { return '<td>' + (L.est && L.est[d] ? '' : (Ls[d] || '')) + '</td>'; }).join('') + '</tr>';
       shown = true;
     });
+    h += idleRowHtml(l, shown, days, function (d) { return (L.idle || {})[d]; }, function (d) { return estQtyOn(L, d); });
   });
   // totals per PU (all lines of the group), then total, available and balance
   var pus = {}; Object.keys(G.lines).forEach(function (l) { pus[G.lines[l].pu] = 1; });
@@ -222,13 +222,14 @@ function techRender() {
     h += trow(t('pgPuSum', [puName(p), t('pgProd')]), function (d) { return prod[p + '|' + d] || 0; }, 'pusum') + trow(t('pgPuSum', [puName(p), t('pgPrep')]), function (d) { return prep[p + '|' + d] || 0; }, 'pusum') +
       trow(t('pgPuSum', [puName(p), t('pgTotal')]), function (d) { return (prod[p + '|' + d] || 0) + (prep[p + '|' + d] || 0); }, 'tot');
   });
-  h += trow(t('pgTotal'), function (d) { return (totP[d] || 0) + (totR[d] || 0); }, 'tot') + trow(t('pgAvail'), function () { return G.avail; }, 'tot');
+  h += estRowHtml(G, days) + trow(t('pgTotal'), function (d) { return (totP[d] || 0) + (totR[d] || 0); }, 'tot') + trow(t('pgAvail'), function () { return G.avail; }, 'tot');
   (G.parts || []).forEach(function (p) { h += trow((p.sign > 0 ? '+ ' : '− ') + p.name, function () { return p.sign * p.qty; }, 'part'); });
   h += trow(t('pgBal'), function (d) { return G.avail == null ? null : G.avail - (totP[d] || 0) - (totR[d] || 0); }, 'tot', true) + '</table></div>';
   var tw0 = $('tGrid').querySelector('.tw'), gk = g + '|' + pu + '|' + $('tLines').value, keep = TS.gridKey === gk && !!tw0;
   var sT = keep ? tw0.scrollTop : 0, sL = keep ? tw0.scrollLeft : 0, pY = window.scrollY, pX = window.scrollX;     // approving a row must not throw the user back to the top
   var basisNote = G0.basis && G0.basis.overlay ? '<div class="muted small" style="margin:0 0 6px;padding:6px 10px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:6px">' + esc(t('tBasis', [G0.basis.overlay, String(G0.basis.at || '').slice(0, 16).replace('T', ' '), G0.basis.by || '-'])) + '</div>' : '';
-  $('tGrid').innerHTML = basisNote + h; TS.gridKey = gk;
+  var fillNote = G0.fill && G0.fill.on ? '<div class="muted small" style="margin:0 0 6px">' + esc(t('tFillNote', [G0.fill.cap])) + '</div>' : '';
+  $('tGrid').innerHTML = basisNote + fillNote + h; TS.gridKey = gk;
   var tw1 = $('tGrid').querySelector('.tw'); if (tw1) { tw1.scrollTop = sT; tw1.scrollLeft = sL; }
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);

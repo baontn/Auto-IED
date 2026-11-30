@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.21: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.23: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -175,7 +175,7 @@
 <h3>6.1 Mở màn hình</h3>
 <ul>
 <li><b>IE Báo cáo máy:</b> tab <b>Thiếu máy còn lại</b> (cần đã kết nối thư mục data; số trên tab = số nhóm máy còn thiếu).</li>
-<li><b>Giám sát (chỉ xem):</b> bấm vai trò <b>Giám sát</b> &rarr; <span class="btn">Chọn thư mục data…</span> (hoặc “🔁 Dùng lại”) &rarr; chọn thư mục <code>data</code> dùng chung. Không cần MC Report hay Master plan.</li></ul>
+<li><b>Giám sát (chỉ xem):</b> bấm vai trò <b>Giám sát</b> &rarr; <span class="btn">Chọn thư mục data…</span> (hoặc “🔁 Dùng lại”) &rarr; chọn thư mục <code>data</code> dùng chung. Không cần MC Report hay Master plan. Từ v7.23 màn hình mở đầu bằng <b>Bảng tóm tắt cho Giám sát</b> (5 dòng): nhóm máy thiếu (ngày thiếu sớm nhất, thiếu nhiều nhất), % dòng IE Tech đã duyệt theo PU, số dòng quá hạn chưa duyệt, hành động đã chốt / dự kiến, phần ước tính trong ngày xấu nhất.</li></ul>
 <p>Số liệu lấy từ đề xuất mới nhất của từng nhóm máy và quyết định của IE Tech, bằng <b>đúng cách tính của bảng IE Tech</b>. Bấm <span class="btn">Làm mới</span> để đọc lại khi có người vừa lưu.</p>
 <h3>6.2 Xem số liệu: bảng ngang theo ngày</h3>
 <figure><a href="img/ibm-24-residual.png"><img src="img/ibm-24-residual.png" alt="Thiếu máy còn lại" loading="lazy"></a><figcaption>Bảng tóm tắt từng nhóm máy ở trên; bên dưới là bảng <b>ngang</b> (ngày ở cột) của từng nhóm máy, giống bảng IE Tech. Khung đỏ: các nút chọn.</figcaption></figure>
@@ -229,6 +229,16 @@
 <ul>
 <li>Chốt <b>không khóa</b> dữ liệu. Nếu IE Tech hoặc IE Báo cáo máy thay đổi sau đó, dòng hiển thị “có N thay đổi sau khi chốt”; khi đó chốt lại.</li>
 <li>Bản ghi chốt lưu trong <code>data\prep\closed</code>.</li></ul>
+<h3>Ngày chuyền chưa xếp mã (Not Set up)</h3>
+<p>Kế hoạch có những ngày chuyền trống (“Not Set up”). Từ v7.22 công cụ hiện chúng ở tab <b>Thiếu máy &amp; chuẩn bị</b> (sau “Mở chi tiết”) và ở màn hình IE Tech:</p>
+<ul><li><b>Dòng xám “Chưa xếp mã (Not Set up)”</b> dưới mỗi chuyền: <b>—</b> ngày trống giữa hai mã chưa ước tính, <b>·</b> ngày trống đầu kế hoạch (bỏ qua). Nhãn dòng màu đỏ; ngày đã ước tính hiện <b>số máy ước tính ngay trên dòng này</b> (chữ đỏ), dòng mã không còn số ở những ngày đó. Dưới bảng có dòng <b>“Trong đó số lượng ước tính”</b> (tổng máy-ngày), thẻ danh sách cũng ghi tổng.</li>
+<li><b>Ước tính Advance B</b> (công tắc “Ước tính cho ngày chưa xếp mã”, mặc định bật, tối đa 14 ngày làm việc): khoảng trống giữa hai mã lấy <b>số máy của mã sau</b> (mã sau bắt đầu sớm hơn; ngày vào chuyền và ngày chuẩn bị của nó dời theo). Nếu mã sau chưa có dữ liệu máy thì kéo mã trước. Sau mã cuối của chuyền, mã cuối được <b>kéo dài đến hết kế hoạch</b>. Khoảng trống dài hơn số ngày tối đa và ngày đầu kế hoạch <b>không điền</b> (để Planning quyết định). Tắt công tắc để trở lại số liệu như MC Report.</li>
+<li><b>Thẻ “Khoảng trống chưa xếp mã”</b> dưới các bảng: mỗi dòng là một khoảng trống (PU, chuyền, từ, đến, số ngày làm việc, loại, mã trước, mã sau, cách tính, máy/ngày), lọc theo PU, nút <span class="btn">⬇ Excel</span>. File Excel của tab cũng có sheet <code>NOT SET UP</code>.</li>
+<li><b>Nhãn nhóm máy (từ v7.23):</b> bảng chọn nhóm máy và bảng Thiếu máy còn lại có cột <b>Nhãn</b>: <b>STRUCTURAL (thiếu cả kỳ)</b> = riêng sản xuất đã thiếu từ 60% số ngày trở lên (ngưỡng đổi được ở ô “Ngưỡng STRUCTURAL”); <b>PEAK (thiếu cao điểm)</b> = thiếu ít ngày hơn; <b>PREP ONLY (chỉ do chuẩn bị)</b> = sản xuất đủ máy (thiếu không quá 1 máy), chỉ thiếu khi cộng chuẩn bị / cộng chung; <b>OK</b>. Số ngày tính cả ngày ước tính. Dòng “Nhãn nhóm máy” trên bảng tóm tắt Giám sát đếm từng loại.</li>
+<li><b>Từ v7.23:</b> phần kéo dài sau mã cuối của chuyền cũng chỉ <b>tối đa bằng số ngày tối đa ở trên</b> (mặc định 14); phần còn lại là <b>chưa xếp mã</b>, hiện “—”, không tính vào nhu cầu. Bảng chọn nhóm máy có cột <b>Trong đó ước tính</b> (số máy ước tính trong ngày nhu cầu cao nhất), tab Thiếu máy còn lại có cột tương tự cho ngày thiếu nhiều nhất.</li>
+<li>Đề xuất gửi IE Tech mang theo ước tính này (IE Tech thấy ghi chú và các ô ≈), nên số liệu hai màn hình giống nhau.</li></ul>
+<figure><a href="img/ibm-31-idle-grid.png"><img src="img/ibm-31-idle-grid.png" alt="Dòng Chưa xếp mã" loading="lazy"></a><figcaption>Dòng “Chưa xếp mã (Not Set up)” màu đỏ; số máy ước tính nằm ngay trên dòng này.</figcaption></figure>
+<figure><a href="img/ibm-32-idle-card.png"><img src="img/ibm-32-idle-card.png" alt="Thẻ khoảng trống" loading="lazy"></a><figcaption>Thẻ “Khoảng trống chưa xếp mã”, có tổng máy-ngày ước tính.</figcaption></figure>
 <h3>Gộp loại máy dùng thay nhau</h3>
 <p>Có những loại máy dùng thay nhau được (ví dụ máy zigzag có cắt chỉ và zigzag thường: thiếu máy có cắt chỉ vẫn làm được trên máy thường nhưng tốn thêm SAM). Bấm <span class="btn">🔗 Gộp loại máy</span> (ở tab <b>Thiếu máy &amp; chuẩn bị</b> dưới các bảng, ở <b>màn hình IE Tech</b> và ở tab <b>Thiếu máy còn lại</b> của IE Báo cáo máy và Giám sát). Mọi vai trò đều tạo được bộ gộp:</p>
 <ol><li><b>① Chọn loại máy:</b> bấm các nút loại máy (có ô tìm). Số trên nút là <b>thứ tự mượn máy</b>. Một loại máy có thể nằm trong nhiều bộ gộp.</li>
