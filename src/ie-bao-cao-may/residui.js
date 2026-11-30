@@ -226,6 +226,8 @@ function rsHtml(edit) {
   var dl = Object.keys(done).map(function (k) { var c = done[k]; return c.by + ' · ' + (c.pu || t('tAll')) + ' · ' + String(c.at).slice(5, 16).replace('T', ' ') + (c.pending ? ' (' + t('pDonePend', [c.pending]) + ')' : '') + (doneNewer(c, TS.props).stale ? ' ⚠ ' + t('pDoneStale', [doneNewer(c, TS.props).n]) : ''); });
   h += '<div class="muted small" style="margin:4px 0 8px">' + esc(t('rsInfo', [p0.by || '-', String(p0.at).slice(0, 16).replace('T', ' ')])) + ' · ' + esc(dl.length ? t('rsDone', [dl.join('; ')]) : t('rsNoDone')) +
     (p0.dbBasis && p0.dbBasis.overlay ? ' · <span class="st-bad">' + esc(t('tBasis', [p0.dbBasis.overlay, String(p0.dbBasis.at || '').slice(0, 16).replace('T', ' '), p0.dbBasis.by || '-'])) + '</span>' : '') + '</div>';
+  var noAv = M.filter(function (x) { return x.M.avail == null; }).map(function (x) { return x.g; });
+  if (noAv.length) h += '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('noAvailNote2', [noAv.join(', ')])) + '</div>';
   if (!edit) h += rsBoard(M);
   h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('lbHead') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThEst') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
     M.map(function (x) {
