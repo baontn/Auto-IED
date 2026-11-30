@@ -104,12 +104,21 @@ function planChanges(oldM, newM, fromKey, hasData) {
   return out;
 }
 // risk ranking: available vs peak daily demand (+ flat %) over the next N days
-function rankGroups(mbl, avail, fromKey, nDays, flat) {
+// v7.23: label of a machine group. prod / total = machines needed per day (production only / with prep and spare), days = working days of the window.
+// STRUCTURAL: production alone is short on >= pct % of the days; PEAK: on fewer days; PREPONLY: production fits (gap of 1 machine or less) and only prep / spare make it short; OK.
+function structPct() { try { var v = +localStorage.getItem('mdb_struct'); return v >= 10 && v <= 100 ? v : 60; } catch (e) { return 60; } }
+function groupLabel(prod, total, days, avail, pct) {
+  if (avail == null || !days.length) return { label: '', share: 0, prodDays: 0, gap: 0 };
+  var gap = 0, pd = days.filter(function (d) { var q = prod[d] || 0; if (q > avail && q - avail > gap) gap = q - avail; return q > avail; }), td = days.filter(function (d) { return (total[d] || 0) > avail; });
+  var share = Math.round(100 * pd.length / days.length);
+  return { label: gap > 1 ? (share >= (pct || 60) ? 'STRUCTURAL' : 'PEAK') : (td.length ? 'PREPONLY' : 'OK'), share: share, prodDays: pd.length, gap: gap };
+}
+function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
   var to = fromKey + nDays * 864e5, out = [];
   Object.keys(mbl.byGroup).forEach(function (g) {
-    var peak = 0, first = null, a = avail[g], pk = null;
-    mbl.dates.forEach(function (d) { if (d < fromKey || d > to || new Date(d).getUTCDay() === 0) return; var need = Math.ceil((mbl.byGroup[g][d] || 0) * (1 + flat)); if (need > peak) { peak = need; pk = d; } if (a != null && need > a && first == null) first = d; });
-    out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first, est: pk == null ? 0 : estQtyOfMbl(mbl, g, pk) });
+    var peak = 0, first = null, a = avail[g], pk = null, pr = {}, tt = {}, dl = [];
+    mbl.dates.forEach(function (d) { if (d < fromKey || d > to || new Date(d).getUTCDay() === 0) return; dl.push(d); pr[d] = mbl.byGroup[g][d] || 0; tt[d] = Math.ceil(pr[d] * (1 + flat)); var need = Math.ceil((mbl.byGroup[g][d] || 0) * (1 + flat)); if (need > peak) { peak = need; pk = d; } if (a != null && need > a && first == null) first = d; });
+    out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first, est: pk == null ? 0 : estQtyOfMbl(mbl, g, pk), lab: groupLabel(pr, tt, dl, a, pct) });
   });
   return out.sort(function (x, y) { return (x.bal == null) - (y.bal == null) || x.bal - y.bal || x.group.localeCompare(y.group); });
 }

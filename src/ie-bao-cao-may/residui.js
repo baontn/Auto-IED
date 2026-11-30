@@ -32,11 +32,14 @@ function rsBoard(M) {
   var li = function (k, body) { return '<div class="row" style="gap:10px;margin:3px 0"><b style="min-width:210px">' + esc(t(k)) + '</b><span>' + body + '</span></div>'; };
   return '<div class="gblock" id="rsBoard" style="margin:6px 0 10px"><h3 style="margin:4px 0 6px">' + esc(t('rsBTitle')) + '</h3>' +
     li('rsBShort', short.length ? esc(t('rsBShortTxt', [short.length, M.length, d2(first.d), first.g, worst.g, worst.gap, d2(worst.d)])) : '<span class="st-ok">' + esc(t('rsEnough')) + '</span>') +
+    li('rsBLabels', esc(['STRUCTURAL', 'PEAK', 'PREPONLY'].map(function (k) { return M.filter(function (x) { return rsLabel(x).label === k; }).length + ' ' + t('lb_' + k); }).join(' · '))) +
     li('rsBReview', esc(pus.join(' · ') || '-')) +
     li('rsBOver', over ? '<span class="st-bad">' + over + '</span>' : '0') +
     li('rsBAct', esc(t('rsBActTxt', [conf, act.length - conf]))) +
     li('rsBEst', dem && est ? esc(t('rsBEstTxt', [est, Math.round(100 * est / dem)])) : '0') + '</div>';
 }
+// label of a group over the days of its table: production alone (prep taken out) against what is usable
+function rsLabel(x) { var tot = {}; x.M.days.forEach(function (d) { tot[d] = (x.M.prod[d] || 0) + (x.M.prep[d] || 0); }); return groupLabel(x.M.prod, tot, x.M.days, x.M.avail, structPct()); }
 function rsRange(s) { return s.first ? d2(s.first) + (s.last !== s.first ? ' – ' + d2(s.last) : '') : ''; }
 function rsGapCell(s, ok) { return s.gap > 0 ? '<span class="st-bad"><b>−' + s.gap + '</b> (' + esc(d2(s.worst)) + ')</span>' : '<span class="st-ok">' + esc(ok || t('rsEnough')) + '</span>'; }
 function rsSelected() { return RS.cache.filter(function (x) { return !RS.selG || RS.selG[x.g]; }); }
@@ -224,9 +227,9 @@ function rsHtml(edit) {
   h += '<div class="muted small" style="margin:4px 0 8px">' + esc(t('rsInfo', [p0.by || '-', String(p0.at).slice(0, 16).replace('T', ' ')])) + ' · ' + esc(dl.length ? t('rsDone', [dl.join('; ')]) : t('rsNoDone')) +
     (p0.dbBasis && p0.dbBasis.overlay ? ' · <span class="st-bad">' + esc(t('tBasis', [p0.dbBasis.overlay, String(p0.dbBasis.at || '').slice(0, 16).replace('T', ' '), p0.dbBasis.by || '-'])) + '</span>' : '') + '</div>';
   if (!edit) h += rsBoard(M);
-  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThEst') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
+  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('lbHead') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThEst') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
     M.map(function (x) {
-      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsEstCell(x) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
+      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + lblTag(rsLabel(x)) + '</td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsEstCell(x) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
     }).join('') + '</table></div>';
   h += rsControls();
   var sel = rsSelected(), shown = 0;

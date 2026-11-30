@@ -48,7 +48,7 @@ window.prepInit = function () {
 };
 function rankRows() {
   var r = pRange(), q = ($('pQ').value || '').trim().toUpperCase();
-  var all = rankGroups(SRC(), REF.avail || {}, r.from, Math.round((r.to - r.from) / 864e5) + 1, r.flat);
+  var all = rankGroups(SRC(), REF.avail || {}, r.from, Math.round((r.to - r.from) / 864e5) + 1, r.flat, structPct());
   PS.groups = all.map(function (x) { return x.group; });
   return all.filter(function (x) { return (!q || x.group.toUpperCase().indexOf(q) >= 0) && ($('pAll').checked || q || PS.sel[x.group] || (x.bal != null && x.bal < 0)); });
 }
@@ -59,10 +59,10 @@ window.prepRender = function () {
   var M = SRC(), D = M.dates;
   $('pInfo').textContent = t('pInfo', [Object.keys(M.byGroup).length, Object.keys(M.lines).length, pDay(D[0]), pDay(D[D.length - 1])]);
   var rows = rankRows();
-  $('pRank').innerHTML = '<tr><th>' + t('pcSel') + '</th><th class="l">' + t('pcGroup') + '</th><th>' + t('pcAvail') + '</th><th>' + t('pcPeak') + '</th><th>' + t('pcEst') + '</th><th>' + t('pcBal') + '</th><th>' + t('pcFirst') + '</th><th>' + t('pcRatio') + '</th><th>' + t('pcDays') + '</th><th>' + t('pcPct') + '</th></tr>' +
+  $('pRank').innerHTML = '<tr><th>' + t('pcSel') + '</th><th class="l">' + t('pcGroup') + '</th><th>' + t('pcAvail') + '</th><th>' + t('pcPeak') + '</th><th>' + t('pcEst') + '</th><th>' + t('lbHead') + '</th><th>' + t('pcBal') + '</th><th>' + t('pcFirst') + '</th><th>' + t('pcRatio') + '</th><th>' + t('pcDays') + '</th><th>' + t('pcPct') + '</th></tr>' +
     rows.map(function (x) {
       var g = esc(x.group), ra = PS.rules.ratios[x.group], dy = (PS.rules.daysBy || {})[x.group] || PS.rules.days;
-      return '<tr><td><input type="checkbox" data-pg="' + g + '"' + (PS.sel[x.group] ? ' checked' : '') + '></td><td><b>' + g + '</b></td><td>' + (x.avail == null ? '<span class="muted">' + t('pNoAvail') + '</span>' : x.avail) + '</td><td>' + x.peak + '</td><td class="' + (x.est ? 'st-bad' : 'muted') + '">' + (x.est || '') + '</td>' +
+      return '<tr><td><input type="checkbox" data-pg="' + g + '"' + (PS.sel[x.group] ? ' checked' : '') + '></td><td><b>' + g + '</b></td><td>' + (x.avail == null ? '<span class="muted">' + t('pNoAvail') + '</span>' : x.avail) + '</td><td>' + x.peak + '</td><td class="' + (x.est ? 'st-bad' : 'muted') + '">' + (x.est || '') + '</td><td>' + lblTag(x.lab) + '</td>' +
         '<td class="' + (x.bal != null && x.bal < 0 ? 'st-bad' : '') + '"><b>' + (x.bal == null ? '' : x.bal) + '</b></td><td>' + (x.first ? pDay(x.first, true) : '') + '</td>' +
         '<td><input type="number" min="0" max="100" style="width:70px" data-pr="' + g + '" value="' + (ra != null ? Math.round(ra * 100) : '') + '"></td>' +
         '<td><input type="number" min="1" max="10" style="width:56px" data-pd="' + g + '" value="' + dy + '"></td>' +
@@ -71,6 +71,10 @@ window.prepRender = function () {
   if (PS.rows) renderDetail();
 };
 ['pFrom', 'pWeeks', 'pFlat', 'pAll'].forEach(function (id) { $(id).onchange = function () { prepRender(); }; });
+try { $('pStruct').value = structPct(); } catch (e) { }
+$('pStruct').onchange = function () { var v = Math.min(100, Math.max(10, +$('pStruct').value || 60)); $('pStruct').value = v; try { localStorage.setItem('mdb_struct', String(v)); } catch (e) { } prepRender(); };
+// label tag of a group (STRUCTURAL / PEAK / PREP ONLY / OK), with the share of short days in the tooltip
+function lblTag(l) { if (!l || !l.label) return ''; var c = { STRUCTURAL: 't-bad', PEAK: 't-warn', PREPONLY: 't-info', OK: 't-ok' }[l.label]; return '<span class="tag ' + c + '" title="' + esc(t('lbTip', [l.share, l.prodDays, l.gap])) + '">' + esc(t('lb_' + l.label)) + (l.label === 'STRUCTURAL' || l.label === 'PEAK' ? ' ' + l.share + '%' : '') + '</span>'; }
 $('pQ').oninput = function () { prepRender(); };
 $('pRank').onchange = function (e) {
   var el = e.target;

@@ -608,6 +608,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
       <label class="small"><span data-t="pFrom"></span> <input type="date" id="pFrom"></label>
       <label class="small"><span data-t="pWeeks"></span> <select id="pWeeks" style="width:auto"><option>2</option><option selected>4</option><option>8</option></select></label>
       <label class="small"><span data-t="pFlat"></span> <input type="number" id="pFlat" value="10" min="0" max="50" style="width:64px"> %</label>
+      <label class="small"><span data-t="lbPct"></span> <input type="number" id="pStruct" value="60" min="10" max="100" style="width:64px"> %</label>
       <input type="text" id="pQ" style="min-width:160px">
       <label class="small"><input type="checkbox" id="pAll"> <span data-t="pShowAll"></span></label>
       <span class="muted small" id="pInfo" style="margin-left:auto"></span>
@@ -660,6 +661,7 @@ var I18N = {
     idleFillOn: 'Ước tính cho ngày chưa xếp mã (Advance B)', idleCap: 'tối đa', idleLegend: '{0} khoảng trống giữa hai mã. Ngày làm việc; — chưa xếp mã (Not Set up), số đỏ = ước tính: mã sau bắt đầu sớm hơn (mã sau chưa có dữ liệu thì kéo mã trước; cuối kế hoạch kéo dài mã cuối, tối đa cùng số ngày), · đầu kế hoạch (bỏ qua).',
     pcEst: 'Trong đó ước tính', rsThEst: 'Trong đó ước tính (ngày xấu nhất)', idleNoCap: 'Quá giới hạn {0} ngày làm việc: chưa xếp mã, không tính',
     rsBTitle: 'Bảng tóm tắt cho Giám sát', rsBShort: 'Nhóm máy thiếu', rsBShortTxt: '{0} / {1} nhóm. Ngày thiếu sớm nhất {2} ({3}). Thiếu nhiều nhất: {4} −{5} ({6})', rsBReview: 'IE Tech đã duyệt (theo PU)', rsBOver: 'Dòng quá hạn chưa duyệt', rsBAct: 'Hành động', rsBActTxt: '{0} đã chốt, {1} dự kiến', rsBEst: 'Phần ước tính trong ngày xấu nhất', rsBEstTxt: '{0} máy ({1}%) là ước tính (ngày chưa xếp mã)',
+    lbHead: 'Nhãn', lbPct: 'Ngưỡng STRUCTURAL: thiếu từ', lb_STRUCTURAL: 'STRUCTURAL (thiếu cả kỳ)', lb_PEAK: 'PEAK (thiếu cao điểm)', lb_PREPONLY: 'PREP ONLY (chỉ do chuẩn bị)', lb_OK: 'OK (đủ máy)', lbTip: 'Sản xuất riêng đã thiếu {0}% số ngày ({1} ngày), thiếu nhiều nhất {2} máy. Số ngày đã gồm ngày ước tính.', rsBLabels: 'Nhãn nhóm máy',
     idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
     idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
     idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
@@ -865,6 +867,7 @@ var I18N = {
     idleFillOn: 'Estimate the empty days (Advance B)', idleCap: 'up to', idleLegend: '{0} gaps between two styles. Working days; — empty (Not Set up), red number = estimated: the next style starts earlier (next style without data: the previous style is dragged; after the last style the last style is dragged, up to the same number of days), · before the first style (ignored).',
     pcEst: 'Of which estimate', rsThEst: 'Of which estimate (worst day)', idleNoCap: 'Beyond the {0} working day limit: unplanned, not counted',
     rsBTitle: 'Summary board for the Supervisor', rsBShort: 'Machine groups short', rsBShortTxt: '{0} of {1} groups. First short day {2} ({3}). Largest gap: {4} −{5} ({6})', rsBReview: 'IE Tech reviewed (by PU)', rsBOver: 'Overdue rows not reviewed', rsBAct: 'Actions', rsBActTxt: '{0} confirmed, {1} planned', rsBEst: 'Estimated part of the worst day', rsBEstTxt: '{0} machines ({1}%) are estimates (empty line days)',
+    lbHead: 'Label', lbPct: 'STRUCTURAL when short on', lb_STRUCTURAL: 'STRUCTURAL', lb_PEAK: 'PEAK', lb_PREPONLY: 'PREP ONLY', lb_OK: 'OK', lbTip: 'Production alone is short on {0}% of the days ({1} days), largest gap {2} machines. Days include the estimated ones.', rsBLabels: 'Machine group labels',
     idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
     idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
     idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
@@ -1676,12 +1679,21 @@ function planChanges(oldM, newM, fromKey, hasData) {
   return out;
 }
 // risk ranking: available vs peak daily demand (+ flat %) over the next N days
-function rankGroups(mbl, avail, fromKey, nDays, flat) {
+// v7.23: label of a machine group. prod / total = machines needed per day (production only / with prep and spare), days = working days of the window.
+// STRUCTURAL: production alone is short on >= pct % of the days; PEAK: on fewer days; PREPONLY: production fits (gap of 1 machine or less) and only prep / spare make it short; OK.
+function structPct() { try { var v = +localStorage.getItem('mdb_struct'); return v >= 10 && v <= 100 ? v : 60; } catch (e) { return 60; } }
+function groupLabel(prod, total, days, avail, pct) {
+  if (avail == null || !days.length) return { label: '', share: 0, prodDays: 0, gap: 0 };
+  var gap = 0, pd = days.filter(function (d) { var q = prod[d] || 0; if (q > avail && q - avail > gap) gap = q - avail; return q > avail; }), td = days.filter(function (d) { return (total[d] || 0) > avail; });
+  var share = Math.round(100 * pd.length / days.length);
+  return { label: gap > 1 ? (share >= (pct || 60) ? 'STRUCTURAL' : 'PEAK') : (td.length ? 'PREPONLY' : 'OK'), share: share, prodDays: pd.length, gap: gap };
+}
+function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
   var to = fromKey + nDays * 864e5, out = [];
   Object.keys(mbl.byGroup).forEach(function (g) {
-    var peak = 0, first = null, a = avail[g], pk = null;
-    mbl.dates.forEach(function (d) { if (d < fromKey || d > to || new Date(d).getUTCDay() === 0) return; var need = Math.ceil((mbl.byGroup[g][d] || 0) * (1 + flat)); if (need > peak) { peak = need; pk = d; } if (a != null && need > a && first == null) first = d; });
-    out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first, est: pk == null ? 0 : estQtyOfMbl(mbl, g, pk) });
+    var peak = 0, first = null, a = avail[g], pk = null, pr = {}, tt = {}, dl = [];
+    mbl.dates.forEach(function (d) { if (d < fromKey || d > to || new Date(d).getUTCDay() === 0) return; dl.push(d); pr[d] = mbl.byGroup[g][d] || 0; tt[d] = Math.ceil(pr[d] * (1 + flat)); var need = Math.ceil((mbl.byGroup[g][d] || 0) * (1 + flat)); if (need > peak) { peak = need; pk = d; } if (a != null && need > a && first == null) first = d; });
+    out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first, est: pk == null ? 0 : estQtyOfMbl(mbl, g, pk), lab: groupLabel(pr, tt, dl, a, pct) });
   });
   return out.sort(function (x, y) { return (x.bal == null) - (y.bal == null) || x.bal - y.bal || x.group.localeCompare(y.group); });
 }
@@ -2598,7 +2610,7 @@ window.prepInit = function () {
 };
 function rankRows() {
   var r = pRange(), q = ($('pQ').value || '').trim().toUpperCase();
-  var all = rankGroups(SRC(), REF.avail || {}, r.from, Math.round((r.to - r.from) / 864e5) + 1, r.flat);
+  var all = rankGroups(SRC(), REF.avail || {}, r.from, Math.round((r.to - r.from) / 864e5) + 1, r.flat, structPct());
   PS.groups = all.map(function (x) { return x.group; });
   return all.filter(function (x) { return (!q || x.group.toUpperCase().indexOf(q) >= 0) && ($('pAll').checked || q || PS.sel[x.group] || (x.bal != null && x.bal < 0)); });
 }
@@ -2609,10 +2621,10 @@ window.prepRender = function () {
   var M = SRC(), D = M.dates;
   $('pInfo').textContent = t('pInfo', [Object.keys(M.byGroup).length, Object.keys(M.lines).length, pDay(D[0]), pDay(D[D.length - 1])]);
   var rows = rankRows();
-  $('pRank').innerHTML = '<tr><th>' + t('pcSel') + '</th><th class="l">' + t('pcGroup') + '</th><th>' + t('pcAvail') + '</th><th>' + t('pcPeak') + '</th><th>' + t('pcEst') + '</th><th>' + t('pcBal') + '</th><th>' + t('pcFirst') + '</th><th>' + t('pcRatio') + '</th><th>' + t('pcDays') + '</th><th>' + t('pcPct') + '</th></tr>' +
+  $('pRank').innerHTML = '<tr><th>' + t('pcSel') + '</th><th class="l">' + t('pcGroup') + '</th><th>' + t('pcAvail') + '</th><th>' + t('pcPeak') + '</th><th>' + t('pcEst') + '</th><th>' + t('lbHead') + '</th><th>' + t('pcBal') + '</th><th>' + t('pcFirst') + '</th><th>' + t('pcRatio') + '</th><th>' + t('pcDays') + '</th><th>' + t('pcPct') + '</th></tr>' +
     rows.map(function (x) {
       var g = esc(x.group), ra = PS.rules.ratios[x.group], dy = (PS.rules.daysBy || {})[x.group] || PS.rules.days;
-      return '<tr><td><input type="checkbox" data-pg="' + g + '"' + (PS.sel[x.group] ? ' checked' : '') + '></td><td><b>' + g + '</b></td><td>' + (x.avail == null ? '<span class="muted">' + t('pNoAvail') + '</span>' : x.avail) + '</td><td>' + x.peak + '</td><td class="' + (x.est ? 'st-bad' : 'muted') + '">' + (x.est || '') + '</td>' +
+      return '<tr><td><input type="checkbox" data-pg="' + g + '"' + (PS.sel[x.group] ? ' checked' : '') + '></td><td><b>' + g + '</b></td><td>' + (x.avail == null ? '<span class="muted">' + t('pNoAvail') + '</span>' : x.avail) + '</td><td>' + x.peak + '</td><td class="' + (x.est ? 'st-bad' : 'muted') + '">' + (x.est || '') + '</td><td>' + lblTag(x.lab) + '</td>' +
         '<td class="' + (x.bal != null && x.bal < 0 ? 'st-bad' : '') + '"><b>' + (x.bal == null ? '' : x.bal) + '</b></td><td>' + (x.first ? pDay(x.first, true) : '') + '</td>' +
         '<td><input type="number" min="0" max="100" style="width:70px" data-pr="' + g + '" value="' + (ra != null ? Math.round(ra * 100) : '') + '"></td>' +
         '<td><input type="number" min="1" max="10" style="width:56px" data-pd="' + g + '" value="' + dy + '"></td>' +
@@ -2621,6 +2633,10 @@ window.prepRender = function () {
   if (PS.rows) renderDetail();
 };
 ['pFrom', 'pWeeks', 'pFlat', 'pAll'].forEach(function (id) { $(id).onchange = function () { prepRender(); }; });
+try { $('pStruct').value = structPct(); } catch (e) { }
+$('pStruct').onchange = function () { var v = Math.min(100, Math.max(10, +$('pStruct').value || 60)); $('pStruct').value = v; try { localStorage.setItem('mdb_struct', String(v)); } catch (e) { } prepRender(); };
+// label tag of a group (STRUCTURAL / PEAK / PREP ONLY / OK), with the share of short days in the tooltip
+function lblTag(l) { if (!l || !l.label) return ''; var c = { STRUCTURAL: 't-bad', PEAK: 't-warn', PREPONLY: 't-info', OK: 't-ok' }[l.label]; return '<span class="tag ' + c + '" title="' + esc(t('lbTip', [l.share, l.prodDays, l.gap])) + '">' + esc(t('lb_' + l.label)) + (l.label === 'STRUCTURAL' || l.label === 'PEAK' ? ' ' + l.share + '%' : '') + '</span>'; }
 $('pQ').oninput = function () { prepRender(); };
 $('pRank').onchange = function (e) {
   var el = e.target;
@@ -3486,11 +3502,14 @@ function rsBoard(M) {
   var li = function (k, body) { return '<div class="row" style="gap:10px;margin:3px 0"><b style="min-width:210px">' + esc(t(k)) + '</b><span>' + body + '</span></div>'; };
   return '<div class="gblock" id="rsBoard" style="margin:6px 0 10px"><h3 style="margin:4px 0 6px">' + esc(t('rsBTitle')) + '</h3>' +
     li('rsBShort', short.length ? esc(t('rsBShortTxt', [short.length, M.length, d2(first.d), first.g, worst.g, worst.gap, d2(worst.d)])) : '<span class="st-ok">' + esc(t('rsEnough')) + '</span>') +
+    li('rsBLabels', esc(['STRUCTURAL', 'PEAK', 'PREPONLY'].map(function (k) { return M.filter(function (x) { return rsLabel(x).label === k; }).length + ' ' + t('lb_' + k); }).join(' · '))) +
     li('rsBReview', esc(pus.join(' · ') || '-')) +
     li('rsBOver', over ? '<span class="st-bad">' + over + '</span>' : '0') +
     li('rsBAct', esc(t('rsBActTxt', [conf, act.length - conf]))) +
     li('rsBEst', dem && est ? esc(t('rsBEstTxt', [est, Math.round(100 * est / dem)])) : '0') + '</div>';
 }
+// label of a group over the days of its table: production alone (prep taken out) against what is usable
+function rsLabel(x) { var tot = {}; x.M.days.forEach(function (d) { tot[d] = (x.M.prod[d] || 0) + (x.M.prep[d] || 0); }); return groupLabel(x.M.prod, tot, x.M.days, x.M.avail, structPct()); }
 function rsRange(s) { return s.first ? d2(s.first) + (s.last !== s.first ? ' – ' + d2(s.last) : '') : ''; }
 function rsGapCell(s, ok) { return s.gap > 0 ? '<span class="st-bad"><b>−' + s.gap + '</b> (' + esc(d2(s.worst)) + ')</span>' : '<span class="st-ok">' + esc(ok || t('rsEnough')) + '</span>'; }
 function rsSelected() { return RS.cache.filter(function (x) { return !RS.selG || RS.selG[x.g]; }); }
@@ -3678,9 +3697,9 @@ function rsHtml(edit) {
   h += '<div class="muted small" style="margin:4px 0 8px">' + esc(t('rsInfo', [p0.by || '-', String(p0.at).slice(0, 16).replace('T', ' ')])) + ' · ' + esc(dl.length ? t('rsDone', [dl.join('; ')]) : t('rsNoDone')) +
     (p0.dbBasis && p0.dbBasis.overlay ? ' · <span class="st-bad">' + esc(t('tBasis', [p0.dbBasis.overlay, String(p0.dbBasis.at || '').slice(0, 16).replace('T', ' '), p0.dbBasis.by || '-'])) + '</span>' : '') + '</div>';
   if (!edit) h += rsBoard(M);
-  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThEst') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
+  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('lbHead') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThEst') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
     M.map(function (x) {
-      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsEstCell(x) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
+      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + lblTag(rsLabel(x)) + '</td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsEstCell(x) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
     }).join('') + '</table></div>';
   h += rsControls();
   var sel = rsSelected(), shown = 0;
