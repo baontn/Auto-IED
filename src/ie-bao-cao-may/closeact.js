@@ -118,7 +118,7 @@ function buildEvents(closed, dbap) {
   });
   (TS.reviews || []).forEach(function (r) {
     var k = String(r.key || '').split('|'), from = k[1] || '', parts = [];
-    var kind = r.decision === 'REMOVE' ? (sameReason(r.reason) ? 'same' : 'remove') : (r.decision === 'ADJUST' ? 'adjust' : 'keep');
+    var kind = r.decision === 'DATE' ? 'date' : r.decision === 'REMOVE' ? (sameReason(r.reason) ? 'same' : 'remove') : (r.decision === 'ADJUST' ? 'adjust' : 'keep');
     if (r.decision === 'ADJUST') parts.push(t('aDetailQty', [r.proposedQty, r.qty]));
     if (r.qtyBActual != null) parts.push(t('aDetailLay', [r.qtyBActual, r.qtyB]));
     if (r.loadDateActual) parts.push(t('aDetailDate', [r.loadDate, r.loadDateActual]));

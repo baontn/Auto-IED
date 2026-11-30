@@ -435,7 +435,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.23</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.24</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -728,6 +728,7 @@ var I18N = {
     aFrom: 'Từ ngày', aTo: 'Đến ngày', aAllPU: 'Mọi PU', aAllBy: 'Mọi người', aAllKind: 'Mọi hành động', aLinesPh: 'Chuyền: K | K,J | K05', aQPh: 'Mã hàng / nội dung', aExport: 'Xuất Excel',
     aViewList: 'Chi tiết', aViewGroup: 'Theo loại máy', aViewLine: 'Theo chuyền', aAllGroups: 'Tất cả loại máy', aThTime: 'Thời gian', aThBy: 'Người', aThAct: 'Hành động', aThGroup: 'Loại máy', aThLine: 'Chuyền',
     aThStyle: 'Mã hàng', aThDetail: 'Chi tiết', aThEvents: 'Sự kiện', aThLast: 'Gần nhất', aShown: 'Hiển thị {0} / {1}', aNone: 'Không có hoạt động trong bộ lọc này.',
+    eBtn2: 'Sửa ngày kết thúc của mã này (= ngày chuyển sang mã sau)', eDlgTitle2: 'Ngày kết thúc của mã {0} trên chuyền {1} (mã sau: {2})', eDlgHint2: 'Theo kế hoạch: {0}. Hiện tại: mã sau vào chuyền {1}. Chọn ngày: mã sau vào chuyền ngày làm việc kế tiếp, mọi nhóm máy của lần chuyển mã này đổi theo.', ak_date: 'Đổi ngày kết thúc',
     ak_send: 'Gửi IE Tech', ak_keep: 'Giữ', ak_adjust: 'Chỉnh', ak_remove: 'Bỏ', ak_same: 'Cùng layout', ak_notice: 'Báo sai lệch', ak_noticeFix: 'Đã sửa CSDL', ak_noticeRej: 'Không đúng',
     ak_complete: 'Hoàn tất', ak_share: 'Ghi nhớ cùng layout', ak_close: 'Chốt báo cáo', ak_dbapprove: 'Duyệt CSDL',
     aDetailQty: 'đề xuất {0} → {1}', aDetailLay: 'SL layout {0} (CSDL {1})', aDetailDate: 'ngày vào chuyền {0} → {1}', aDetailDays: '{0} ngày chuẩn bị', aDetailRows: '{0} dòng',
@@ -934,6 +935,7 @@ var I18N = {
     aFrom: 'From', aTo: 'To', aAllPU: 'All PUs', aAllBy: 'Everyone', aAllKind: 'All actions', aLinesPh: 'Lines: K | K,J | K05', aQPh: 'Style / text', aExport: 'Export Excel',
     aViewList: 'Detail', aViewGroup: 'By machine group', aViewLine: 'By line', aAllGroups: 'All machine groups', aThTime: 'Time', aThBy: 'Person', aThAct: 'Action', aThGroup: 'Machine group', aThLine: 'Line',
     aThStyle: 'Style', aThDetail: 'Detail', aThEvents: 'Events', aThLast: 'Latest', aShown: 'Showing {0} / {1}', aNone: 'No activity for this filter.',
+    eBtn2: 'Edit the end date of this style (= the day before the next style loads)', eDlgTitle2: 'End date of style {0} on line {1} (next style: {2})', eDlgHint2: 'In the plan: {0}. Now: the next style loads on {1}. Choose a date: the next style loads on the next working day, every machine group of this changeover follows.', ak_date: 'End date changed',
     ak_send: 'Sent to IE Tech', ak_keep: 'Kept', ak_adjust: 'Adjusted', ak_remove: 'Removed', ak_same: 'Same layout', ak_notice: 'Variation notice', ak_noticeFix: 'Database fixed', ak_noticeRej: 'Not correct',
     ak_complete: 'Completed', ak_share: 'Same layout remembered', ak_close: 'Report closed', ak_dbapprove: 'Database approved',
     aDetailQty: 'proposed {0} → {1}', aDetailLay: 'layout qty {0} (database {1})', aDetailDate: 'loading date {0} → {1}', aDetailDays: '{0} prep days', aDetailRows: '{0} rows',
@@ -1780,7 +1782,7 @@ function applyReviews(rows, reviews) {
       if (ch && L !== x.load) { x.loadActual = L; x.flags.push('dateSet'); }
       if (r && r.prepDays) x.flags.push('daysSet');
     }
-    if (!r) { x.status = x.same ? 'AUTO_SKIP' : 'PENDING'; x.eff = x.same ? 0 : x.prep; return; }
+    if (!r || r.decision === 'DATE') { x.status = x.same ? 'AUTO_SKIP' : 'PENDING'; x.eff = x.same ? 0 : x.prep; return; }       // 'DATE' = only the loading date was set (end date of a style), no decision on the prep
     if (r.loadDate && r.loadDate !== new Date(x.load).toISOString().slice(0, 10)) x.flags.push('dateMoved');
     if (r.decision === 'REMOVE') { x.status = 'REMOVED'; x.eff = 0; x.sameRem = isSameRemoval(r); return; }
     if (r.qtyBActual != null && r.qtyBActual !== x.qtyB && !(r.qtyB != null && r.qtyB !== x.qtyB)) { x.qtyAct = +r.qtyBActual; x.flags.push('layoutQty'); }     // the layout quantity also changes the production of the style on the line
@@ -3066,7 +3068,7 @@ function techRows() {
   var chg = changeoverDates(TS.reviews); CHG_DATES = chg;
   var list = Object.keys(rows).map(function (k) {
     var x = rows[k], r = last[x.key], ch = chgFor(chg, x, x.load, r); x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null; x.review = r || null; x.flags = []; x.dateAt = ch ? ch.at : null; x.ruleDays = (x.days || []).length;   // decision key = line|from|to|group (no date)
-    if (!r) { var listed = x.same || (tIsShared(x.from, x.to) ? 'list' : null); if (listed && !x.same) x.same = listed; x.status = listed ? 'AUTO_SKIP' : 'PENDING'; x.eff = listed ? 0 : x.prep; }
+    if (!r || r.decision === 'DATE') { var listed = x.same || (tIsShared(x.from, x.to) ? 'list' : null); if (listed && !x.same) x.same = listed; x.status = listed ? 'AUTO_SKIP' : 'PENDING'; x.eff = listed ? 0 : x.prep; }
     else {
       if (r.loadDate && r.loadDate !== x.load) x.flags.push('dateMoved');
       if (r.qtyB != null && r.qtyB !== x.qtyB) { x.status = 'PENDING'; x.eff = x.prep; x.flags.push('qtyChanged'); }
@@ -3138,8 +3140,13 @@ function techRender() {
   var ms = function (d) { return Date.parse(d + 'T00:00:00Z'); }, iso = function (d) { return new Date(d).toISOString().slice(0, 10); }, dms = days.map(ms);
   var G0 = latestGrid(g), M = groupModel(G0, allRows, latestEnds(TS.ends)), runInfo = M.runInfo;          // same calculation as the supervisor's residual-shortage view
   G = Object.assign({}, G, { lines: M.G.lines });
+  var nextOf = function (l, s) {                                          // the style that follows s on the line (by first production day, after the changes of IE Tech)
+    var st = (G.lines[l] || {}).styles || {}, f = function (k) { return Object.keys(st[k] || {}).sort()[0] || '9'; }, nm = Object.keys(st).filter(function (k) { return Object.keys(st[k]).length; }).sort(function (a, b) { return f(a).localeCompare(f(b)); }), i = nm.indexOf(s);
+    return i >= 0 && i + 1 < nm.length ? nm[i + 1] : null;
+  };
   var endTag = function (l, s) {
-    var r = runInfo[l]; if (!r || r.style !== s || !r.eff) return '';
+    var r = runInfo[l];
+    if (!r || r.style !== s || !r.eff) { var nx = nextOf(l, s); return nx ? ' <button class="qa" data-te2="' + esc(l + '|' + s + '|' + nx) + '" title="' + esc(t('eBtn2')) + '">✎</button>' : ''; }      // not the running style: the end date = the day before the next changeover
     return ' <span class="muted small">' + esc(t('eEnd', [d2(r.eff)])) + '</span>' + (r.edited ? ' <span class="tag t-info">' + esc(d2(r.plan)) + '→' + esc(d2(r.eff)) + '</span>' : '') +
       '<button class="qa" data-te="' + esc(l) + '" title="' + esc(t('eBtn')) + '">✎</button>';
   };
@@ -3194,6 +3201,7 @@ function techRender() {
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
   [].forEach.call($('tGrid').querySelectorAll('[data-te]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetEnd(b.dataset.te); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-te2]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var k = b.dataset.te2.split('|'); techSetEnd2(k[0], k[1], k[2]); }; });
   [].forEach.call($('tGrid').querySelectorAll('tr.prow'), function (tr) { tr.onclick = function () { openDrawer(tr.dataset.k); }; });
   var one = function (k) { return TS.rows.filter(function (x) { return x.key === k; })[0]; };
   [].forEach.call($('tGrid').querySelectorAll('[data-qe]'), function (b) { b.onclick = function (e) { e.stopPropagation(); openDrawer(b.dataset.qe); }; });
@@ -3246,6 +3254,32 @@ function techSetEnd(line) {
     close();
     var rec = { line: line, style: run, endDate: iso, planEnd: plan, by: me, at: new Date().toISOString() };
     tWrite(TS.dir, 'prep/lineends', tStamp() + '_' + me.replace(/[^\w\-]+/g, '_') + '.json', rec).then(function () { (TS.ends = TS.ends || []).push(rec); techRender(); }).catch(function (er) { alert(er.message); });
+  };
+  var onKey = function (ev) { if (ev.key === 'Escape') close(); else if (ev.key === 'Enter') { ev.preventDefault(); save(inp.value); } };
+  $('eSave').onclick = function () { save(inp.value); }; $('ePlan').onclick = function () { save(''); }; $('eCancel').onclick = close;
+  dlg.onclick = function (ev) { if (ev.target === dlg) close(); };
+  document.addEventListener('keydown', onKey, true);
+  dlg.hidden = false; inp.focus();
+}
+// end date of ANY style of a line (not only the running one): the next style loads on the next working day after it, i.e. the loading date of the changeover (all machine groups, production moves with it)
+function techSetEnd2(line, S, B) {
+  var me = $('tName').value.trim(); if (!TS.dir || !me) { alert(t('prNeedConn')); return; }
+  var g = $('tGroup').value, G0 = latestGrid(g); if (!G0 || !G0.lines[line]) return;
+  var rows = TS.rows.filter(function (x) { return x.group === g; }), M = groupModel(G0, rows, latestEnds(TS.ends)), days = G0.days;
+  var firstOf = function (styles) { return Object.keys((styles || {})[B] || {}).sort()[0]; };
+  var cur = firstOf(M.G.lines[line] && M.G.lines[line].styles), pl = firstOf(G0.lines[line].styles); if (!cur || !pl) return;
+  var prevDay = function (iso) { var i = days.indexOf(iso); return i > 0 ? days[i - 1] : ''; }, curEnd = prevDay(cur), planEnd = prevDay(pl);
+  var fmt = function (iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; };
+  var dlg = $('eDlg'), inp = $('eDate');
+  $('eTitle').textContent = t('eDlgTitle2', [S, line, B]); $('eHint').textContent = t('eDlgHint2', [fmt(planEnd), fmt(cur)]); inp.value = curEnd;
+  var close = function () { dlg.hidden = true; $('eSave').onclick = $('ePlan').onclick = $('eCancel').onclick = null; dlg.onclick = null; document.removeEventListener('keydown', onKey, true); };
+  var save = function (iso) {
+    if (iso && isNaN(Date.parse(iso + 'T00:00:00Z'))) { alert(t('prBadDate')); return; }
+    var load = iso ? new Date(nextWorkDayMs(Date.parse(iso + 'T00:00:00Z'))).toISOString().slice(0, 10) : pl;       // empty = as in the plan
+    close();
+    var x = rows.filter(function (r) { return r.line === line && r.to === B && String(r.from || '').split(' + ').indexOf(S) >= 0; })[0] || { key: [line, S, B, g].join('|'), load: pl, qtyB: null, prep: null, line: line, group: g, to: B };
+    var p = x.review || {};
+    writeReview(x, { decision: p.decision || 'DATE', reason: p.reason || '', loadDateActual: load, loadDate: pl }).then(function () { techRender(); }).catch(function (er) { alert(er.message); });
   };
   var onKey = function (ev) { if (ev.key === 'Escape') close(); else if (ev.key === 'Enter') { ev.preventDefault(); save(inp.value); } };
   $('eSave').onclick = function () { save(inp.value); }; $('ePlan').onclick = function () { save(''); }; $('eCancel').onclick = close;
@@ -4223,7 +4257,7 @@ function buildEvents(closed, dbap) {
   });
   (TS.reviews || []).forEach(function (r) {
     var k = String(r.key || '').split('|'), from = k[1] || '', parts = [];
-    var kind = r.decision === 'REMOVE' ? (sameReason(r.reason) ? 'same' : 'remove') : (r.decision === 'ADJUST' ? 'adjust' : 'keep');
+    var kind = r.decision === 'DATE' ? 'date' : r.decision === 'REMOVE' ? (sameReason(r.reason) ? 'same' : 'remove') : (r.decision === 'ADJUST' ? 'adjust' : 'keep');
     if (r.decision === 'ADJUST') parts.push(t('aDetailQty', [r.proposedQty, r.qty]));
     if (r.qtyBActual != null) parts.push(t('aDetailLay', [r.qtyBActual, r.qtyB]));
     if (r.loadDateActual) parts.push(t('aDetailDate', [r.loadDate, r.loadDateActual]));

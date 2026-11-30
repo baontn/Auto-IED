@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.23: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.24: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -164,6 +164,7 @@
 <figure><a href="img/ibm-14-layout-viewer.png"><img src="img/ibm-14-layout-viewer.png" alt="View the layout" loading="lazy"></a><figcaption>Viewing a layout in the right-hand panel: BT1M for the chosen sheets is 3 machines, the database has 2. The button <b>Use 3 as layout quantity</b> fills this number into the "Layout quantity" box; "Download a copy" opens the file in Excel.</figcaption></figure>
 <h3>5.5 Change the end date of the running style</h3>
 <p>On the row of the running style of every line (the style running on the first day of the table) there is the text "ends dd/mm" and a <span class="btn">✎</span> button. Clicking ✎ opens a date box with a <b>calendar</b> (like the loading-date box of a prep row): choose the date and click <span class="btn">Save</span>; click <span class="btn">Per plan</span> (or pick exactly the plan date) to return to the plan. The running style stops after that date (if later than the plan it keeps running with the last machine count); the next style loads on the next working day and its prep moves; it applies to <b>every machine group of the line</b>.</p>
+<p><b>From v7.24 every style row has the ✎ end-date button</b> (not only the running style). For a style that is not the running one, the end date is the day just before the <b>next style</b> loads: choose a date and the next style loads on the next working day (the same as changing the loading date of that changeover: production on the line moves with it, all machine groups follow). The prep row of that changeover is <b>not counted as reviewed</b>; the Activity log records "End date changed". Click "Per plan" to go back.</p>
 <h3>5.6 Finish the review</h3>
 <p>When you have reviewed the scope you are viewing (PU, your lines, all machine groups), click <span class="btn">✔ Finish review</span>. If rows are not reviewed yet, the system warns the number of rows and lines; you can still finish (those rows keep the proposed number). You can finish again after reviewing more.</p>
 <figure><a href="img/ibm-16-tech-done.png"><img src="img/ibm-16-tech-done.png" alt="Review finished" loading="lazy"></a><figcaption>After "Finish review": the message "finished at …" beside the button.</figcaption></figure>
