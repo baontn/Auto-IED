@@ -56,7 +56,7 @@ with sync_playwright() as p:
         neg = [i for i, v in enumerate(foot[g]) if v < 0]; lo, hi = neg[0], neg[-1]
         check(f'{g}: default view "short days only" = first..last short day, gap days included ({hi - lo + 1} columns)', ncols(sp, '#rsS', g) == hi - lo + 1, f'{ncols(sp, "#rsS", g)}')
         check(f'{g}: "Còn lại" row = IE Tech footer for those days', nums(row(sp, '#rsS', g, 'bal')) == foot[g][lo:hi + 1], f'{nums(row(sp, "#rsS", g, "bal"))} vs {foot[g][lo:hi + 1]}')
-        check(f'{g}: summary worst gap = IE Tech footer', gap_of(sm[g][3]) == -min(foot[g]), sm[g][3])
+        check(f'{g}: summary worst gap = IE Tech footer', gap_of(sm[g][4]) == -min(foot[g]), sm[g][4])
     zi = [i for i, v in enumerate(foot['ZZM']) if v < 0]; inner = [foot['ZZM'][i] for i in range(zi[0], zi[-1] + 1) if foot['ZZM'][i] >= 0]
     check('ZZM: a not-lacking day between two lacking periods is shown', len(inner) >= 1 and all(v >= 0 for v in inner), str(inner))
     c0 = style_of(sp, '#rsS table[data-rs-block="BT1M"] tr[data-rs-r="bal"] td.neg'); check('negative cells: light red background and red text', c0 and is_light_red(c0['bg']) and is_red(c0['fg']), str(c0))
