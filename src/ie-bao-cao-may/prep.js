@@ -57,9 +57,10 @@ function loadAvail(aoa, groups, ws) {
     else sign[c2] = /in\s*house|^rent|^borrow/i.test(name) ? 1 : -1;
   }
   var cols = Object.keys(sign).map(Number);
+  var canon = {}; Object.keys(groups || {}).forEach(function (k) { var v = groups[k]; if (v) canon[skey(v)] = v; });       // MC STATUS may list the GROUP name itself (e.g. "AMS BIG SIZE 3020"): skey() strips the spaces, the demand uses the group name as written
   aoa.slice(hi + 1).forEach(function (row) {
     var code = skey(row[ci]); if (!code) return;
-    var g = groups[code] || code, e = comp[g] = comp[g] || {};
+    var g = groups[code] || canon[code] || code, e = comp[g] = comp[g] || {};
     av[g] = (av[g] || 0) + (+row[ui] || 0);
     cols.forEach(function (k) { var v = +row[k] || 0; if (v) e[k] = (e[k] || 0) + v; });
   });

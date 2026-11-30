@@ -238,7 +238,7 @@ async function prepExport() {
     });
     if (G.days.length) ws.addConditionalFormatting({ ref: ws.getColumn(5).letter + FR.bal + ':' + ws.getColumn(4 + G.days.length).letter + FR.bal, rules: [{ type: 'cellIs', operator: 'lessThan', priority: 1, formulae: [0], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE8E8' } }, font: { bold: true, color: { argb: 'FFC4202B' } } } }] });
     ws.getColumn(3).width = 34; ws.getColumn(2).width = 9; ws.getColumn(4).width = 7;
-    SH[g] = { name: ws.name, bal: FR.bal, total: FR.total, avail: FR.avail, G: G };
+    SH[g] = { name: ws.name, bal: FR.bal, total: FR.total, avail: FR.avail, G: G, first: first, last: last, pus: Object.keys(PT).sort(), val: function (kind, pu, d) { var o = PT[pu]; return o ? ((kind === 'PROD' ? o.prod : o.prep)[d] || 0) : 0; } };
   });
   poolExportSheets(wb, SH); idleSheet(wb);
   function addPrep(ws, G, pu, line, x) {
@@ -333,7 +333,7 @@ function poolExportSheets(wb, SH) {
   POOL.defs.filter(function (d) { return POOL.on[d.id] && d.members.every(function (g) { return SH[g]; }); }).forEach(function (def) {
     var days = SH[def.members[0]].G.days, models = {}; def.members.forEach(function (g) { models[g] = SH[g].G; });
     var ws = wb.addWorksheet(('POOL ' + def.members.join('+')).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31));
-    poolFillSheet(ws, def, models, days, function (g, kind, j) { return "'" + SH[g].name.replace(/'/g, "''") + "'!" + ws.getColumn(5 + j).letter + SH[g][kind]; });
+    poolFillSheet(ws, def, models, days, function (g, kind, j) { return "'" + SH[g].name.replace(/'/g, "''") + "'!" + ws.getColumn(5 + j).letter + SH[g][kind]; }, function (g) { return SH[g]; });
   });
 }
 

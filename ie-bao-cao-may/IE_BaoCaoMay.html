@@ -435,7 +435,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.24</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.26</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -662,6 +662,7 @@ var I18N = {
     pcEst: 'Trong đó ước tính', rsThEst: 'Trong đó ước tính (ngày xấu nhất)', idleNoCap: 'Quá giới hạn {0} ngày làm việc: chưa xếp mã, không tính',
     rsBTitle: 'Bảng tóm tắt cho Giám sát', rsBShort: 'Nhóm máy thiếu', rsBShortTxt: '{0} / {1} nhóm. Ngày thiếu sớm nhất {2} ({3}). Thiếu nhiều nhất: {4} −{5} ({6})', rsBReview: 'IE Tech đã duyệt (theo PU)', rsBOver: 'Dòng quá hạn chưa duyệt', rsBAct: 'Hành động', rsBActTxt: '{0} đã chốt, {1} dự kiến', rsBEst: 'Phần ước tính trong ngày xấu nhất', rsBEstTxt: '{0} máy ({1}%) là ước tính (ngày chưa xếp mã)',
     lbHead: 'Nhãn', lbPct: 'Ngưỡng STRUCTURAL: thiếu từ', lb_STRUCTURAL: 'STRUCTURAL (thiếu cả kỳ)', lb_PEAK: 'PEAK (thiếu cao điểm)', lb_PREPONLY: 'PREP ONLY (chỉ do chuẩn bị)', lb_OK: 'OK (đủ máy)', lbTip: 'Sản xuất riêng đã thiếu {0}% số ngày ({1} ngày), thiếu nhiều nhất {2} máy. Số ngày đã gồm ngày ước tính.', rsBLabels: 'Nhãn nhóm máy',
+    poolByPu: 'Theo PU (sản xuất / chuẩn bị của từng nhóm máy)', poolPuTotal: 'tổng các nhóm máy trong bộ gộp',
     idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
     idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
     idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
@@ -869,6 +870,7 @@ var I18N = {
     pcEst: 'Of which estimate', rsThEst: 'Of which estimate (worst day)', idleNoCap: 'Beyond the {0} working day limit: unplanned, not counted',
     rsBTitle: 'Summary board for the Supervisor', rsBShort: 'Machine groups short', rsBShortTxt: '{0} of {1} groups. First short day {2} ({3}). Largest gap: {4} −{5} ({6})', rsBReview: 'IE Tech reviewed (by PU)', rsBOver: 'Overdue rows not reviewed', rsBAct: 'Actions', rsBActTxt: '{0} confirmed, {1} planned', rsBEst: 'Estimated part of the worst day', rsBEstTxt: '{0} machines ({1}%) are estimates (empty line days)',
     lbHead: 'Label', lbPct: 'STRUCTURAL when short on', lb_STRUCTURAL: 'STRUCTURAL', lb_PEAK: 'PEAK', lb_PREPONLY: 'PREP ONLY', lb_OK: 'OK', lbTip: 'Production alone is short on {0}% of the days ({1} days), largest gap {2} machines. Days include the estimated ones.', rsBLabels: 'Machine group labels',
+    poolByPu: 'By PU (production / prep of every machine group)', poolPuTotal: 'total of the pooled groups',
     idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
     idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
     idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
@@ -1634,9 +1636,10 @@ function loadAvail(aoa, groups, ws) {
     else sign[c2] = /in\s*house|^rent|^borrow/i.test(name) ? 1 : -1;
   }
   var cols = Object.keys(sign).map(Number);
+  var canon = {}; Object.keys(groups || {}).forEach(function (k) { var v = groups[k]; if (v) canon[skey(v)] = v; });       // MC STATUS may list the GROUP name itself (e.g. "AMS BIG SIZE 3020"): skey() strips the spaces, the demand uses the group name as written
   aoa.slice(hi + 1).forEach(function (row) {
     var code = skey(row[ci]); if (!code) return;
-    var g = groups[code] || code, e = comp[g] = comp[g] || {};
+    var g = groups[code] || canon[code] || code, e = comp[g] = comp[g] || {};
     av[g] = (av[g] || 0) + (+row[ui] || 0);
     cols.forEach(function (k) { var v = +row[k] || 0; if (v) e[k] = (e[k] || 0) + v; });
   });
@@ -2802,7 +2805,7 @@ async function prepExport() {
     });
     if (G.days.length) ws.addConditionalFormatting({ ref: ws.getColumn(5).letter + FR.bal + ':' + ws.getColumn(4 + G.days.length).letter + FR.bal, rules: [{ type: 'cellIs', operator: 'lessThan', priority: 1, formulae: [0], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE8E8' } }, font: { bold: true, color: { argb: 'FFC4202B' } } } }] });
     ws.getColumn(3).width = 34; ws.getColumn(2).width = 9; ws.getColumn(4).width = 7;
-    SH[g] = { name: ws.name, bal: FR.bal, total: FR.total, avail: FR.avail, G: G };
+    SH[g] = { name: ws.name, bal: FR.bal, total: FR.total, avail: FR.avail, G: G, first: first, last: last, pus: Object.keys(PT).sort(), val: function (kind, pu, d) { var o = PT[pu]; return o ? ((kind === 'PROD' ? o.prod : o.prep)[d] || 0) : 0; } };
   });
   poolExportSheets(wb, SH); idleSheet(wb);
   function addPrep(ws, G, pu, line, x) {
@@ -2897,7 +2900,7 @@ function poolExportSheets(wb, SH) {
   POOL.defs.filter(function (d) { return POOL.on[d.id] && d.members.every(function (g) { return SH[g]; }); }).forEach(function (def) {
     var days = SH[def.members[0]].G.days, models = {}; def.members.forEach(function (g) { models[g] = SH[g].G; });
     var ws = wb.addWorksheet(('POOL ' + def.members.join('+')).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31));
-    poolFillSheet(ws, def, models, days, function (g, kind, j) { return "'" + SH[g].name.replace(/'/g, "''") + "'!" + ws.getColumn(5 + j).letter + SH[g][kind]; });
+    poolFillSheet(ws, def, models, days, function (g, kind, j) { return "'" + SH[g].name.replace(/'/g, "''") + "'!" + ws.getColumn(5 + j).letter + SH[g][kind]; }, function (g) { return SH[g]; });
   });
 }
 
@@ -4090,7 +4093,7 @@ function poolDialog(ctx, id) {
 }
 // ---- Excel: the same sheet for the Shortage & prep export (linked to the group sheets) and for the single-pool export of every screen (values + formulas)
 // link(g, kind, j) -> formula text of the group's total / avail / bal cell on another sheet, or null for plain values
-function poolFillSheet(ws, def, models, days, link) {
+function poolFillSheet(ws, def, models, days, link, det) {
   var R = poolModel(def, models, days), RW = {}, into = {}, from = {}, neg = [], cf = 0, red = { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE8E8' } };
   ws.addRow([t('poolRows')].concat(days.map(function (d) { return pDay(d, true); }))).font = { bold: true }; ws.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }]; ws.getColumn(1).width = 44;
   var L = function (j) { return ws.getColumn(2 + j).letter; };
@@ -4121,21 +4124,95 @@ function poolFillSheet(ws, def, models, days, link) {
   });
   neg.push(add('tot', t('poolTot'), function (j, c) { return 'SUM(' + c + first + ':' + c + last + ')'; }, function (d) { return R.tot[d]; }, 'bold'));
   add('sa', t('poolShortAfter'), function (j, c) { return def.members.map(function (g) { return 'MAX(0,-' + c + RW['af' + g] + ')'; }).join('+'); }, function (d) { return R.shortAfter[d]; }, 'bold');
+  if (det) poolPuSection(ws, def, days, det);
   if (days.length) neg.forEach(function (r) { ws.addConditionalFormatting({ ref: 'B' + r + ':' + L(days.length - 1) + r, rules: [{ type: 'cellIs', operator: 'lessThan', priority: ++cf, formulae: [0], style: { fill: red, font: { bold: true, color: { argb: 'FFC4202B' } } } }] }); });
+}
+// v7.26: the machines of the pool by PU: production and prep of every member group per PU (SUMIFS on the detail sheet of the group) and the total of the pool per PU.
+// det(g) -> { name, first, last, pus[], val(kind, pu, d) } of a detail sheet whose columns are A = PU, D = PROD / PREP, days from column E
+function poolPuSection(ws, def, days, det) {
+  var all = {}, q = function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; };
+  def.members.forEach(function (g) { var D = det(g); if (D) D.pus.forEach(function (p) { all[p] = 1; }); });
+  var list = Object.keys(all).sort(function (a, b) { return (a === '?') - (b === '?') || a.localeCompare(b); }); if (!list.length) return;
+  ws.addRow([]); ws.addRow([t('poolByPu')].concat(days.map(function (d) { return pDay(d, true); }))).font = { bold: true };
+  list.forEach(function (p) {
+    var rows = [];
+    def.members.forEach(function (g) {
+      var D = det(g); if (!D || D.pus.indexOf(p) < 0) return; var sn = "'" + D.name.replace(/'/g, "''") + "'!";
+      ['PROD', 'PREP'].forEach(function (k) {
+        var r = ws.addRow(['   ' + puNameC(p) + ' · ' + g + ' · ' + t(k === 'PROD' ? 'pgProd' : 'pgPrep')].concat(days.map(function (d, j) {
+          var c = ws.getColumn(5 + j).letter, f = 'SUMIFS(' + sn + c + '$' + D.first + ':' + c + '$' + D.last + ',' + sn + '$D$' + D.first + ':$D$' + D.last + ',' + q(k) + ',' + sn + '$A$' + D.first + ':$A$' + D.last + ',' + q(p) + ')';
+          return { formula: f, result: D.val(k, p, d) };
+        }))); r.font = { italic: true, color: { argb: 'FF6B7280' } }; rows.push(r.number);
+      });
+    });
+    var tr = ws.addRow([puNameC(p) + ' — ' + t('poolPuTotal')].concat(days.map(function (d, j) {
+      var c = ws.getColumn(2 + j).letter, v = 0; def.members.forEach(function (g) { var D = det(g); if (D && D.pus.indexOf(p) >= 0) v += D.val('PROD', p, d) + D.val('PREP', p, d); });
+      return { formula: 'SUM(' + rows.map(function (r) { return c + r; }).join(',') + ')', result: v };
+    }))); tr.font = { bold: true };
+  });
+}
+// detail of one group on its own sheet (the same columns as the group sheets of the Shortage & prep export): D = {days, avail, lines:[{line, pu, styles:{style:{day:qty}}, prep:[{to, status, q(day)}]}]}
+function poolDetailSheet(wb, g, D) {
+  var ws = wb.addWorksheet(('DETAIL ' + g).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31)), days = D.days, pus = {}, pv = {}, pp = {};
+  ws.addRow(['PU', t('pgLine'), t('pgStyle'), 'Type'].concat(days.map(function (d) { return pDay(d, true); }))).font = { bold: true }; ws.views = [{ state: 'frozen', xSplit: 4, ySplit: 1 }];
+  D.lines.forEach(function (L) {
+    pus[L.pu] = 1; var first = function (s) { return Object.keys(L.styles[s] || {}).sort()[0] || '9'; }, names = Object.keys(L.styles).sort(function (a, b) { return String(first(a)).localeCompare(String(first(b))); });
+    var addPrep = function (x) {
+      var vals = days.map(function (d) { return x.q(d) || null; }), st = x.status === 'REMOVED' || x.status === 'AUTO_SKIP' ? ' (' + x.status + ')' : '';
+      ws.addRow([L.pu, L.line, t('pgPrepOf', [x.to]) + st, 'PREP'].concat(vals)).font = { color: { argb: 'FF9A6700' } };
+      days.forEach(function (d) { var v = x.q(d) || 0; if (v) pp[L.pu + '|' + d] = (pp[L.pu + '|' + d] || 0) + v; });
+    };
+    names.forEach(function (s) {
+      L.prep.filter(function (x) { return x.to === s; }).forEach(addPrep);
+      ws.addRow([L.pu, L.line, s, 'PROD'].concat(days.map(function (d) { return L.styles[s][d] || null; })));
+      days.forEach(function (d) { var v = L.styles[s][d] || 0; if (v) pv[L.pu + '|' + d] = (pv[L.pu + '|' + d] || 0) + v; });
+    });
+    L.prep.filter(function (x) { return names.indexOf(x.to) < 0; }).forEach(addPrep);
+  });
+  var first = 2, last = ws.rowCount, q = function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; };
+  var puL = Object.keys(pus).sort(function (a, b) { return (a === '?') - (b === '?') || a.localeCompare(b); }), FR = {}, ent = [];
+  var sif = function (c, type, pu) { return 'SUMIFS(' + c + '$' + first + ':' + c + '$' + last + ',$D$' + first + ':$D$' + last + ',' + q(type) + (pu != null ? ',$A$' + first + ':$A$' + last + ',' + q(pu) : '') + ')'; };
+  var tot = function (m, d) { var s = 0; Object.keys(m).forEach(function (k) { if (k.slice(k.indexOf('|') + 1) === String(d)) s += m[k]; }); return s; };
+  puL.forEach(function (p) {
+    ent.push([puNameC(p) + ' — ' + t('pgProd'), 'part', function (c) { return sif(c, 'PROD', p); }, function (d) { return pv[p + '|' + d] || 0; }, 'pp' + p],
+      [puNameC(p) + ' — ' + t('pgPrep'), 'part', function (c) { return sif(c, 'PREP', p); }, function (d) { return pp[p + '|' + d] || 0; }, 'pr' + p],
+      [puNameC(p) + ' — ' + t('pgTotal'), '', function (c) { return c + FR['pp' + p] + '+' + c + FR['pr' + p]; }, function (d) { return (pv[p + '|' + d] || 0) + (pp[p + '|' + d] || 0); }, 'pt' + p]);
+  });
+  ent.push([t('pgProd'), '', function (c) { return sif(c, 'PROD'); }, function (d) { return tot(pv, d); }, 'prod'], [t('pgPrep'), '', function (c) { return sif(c, 'PREP'); }, function (d) { return tot(pp, d); }, 'prep'],
+    [t('pgTotal'), '', function (c) { return c + FR.prod + '+' + c + FR.prep; }, function (d) { return tot(pv, d) + tot(pp, d); }, 'total'], [t('pgAvail'), '', null, function () { return D.avail; }, 'avail'],
+    [t('pgBal'), 'bal', function (c) { return D.avail == null ? null : c + FR.avail + '-' + c + FR.total; }, function (d) { return D.avail == null ? null : D.avail - tot(pv, d) - tot(pp, d); }, 'bal']);
+  ent.forEach(function (x, i) { FR[x[4]] = last + 1 + i; });
+  ent.forEach(function (x) {
+    var row = ws.addRow(['', '', x[0], ''].concat(days.map(function (d, i) { var f = x[2] ? x[2](ws.getColumn(5 + i).letter) : null, v = x[3](d); return f ? { formula: f, result: v == null ? 0 : v } : v; })));
+    row.font = x[1] === 'part' ? { italic: true, color: { argb: 'FF6B7280' } } : { bold: true };
+  });
+  if (days.length) ws.addConditionalFormatting({ ref: ws.getColumn(5).letter + FR.bal + ':' + ws.getColumn(4 + days.length).letter + FR.bal, rules: [{ type: 'cellIs', operator: 'lessThan', priority: 1, formulae: [0], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE8E8' } }, font: { bold: true, color: { argb: 'FFC4202B' } } } }] });
+  ws.getColumn(3).width = 34; ws.getColumn(2).width = 9; ws.getColumn(4).width = 7;
+  return { name: ws.name, first: first, last: last, pus: puL, val: function (kind, pu, d) { return (kind === 'PROD' ? pv : pp)[pu + '|' + d] || 0; } };
 }
 async function poolExportXlsx(def, ctx) {
   var P = poolRowsOf(def, ctx); if (P.miss) throw new Error(t('poolMissing', [P.miss.join(', ')]));
   var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(('POOL ' + def.members.join('+')).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31));
-  poolFillSheet(ws, def, P.models, P.days, null);
+  var dets = {};                                                          // v7.26: the detail sheets (production + prep of every line) of the member groups come after the pool sheet
+  var order = def.members.slice(); order.forEach(function (g) { if (ctx.detail) { var D = ctx.detail(g); if (D) dets[g] = D; } });
+  var info = {}; Object.keys(dets).forEach(function (g) { info[g] = poolDetailSheet(wb, g, dets[g]); });
+  poolFillSheet(ws, def, P.models, P.days, null, Object.keys(info).length === def.members.length ? function (g) { return info[g]; } : null);
   var buf = await wb.xlsx.writeBuffer(), a = document.createElement('a'), d0 = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   a.download = 'POOL_' + def.members.join('+').replace(/[^\w+\-]/g, '_') + '_' + d0.getFullYear() + p(d0.getMonth() + 1) + p(d0.getDate()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
 }
 // the three screens
-function poolCtxPrep() { return { follow: false, groups: function () { var S = SRC(); return S ? Object.keys(S.byGroup || {}).sort() : []; }, models: function (g) { try { return gridOf(g); } catch (e) { return null; } } }; }
-function poolCtxTech() { return { follow: true, groups: function () { var o = {}; TS.props.forEach(function (p) { (p.groups || []).forEach(function (g) { o[g] = 1; }); }); return Object.keys(o).sort(); },
+function poolDetOf(M, rows, linesG) {            // normalised detail from a model (lines with styles) and the prep rows of the group
+  var puOfL = function (l) { return linesG[l].pu || puOf(REF.pu || {}, l) || '?'; };
+  var lines = Object.keys(linesG).sort(function (a, b) { return puSort(puOfL(a)) - puSort(puOfL(b)) || puOfL(a).localeCompare(puOfL(b)) || a.localeCompare(b); }).map(function (l) {
+    return { line: l, pu: puOfL(l), styles: linesG[l].styles || {}, prep: rows.filter(function (x) { return x.line === l; }).map(function (x) { return { to: x.to, status: x.status, q: function (d) { return prepQtyOn(x, d); } }; }) };
+  });
+  return { days: M.days, avail: M.avail, lines: lines };
+}
+function poolCtxPrep() { return { follow: false, detail: function (g) { try { var G = gridOf(g); return poolDetOf(G, PS.rows.filter(function (x) { return x.group === g; }), G.lines); } catch (e) { return null; } }, groups: function () { var S = SRC(); return S ? Object.keys(S.byGroup || {}).sort() : []; }, models: function (g) { try { return gridOf(g); } catch (e) { return null; } } }; }
+function poolCtxTech() { return { follow: true, detail: function (g) { var G0 = latestGrid(g); if (!G0) return null; var rows = (TS.rows || []).filter(function (x) { return x.group === g; }), M = groupModel(G0, rows, latestEnds(TS.ends)); return poolDetOf(M, rows, M.G.lines); }, groups: function () { var o = {}; TS.props.forEach(function (p) { (p.groups || []).forEach(function (g) { o[g] = 1; }); }); return Object.keys(o).sort(); },
   models: function (g) { var G0 = latestGrid(g); return G0 ? groupModel(G0, (TS.rows || []).filter(function (x) { return x.group === g; }), latestEnds(TS.ends)) : null; } }; }
-function poolCtxResid(edit) { return { follow: !edit, groups: function () { return RS.cache.map(function (x) { return x.g; }); }, models: function (g) { var X = RS.cache.filter(function (x) { return x.g === g; })[0]; return X ? X.M : null; } }; }
+function poolCtxResid(edit) { return { follow: !edit, detail: function (g) { var X = RS.cache.filter(function (x) { return x.g === g; })[0]; return X ? poolDetOf(X.M, X.rows, X.M.G.lines) : null; }, groups: function () { return RS.cache.map(function (x) { return x.g; }); }, models: function (g) { var X = RS.cache.filter(function (x) { return x.g === g; })[0]; return X ? X.M : null; } }; }
 </script>
 <script>// ===================== CLOSE REPORT + ACTIVITY (IE Báo cáo máy) =====================
 function stamp16(iso) { return String(iso || '').slice(5, 16).replace('T', ' '); }

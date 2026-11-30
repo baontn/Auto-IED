@@ -64,6 +64,14 @@ with sync_playwright() as p:
     v0 = openpyxl.load_workbook(xl, data_only=True).worksheets[0]; v1 = openpyxl.load_workbook(rc / 'pool_tech.xlsx', data_only=True).worksheets[0]
     bad = sum(1 for r in wsx.iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=') and (v0[c.coordinate].value or 0) != (v1[c.coordinate].value or 0))
     check('the exported formulas recalculate to the values shown', nf > 0 and bad == 0, f'{bad} different')
+    # v7.26: detail sheets (production + prep per line) of every member group, and the pool sheet lists the machines by PU
+    check('the export also has a detail sheet for each machine group of the pool', 'DETAIL BT1M' in wbx.sheetnames and 'DETAIL ZZM' in wbx.sheetnames, str(wbx.sheetnames))
+    dsh = wbx['DETAIL BT1M']; types = [r[3].value for r in dsh.iter_rows(min_row=2) if r[3].value in ('PROD', 'PREP')]
+    check('the detail sheet lists PROD and PREP rows per line / style (prep of each changeover)', 'PROD' in types and 'PREP' in types, f'{types.count("PROD")} PROD, {types.count("PREP")} PREP')
+    col0 = [c.value for c in wsx['A']]; k = [i for i, v in enumerate(col0) if isinstance(v, str) and v.startswith('Theo PU')]
+    check('the pool sheet has the section "Theo PU" with production / prep rows of every group per PU and a total per PU', bool(k) and any(isinstance(v, str) and 'tổng các nhóm máy trong bộ gộp' in v for v in col0) and sum(1 for v in col0 if isinstance(v, str) and ' · BT1M · ' in v) >= 2, f'{len(col0)} rows')
+    puf = [c.value for r in wsx.iter_rows(min_row=k[0] + 2 if k else 1, max_row=k[0] + 3 if k else 1) for c in r[1:2]]
+    check('those PU rows are SUMIFS formulas linked to the detail sheets', any(isinstance(v, str) and 'SUMIFS' in v and 'DETAIL ' in v for v in puf), str(puf))
     hp.click('#tPool [data-pool-edit]'); hp.wait_for_selector('#poolDlg'); hp.click('#pdDel'); hp.wait_for_timeout(400)
     hp.click('#tComplete'); hp.wait_for_timeout(800); hoa.push()
     m2 = IBM(br, 'Mai'); m2.open(at(2, 10, 0)); m2.load(); mp = m2.pg; mp.on('pageerror', lambda e: errs.append(str(e)))
