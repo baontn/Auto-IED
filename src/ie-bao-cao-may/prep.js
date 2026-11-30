@@ -107,9 +107,9 @@ function planChanges(oldM, newM, fromKey, hasData) {
 function rankGroups(mbl, avail, fromKey, nDays, flat) {
   var to = fromKey + nDays * 864e5, out = [];
   Object.keys(mbl.byGroup).forEach(function (g) {
-    var peak = 0, first = null, a = avail[g];
-    mbl.dates.forEach(function (d) { if (d < fromKey || d > to || new Date(d).getUTCDay() === 0) return; var need = Math.ceil((mbl.byGroup[g][d] || 0) * (1 + flat)); if (need > peak) peak = need; if (a != null && need > a && first == null) first = d; });
-    out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first });
+    var peak = 0, first = null, a = avail[g], pk = null;
+    mbl.dates.forEach(function (d) { if (d < fromKey || d > to || new Date(d).getUTCDay() === 0) return; var need = Math.ceil((mbl.byGroup[g][d] || 0) * (1 + flat)); if (need > peak) { peak = need; pk = d; } if (a != null && need > a && first == null) first = d; });
+    out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first, est: pk == null ? 0 : estQtyOfMbl(mbl, g, pk) });
   });
   return out.sort(function (x, y) { return (x.bal == null) - (y.bal == null) || x.bal - y.bal || x.group.localeCompare(y.group); });
 }
@@ -457,14 +457,18 @@ function idleInfo(mbl, on, cap) {
         if (kind === 'gap' && days.length <= cap) { if (entryQty(L[b]) > 0) { src = 'B'; srcDay = b; } else if (entryQty(L[a]) > 0) { src = 'A'; srcDay = a; } }
         else if (kind === 'trail' && entryQty(L[a]) > 0) { src = 'drag'; srcDay = a; }
       }
-      var r = { line: line, kind: kind, days: days, n: days.length, from: days[0], to: days[days.length - 1], A: a != null && L[a] ? Object.keys(L[a]) : [], B: b != null && L[b] ? Object.keys(L[b]) : [], src: src, srcDay: srcDay, perDay: src === 'none' ? 0 : entryQty(L[srcDay]) };
-      out.list.push(r); var m = out.by[line] = out.by[line] || {}; days.forEach(function (d) { m[d] = { kind: kind, est: src !== 'none' }; });
+      var mk = function (ds, sc, sd, capped) { return { line: line, kind: kind, days: ds, n: ds.length, from: ds[0], to: ds[ds.length - 1], A: a != null && L[a] ? Object.keys(L[a]) : [], B: b != null && L[b] ? Object.keys(L[b]) : [], src: sc, srcDay: sd, capped: !!capped, perDay: sc === 'none' ? 0 : entryQty(L[sd]) }; };
+      var recs = src === 'drag' && days.length > cap ? [mk(days.slice(0, cap), 'drag', srcDay), mk(days.slice(cap), 'none', null, true)] : [mk(days, src, srcDay)];     // v7.23: the tail after the last style is dragged for at most `cap` working days, the rest stays unplanned (not counted)
+      var m = out.by[line] = out.by[line] || {};
+      recs.forEach(function (r) { out.list.push(r); r.days.forEach(function (d) { m[d] = { kind: kind, est: r.src !== 'none' }; }); });
       i = j + 1;
     }
   });
   out.list.sort(function (x, y) { return x.line.localeCompare(y.line) || x.from - y.from; });
   return out;
 }
+// estimated machines of one group on one day (cells made by withFill)
+function estQtyOfMbl(mbl, g, d) { var n = 0; if (!mbl.est) return 0; Object.keys(mbl.est).forEach(function (l) { if (!mbl.est[l][d]) return; var e = mbl.lines[l][d]; if (e) Object.keys(e).forEach(function (s) { n += e[s][g] || 0; }); }); return n; }
 // the same data with the estimated days added (est[line][day] marks them); the grids draw those cells differently
 function withFill(mbl, info) {
   var lines = {}, est = {}, byGroup = {};

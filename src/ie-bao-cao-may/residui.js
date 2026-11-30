@@ -18,6 +18,25 @@ function rsCompute() {
   return out.sort(function (a, b) { return b.s.gap - a.s.gap || a.g.localeCompare(b.g); });
 }
 function rsShortCount() { try { return TS.props && TS.props.length ? rsCompute().filter(function (x) { return x.s.gap > 0; }).length : 0; } catch (e) { return 0; } }
+// machines of the worst day that are estimates (empty line days), from the proposal grid
+function rsEstOn(x, d) { var n = 0; if (!d || !x.G0) return 0; Object.keys(x.G0.lines || {}).forEach(function (l) { n += estQtyOn(x.G0.lines[l], d); }); return n; }
+function rsEstCell(x) { var n = x.s.gap > 0 ? rsEstOn(x, x.s.worst) : 0; return n ? '<span class="st-bad">' + n + '</span>' : ''; }
+// v7.23: five lines for the Supervisor (read-only screen): groups short, review progress, overdue rows, actions, estimated share
+function rsBoard(M) {
+  var short = M.filter(function (x) { return x.s.gap > 0; }), first = null, worst = null;
+  short.forEach(function (x) { if (x.s.first && (!first || x.s.first < first.d)) first = { d: x.s.first, g: x.g }; if (!worst || x.s.gap > worst.gap) worst = { gap: x.s.gap, g: x.g, d: x.s.worst }; });
+  var pu = {}, over = 0; M.forEach(function (x) { x.rows.forEach(function (r) { if (r.status === 'AUTO_SKIP') return; var p = r.pu || '?', o = pu[p] = pu[p] || { n: 0, done: 0 }; o.n++; if (r.status !== 'PENDING') o.done++; else if (r.overdue) over++; }); });
+  var pus = Object.keys(pu).sort(function (a, b) { return puSort(a) - puSort(b) || a.localeCompare(b); }).map(function (p) { return puName(p) + ' ' + (pu[p].n ? Math.round(100 * pu[p].done / pu[p].n) : 0) + '% (' + pu[p].done + '/' + pu[p].n + ')'; });
+  var act = (RS.actions || []).filter(function (a) { return a.status !== 'CANCELLED'; }), conf = act.filter(function (a) { return a.status === 'CONFIRMED'; }).length;
+  var est = 0, dem = 0; short.forEach(function (x) { est += rsEstOn(x, x.s.worst); dem += (x.M.avail || 0) + x.s.gap; });
+  var li = function (k, body) { return '<div class="row" style="gap:10px;margin:3px 0"><b style="min-width:210px">' + esc(t(k)) + '</b><span>' + body + '</span></div>'; };
+  return '<div class="gblock" id="rsBoard" style="margin:6px 0 10px"><h3 style="margin:4px 0 6px">' + esc(t('rsBTitle')) + '</h3>' +
+    li('rsBShort', short.length ? esc(t('rsBShortTxt', [short.length, M.length, d2(first.d), first.g, worst.g, worst.gap, d2(worst.d)])) : '<span class="st-ok">' + esc(t('rsEnough')) + '</span>') +
+    li('rsBReview', esc(pus.join(' · ') || '-')) +
+    li('rsBOver', over ? '<span class="st-bad">' + over + '</span>' : '0') +
+    li('rsBAct', esc(t('rsBActTxt', [conf, act.length - conf]))) +
+    li('rsBEst', dem && est ? esc(t('rsBEstTxt', [est, Math.round(100 * est / dem)])) : '0') + '</div>';
+}
 function rsRange(s) { return s.first ? d2(s.first) + (s.last !== s.first ? ' – ' + d2(s.last) : '') : ''; }
 function rsGapCell(s, ok) { return s.gap > 0 ? '<span class="st-bad"><b>−' + s.gap + '</b> (' + esc(d2(s.worst)) + ')</span>' : '<span class="st-ok">' + esc(ok || t('rsEnough')) + '</span>'; }
 function rsSelected() { return RS.cache.filter(function (x) { return !RS.selG || RS.selG[x.g]; }); }
@@ -204,9 +223,10 @@ function rsHtml(edit) {
   var dl = Object.keys(done).map(function (k) { var c = done[k]; return c.by + ' · ' + (c.pu || t('tAll')) + ' · ' + String(c.at).slice(5, 16).replace('T', ' ') + (c.pending ? ' (' + t('pDonePend', [c.pending]) + ')' : ''); });
   h += '<div class="muted small" style="margin:4px 0 8px">' + esc(t('rsInfo', [p0.by || '-', String(p0.at).slice(0, 16).replace('T', ' ')])) + ' · ' + esc(dl.length ? t('rsDone', [dl.join('; ')]) : t('rsNoDone')) +
     (p0.dbBasis && p0.dbBasis.overlay ? ' · <span class="st-bad">' + esc(t('tBasis', [p0.dbBasis.overlay, String(p0.dbBasis.at || '').slice(0, 16).replace('T', ' '), p0.dbBasis.by || '-'])) + '</span>' : '') + '</div>';
-  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
+  if (!edit) h += rsBoard(M);
+  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThEst') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
     M.map(function (x) {
-      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
+      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsEstCell(x) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
     }).join('') + '</table></div>';
   h += rsControls();
   var sel = rsSelected(), shown = 0;

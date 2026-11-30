@@ -48,5 +48,13 @@ with sync_playwright() as p:
     hp.click('#tGroupChips [data-tg="BT1M"]'); hp.wait_for_timeout(700)
     check('IE Tech grid shows the same grey row and the estimated days', hp.evaluate("document.querySelectorAll('#tGrid td.idl.est').length") >= 3 and hp.evaluate("document.querySelectorAll('#tGrid tr.estsum').length") >= 1)
     check('IE Tech sees a note that the grid includes the estimate', 'Advance B' in hp.inner_text('#tGrid'))
+    # v7.23: Supervisor board, estimate column, tail cap
+    sup = IBM(br, 'Lan'); sup.open(at(3, 9, 0)); sp = sup.pg; sp.on('pageerror', lambda e: errs.append(str(e)))
+    sup.pull(); sp.click('#roleSeg [data-role="sup"]'); sp.click('#sConnect'); sp.wait_for_timeout(2500)
+    bd = sp.inner_text('#rsBoard') if sp.query_selector('#rsBoard') else ''
+    check('Supervisor screen opens with the five-line summary board', bd.count('\n') >= 5 and 'Nhóm máy thiếu' in bd and 'ước tính' in bd, bd.replace('\n', ' | ')[:300])
+    check('Supervisor still cannot save anything', sp.evaluate("document.querySelectorAll('[data-rs-save],[data-rs-conf]').length") == 0)
+    check('Remaining-shortage table has the column "Trong đó ước tính"', 'Trong đó ước tính' in sp.inner_text('[data-rs-summary]'))
+    check('Consolidator group table has the column "Trong đó ước tính"', 'Trong đó ước tính' in pg.inner_text('#pRank'))
     check('no page errors', not errs, str(errs)); br.close()
 print('RESULT', 'ALL PASS' if all(ok) else f'{ok.count(False)} FAILED'); sys.exit(0 if all(ok) else 1)

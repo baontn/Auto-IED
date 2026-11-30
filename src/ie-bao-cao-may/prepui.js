@@ -59,10 +59,10 @@ window.prepRender = function () {
   var M = SRC(), D = M.dates;
   $('pInfo').textContent = t('pInfo', [Object.keys(M.byGroup).length, Object.keys(M.lines).length, pDay(D[0]), pDay(D[D.length - 1])]);
   var rows = rankRows();
-  $('pRank').innerHTML = '<tr><th>' + t('pcSel') + '</th><th class="l">' + t('pcGroup') + '</th><th>' + t('pcAvail') + '</th><th>' + t('pcPeak') + '</th><th>' + t('pcBal') + '</th><th>' + t('pcFirst') + '</th><th>' + t('pcRatio') + '</th><th>' + t('pcDays') + '</th><th>' + t('pcPct') + '</th></tr>' +
+  $('pRank').innerHTML = '<tr><th>' + t('pcSel') + '</th><th class="l">' + t('pcGroup') + '</th><th>' + t('pcAvail') + '</th><th>' + t('pcPeak') + '</th><th>' + t('pcEst') + '</th><th>' + t('pcBal') + '</th><th>' + t('pcFirst') + '</th><th>' + t('pcRatio') + '</th><th>' + t('pcDays') + '</th><th>' + t('pcPct') + '</th></tr>' +
     rows.map(function (x) {
       var g = esc(x.group), ra = PS.rules.ratios[x.group], dy = (PS.rules.daysBy || {})[x.group] || PS.rules.days;
-      return '<tr><td><input type="checkbox" data-pg="' + g + '"' + (PS.sel[x.group] ? ' checked' : '') + '></td><td><b>' + g + '</b></td><td>' + (x.avail == null ? '<span class="muted">' + t('pNoAvail') + '</span>' : x.avail) + '</td><td>' + x.peak + '</td>' +
+      return '<tr><td><input type="checkbox" data-pg="' + g + '"' + (PS.sel[x.group] ? ' checked' : '') + '></td><td><b>' + g + '</b></td><td>' + (x.avail == null ? '<span class="muted">' + t('pNoAvail') + '</span>' : x.avail) + '</td><td>' + x.peak + '</td><td class="' + (x.est ? 'st-bad' : 'muted') + '">' + (x.est || '') + '</td>' +
         '<td class="' + (x.bal != null && x.bal < 0 ? 'st-bad' : '') + '"><b>' + (x.bal == null ? '' : x.bal) + '</b></td><td>' + (x.first ? pDay(x.first, true) : '') + '</td>' +
         '<td><input type="number" min="0" max="100" style="width:70px" data-pr="' + g + '" value="' + (ra != null ? Math.round(ra * 100) : '') + '"></td>' +
         '<td><input type="number" min="1" max="10" style="width:56px" data-pd="' + g + '" value="' + dy + '"></td>' +
@@ -351,7 +351,7 @@ function idleRowHtml(line, first, days, get, qty) {
     return c.est ? '<td class="idl est" title="' + esc(t('idleEstTip')) + '">' + ((qty && qty(d)) || '≈') + '</td>' : '<td class="idl' + (c.kind === 'lead' ? ' lead' : '') + '" title="' + esc(t('idleK_' + c.kind)) + '">' + (c.kind === 'lead' ? '·' : '—') + '</td>';
   }).join('') + '</tr>';
 }
-function idleHow(r) { return r.src === 'B' ? t('idleSrcB') : r.src === 'A' ? t('idleSrcA') : r.src === 'drag' ? t('idleSrcDrag') : (r.kind === 'lead' ? t('idleNoLead') : (PS.fill.on ? t('idleNoLong', [PS.fill.cap]) : t('idleNoOff'))); }
+function idleHow(r) { return r.capped ? t('idleNoCap', [PS.fill.cap]) : r.src === 'B' ? t('idleSrcB') : r.src === 'A' ? t('idleSrcA') : r.src === 'drag' ? t('idleSrcDrag') : (r.kind === 'lead' ? t('idleNoLead') : (PS.fill.on ? t('idleNoLong', [PS.fill.cap]) : t('idleNoOff'))); }
 function idleRows() {
   var I = (SRC() || {}).idle || { list: [] }, pu = ($('pIdlePU') || {}).value || '';
   return I.list.filter(function (r) { return !pu || puOf(REF.pu || {}, r.line) === pu; });

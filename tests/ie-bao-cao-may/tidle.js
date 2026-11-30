@@ -21,6 +21,13 @@ ok('Advance B: the gap takes the machines of the style AFTER it, the end of the 
   assert.strictEqual(m.byGroup.BT1M[days[5]], 7 + 2);                                         // K (B) + J (C)
 });
 ok('a gap longer than the cap is not filled', () => { const I = idleInfo(M(), true, 2), g = I.list.filter(r => r.kind === 'gap')[0]; assert.strictEqual(g.src, 'none'); const m = withFill(M(), I); assert.strictEqual(m.lines.K[days[5]], undefined); });
+ok('v7.23: the tail after the last style is dragged for at most the cap, the rest stays unplanned and is not counted', () => {
+  const I = idleInfo(M(), true, 2), t = I.list.filter(r => r.line === 'K' && r.kind === 'trail');
+  assert.deepEqual(t.map(r => [r.n, r.src, !!r.capped]), [[2, 'drag', false], [1, 'none', true]]);
+  const m = withFill(M(), I); assert.strictEqual(m.lines.K[days[11]].B.BT1M, 7); assert.strictEqual(m.lines.K[days[12]].B.BT1M, 7); assert.strictEqual(m.lines.K[days[13]], undefined);
+  assert.ok(m.est.K[days[12]] && !(m.est.K[days[13]])); assert.strictEqual(m.idleBy.K[days[13]].est, false);
+  assert.strictEqual(ctx.estQtyOfMbl(m, 'BT1M', days[12]), 7);
+});
 ok('style B without machine data: the style before (A) is dragged', () => {
   const m0 = mk({ K: seq('K', [['A', 0, 3, { BT1M: 4 }], ['B', 7, 10, {}]]) }), I = idleInfo(m0, true, 14), g = I.list.filter(r => r.kind === 'gap')[0]; assert.strictEqual(g.src, 'A');
   assert.strictEqual(withFill(m0, I).lines.K[days[5]].A.BT1M, 4);
