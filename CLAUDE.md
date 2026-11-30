@@ -9,11 +9,7 @@ Two **static, offline, single-file web tools** (Chrome/Edge only, File System Ac
 | Tool | File | Version | Who uses it |
 |---|---|---|---|
 | **Layout Check** (LC) | `layout-check/LayoutCheck.html` (+ `xlsx.full.min.js` next to it) | V4.5.1 | IE officers check a style's layout machine list against the MACHINE DATABASE; IE Báo cáo máy (consolidator) fixes the database; IE Tech fixes layouts; Supervisor tracks |
-<<<<<<< Updated upstream
-| **IE Báo cáo máy** (IBM) | `ie-bao-cao-may/IE_BaoCaoMay.html` (built from `src/ie-bao-cao-may`) | v7.24 | (a) updates MACHINE DATABASE from scanned layouts + costing, (b) machine shortage analysis by day, (c) prep (changeover) machines: proposal -> IE Tech review -> close report, activity log |
-=======
 | **IE Báo cáo máy** (IBM) | `ie-bao-cao-may/IE_BaoCaoMay.html` (built from `src/ie-bao-cao-may`) | v7.26 | (a) updates MACHINE DATABASE from scanned layouts + costing, (b) machine shortage analysis by day, (c) prep (changeover) machines: proposal -> IE Tech review -> close report, activity log |
->>>>>>> Stashed changes
 
 Weekly process: layouts sit in share folders; `MC_report.xlsx` runs Power Query over `TransformedMasterPlan.xlsx` (sheet `MasterPlan-Full`) plus the MACHINE DATABASE (an Excel table that **must stay named `Table1`**) via MACHINE GROUP, producing MACHINE BY LINE and MISSING STYLES. Costing is used for styles with no layout. Only D lines run 48HC (the suffix is part of the style name).
 
@@ -78,6 +74,7 @@ Browser-side state: IBM keeps folder/file handles in IndexedDB `iebaocaomay` (KV
 - **Empty line days "Not Set up" (v7.22, decided with the user):** the MC Report / plan drop those rows, so an empty day = a working day (date of `mbl.dates`) where a line has no entry but has entries before / after (`idleInfo`, prep.js). Kinds: gap (between two styles), lead (start of plan, ignored), trail (after the last style). **v7.23 (decided with the user): the tail after the last style is dragged for at most `cap` working days (rest = unplanned, not counted); "of which estimate" column in the group table and Remaining shortage; Supervisor summary board `rsBoard`; group label STRUCTURAL (production alone short on >= 60 % of the days, estimated days included) / PEAK / PREP ONLY (production gap <= 1 machine, prep or spare short) / OK, `groupLabel` in prep.js, threshold localStorage `mdb_struct`; no suggested cover text yet.** **Estimate = Advance B** (`withFill`, switch `PS.fill` {on, cap=14}, localStorage `mdb_fill`, default ON): a gap <= cap working days takes the machines of the style AFTER it (that style starts earlier, so its changeover / prep moves; B without machine data -> drag the style before); trail = drag the last style to the end of the plan; longer gaps and lead stay empty. `SRC()` (prepui.js) returns the filled demand; estimated cells are marked (`est`), a grey row per line (`idle`) shows the empty days in the Consolidator grid and the IE Tech grid (proposal grid lines carry `idle` / `est`, the proposal carries `fill`), list card + Excel sheet `NOT SET UP`. Tests `tidle.js`, `idle_ui.py`.
 - **Busy indicator (IBM v7.19, LC V4.5.1):** a pill with a spinner + label in the bottom-right corner and a thin top bar show while something takes time. IBM: `busyOn/busyOff/busyLabel/busyWrap` in tabs.js (wraps the long functions and handlers, scan progress `x / y`, `ready()` for files being read); LC: `guard()` shows it (label by function name, `GUARD_LABEL`) and `scanLayouts`. Quick tasks (< 250 ms) never flash; a real wait stays at least 0.7 s. New long actions must go through these (new i18n keys `busy*`). Tests `busy_indicator.py` (both tools).
 - Layout Check re-reads the Machine Database file when its modified time/size changed (opening a style or layout, window focus): no false Fail from an old copy.
+- **Availability keys (v7.25 fix):** MC STATUS may list the machine GROUP name itself as the machine code (e.g. `AMS BIG SIZE 3020`); `loadAvail` strips spaces with `skey()`, so these groups got no availability (blank in the Consolidator panels). It now maps the stripped code back to the group name written in MACHINE GROUP (`canon`). Test `tavail.js`.
 - Availability = MC STATUS column "MC used for PDN" summed per machine group; the formula's own signs (+ in house/rent/borrow, - broken/lend/TRA/PDC/strapline...) are read from the cell formula and shown as detail.
 - **End date of ANY style (v7.24, requested by the user):** every style row of the IE Tech grid has a ✎ end-date button (`data-te2`, `techSetEnd2`); for the running style it is still the line-end record (`prep/lineends`), for any other style the end date = the day before the next style loads, saved as a changeover loading date (review record with `decision:'DATE'` = date only, NOT a decision on the prep: row stays PENDING; Activity kind `date`). Test `end_every_style.py`.
 - IE Tech may keep/adjust/remove, change the loading date (production on the line moves with it; **v7.17: the date is per CHANGEOVER `line|from|to`, the latest date set in ANY machine group applies to all groups, also groups without prep rows (`ghostRows`, `CHG_DATES`), prep days stay per group; a date set in another group only counts while the plan still has the changeover on the date it had then (`chgFor`); setting the planned date again cancels; tests `tchangeover.js`, `changeover_date.py`**), set prep days, set layout quantity (**v7.12: the corrected number also replaces the database number for that style on the line from the loading day to the end of its run (`qtyAct` / `applyLayoutQty` in prep.js, used by `groupGrid`, `adjustLines` = IE Tech grid + residual + close); it stops mattering when the database already has the number; the Consolidator is still notified**), change the end date of the running style (applies to all groups of the line), mark "same layout" (remembered by style pair, applied to all groups/lines), and press "Hoàn tất duyệt". Decisions carry to next week when the line's style sequence is unchanged.
@@ -108,11 +105,7 @@ Browser-side state: IBM keeps folder/file handles in IndexedDB `iebaocaomay` (KV
 2. Alias table for non-standard style names (83 files had no parsable style).
 3. IE Tech loading date is now per changeover (v7.17); end-date edits are per line/style. The planned end date shown comes from the machine group being viewed.
 4. IBM re-reading a PDF-based LC check shows a "file not found" note when a scanned candidate exists for that style.
-<<<<<<< Updated upstream
-5. Manuals describe v7.24 / V4.5.1. After UI changes retake the screenshots (tools/manual_shots/README.md) and update the text in manual/*.html.
-=======
 5. Manuals describe v7.26 / V4.5.1. After UI changes retake the screenshots (tools/manual_shots/README.md) and update the text in manual/*.html.
->>>>>>> Stashed changes
 6. Consider backing up the shared `data` folder (check history lives only there).
 7. Deferred by the user: consistency of IE Tech approvals after a mid-week plan change (Consolidator screen shows "Đã giữ, ngày thay đổi" while IE Tech's screen shows pending/overdue; "Hoàn tất duyệt" is not re-opened when a proposal is re-sent; close report counts differ). See the week simulation notes in the conversation history.
 8. Optional: automated version display on `index.html` and a CI smoke test (page loads without errors, `node --check` on sources).
@@ -120,9 +113,5 @@ Browser-side state: IBM keeps folder/file handles in IndexedDB `iebaocaomay` (KV
 ## 10. First steps in Claude Code
 
 1. `python3 tools/build_ie_bao_cao_may.py` and confirm it reproduces `ie-bao-cao-may/IE_BaoCaoMay.html` without a diff.
-<<<<<<< Updated upstream
-2. Open both HTML files in Chrome (from the repo folder) and check the version tags (`v7.24`, `V4.5.1`).
-=======
 2. Open both HTML files in Chrome (from the repo folder) and check the version tags (`v7.26`, `V4.5.1`).
->>>>>>> Stashed changes
 3. Ask the user for the sample data and set up the test harness paths before changing behaviour.
