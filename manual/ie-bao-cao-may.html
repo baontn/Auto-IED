@@ -1,7 +1,11 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<<<<<<< Updated upstream
 <header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.24: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
+=======
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.26: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
+>>>>>>> Stashed changes
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -247,6 +251,7 @@
 <li>Bấm <span class="btn">Lưu và hiện</span>. Bộ gộp chỉ hiện khi bạn bật (bấm nút 🔗 trên thanh); công cụ không tự gộp.</li></ol>
 <p>Bảng gộp vẫn hiện <b>từng loại máy riêng</b> (nhu cầu = sản xuất + chuẩn bị, máy sẵn có, còn lại), rồi các dòng “A dùng máy dư của B”, “còn lại sau khi gộp”, <b>Tổng còn lại (gộp)</b> và <b>Còn thiếu sau khi gộp</b>. Mỗi ngày máy dư của loại này bù cho loại thiếu theo thứ tự đã chọn; 1 máy = 1 máy (chưa tính SAM tăng thêm).</p>
 <p><b>Bộ gộp của IE Báo cáo máy (Consolidator) được IE Tech và Giám sát tự thấy:</b> khi bấm <span class="btn">Gửi đề xuất</span>, các bộ gộp <b>đang bật</b> được gửi kèm; IE Tech và Giám sát thấy chúng (dấu ★, chỉ xem, chỉ ẩn / hiện cho riêng mình) và vẫn tạo thêm bộ gộp riêng (lưu trên máy của mình). Muốn IE Tech thấy bộ gộp thì phải mở chi tiết đủ các loại máy của nó trước khi gửi (công cụ báo nếu thiếu).</p>
+<p><b>Từ v7.26:</b> file Excel của một bộ gộp còn có <b>sheet chi tiết của từng nhóm máy</b> (<code>DETAIL &lt;nhóm máy&gt;</code>: từng chuyền, mã hàng, dòng <b>PROD</b> và dòng <b>PREP</b> của từng lần chuyển mã, số theo ngày, tổng theo PU, sẵn có và còn lại) và phần <b>“Theo PU”</b> cuối sheet <code>POOL …</code>: sản xuất và chuẩn bị của từng nhóm máy theo từng PU, cùng tổng của bộ gộp theo PU (công thức SUMIFS nối vào sheet chi tiết). Trong file Xuất Excel của tab Thiếu máy &amp; chuẩn bị, sheet <code>POOL …</code> cũng có phần “Theo PU” nối vào sheet của từng nhóm máy.</p>
 <p><b>Xuất Excel:</b> mỗi bảng gộp có nút <span class="btn">⬇ Excel</span> (mọi vai trò): file một sheet <code>POOL …</code> với số nhu cầu / máy sẵn có của từng loại máy và các dòng còn lại là công thức. Khi xuất Excel ở tab Thiếu máy &amp; chuẩn bị, mỗi bộ gộp đang bật mà đủ các loại máy trong file có thêm một sheet <code>POOL …</code> toàn công thức liên kết tới sheet của từng loại máy.</p>
 <h3>Xuất Excel</h3>
 <p>Bấm <span class="btn">Xuất Excel</span> (sau “Mở chi tiết”): mỗi loại máy một sheet có tô màu như sheet chi tiết hiện tại, <b>các dòng tổng là công thức Excel</b> (tổng sản xuất và chuẩn bị theo PU = SUMIFS theo cột PU và cột Loại <code>PROD</code>/<code>PREP</code>, Tổng = sản xuất + chuẩn bị, Máy sẵn có = tổng các dòng thành phần MC STATUS, Còn lại = Máy sẵn có − Tổng; sửa số ở dòng mã hàng hoặc dòng chuẩn bị thì các dòng tổng tự tính lại); sheet <code>PREP BY PU</code> đúng dạng TTL DEMAND BY PU (Combine.MACHINE | PU | ngày) để cộng vào báo cáo; sheet <code>CHƯA DUYỆT</code> liệt kê các dòng IE Tech chưa duyệt; sheet <code>TRẠNG THÁI</code> (người chốt, thời điểm, ghi chú, bảng theo PU). Tên file có <code>CHOT</code> (<code>PREP_DEMAND_CHOT_…</code>) chỉ khi đã chốt và chưa có thay đổi sau đó. Dòng chuẩn bị bị bỏ được xuất là 0.</p>
