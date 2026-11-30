@@ -435,7 +435,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.26</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.27</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -663,6 +663,7 @@ var I18N = {
     rsBTitle: 'Bảng tóm tắt cho Giám sát', rsBShort: 'Nhóm máy thiếu', rsBShortTxt: '{0} / {1} nhóm. Ngày thiếu sớm nhất {2} ({3}). Thiếu nhiều nhất: {4} −{5} ({6})', rsBReview: 'IE Tech đã duyệt (theo PU)', rsBOver: 'Dòng quá hạn chưa duyệt', rsBAct: 'Hành động', rsBActTxt: '{0} đã chốt, {1} dự kiến', rsBEst: 'Phần ước tính trong ngày xấu nhất', rsBEstTxt: '{0} máy ({1}%) là ước tính (ngày chưa xếp mã)',
     lbHead: 'Nhãn', lbPct: 'Ngưỡng STRUCTURAL: thiếu từ', lb_STRUCTURAL: 'STRUCTURAL (thiếu cả kỳ)', lb_PEAK: 'PEAK (thiếu cao điểm)', lb_PREPONLY: 'PREP ONLY (chỉ do chuẩn bị)', lb_OK: 'OK (đủ máy)', lbTip: 'Sản xuất riêng đã thiếu {0}% số ngày ({1} ngày), thiếu nhiều nhất {2} máy. Số ngày đã gồm ngày ước tính.', rsBLabels: 'Nhãn nhóm máy',
     poolByPu: 'Theo PU (sản xuất / chuẩn bị của từng nhóm máy)', poolPuTotal: 'tổng các nhóm máy trong bộ gộp',
+    tDoneStale: 'đã hoàn tất lúc {0}, nhưng đề xuất mới lúc {1} có {2} dòng mới hoặc thay đổi: duyệt rồi bấm Hoàn tất lại', pDoneStale: 'đề xuất mới có {0} dòng mới / thay đổi', pf_repeat: 'cặp mã này chuyển nhiều lần: quyết định áp dụng cho mọi lần',
     idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
     idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
     idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
@@ -787,7 +788,7 @@ var I18N = {
     pNoAvail: 'chưa có', pPickOne: 'Chọn ít nhất một nhóm máy.', pRulesSaved: 'Đã lưu tỷ lệ chuẩn bị vào Layout Check.', pRulesLocal: 'Đã áp dụng (chưa kết nối Layout Check nên chưa lưu chung).',
     pgPU: 'PU', pgLine: 'Chuyền', pgStyle: 'Mã hàng', pgProd: 'Sản xuất', pgPrep: 'Chuẩn bị', pgTotal: 'Tổng sử dụng', pgAvail: 'Máy có sẵn', pgBal: 'Còn lại',
     pgPrepOf: '↳ chuẩn bị {0}', pgOnlyPrep: 'Chỉ hiện chuyền có chuẩn bị', pgSummary: '{1} dòng chuẩn bị · {2} chờ IE Tech · {3} bỏ tự động (cùng layout) · ngày thiếu: {4}',
-    ps_PENDING: 'Chờ IE Tech', ps_KEPT: 'Đã giữ', ps_ADJUSTED: 'Đã chỉnh', ps_REMOVED: 'Đã bỏ', ps_AUTO_SKIP: 'Cùng layout — bỏ', pf_dateMoved: 'ngày thay đổi', pf_qtyChanged: 'số máy thay đổi',
+    ps_PENDING: 'Chờ IE Tech', ps_KEPT: 'Đã giữ', ps_ADJUSTED: 'Đã chỉnh', ps_REMOVED: 'Đã bỏ', ps_AUTO_SKIP: 'Cùng layout — bỏ', pf_dateMoved: 'kế hoạch đổi ngày, kiểm tra lại', pf_qtyChanged: 'số máy thay đổi',
     pSend: 'Gửi IE Tech duyệt chuẩn bị', pExport: 'Xuất Excel', pSent: 'Đã gửi {0} dòng chuẩn bị cho IE Tech (IE Tech mở công cụ này, chọn vai trò IE Tech).', pNeedLc: 'Cần kết nối thư mục data của Layout Check ở bước 1.',
     pExported: 'Đã xuất {0}.', pNone: 'không',
     n_mdbNotPasted: 'Đã duyệt trong IE Báo cáo máy ({0}, {1}) nhưng database chưa có — kiểm tra đã dán vào Table1 chưa',
@@ -871,6 +872,7 @@ var I18N = {
     rsBTitle: 'Summary board for the Supervisor', rsBShort: 'Machine groups short', rsBShortTxt: '{0} of {1} groups. First short day {2} ({3}). Largest gap: {4} −{5} ({6})', rsBReview: 'IE Tech reviewed (by PU)', rsBOver: 'Overdue rows not reviewed', rsBAct: 'Actions', rsBActTxt: '{0} confirmed, {1} planned', rsBEst: 'Estimated part of the worst day', rsBEstTxt: '{0} machines ({1}%) are estimates (empty line days)',
     lbHead: 'Label', lbPct: 'STRUCTURAL when short on', lb_STRUCTURAL: 'STRUCTURAL', lb_PEAK: 'PEAK', lb_PREPONLY: 'PREP ONLY', lb_OK: 'OK', lbTip: 'Production alone is short on {0}% of the days ({1} days), largest gap {2} machines. Days include the estimated ones.', rsBLabels: 'Machine group labels',
     poolByPu: 'By PU (production / prep of every machine group)', poolPuTotal: 'total of the pooled groups',
+    tDoneStale: 'completed at {0}, but the newer proposal of {1} has {2} new or changed rows: review them and complete again', pDoneStale: 'newer proposal: {0} new / changed rows', pf_repeat: 'this style pair changes over several times: the decision applies to every time',
     idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
     idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
     idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
@@ -995,7 +997,7 @@ var I18N = {
     pNoAvail: 'n/a', pPickOne: 'Pick at least one machine group.', pRulesSaved: 'Prep ratios saved to Layout Check.', pRulesLocal: 'Applied (Layout Check not connected, so not shared).',
     pgPU: 'PU', pgLine: 'Line', pgStyle: 'Style', pgProd: 'Production', pgPrep: 'Preparation', pgTotal: 'Total use', pgAvail: 'Available', pgBal: 'Balance',
     pgPrepOf: '↳ prep {0}', pgOnlyPrep: 'Only lines with prep', pgSummary: '{1} prep rows · {2} with IE Tech · {3} auto-skipped (same layout) · short days: {4}',
-    ps_PENDING: 'With IE Tech', ps_KEPT: 'Kept', ps_ADJUSTED: 'Adjusted', ps_REMOVED: 'Removed', ps_AUTO_SKIP: 'Same layout — skipped', pf_dateMoved: 'date moved', pf_qtyChanged: 'machine qty changed',
+    ps_PENDING: 'With IE Tech', ps_KEPT: 'Kept', ps_ADJUSTED: 'Adjusted', ps_REMOVED: 'Removed', ps_AUTO_SKIP: 'Same layout — skipped', pf_dateMoved: 'plan changed the date, re-check', pf_qtyChanged: 'machine qty changed',
     pSend: 'Send prep to IE Tech', pExport: 'Export Excel', pSent: '{0} prep rows sent to IE Tech (IE Tech opens this tool and picks the IE Tech role).', pNeedLc: 'Connect the Layout Check data folder in step 1.',
     pExported: 'Exported {0}.', pNone: 'none',
     n_mdbNotPasted: 'Approved in the Consolidator tool ({0}, {1}) but not in the database — check the export was pasted into Table1',
@@ -1754,7 +1756,10 @@ function buildPrep(mbl, groups, rules, share, puMap, fromKey, toKey) {
 // (ZZM, ZZF ...) applies to every group of that changeover; setting the planned date again cancels it. Prep days stay per group.
 function chgKey(key) { var i = String(key).lastIndexOf('|'); return i < 0 ? String(key) : String(key).slice(0, i); }
 function changeoverDates(reviews) {
-  var m = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { if (r && r.key && r.loadDateActual) m[chgKey(r.key)] = { date: r.loadDateActual, at: r.at, planned: r.loadDate || null, own: r.key }; });
+  var m = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) {
+    if (!(r && r.key && r.loadDateActual)) return; var ck = chgKey(r.key), rec = { date: r.loadDateActual, at: r.at, planned: r.loadDate || null, own: r.key };
+    m[ck] = rec; if (r.loadDate) m[ck + '@' + r.loadDate] = rec;                       // v7.27: a date belongs to ONE loading event (the planned date it was set on)
+  });
   return m;
 }
 var CHG_DATES = {};      // changeover dates set by IE Tech (changeoverDates), set by the screen before it builds a grid
@@ -1763,7 +1768,7 @@ function ghostRows(styles, realRows, line, chg) {
   var toMs = function (k) { return isNaN(+k) ? Date.parse(k + 'T00:00:00Z') : +k; }, iso = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
   var first = {}, names = Object.keys(styles).filter(function (s) { var ks = Object.keys(styles[s]); if (!ks.length) return false; first[s] = Math.min.apply(null, ks.map(toMs)); return true; }).sort(function (a, b) { return first[a] - first[b]; }), out = [];
   for (var i = 1; i < names.length; i++) {
-    var A = names[i - 1], B = names[i], c = chg[[line, A, B].join('|')]; if (!c || (c.planned != null && c.planned !== iso(first[B]))) continue;
+    var A = names[i - 1], B = names[i], ck = [line, A, B].join('|'), c = chg[ck + '@' + iso(first[B])] || (chg[ck] && chg[ck].planned == null ? chg[ck] : null); if (!c) continue;
     if (realRows.some(function (r) { return r.line === line && r.to === B && String(r.from || '').split(' + ').indexOf(A) >= 0; })) continue;
     var q = null; Object.keys(styles[B]).forEach(function (k) { if (toMs(k) === first[B]) q = styles[B][k]; });
     out.push({ line: line, from: A, to: B, load: iso(first[B]), loadActual: c.date, qtyB: q });
@@ -1771,14 +1776,35 @@ function ghostRows(styles, realRows, line, chg) {
   return out;
 }
 // the date set in ANOTHER group only counts while the plan still shows the changeover on the date it had when IE Tech set it (a changed plan = a new changeover); a group's own saved date always counts (as before)
+// v7.27 (decided with the user): an explicit loading date belongs to the loading event it was set on (the planned date at that time). When the plan moves that changeover the old date is NOT applied any more (the row is flagged "dateMoved": re-check). Records written before this version have no planned date and still apply to the pair.
 function chgFor(chg, x, loadIso, r) {
-  var c = chg[chgKey(x.key)]; if (!c) return null;
-  return c.own === x.key || (r && r.loadDateActual) || c.planned == null || c.planned === loadIso ? c : null;
+  var ck = chgKey(x.key), c = chg[ck + '@' + loadIso]; if (c) return c;
+  c = chg[ck]; return c && c.planned == null ? c : null;
+}
+// loading events of each decision key (line|from|to|group): a decision / quantity / prep % applies to ALL of them; 'repeat' marks the pair that occurs more than once
+function loadsByKey(list) { var m = {}; list.forEach(function (x) { var iso = typeof x.load === 'number' ? new Date(x.load).toISOString().slice(0, 10) : x.load; (m[x.key] = m[x.key] || {})[iso] = 1; }); return m; }
+// the plan moved the loading event a decision / date was recorded on: it no longer exists at that date
+function planMoved(r, loads) { return !!(r && r.loadDate && loads[r.key] && !loads[r.key][r.loadDate]); }
+// a completion ("Hoàn tất duyệt") is outdated when a newer proposal brought rows that did not exist in the one IE Tech reviewed: { stale, n, at }
+function doneNewer(c, props) {
+  var gs = (c.groups || []).map(function (g) { return g.group; }).filter(Boolean), has = function (p, g) { return !g || (p.groups || []).indexOf(g) >= 0; };
+  var cur = {}, old = {}, newest = null, pu = c.pu || '';
+  var gl = gs.length ? gs : (function () { var o = {}; (props || []).forEach(function (p) { (p.groups || []).forEach(function (g) { o[g] = 1; }); }); return Object.keys(o); })();
+  gl.forEach(function (g) {
+    var ps = (props || []).filter(function (p) { return has(p, g); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }); if (!ps.length) return;
+    var latest = ps[0], was = ps.filter(function (p) { return String(p.at) <= String(c.at); })[0];
+    if (String(latest.at) <= String(c.at)) return;
+    if (!newest || String(latest.at) > String(newest)) newest = latest.at;
+    var oldSet = {}; if (was) (was.rows || []).forEach(function (r) { if (r.group === g) oldSet[r.key + '@' + r.load] = 1; });
+    (latest.rows || []).forEach(function (r) { if (r.group === g && (!pu || r.pu === pu) && !oldSet[r.key + '@' + r.load]) cur[r.key + '@' + r.load] = 1; });
+  });
+  var n = Object.keys(cur).length; return { stale: n > 0, n: n, at: newest };
 }
 function applyReviews(rows, reviews) {
   var last = {}, chg = changeoverDates(reviews); (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
+  var LB = loadsByKey(rows);
   rows.forEach(function (x) {
-    var r = last[x.key], ch = chgFor(chg, x, new Date(x.load).toISOString().slice(0, 10), r); x.review = r || null; x.flags = []; x.dateAt = ch ? ch.at : null; x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null;
+    var r = last[x.key], ch = chgFor(chg, x, new Date(x.load).toISOString().slice(0, 10), r); if (planMoved(r, LB)) { x.flagsPre = ['dateMoved']; } if (Object.keys(LB[x.key] || {}).length > 1) x.flagsPre = (x.flagsPre || []).concat('repeat'); x.review = r || null; x.flags = (x.flagsPre || []).slice(); delete x.flagsPre; x.dateAt = ch ? ch.at : null; x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null;
     if ((r && r.prepDays) || ch) {                                            // IE Tech set the real loading date (any group of the changeover) and / or the number of prep days
       var L = ch ? Date.parse(ch.date + 'T00:00:00Z') : x.load;
       x.days = prepDaysBefore(L, (r && r.prepDays) || x.days.length);
@@ -1786,7 +1812,6 @@ function applyReviews(rows, reviews) {
       if (r && r.prepDays) x.flags.push('daysSet');
     }
     if (!r || r.decision === 'DATE') { x.status = x.same ? 'AUTO_SKIP' : 'PENDING'; x.eff = x.same ? 0 : x.prep; return; }       // 'DATE' = only the loading date was set (end date of a style), no decision on the prep
-    if (r.loadDate && r.loadDate !== new Date(x.load).toISOString().slice(0, 10)) x.flags.push('dateMoved');
     if (r.decision === 'REMOVE') { x.status = 'REMOVED'; x.eff = 0; x.sameRem = isSameRemoval(r); return; }
     if (r.qtyBActual != null && r.qtyBActual !== x.qtyB && !(r.qtyB != null && r.qtyB !== x.qtyB)) { x.qtyAct = +r.qtyBActual; x.flags.push('layoutQty'); }     // the layout quantity also changes the production of the style on the line
     if (r.decision === 'ADJUST') {
@@ -2764,6 +2789,7 @@ async function prepSend() {
     pools: poolToSend(), dbBasis: REF.dbOver && Object.keys(REF.dbOver.items).length ? { overlay: Object.keys(REF.dbOver.items).length, at: REF.dbOver.at, by: REF.dbOver.by, styles: Object.keys(REF.dbOver.names).map(function (k) { return REF.dbOver.names[k]; }).slice(0, 40) } : null })); await w.close();
   var pl = poolToSend(), lost = []; pl.forEach(function (d) { d.members.forEach(function (g) { if (PS.open.indexOf(g) < 0 && lost.indexOf(g) < 0) lost.push(g); }); });
   $('pMsg2').textContent = t('pSent', [rows.filter(function (x) { return !x.same; }).length]) + (pl.length ? ' · ' + t('poolSent', [pl.length]) : '') + (lost.length ? ' · ' + t('poolLost', [lost.join(', ')]) : '');
+  if (window.refreshPrepData) refreshPrepData().catch(function () { });          // the completion tags compare with the proposal just sent
 }
 async function prepExport() {
   var wb = new ExcelJS.Workbook(), Y = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF5D6' } }, R = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE8E8' } }, T = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
@@ -2890,8 +2916,9 @@ function renderDoneC() {
   var all = (PS.done || []).slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }), seen = {}, out = [];
   all.forEach(function (c) { var k = c.by + '|' + c.pu + '|' + c.lines; if (!seen[k]) { seen[k] = 1; out.push(c); } });
   $('pDone').innerHTML = out.length ? '<b>' + esc(t('pDoneTitle')) + '</b> ' + out.map(function (c) {
-    return '<span class="tag ' + (c.pending ? 't-warn' : 't-ok') + '" style="margin:2px">' + esc(c.by + ' · ' + (c.pu || t('tAll')) + (c.lines ? ' · ' + c.lines : '') + ' · ' + String(c.at).slice(5, 16).replace('T', ' ') +
-      ' · ' + c.groups.map(function (g) { return g.group + ' ' + g.rows; }).join(', ') + (c.pending ? ' · ' + t('pDonePend', [c.pending]) : '')) + '</span>';
+    var nw = doneNewer(c, PS.props || []);
+    return '<span class="tag ' + (c.pending || nw.stale ? 't-warn' : 't-ok') + '" style="margin:2px">' + (nw.stale ? '⚠ ' : '') + esc(c.by + ' · ' + (c.pu || t('tAll')) + (c.lines ? ' · ' + c.lines : '') + ' · ' + String(c.at).slice(5, 16).replace('T', ' ') +
+      ' · ' + c.groups.map(function (g) { return g.group + ' ' + g.rows; }).join(', ') + (c.pending ? ' · ' + t('pDonePend', [c.pending]) : '') + (nw.stale ? ' · ' + t('pDoneStale', [nw.n]) : '')) + '</span>';
   }).join('') : '';
 }
 
@@ -3069,11 +3096,11 @@ function techRows() {
   TS.props.forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (!L || L === p) rows[r.key + '@' + r.load] = Object.assign({}, r); }); });
   TS.reviews.slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
   var chg = changeoverDates(TS.reviews); CHG_DATES = chg;
+  var LB = loadsByKey(Object.keys(rows).map(function (k) { return rows[k]; }));
   var list = Object.keys(rows).map(function (k) {
-    var x = rows[k], r = last[x.key], ch = chgFor(chg, x, x.load, r); x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null; x.review = r || null; x.flags = []; x.dateAt = ch ? ch.at : null; x.ruleDays = (x.days || []).length;   // decision key = line|from|to|group (no date)
+    var x = rows[k], r = last[x.key], ch = chgFor(chg, x, x.load, r); x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null; x.review = r || null; x.flags = []; if (planMoved(r, LB)) x.flags.push('dateMoved'); if (Object.keys(LB[x.key] || {}).length > 1) x.flags.push('repeat'); x.dateAt = ch ? ch.at : null; x.ruleDays = (x.days || []).length;   // decision key = line|from|to|group (no date)
     if (!r || r.decision === 'DATE') { var listed = x.same || (tIsShared(x.from, x.to) ? 'list' : null); if (listed && !x.same) x.same = listed; x.status = listed ? 'AUTO_SKIP' : 'PENDING'; x.eff = listed ? 0 : x.prep; }
     else {
-      if (r.loadDate && r.loadDate !== x.load) x.flags.push('dateMoved');
       if (r.qtyB != null && r.qtyB !== x.qtyB) { x.status = 'PENDING'; x.eff = x.prep; x.flags.push('qtyChanged'); }
       else if (r.decision === 'REMOVE') { x.status = 'REMOVED'; x.eff = 0; x.sameRem = isSameRemoval(r); }
       else if (r.decision === 'ADJUST') { x.status = 'ADJUSTED'; x.eff = +r.qty || 0; }
@@ -3219,7 +3246,8 @@ function renderComplete() {
   if (!TS.dir) { $('tDoneInfo').textContent = ''; return; }
   var rows = scopeRows(), pend = rows.filter(function (x) { return x.status === 'PENDING'; }).length, me = $('tName').value.trim();
   var mine = (TS.done || []).filter(function (c) { return c.by === me && c.pu === $('tPU').value && c.lines === $('tLines').value.trim(); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })[0];
-  $('tDoneInfo').innerHTML = esc(t('tDoneScope', [rows.length, pend])) + (mine ? ' · <span class="st-ok">' + esc(t('tDoneLast', [String(mine.at).slice(0, 16).replace('T', ' ')])) + '</span>' : '');
+  var nw = mine ? doneNewer(mine, TS.props) : null;                              // v7.27: a newer proposal with new / changed rows re-opens the completion
+  $('tDoneInfo').innerHTML = esc(t('tDoneScope', [rows.length, pend])) + (mine ? (nw && nw.stale ? ' · <span class="st-bad">' + esc(t('tDoneStale', [String(mine.at).slice(0, 16).replace('T', ' '), String(nw.at).slice(0, 16).replace('T', ' '), nw.n])) + '</span>' : ' · <span class="st-ok">' + esc(t('tDoneLast', [String(mine.at).slice(0, 16).replace('T', ' ')])) + '</span>') : '');
 }
 $('tComplete').onclick = async function () {
   try {
@@ -3730,7 +3758,7 @@ function rsHtml(edit) {
   if (!M.length) return '<div class="empty">' + esc(t('rsNone')) + '</div>';
   var props = TS.props.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }), p0 = props[0], h = '';
   var done = {}; (TS.done || []).slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).forEach(function (c) { var k = c.by + '|' + c.pu + '|' + c.lines; if (!done[k]) done[k] = c; });
-  var dl = Object.keys(done).map(function (k) { var c = done[k]; return c.by + ' · ' + (c.pu || t('tAll')) + ' · ' + String(c.at).slice(5, 16).replace('T', ' ') + (c.pending ? ' (' + t('pDonePend', [c.pending]) + ')' : ''); });
+  var dl = Object.keys(done).map(function (k) { var c = done[k]; return c.by + ' · ' + (c.pu || t('tAll')) + ' · ' + String(c.at).slice(5, 16).replace('T', ' ') + (c.pending ? ' (' + t('pDonePend', [c.pending]) + ')' : '') + (doneNewer(c, TS.props).stale ? ' ⚠ ' + t('pDoneStale', [doneNewer(c, TS.props).n]) : ''); });
   h += '<div class="muted small" style="margin:4px 0 8px">' + esc(t('rsInfo', [p0.by || '-', String(p0.at).slice(0, 16).replace('T', ' ')])) + ' · ' + esc(dl.length ? t('rsDone', [dl.join('; ')]) : t('rsNoDone')) +
     (p0.dbBasis && p0.dbBasis.overlay ? ' · <span class="st-bad">' + esc(t('tBasis', [p0.dbBasis.overlay, String(p0.dbBasis.at || '').slice(0, 16).replace('T', ' '), p0.dbBasis.by || '-'])) + '</span>' : '') + '</div>';
   if (!edit) h += rsBoard(M);
@@ -4250,6 +4278,7 @@ async function closeCollect() {
     if (x.status === 'PENDING') o.pending++; else if (x.status === 'KEPT') o.kept++; else if (x.status === 'ADJUSTED') o.adjusted++; else o.removed++;
   });
   (TS.done || []).forEach(function (c) {
+    if (doneNewer(c, TS.props || []).stale) return;                       // v7.27: a newer proposal brought new / changed rows: not completed any more
     Object.keys(per).forEach(function (p) {
       if (c.pu && c.pu !== p) return;
       if (!per[p].done || String(c.at) > String(per[p].done.at)) per[p].done = { by: c.by, at: c.at, pending: c.pending, partial: !!c.lines };
@@ -4315,7 +4344,7 @@ $('pCloseDo').onclick = async function () {
 // completions, notices and the close state are re-read whenever the shortage tab is opened (no reconnect needed)
 async function refreshPrepData() {
   if (!LCDIR) return;
-  try { PS.done = await pReadDir(LCDIR, 'prep/complete'); PS.notices = await pReadDir(LCDIR, 'prep/notices'); PS.noticeRes = await pReadDir(LCDIR, 'prep/noticeres'); } catch (e) { }
+  try { PS.props = await pReadDir(LCDIR, 'prep/proposals'); PS.done = await pReadDir(LCDIR, 'prep/complete'); PS.notices = await pReadDir(LCDIR, 'prep/notices'); PS.noticeRes = await pReadDir(LCDIR, 'prep/noticeres'); } catch (e) { }
   if (window.renderDoneC) renderDoneC(); if (window.renderNotices) renderNotices(); await paintClosedInfo();
 }
 window.refreshPrepData = refreshPrepData; window.closedState = closedState;

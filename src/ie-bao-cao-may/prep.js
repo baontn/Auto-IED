@@ -175,7 +175,10 @@ function buildPrep(mbl, groups, rules, share, puMap, fromKey, toKey) {
 // (ZZM, ZZF ...) applies to every group of that changeover; setting the planned date again cancels it. Prep days stay per group.
 function chgKey(key) { var i = String(key).lastIndexOf('|'); return i < 0 ? String(key) : String(key).slice(0, i); }
 function changeoverDates(reviews) {
-  var m = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { if (r && r.key && r.loadDateActual) m[chgKey(r.key)] = { date: r.loadDateActual, at: r.at, planned: r.loadDate || null, own: r.key }; });
+  var m = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) {
+    if (!(r && r.key && r.loadDateActual)) return; var ck = chgKey(r.key), rec = { date: r.loadDateActual, at: r.at, planned: r.loadDate || null, own: r.key };
+    m[ck] = rec; if (r.loadDate) m[ck + '@' + r.loadDate] = rec;                       // v7.27: a date belongs to ONE loading event (the planned date it was set on)
+  });
   return m;
 }
 var CHG_DATES = {};      // changeover dates set by IE Tech (changeoverDates), set by the screen before it builds a grid
@@ -184,7 +187,7 @@ function ghostRows(styles, realRows, line, chg) {
   var toMs = function (k) { return isNaN(+k) ? Date.parse(k + 'T00:00:00Z') : +k; }, iso = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
   var first = {}, names = Object.keys(styles).filter(function (s) { var ks = Object.keys(styles[s]); if (!ks.length) return false; first[s] = Math.min.apply(null, ks.map(toMs)); return true; }).sort(function (a, b) { return first[a] - first[b]; }), out = [];
   for (var i = 1; i < names.length; i++) {
-    var A = names[i - 1], B = names[i], c = chg[[line, A, B].join('|')]; if (!c || (c.planned != null && c.planned !== iso(first[B]))) continue;
+    var A = names[i - 1], B = names[i], ck = [line, A, B].join('|'), c = chg[ck + '@' + iso(first[B])] || (chg[ck] && chg[ck].planned == null ? chg[ck] : null); if (!c) continue;
     if (realRows.some(function (r) { return r.line === line && r.to === B && String(r.from || '').split(' + ').indexOf(A) >= 0; })) continue;
     var q = null; Object.keys(styles[B]).forEach(function (k) { if (toMs(k) === first[B]) q = styles[B][k]; });
     out.push({ line: line, from: A, to: B, load: iso(first[B]), loadActual: c.date, qtyB: q });
@@ -192,14 +195,35 @@ function ghostRows(styles, realRows, line, chg) {
   return out;
 }
 // the date set in ANOTHER group only counts while the plan still shows the changeover on the date it had when IE Tech set it (a changed plan = a new changeover); a group's own saved date always counts (as before)
+// v7.27 (decided with the user): an explicit loading date belongs to the loading event it was set on (the planned date at that time). When the plan moves that changeover the old date is NOT applied any more (the row is flagged "dateMoved": re-check). Records written before this version have no planned date and still apply to the pair.
 function chgFor(chg, x, loadIso, r) {
-  var c = chg[chgKey(x.key)]; if (!c) return null;
-  return c.own === x.key || (r && r.loadDateActual) || c.planned == null || c.planned === loadIso ? c : null;
+  var ck = chgKey(x.key), c = chg[ck + '@' + loadIso]; if (c) return c;
+  c = chg[ck]; return c && c.planned == null ? c : null;
+}
+// loading events of each decision key (line|from|to|group): a decision / quantity / prep % applies to ALL of them; 'repeat' marks the pair that occurs more than once
+function loadsByKey(list) { var m = {}; list.forEach(function (x) { var iso = typeof x.load === 'number' ? new Date(x.load).toISOString().slice(0, 10) : x.load; (m[x.key] = m[x.key] || {})[iso] = 1; }); return m; }
+// the plan moved the loading event a decision / date was recorded on: it no longer exists at that date
+function planMoved(r, loads) { return !!(r && r.loadDate && loads[r.key] && !loads[r.key][r.loadDate]); }
+// a completion ("Hoàn tất duyệt") is outdated when a newer proposal brought rows that did not exist in the one IE Tech reviewed: { stale, n, at }
+function doneNewer(c, props) {
+  var gs = (c.groups || []).map(function (g) { return g.group; }).filter(Boolean), has = function (p, g) { return !g || (p.groups || []).indexOf(g) >= 0; };
+  var cur = {}, old = {}, newest = null, pu = c.pu || '';
+  var gl = gs.length ? gs : (function () { var o = {}; (props || []).forEach(function (p) { (p.groups || []).forEach(function (g) { o[g] = 1; }); }); return Object.keys(o); })();
+  gl.forEach(function (g) {
+    var ps = (props || []).filter(function (p) { return has(p, g); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }); if (!ps.length) return;
+    var latest = ps[0], was = ps.filter(function (p) { return String(p.at) <= String(c.at); })[0];
+    if (String(latest.at) <= String(c.at)) return;
+    if (!newest || String(latest.at) > String(newest)) newest = latest.at;
+    var oldSet = {}; if (was) (was.rows || []).forEach(function (r) { if (r.group === g) oldSet[r.key + '@' + r.load] = 1; });
+    (latest.rows || []).forEach(function (r) { if (r.group === g && (!pu || r.pu === pu) && !oldSet[r.key + '@' + r.load]) cur[r.key + '@' + r.load] = 1; });
+  });
+  var n = Object.keys(cur).length; return { stale: n > 0, n: n, at: newest };
 }
 function applyReviews(rows, reviews) {
   var last = {}, chg = changeoverDates(reviews); (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
+  var LB = loadsByKey(rows);
   rows.forEach(function (x) {
-    var r = last[x.key], ch = chgFor(chg, x, new Date(x.load).toISOString().slice(0, 10), r); x.review = r || null; x.flags = []; x.dateAt = ch ? ch.at : null; x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null;
+    var r = last[x.key], ch = chgFor(chg, x, new Date(x.load).toISOString().slice(0, 10), r); if (planMoved(r, LB)) { x.flagsPre = ['dateMoved']; } if (Object.keys(LB[x.key] || {}).length > 1) x.flagsPre = (x.flagsPre || []).concat('repeat'); x.review = r || null; x.flags = (x.flagsPre || []).slice(); delete x.flagsPre; x.dateAt = ch ? ch.at : null; x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null;
     if ((r && r.prepDays) || ch) {                                            // IE Tech set the real loading date (any group of the changeover) and / or the number of prep days
       var L = ch ? Date.parse(ch.date + 'T00:00:00Z') : x.load;
       x.days = prepDaysBefore(L, (r && r.prepDays) || x.days.length);
@@ -207,7 +231,6 @@ function applyReviews(rows, reviews) {
       if (r && r.prepDays) x.flags.push('daysSet');
     }
     if (!r || r.decision === 'DATE') { x.status = x.same ? 'AUTO_SKIP' : 'PENDING'; x.eff = x.same ? 0 : x.prep; return; }       // 'DATE' = only the loading date was set (end date of a style), no decision on the prep
-    if (r.loadDate && r.loadDate !== new Date(x.load).toISOString().slice(0, 10)) x.flags.push('dateMoved');
     if (r.decision === 'REMOVE') { x.status = 'REMOVED'; x.eff = 0; x.sameRem = isSameRemoval(r); return; }
     if (r.qtyBActual != null && r.qtyBActual !== x.qtyB && !(r.qtyB != null && r.qtyB !== x.qtyB)) { x.qtyAct = +r.qtyBActual; x.flags.push('layoutQty'); }     // the layout quantity also changes the production of the style on the line
     if (r.decision === 'ADJUST') {

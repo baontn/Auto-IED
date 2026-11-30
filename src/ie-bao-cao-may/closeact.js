@@ -34,6 +34,7 @@ async function closeCollect() {
     if (x.status === 'PENDING') o.pending++; else if (x.status === 'KEPT') o.kept++; else if (x.status === 'ADJUSTED') o.adjusted++; else o.removed++;
   });
   (TS.done || []).forEach(function (c) {
+    if (doneNewer(c, TS.props || []).stale) return;                       // v7.27: a newer proposal brought new / changed rows: not completed any more
     Object.keys(per).forEach(function (p) {
       if (c.pu && c.pu !== p) return;
       if (!per[p].done || String(c.at) > String(per[p].done.at)) per[p].done = { by: c.by, at: c.at, pending: c.pending, partial: !!c.lines };
@@ -99,7 +100,7 @@ $('pCloseDo').onclick = async function () {
 // completions, notices and the close state are re-read whenever the shortage tab is opened (no reconnect needed)
 async function refreshPrepData() {
   if (!LCDIR) return;
-  try { PS.done = await pReadDir(LCDIR, 'prep/complete'); PS.notices = await pReadDir(LCDIR, 'prep/notices'); PS.noticeRes = await pReadDir(LCDIR, 'prep/noticeres'); } catch (e) { }
+  try { PS.props = await pReadDir(LCDIR, 'prep/proposals'); PS.done = await pReadDir(LCDIR, 'prep/complete'); PS.notices = await pReadDir(LCDIR, 'prep/notices'); PS.noticeRes = await pReadDir(LCDIR, 'prep/noticeres'); } catch (e) { }
   if (window.renderDoneC) renderDoneC(); if (window.renderNotices) renderNotices(); await paintClosedInfo();
 }
 window.refreshPrepData = refreshPrepData; window.closedState = closedState;

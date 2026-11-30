@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.26: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.27: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -169,6 +169,11 @@
 <p>When you have reviewed the scope you are viewing (PU, your lines, all machine groups), click <span class="btn">✔ Finish review</span>. If rows are not reviewed yet, the system warns the number of rows and lines; you can still finish (those rows keep the proposed number). You can finish again after reviewing more.</p>
 <figure><a href="img/ibm-16-tech-done.png"><img src="img/ibm-16-tech-done.png" alt="Review finished" loading="lazy"></a><figcaption>After "Finish review": the message "finished at …" beside the button.</figcaption></figure>
 <div class="note"><b>Decisions are kept for next week</b> when the style sequence on the line does not change (same line, previous style, next style, machine group), even if the dates change. If the machine count of the next style in the database changes, the row goes back to "Waiting".</div>
+<h3>5.7 When the plan changes (from v7.27)</h3>
+<ul><li><b>Lines that did not change stay as they are:</b> decisions, quantities and loading dates of lines whose plan did not change are untouched (every PU).</li>
+<li><b>A style pair that changes over several times on the same line:</b> a decision (Keep / Adjust / Remove, layout quantity, prep days and %) applies to <b>every loading event of that pair</b>; the row carries the tag "this style pair changes over several times".</li>
+<li><b>A loading date IE Tech chose belongs to that one loading event.</b> If the plan moves the changeover, the old date is <b>no longer applied</b> and the row gets the tag "plan changed the date, re-check" (the Keep / Adjust / Remove decision stays).</li>
+<li><b>"Finish review" expires</b> when a newer proposal has new or changed rows: the IE Tech screen, the "IE Tech completed" tags of IE Báo cáo máy and the Remaining shortage tab say "newer proposal: N new / changed rows", and the close report does not count it as completed. Review the new rows and finish again.</li></ul>
 </section>
 
 <section id="resid"><h2>6. Remaining shortage, actions</h2>

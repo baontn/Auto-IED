@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.26: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.27: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -169,6 +169,11 @@
 <p>Khi duyệt xong phạm vi đang xem (PU, chuyền phụ trách, tất cả nhóm máy), bấm <span class="btn">✔ Hoàn tất duyệt</span>. Nếu còn dòng chưa duyệt, hệ thống cảnh báo số dòng và số chuyền; vẫn có thể hoàn tất (các dòng đó giữ số đề xuất). Có thể hoàn tất lại sau khi duyệt thêm.</p>
 <figure><a href="img/ibm-16-tech-done.png"><img src="img/ibm-16-tech-done.png" alt="Hoàn tất duyệt" loading="lazy"></a><figcaption>Sau “Hoàn tất duyệt”: dòng thông báo “đã hoàn tất lúc …” cạnh nút.</figcaption></figure>
 <div class="note"><b>Quyết định được giữ sang tuần sau</b> khi trình tự mã hàng trên chuyền không đổi (cùng chuyền, mã trước, mã sau, nhóm máy), kể cả khi ngày thay đổi. Nếu số máy của mã sau trong CSDL thay đổi, dòng quay lại “Chờ duyệt”.</div>
+<h3>5.7 Khi kế hoạch thay đổi (từ v7.27)</h3>
+<ul><li><b>Dòng không đổi thì giữ nguyên:</b> quyết định, số lượng, ngày vào chuyền của các chuyền kế hoạch không thay đổi vẫn như cũ (mọi PU).</li>
+<li><b>Một cặp mã chuyển nhiều lần trên cùng chuyền:</b> quyết định (Giữ / Chỉnh / Bỏ, SL theo layout, số ngày và % chuẩn bị) áp dụng cho <b>mọi lần chuyển mã của cặp đó</b>; dòng có nhãn “cặp mã này chuyển nhiều lần”.</li>
+<li><b>Ngày vào chuyền IE Tech đã chọn chỉ thuộc về đúng lần chuyển mã đó.</b> Nếu kế hoạch dời lần chuyển mã đi chỗ khác, ngày cũ <b>không còn được áp dụng</b> và dòng có nhãn “kế hoạch đổi ngày, kiểm tra lại” (quyết định Giữ / Chỉnh / Bỏ vẫn còn).</li>
+<li><b>“Hoàn tất duyệt” hết hiệu lực</b> khi đề xuất mới hơn có dòng mới hoặc thay đổi: màn hình IE Tech, thẻ “IE Tech đã hoàn tất” của IE Báo cáo máy và tab Thiếu máy còn lại báo “đề xuất mới có N dòng mới / thay đổi”; báo cáo chốt không tính là đã hoàn tất. Duyệt phần mới rồi bấm Hoàn tất lại.</li></ul>
 </section>
 
 <section id="resid"><h2>6. Thiếu máy còn lại, hành động</h2>
