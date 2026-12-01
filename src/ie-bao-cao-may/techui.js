@@ -524,7 +524,7 @@ function renderSimilar() {
   if (!list.length) h += '<div class="muted small" style="margin:4px 0">' + esc(t('dSimNone')) + '</div>';
   var lastG = null;
   list.forEach(function (r) {
-    if (r.level + r.gid !== lastG) { lastG = r.level + r.gid; h += '<div style="margin:8px 0 2px">' + (r.level === 'MATCH' ? '<span class="tag t-ok">Match</span>' : r.level === 'COMPATIBLE' ? '<span class="tag t-info">Compatible</span>' : '<span class="tag t-warn">Potential Match</span>') + ' <span class="muted small">' + esc(r.level === 'MATCH' ? lkSource(r) + (r.confirm ? ' · ' + r.confirm : '') : r.level === 'COMPATIBLE' ? r.cust : r.key14) + '</span></div>'; }
+    if (r.level + r.gid !== lastG) { lastG = r.level + r.gid; h += '<div style="margin:8px 0 2px">' + ('<span class="tag ' + (r.level === 'MATCH' ? 't-ok' : r.level === 'COMPATIBLE' ? 't-info' : 't-warn') + '">' + esc(lkLvName(r.level)) + '</span>') + ' <span class="muted small">' + esc(r.level === 'MATCH' ? lkSource(r) + (r.confirm ? ' · ' + r.confirm : '') : r.level === 'COMPATIBLE' ? r.cust : r.key14) + '</span></div>'; }
     var cur = mine[baseKey(r.style)];
     h += '<div class="small" style="margin:1px 0 1px 8px">' + (cur ? '<b>' + esc(r.style) + '</b> <span class="muted">(' + esc(t('dSimCur')) + ')</span>' : esc(r.style)) + (r.level === 'COMPATIBLE' && !r.firstRow ? ' <b>' + r.pct + '%</b> <span class="muted">' + esc(r.diff) + '</span>' : '') + ' ' + (r.files || []).map(function (nm, i) {
       var f = (TS.scanFiles || []).filter(function (s) { return s.name === nm; })[0] || { name: nm, path: nm }, p = open(f); return p ? '<button class="qa" data-sim-open="' + esc(p) + '" title="' + esc(p) + '">👁 ' + esc(nm) + '</button>' : '<span class="muted">' + esc(nm) + '</span>';
