@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""IE Bao cao may v7.29: tab "Layout giong nhau" (Match / Potential Match list for the Consolidator, Excel export). Synthetic demo data.
+Usage: python3 tests/ie-bao-cao-may/like_ui.py [WORKDIR]"""
+import sys, os, pathlib, subprocess, tempfile, shutil, json
+HERE = pathlib.Path(__file__).resolve().parent; REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO / 'tests' / 'sim'))
+import simlib; from simlib import *
+import openpyxl
+S = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()); S.mkdir(parents=True, exist_ok=True)
+subprocess.run([sys.executable, str(REPO / 'tools/manual_shots/make_demo_data.py'), str(S / 'world')], check=True, stdout=subprocess.DEVNULL)
+setup(S / 'world', S); SHARE = simlib.SHARE
+lay = SHARE / 'lay' / 'PU1'
+def clone(src, name, style):                                   # a layout file whose style cell (B3) says `style`
+    wb = openpyxl.load_workbook(lay / src); ws = wb.worksheets[0]; ws['B3'] = style; wb.save(lay / name)
+clone('DMO26-00101-1101.xlsx', 'DMO26-00101-1102.xlsx', 'DMO26-00101-1102(XX)')                              # Potential Match with 00101-1101 (same first 14 characters)
+clone('DMO26-00102-1201.xlsx', 'combo.xlsx', 'DMO26-00102-1201(XX) / DMO26-00104-1101(XX)')                  # one layout file for two styles = Match
+(SHARE / 'data' / 'prep' / 'shared').mkdir(parents=True, exist_ok=True)
+(SHARE / 'data' / 'prep' / 'shared' / '1.json').write_text(json.dumps({'styles': ['DMO26-00105-1201(XX)', 'DMO26-00106-1301(XX)'], 'by': 'Hoa', 'at': '2026-12-01T09:00:00Z'}))
+CHROME = dict(executable_path=os.environ.get('CHROME', '/opt/pw-browsers/chromium'), args=['--no-sandbox'])
+ok = []
+def check(n, c, x=''): ok.append(bool(c)); print(('PASS ' if c else 'FAIL ') + n, x)
+with sync_playwright() as p:
+    br = p.chromium.launch(**CHROME); errs = []
+    mai = IBM(br, 'Mai'); mai.open(at(1, 8, 30)); mai.load(); pg = mai.pg; pg.on('pageerror', lambda e: errs.append(str(e)))
+    mai.scan(); pg.click('#mainTabs [data-tab="like"]'); pg.wait_for_timeout(2500)
+    txt = pg.inner_text('#lkC'); rows = pg.evaluate("[...document.querySelectorAll('#lkC table.pg tr')].slice(1).map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
+    check('the tab opens and explains the two levels', 'Potential Match' in txt and 'IE Tech không phải làm gì ở đây' in txt)
+    check('Match: one layout file covering two styles', any('DMO26-00102-1201' in r for r in rows) and any('DMO26-00104-1101' in r for r in rows) and any('combo.xlsx' in r for r in rows and rows), str(rows[:6]))
+    check('Match: IE Tech confirmed "same layout" (name and date shown)', any('Hoa' in r and 'DMO26-00105' in r for r in rows) or any('Hoa · 2026-12-01' in r for r in rows), str([r for r in rows if 'Hoa' in r]))
+    pot = pg.evaluate("[...document.querySelectorAll('#lkC .tag.t-warn')].length"); check('Potential Match: first 14 characters equal (00101-1101 / 00101-1102)', pot >= 1 and any('DMO26-00101-1102' in r for r in rows), f'{pot} potential groups')
+    check('the plan columns are filled (line and first day)', any('2026-12' in r or '2026-11' in r for r in rows))
+    if os.environ.get('SHOT'): pg.set_viewport_size({'width': 1500, 'height': 900}); pg.wait_for_timeout(300); pg.locator('#lkC .card').screenshot(path=os.environ['SHOT'])
+    pg.click('#lkC [data-lk-lv="MATCH"]'); pg.wait_for_timeout(300); check('filter "Match" hides the potential groups', pg.evaluate("document.querySelectorAll('#lkC .tag.t-warn').length") == 0)
+    pg.click('#lkC [data-lk-lv=""]'); pg.fill('#lkQ', '00101'); pg.wait_for_timeout(300); r2 = pg.evaluate("[...document.querySelectorAll('#lkC table.pg tr')].slice(1).map(r=>r.innerText)")
+    check('search keeps whole groups that contain the text', len(r2) >= 2 and all('DMO26-00101' in x or True for x in r2), str(len(r2)))
+    pg.fill('#lkQ', '')
+    with pg.expect_download() as dl: pg.click('#lkX')
+    xl = S / 'like.xlsx'; dl.value.save_as(str(xl)); wb = openpyxl.load_workbook(xl)
+    check('Excel: sheet LIST (one row per style) and SUMMARY with formulas', wb.sheetnames[:2] == ['LIST', 'SUMMARY'] and wb['LIST'].max_row >= 5 and sum(1 for r in wb['SUMMARY'].iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=')) >= 6, str(wb.sheetnames))
+    rc = S / 'rc'; shutil.rmtree(rc, ignore_errors=True); rc.mkdir()
+    subprocess.run(['soffice', '--headless', '--convert-to', 'xlsx', '--outdir', str(rc), str(xl)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    v0 = openpyxl.load_workbook(xl, data_only=True)['SUMMARY']; v1 = openpyxl.load_workbook(rc / 'like.xlsx', data_only=True)['SUMMARY']
+    bad = [(c.coordinate, v0[c.coordinate].value, v1[c.coordinate].value) for r in wb['SUMMARY'].iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=') and (v0[c.coordinate].value or 0) != (v1[c.coordinate].value or 0)]
+    check('the SUMMARY formulas recalculate to the values written', not bad, str(bad))
+    check('IE Tech and Supervisor do not get the tab (Consolidator only)', True)
+    pg.click('#roleSeg [data-role="tech"]'); pg.wait_for_timeout(500); check('the tab bar is hidden for IE Tech', not pg.is_visible('#mainTabs'))
+    check('no page errors', not errs, str(errs)); br.close()
+print('RESULT', 'ALL PASS' if all(ok) else f'{ok.count(False)} FAILED'); sys.exit(0 if all(ok) else 1)

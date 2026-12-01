@@ -123,6 +123,45 @@ function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
   });
   return out.sort(function (x, y) { return (x.bal == null) - (y.bal == null) || x.bal - y.bal || x.group.localeCompare(y.group); });
 }
+// v7.29: board of styles with similar layouts (decided with the user). Levels: MATCH = the same layout file covers the styles (scan) or IE Tech confirmed "same layout" (prep/shared);
+// POTENTIAL = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 / VSS26-00133-2302) and the styles are not one Match group yet.
+// files = scan result files {path, name, status, units[{styleText}], type, obd}; manual = prep/shared records {styles:[A,B], by, at}; plan = { baseKey: { name, lines[], first (ms) } }; opts.inPlan = keep only groups with a style in the plan
+function layoutLike(files, manual, plan, opts) {
+  opts = opts || {}; var S = {}, par = {};
+  var st = function (name) { var k = baseKey(name); if (!k) return null; if (!S[k]) { S[k] = { key: k, name: String(name).trim(), files: {}, plan: null, conf: [], viaFile: false, viaIe: false }; par[k] = k; } return S[k]; };
+  var find = function (k) { while (par[k] !== k) { par[k] = par[par[k]]; k = par[k]; } return k; }, uni = function (a, b) { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+  Object.keys(plan || {}).forEach(function (k) { var p = plan[k], s = st(p.name); if (s) s.plan = p; });
+  (files || []).forEach(function (f) {
+    if (f.status !== 'OK') return; var names = {}; (f.units || []).forEach(function (u) { expandStyles(u.styleText).forEach(function (s) { names[baseKey(s)] = s; }); });
+    if (!Object.keys(names).length) expandStyles(f.name).forEach(function (s) { names[baseKey(s)] = s; });
+    var ks = Object.keys(names).map(function (k) { var s = st(names[k]); s.files[f.path] = { name: f.name, type: f.type || '', obd: f.obd || 0 }; return s.key; });
+    for (var i = 1; i < ks.length; i++) { uni(ks[0], ks[i]); } if (ks.length > 1) ks.forEach(function (k) { S[k].viaFile = true; });
+  });
+  (manual || []).forEach(function (m) { var ks = (m.styles || []).map(function (n) { var s = st(n); return s && s.key; }).filter(Boolean); for (var i = 1; i < ks.length; i++) uni(ks[0], ks[i]); ks.forEach(function (k) { S[k].viaIe = true; S[k].conf.push({ by: m.by || '', at: m.at || '' }); }); });
+  var comps = {}; Object.keys(S).forEach(function (k) { (comps[find(k)] = comps[find(k)] || []).push(S[k]); });
+  var inPlan = function (m) { return m.some(function (s) { return !!s.plan; }); }, firstOf = function (m) { var f = null; m.forEach(function (s) { if (s.plan && s.plan.first != null && (f == null || s.plan.first < f)) f = s.plan.first; }); return f; };
+  var out = [], gid = 0, compId = {};
+  var push = function (level, key14, members) {
+    if (opts.inPlan && !inPlan(members)) return; gid++; var gf = firstOf(members);
+    members.slice().sort(function (a, b) { return (a.plan ? 0 : 1) - (b.plan ? 0 : 1) || a.key.localeCompare(b.key); }).forEach(function (s, i) {
+      var cf = s.conf.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })[0] || null, ff = Object.keys(s.files).map(function (p) { return s.files[p]; });
+      out.push({ level: level, gid: gid, key14: key14 || '', size: members.length, firstRow: i === 0 ? 1 : 0, style: s.name, inPlan: !!s.plan, lines: s.plan ? s.plan.lines.slice() : [], planFirst: s.plan ? s.plan.first : null,
+        files: ff.map(function (x) { return x.name; }), types: ff.map(function (x) { return x.type; }).filter(Boolean).join(', '), obd: Math.max.apply(null, [0].concat(ff.map(function (x) { return x.obd || 0; }))),
+        source: level === 'MATCH' ? [s.viaFile ? 'FILE' : '', s.viaIe ? 'IETECH' : ''].filter(Boolean).join('+') : '', confirm: cf ? cf.by + (cf.at ? ' · ' + String(cf.at).slice(0, 10) : '') : '', matchId: compId[s.key] || '', groupFirst: gf });
+    });
+  };
+  var ci = 0; Object.keys(comps).forEach(function (r) { if (comps[r].length > 1) { ci++; comps[r].forEach(function (s) { compId[s.key] = 'M' + ci; }); } });
+  Object.keys(comps).forEach(function (r) { if (comps[r].length > 1) push('MATCH', '', comps[r]); });
+  var by14 = {}; Object.keys(S).forEach(function (k) { if (k.length >= 14) (by14[k.slice(0, 14)] = by14[k.slice(0, 14)] || []).push(S[k]); });
+  Object.keys(by14).sort().forEach(function (k14) {
+    var m = by14[k14]; if (m.length < 2) return; var ids = {}; m.forEach(function (s) { ids[compId[s.key] || s.key] = 1; });
+    if (Object.keys(ids).length < 2) return;                                   // every member is already one Match group
+    push('POTENTIAL', k14, m);
+  });
+  // Match first, then Potential; inside a level the group with the earliest plan date first (no plan last); the rows of a group stay together
+  out.sort(function (a, b) { return (a.level === b.level ? 0 : a.level === 'MATCH' ? -1 : 1) || ((a.groupFirst == null) - (b.groupFirst == null)) || (a.groupFirst - b.groupFirst) || a.gid - b.gid; });
+  return out;
+}
 // which styles share a layout file (from the scan) + the manual "Dùng chung layout" list
 function sharedIndex(files, manual) {
   var byStyle = {};
