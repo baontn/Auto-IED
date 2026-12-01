@@ -389,7 +389,7 @@ function commit() {         // call after every finished change
   var s = snap();
   if (LAST !== null && s !== LAST) { UNDO.push(LAST); if (UNDO.length > 150) UNDO.shift(); REDO = []; }
   LAST = s;
-  try { localStorage.setItem('ls_work', s); } catch (e) {}
+  try { localStorage.setItem('ls_work', s); localStorage.setItem('ls_work_at', new Date().toISOString()); } catch (e) {}
 }
 function undo() { if (!UNDO.length) return false; REDO.push(LAST); LAST = UNDO.pop(); restore(LAST); SEL = SEL.filter(function (id) { return itemById(id) || measById(id); }); try { localStorage.setItem('ls_work', LAST); } catch (e) {} return true; }
 function redo() { if (!REDO.length) return false; UNDO.push(LAST); LAST = REDO.pop(); restore(LAST); SEL = SEL.filter(function (id) { return itemById(id) || measById(id); }); try { localStorage.setItem('ls_work', LAST); } catch (e) {} return true; }

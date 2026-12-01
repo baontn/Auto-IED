@@ -30,6 +30,7 @@ button.danger{color:var(--bad);border-color:var(--bad)}
 input.effFile::placeholder{color:var(--info);font-weight:700;opacity:1}
 .mccol{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0}.mccol input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line);border-radius:5px}.mccol .sw{width:18px;height:18px;padding:0;border:1px solid var(--line);border-radius:4px}
 body.measmode #plan{cursor:crosshair}
+.startcard{border:2px solid var(--accent)}
 .chgtag{background:var(--badbg);color:var(--bad);border-color:var(--bad);font-weight:700}
 .rmop{padding:0 5px;font-size:11px;line-height:1.3;opacity:.55}.rmop:hover{opacity:1;background:var(--badbg);color:var(--bad)}
 header{background:var(--panel);border-bottom:1px solid var(--line);padding:7px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:none}
@@ -123,7 +124,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <body>
 <header>
   <a id="bHome" class="homebtn" href="../index.html" data-t="bHome" data-tt="bHomeTip">← IE Tools</a>
-  <h1 data-t="appTitle">Mô phỏng bố trí chuyền</h1><span class="tag t-info">v2.11</span>
+  <h1 data-t="appTitle">Mô phỏng bố trí chuyền</h1><span class="tag t-info">v2.12</span>
   <nav class="tabs"><button data-tab="proj" data-t="tabProj">🏠 Dự án</button><button data-tab="plan" class="on" data-t="tabPlan">Mặt bằng 2D</button><button data-tab="3d" data-t="tab3d">3D</button><button data-tab="sim" data-t="tabSim">⏱ Mô phỏng WIP</button><button data-tab="lib" data-t="tabLib">Thư viện máy</button></nav>
   <div class="hr">
     <button id="bNew" data-t="bNew">Mới</button><button id="bOpen" data-t="bOpen">Mở…</button><button id="bSave" class="primary" data-t="bSave" data-tt="bSaveTip">Lưu</button>
@@ -204,6 +205,10 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 </div>
 
 <div id="paneProj" style="display:none">
+  <div class="card startcard" id="pjStart" style="display:none"><h3 data-t="startTitle">Bắt đầu</h3>
+    <div id="pjStartInfo" class="small"></div>
+    <div class="btns"><button id="pjContinue" class="primary" data-t="startCont">▶ Tiếp tục dự án đang làm</button><button id="pjNew2" data-t="pjNew">➕ Dự án mới</button><button id="pjOpen2" data-t="pjOpen">📂 Mở file dự án…</button><button id="pjPaste2" data-t="pjPaste">📋 Dán / mở layout Excel…</button></div>
+    <div class="muted small" data-t="startHelp">Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.</div></div>
   <div class="card"><h3 data-t="projCur">Dự án hiện tại</h3>
     <div class="grid2"><label class="f"><span data-t="pjStyle">Mã hàng</span><input id="pjStyle" data-tp="pjStylePh" placeholder="VD: MNS25-00013-1103(MB)"></label><label class="f"><span data-t="lnName">Tên chuyền</span><input id="pjLine"></label></div>
     <div id="pjInfo" class="small muted"></div>
@@ -368,6 +373,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 var LANG = 'vi';
 var I18N = {
   vi: {
+    startTitle: 'Bắt đầu', startCont: '▶ Tiếp tục dự án đang làm', startHelp: 'Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.',
+    startLast: 'Dự án đang làm dở trong trình duyệt này: mã hàng {0} · chuyền {1} · {2} máy · sửa lần cuối {3}.', startNone: 'Chưa có dự án đang làm: tạo dự án mới, mở file dự án hoặc layout Excel.',
     lsFinGap: 'Khu hoàn thiện cách cuối chuyền (cm)', lsFinLen: 'Khu hoàn thiện dài (cm, để trống = vừa đủ)',
     fObjOpr: 'Có người đứng làm việc (phía cạnh dài; xoay bàn để đổi phía)',
     copied: 'Đã sao chép {0} đối tượng (Ctrl+V để dán).', selMeasN: '{0} thước đo đang chọn: kéo để di chuyển, kéo đầu tròn để đổi điểm đo, Delete để xóa, Ctrl+C / Ctrl+V để sao chép.',
@@ -519,6 +526,8 @@ var I18N = {
     ocrIgnored: 'bỏ qua', ocrLegend: 'Viền xanh lá: đọc đúng mã · cam: đã sửa theo thư viện · đỏ: không có trong thư viện · xanh dương: số công đoạn · xám: bỏ qua. Đưa chuột vào ô để xem chữ đọc được.'
   },
   en: {
+    startTitle: 'Start', startCont: '▶ Continue the current project', startHelp: 'Or pick a project of the project folder / the recent projects below.',
+    startLast: 'Project left open in this browser: style {0} · line {1} · {2} machines · last change {3}.', startNone: 'No project in progress: create a new project, open a project file or a layout Excel file.',
     lsFinGap: 'Finishing area gap after the line (cm)', lsFinLen: 'Finishing area length (cm, empty = just fits)',
     fObjOpr: 'Standing operator (on the long side; turn the table to change the side)',
     copied: '{0} objects copied (Ctrl+V to paste).', selMeasN: '{0} measurements selected: drag to move, drag a round end to change it, Delete to remove, Ctrl+C / Ctrl+V to copy.',
@@ -1269,7 +1278,7 @@ function commit() {         // call after every finished change
   var s = snap();
   if (LAST !== null && s !== LAST) { UNDO.push(LAST); if (UNDO.length > 150) UNDO.shift(); REDO = []; }
   LAST = s;
-  try { localStorage.setItem('ls_work', s); } catch (e) {}
+  try { localStorage.setItem('ls_work', s); localStorage.setItem('ls_work_at', new Date().toISOString()); } catch (e) {}
 }
 function undo() { if (!UNDO.length) return false; REDO.push(LAST); LAST = UNDO.pop(); restore(LAST); SEL = SEL.filter(function (id) { return itemById(id) || measById(id); }); try { localStorage.setItem('ls_work', LAST); } catch (e) {} return true; }
 function redo() { if (!REDO.length) return false; UNDO.push(LAST); LAST = REDO.pop(); restore(LAST); SEL = SEL.filter(function (id) { return itemById(id) || measById(id); }); try { localStorage.setItem('ls_work', LAST); } catch (e) {} return true; }
@@ -3286,7 +3295,7 @@ function loadProject(txt, handle, label) {
 }
 function newProject() {
   if (ST.items.some(function (i) { return i.kind === 'mc'; }) && !confirm(t('projNewConfirm'))) return;
-  ST.items = []; ST.seqText = ''; ST.info = {}; ST.ops = {}; ST.base = null; ST.opsOff = []; ST.line = { name: '', length: 2400, width: 600, fixed: false }; SEL = []; PROJ.handle = null;
+  ST.items = []; ST.seqText = ''; ST.info = {}; ST.ops = {}; ST.base = null; ST.opsOff = []; ST.meas = []; ST.line = { name: '', length: 2400, width: 600, fixed: false }; SEL = []; PROJ.handle = null;
   LAST = null; commit(); UNDO = []; REDO = []; renderAll(); setTab('plan'); fitView(); openLineSetup();
 }
 
@@ -3305,7 +3314,7 @@ function pickDir(then) {
 }
 /* first start: ask once where projects are saved (remembered), then the line set-up */
 function firstRun() {
-  var next = function () { if (!ST.line.fixed && !ST.items.length) openLineSetup(); };
+  var next = function () {};   // the start card of the project tab offers: continue, new project (line set-up), open
   (PROJ.ready || Promise.resolve()).then(function () {
     if (PROJ.dir || !window.showDirectoryPicker) return next();
     $('dirName').textContent = ''; $('dlgDir').showModal();
@@ -3350,7 +3359,20 @@ function renderProj(err) {
     $('pjRecent').innerHTML = all.length ? '<table>' + head + all.map(function (o, k) { return row(o, 'r', k); }).join('') + '</table>' : '<div class="muted small">' + esc(t('projNoRecent')) + '</div>';
   });
 }
+/* start of the program: the project tab with a choice (continue the work left in this browser / new / open) instead of the old plan */
+function showStart() {
+  var mc = ST.items.filter(function (x) { return x.kind === 'mc'; }), i = ST.info || {}, at = null;
+  try { at = localStorage.getItem('ls_work_at'); } catch (e) {}
+  $('pjContinue').style.display = mc.length ? '' : 'none';
+  $('pjStartInfo').innerHTML = mc.length ? esc(t('startLast', [i.style || '—', ST.line.name || '—', mc.length, at ? fmtDate(at) : '—'])) : '<span class="muted">' + esc(t('startNone')) + '</span>';
+  $('pjStart').style.display = '';
+  setTab('proj');
+}
 function initProj() {
+  $('pjContinue').onclick = function () { $('pjStart').style.display = 'none'; setTab('plan'); fitView(); };
+  $('pjNew2').onclick = function () { $('pjStart').style.display = 'none'; newProject(); };
+  $('pjOpen2').onclick = function () { $('fileOpen').value = ''; $('fileOpen').click(); };
+  $('pjPaste2').onclick = function () { $('pjStart').style.display = 'none'; setTab('plan'); openPaste(); };
   $('pjNew').onclick = newProject;
   $('pjSave').onclick = function () { saveProject(false); };
   $('pjSaveAs').onclick = function () { saveProject(true); };
@@ -3944,7 +3966,7 @@ function setTab(tb) {
   $('paneWork').style.display = tb === 'lib' || tb === 'proj' || tb === 'sim' ? 'none' : '';
   $('paneLib').style.display = tb === 'lib' ? '' : 'none'; $('paneProj').style.display = tb === 'proj' ? '' : 'none'; $('paneSim').style.display = tb === 'sim' ? '' : 'none';
   if (tb === 'sim') renderSim();
-  if (tb === 'proj') renderProj();
+  if (tb === 'proj') renderProj(); else if ($('pjStart')) $('pjStart').style.display = 'none';
   $('plan').style.display = tb === 'plan' ? '' : 'none'; $('tb2d').style.display = tb === 'plan' ? '' : 'none'; $('wipBar').style.display = tb === 'plan' && WIPBAR.on ? '' : 'none';
   $('v3').style.display = tb === '3d' ? '' : 'none'; $('tb3d').style.display = tb === '3d' ? '' : 'none';
   if (tb === 'plan') render2d();
@@ -4456,7 +4478,7 @@ function startApp() {
   document.addEventListener('keydown', onKey);
   init2d();
   runChecks(); renderSide();
-  requestAnimationFrame(function () { fitView(); firstRun(); });
+  requestAnimationFrame(function () { fitView(); showStart(); firstRun(); });
   initSim(); initChanges();
   $('bMeas').onclick = function () { setMeasure(!MEAS.on); };
   $('bMeasClr').onclick = function () { ST.meas = []; SEL = SEL.filter(itemById); measUi(); changed(); onSelChange(); };

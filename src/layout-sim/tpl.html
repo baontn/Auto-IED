@@ -30,6 +30,7 @@ button.danger{color:var(--bad);border-color:var(--bad)}
 input.effFile::placeholder{color:var(--info);font-weight:700;opacity:1}
 .mccol{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0}.mccol input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line);border-radius:5px}.mccol .sw{width:18px;height:18px;padding:0;border:1px solid var(--line);border-radius:4px}
 body.measmode #plan{cursor:crosshair}
+.startcard{border:2px solid var(--accent)}
 .chgtag{background:var(--badbg);color:var(--bad);border-color:var(--bad);font-weight:700}
 .rmop{padding:0 5px;font-size:11px;line-height:1.3;opacity:.55}.rmop:hover{opacity:1;background:var(--badbg);color:var(--bad)}
 header{background:var(--panel);border-bottom:1px solid var(--line);padding:7px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:none}
@@ -204,6 +205,10 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 </div>
 
 <div id="paneProj" style="display:none">
+  <div class="card startcard" id="pjStart" style="display:none"><h3 data-t="startTitle">Bắt đầu</h3>
+    <div id="pjStartInfo" class="small"></div>
+    <div class="btns"><button id="pjContinue" class="primary" data-t="startCont">▶ Tiếp tục dự án đang làm</button><button id="pjNew2" data-t="pjNew">➕ Dự án mới</button><button id="pjOpen2" data-t="pjOpen">📂 Mở file dự án…</button><button id="pjPaste2" data-t="pjPaste">📋 Dán / mở layout Excel…</button></div>
+    <div class="muted small" data-t="startHelp">Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.</div></div>
   <div class="card"><h3 data-t="projCur">Dự án hiện tại</h3>
     <div class="grid2"><label class="f"><span data-t="pjStyle">Mã hàng</span><input id="pjStyle" data-tp="pjStylePh" placeholder="VD: MNS25-00013-1103(MB)"></label><label class="f"><span data-t="lnName">Tên chuyền</span><input id="pjLine"></label></div>
     <div id="pjInfo" class="small muted"></div>
