@@ -15,7 +15,9 @@ from openpyxl import Workbook
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-HTML = (ROOT / 'layout-sim' / 'LayoutSim.html').as_uri()
+# --html FILE tests another build, e.g. the standalone file copied alone into an empty folder (no ocr-engine.js beside it)
+HTMLP = pathlib.Path(sys.argv[sys.argv.index('--html') + 1]).resolve() if '--html' in sys.argv else ROOT / 'layout-sim' / 'LayoutSim.html'
+HTML, STANDALONE = HTMLP.as_uri(), 'standalone' in str(HTMLP) or not (HTMLP.parent / 'ocr-engine.js').exists()
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
 # synthetic library: code, english name, vietnamese name, size
 CODES = [('1SLA', 'single needle lockstitch', 'Máy 1 kim', '110*55'), ('3OLM', 'three thread overlock', 'Máy vắt sổ 3 chỉ', '105*55'),
@@ -423,7 +425,10 @@ async def main():
         check(r == [False, True, False], 'operation without machine / SAM removed from the simulation ' + str(r))
         await pg.evaluate("()=>{restoreOp('99',true);ST.seqText=ST.seqText.replace('99=>','');changed()}")
         await pg.click('[data-tab="plan"]')
-        check(await pg.get_attribute('#bHome', 'href') == '../index.html', 'button back to the IE Tools home page')
+        if STANDALONE:
+            check(await pg.evaluate("!document.getElementById('bHome') && !document.getElementById('bMan') && !!document.getElementById('lsOcrEmbed')"), 'standalone: no IE Tools links, OCR embedded')
+        else:
+            check(await pg.get_attribute('#bHome', 'href') == '../index.html', 'button back to the IE Tools home page')
         if SHOTS: await pg.evaluate('()=>{SEL=[];onSelChange();fitView()}'); await pg.screenshot(path=SHOTS + '/ls-changes.png')
         await pg.click('#wipBar [data-wip="close"]')
         await pg.click('[data-tab="plan"]')

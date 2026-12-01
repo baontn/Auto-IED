@@ -2,9 +2,10 @@
 """Build layout-sim/LayoutSim.html (one offline file) from src/layout-sim + vendor libraries (SheetJS, three.js).
 
 Usage:  python3 tools/build_layout_sim.py
+Also writes layout-sim/ocr-engine.js (OCR sidecar) and layout-sim/standalone/LayoutSim.html (one file, OCR embedded).
 Version is read from src/layout-sim/VERSION and shown in the page header.
 """
-import base64, json, pathlib, sys
+import base64, json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC, VENDOR = ROOT / 'src' / 'layout-sim', ROOT / 'vendor'
@@ -31,7 +32,25 @@ def main():
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(html, encoding='utf-8')
     print('built %s (v%s, %d KB)' % (OUT.relative_to(ROOT), version, len(html) // 1024))
-    build_ocr()
+    ocr = build_ocr()
+    build_standalone(html, ocr, version)
+
+def build_standalone(html, ocr, version):
+    """layout-sim/standalone/LayoutSim.html: ONE file to download on its own (OCR engine embedded as text, run only
+    when a picture is pasted; no link to the IE Tools home page or the IE manual)."""
+    for pat in (r'\s*<a id="bHome"[^\n]*?</a>', r'\s*<a id="bMan"[^\n]*?</a>'):
+        html, n = re.subn(pat, '', html, count=1)
+        if n != 1:
+            sys.exit('ERROR: %s not found for the standalone file' % pat)
+    if '</script' in ocr.lower() or '<!--' in ocr:
+        sys.exit('ERROR: ocr-engine text cannot be embedded in a script tag')
+    tag = '<script type="text/plain" id="lsOcrEmbed">' + ocr + '</script>\n</body>'
+    i = html.rfind('</body>')
+    html = html[:i] + tag + html[i + len('</body>'):]
+    p = ROOT / 'layout-sim' / 'standalone' / 'LayoutSim.html'
+    p.parent.mkdir(exist_ok=True)
+    p.write_text(html, encoding='utf-8')
+    print('built %s (v%s, %d KB, standalone)' % (p.relative_to(ROOT), version, len(html) // 1024))
 
 def build_ocr():
     """layout-sim/ocr-engine.js: Tesseract.js 5.1.1 + LSTM/SIMD core + English LSTM data, loaded on demand (no network)."""
@@ -44,6 +63,7 @@ def build_ocr():
     p = ROOT / 'layout-sim' / 'ocr-engine.js'
     p.write_text(out, encoding='utf-8')
     print('built %s (%d KB)' % (p.relative_to(ROOT), len(out) // 1024))
+    return out
 
 if __name__ == '__main__':
     main()
