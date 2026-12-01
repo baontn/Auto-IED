@@ -43,13 +43,13 @@ def make_lib(path):
         for _ in range(q): s.append([n, b, m])
     wb.save(path)
 
-def make_layout_xlsx(path, combined=False):
+def make_layout_xlsx(path, combined=False, twoline=False):
     """a minimal .xlsx whose sheet holds a layout drawn with shapes (as the IE layouts are), synthetic data"""
     E = 9525
     def sp(i, txt, x, y, w=86, h=50):
         return ('<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
                 '<xdr:sp><xdr:nvSpPr><xdr:cNvPr id="%d" name="R%d"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>'
-                '<xdr:txBody><a:bodyPr/><a:p><a:r><a:t>%s</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor>') % (i, i, x * E, y * E, w * E, h * E, txt)
+                '<xdr:txBody><a:bodyPr/>%s</xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor>') % (i, i, x * E, y * E, w * E, h * E, ''.join('<a:p><a:r><a:t>%s</a:t></a:r></a:p>' % ln for ln in txt.split('\n')))
     shapes, i = [], 2
     def add(t, x, y, w=86, h=50):
         nonlocal i; shapes.append(sp(i, t, x, y, w, h)); i += 1
@@ -57,6 +57,9 @@ def make_layout_xlsx(path, combined=False):
         nonlocal i
         shapes.append(('<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
                        '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="%d" name="P%d"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill/><xdr:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>') % (i, i, x * E, y * E, w * E, h * E)); i += 1
+    if twoline:   # one box per machine with the operation number and the code on two lines (number on the operator's side)
+        for k, tx in enumerate(['33\n1SLA', '35\n4CSM', '36\n3OLM', '37/38\n2CSM']): add(tx, 5000 + k * 100, 5000, 96, 60)
+        for k, tx in enumerate(['1SLA\n32', '2CSM\n34', '3OLM\n39']): add(tx, 5000 + k * 100, 5070, 96, 60)
     if combined:   # one box per machine "31- 1SLA" (vertical boxes), a conveyor between the two rows, a manual table box
         for k, tx in enumerate(['31- 1SLA', '32 -3OLM', '33/34- 2CSM', '35-BT1M']): add(tx, 3000 + k * 100, 3000, 46, 110)
         for k in range(3): chair(3048 + k * 100, 3050)   # chairs on the right of the first three (the fourth has none: right, as usual above the conveyor)
@@ -444,6 +447,22 @@ async def main():
         check(r == [4, 3, 0, True], 'turned machines placed as drawn (4 operators on the right above, 3 on the left below), touching the central table, no conflict ' + str(r))
         await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(100)
         await pg.evaluate("()=>{openPaste()}")
+        await pg.evaluate("()=>document.getElementById('dlgPaste').close()")
+                # one box per machine, operation number and code on two lines ("33" / "1SLA"), and the same written in cells
+        tl = os.path.join(tmp, 'twoline.xlsx'); make_layout_xlsx(tl, twoline=True)
+        await pg.evaluate("()=>{openPaste()}"); await pg.set_input_files('#fileXl', tl); await pg.wait_for_timeout(700)
+        r = await pg.evaluate("()=>{const o=[...document.querySelectorAll('#xlPick option')];const i=o.findIndex(x=>/7 máy|7 machines/.test(x.textContent));if(i>=0){document.getElementById('xlPick').selectedIndex=i;xlUse()}return PASTE.rows.map(r=>r.side+':'+r.cells.map(c=>c.code+'/'+c.op).join(',')).join(' | ')}")
+        check(r == 'top:1SLA/33,4CSM/35,3OLM/36,2CSM/37/38 | bottom:1SLA/32,2CSM/34,3OLM/39', 'boxes with the operation and the code on two lines read; operator side from which line the number is on ' + r)
+        wb2 = Workbook(); w2 = wb2.active; w2.title = 'Initial layout'
+        for k, v in enumerate(['33\n1SLA', '35\n4CSM', '36\n3OLM', '97\nBT1M']): w2.cell(row=10, column=3 + k, value=v)
+        for k, v in enumerate(['1SLA\n32', '2CSM\n34', '3OLM\n38']): w2.cell(row=11, column=3 + k, value=v)
+        cxl = os.path.join(tmp, 'cells2.xlsx'); wb2.save(cxl)
+        await pg.evaluate("()=>{openPaste()}"); await pg.set_input_files('#fileXl', cxl); await pg.wait_for_timeout(700)
+        r = await pg.evaluate("()=>PASTE.rows.map(r=>r.side+':'+r.cells.map(c=>c.code+'/'+c.op).join(',')).join(' | ')")
+        check(r == 'top:1SLA/33,4CSM/35,3OLM/36,BT1M/97 | bottom:1SLA/32,2CSM/34,3OLM/38', 'cells holding the operation and the code (line break in the cell) read ' + r)
+        await pg.evaluate("()=>{document.getElementById('pasteTxt').value='\"33\\n1SLA\"\\t\"35\\n4CSM\"\\t\"36\\n3OLM\"';pastePreview()}")
+        r = await pg.evaluate("()=>PASTE.rows.map(r=>r.side+':'+r.cells.map(c=>c.code+'/'+c.op).join(',')).join(' | ')")
+        check(r == 'top:1SLA/33,4CSM/35,3OLM/36', 'the same copied from Excel and pasted (quoted cells with a line break) ' + r)
         await pg.evaluate("()=>document.getElementById('dlgPaste').close()")
                 # automatic layout: operation table + work flow, no layout drawn
         ax = os.path.join(tmp, 'auto.xlsx'); make_auto_xlsx(ax)

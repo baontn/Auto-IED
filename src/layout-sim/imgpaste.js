@@ -270,7 +270,12 @@ function cropNorm(src, rect, targetH) {
   var sum = 0; for (i = 0; i < 256; i++) sum += i * hist[i];
   var sB = 0, wB = 0, best = 0, th = 128;
   for (i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; var wF = n - wB; if (!wF) break; sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, bt = wB * wF * (mB - mF) * (mB - mF); if (bt > best) { best = bt; th = i; } }
-  for (i = 0; i < p.length; i += 4) { var v = ((p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) | 0) < th ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; }
+  var dark = 0;
+  for (i = 0; i < p.length; i += 4) { var v = ((p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) | 0) < th ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; if (!v) dark++; }
+  if (dark > n * 0.5) {   // light text on a dark box (photo of a screen, dark theme): make it dark text on white for the OCR
+    for (i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 255 - p[i];
+    var g2 = x.getImageData(0, 0, w, h), q = g2.data; for (i = 0; i < q.length; i += 4) { q[i] = 255 - q[i]; q[i + 1] = 255 - q[i + 1]; q[i + 2] = 255 - q[i + 2]; } x.putImageData(g2, 0, 0);
+  }
   y.putImageData(d, 0, 0);
   return [a, b];
 }
@@ -281,6 +286,7 @@ function classifyText(txt) {
 /* read each box alone (one line of text), so the result does not depend on the zoom of the picture */
 function ocrCells(o, words) {
   var cells = boxCells(o.prep), w = o.w, k = o.k, out = [], inset = Math.max(2, Math.round(k * 1.2));
+  OCR.cells = cells; OCR.words1 = words;
   if (cells.length < 4) return Promise.resolve(words);
   var n = 0;
   return w.setParameters({ tessedit_pageseg_mode: '7' }).then(function () {
@@ -303,11 +309,38 @@ function ocrCells(o, words) {
             });
           }, Promise.resolve());
         }
-        return readAll(cropNorm(o.grey, rect, 64)).then(function () {
-          if (!best || best.score < 2 || best.conf < 50 || (best.score === 2 && best.txt.length === 1)) return readAll(cropNorm(o.grey, rect, 40).concat(cropNorm(o.grey, rect, 96)));
-        }).then(function () {
-          c.read = best;
-          if (best && best.score > 0.5) out.push({ text: best.txt, confidence: best.conf, cell: true, bbox: { x0: c.x0 / k, x1: c.x1 / k, y0: c.y0 / k, y1: c.y1 / k } });
+        // first: the box may hold two lines (operation number above / below the machine code)
+        function readTwo() {
+          var vars = cropNorm(o.grey, rect, 120), got = null;
+          return w.setParameters({ tessedit_pageseg_mode: '6' }).then(function () {
+            return vars.reduce(function (p2, src) {
+              return p2.then(function () {
+                if (got) return;
+                return w.recognize(src).then(function (r) {
+                  var ls = String(r.data.text || '').split(/\n+/).map(function (s) { return s.toUpperCase().replace(/[^A-Z0-9\/]/g, ''); }).filter(Boolean);
+                  if (ls.length < 2) return;
+                  var cls = ls.map(function (s) { var c = s.length >= 4 && s.length <= 6 ? fixCodeLoose(s) : null; return c && !c.unknown ? 'code' : /^\d{1,3}(\/\d{1,3})?$/.test(s) ? 'num' : fixNum(s) && s.length <= 3 ? 'num' : ''; });
+                  var ci = cls.indexOf('code'), ni = cls.indexOf('num');
+                  if (ci >= 0 && ni >= 0) got = { code: ls[ci], num: /^\d{1,3}(\/\d{1,3})?$/.test(ls[ni]) ? ls[ni] : fixNum(ls[ni]), numFirst: ni < ci, conf: r.data.confidence || 0 };
+                });
+              });
+            }, Promise.resolve());
+          }).then(function () { return w.setParameters({ tessedit_pageseg_mode: '7' }); }).then(function () { return got; });
+        }
+        return readTwo().then(function (two) {
+          if (two) {   // two values: the machine code and the operation number, each in its half of the box
+            c.read = { txt: two.code, score: 3, conf: two.conf };
+            var X0 = c.x0 / k, X1 = c.x1 / k, Y0 = c.y0 / k, Y1 = c.y1 / k, mid = (Y0 + Y1) / 2, hh = (Y1 - Y0) / 4;
+            var top = { x0: X0, x1: X1, y0: Y0 + hh * 0.3, y1: mid - hh * 0.3 }, bot = { x0: X0, x1: X1, y0: mid + hh * 0.3, y1: Y1 - hh * 0.3 };
+            out.push({ text: two.code, confidence: two.conf, cell: true, bbox: two.numFirst ? bot : top }, { text: two.num, confidence: two.conf, cell: true, bbox: two.numFirst ? top : bot });
+            return;
+          }
+          return readAll(cropNorm(o.grey, rect, 64)).then(function () {
+            if (!best || best.score < 2 || best.conf < 50 || (best.score === 2 && best.txt.length === 1)) return readAll(cropNorm(o.grey, rect, 40).concat(cropNorm(o.grey, rect, 96)));
+          }).then(function () {
+            c.read = best;
+            if (best && best.score > 0.5) out.push({ text: best.txt, confidence: best.conf, cell: true, bbox: { x0: c.x0 / k, x1: c.x1 / k, y0: c.y0 / k, y1: c.y1 / k } });
+          });
         });
       });
     }, Promise.resolve());

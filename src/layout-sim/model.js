@@ -138,13 +138,16 @@ function flowPath() {
 /* ---------- paste from Excel ---------- */
 function cellKind(s) {
   if (!s) return '';
+  if (typeof opCodeOf === 'function' && /\s|[-–—:.]/.test(s) && opCodeOf(s)) return 'code';   // operation + machine code in one cell
   if (LIB.codes[normCode(s)]) return 'code';
   if (/^\d+(\.\d+)?[a-z]?$/i.test(s) && s.length <= 5 && !/^\d{4}$/.test(s)) return 'num';
   if (isCode(s)) return 'code';
   return 'txt';
 }
 function parsePaste(text) {
-  var rows = String(text || '').replace(/\r/g, '').split('\n').map(function (r) { return r.split('\t').map(function (c) { return c.replace(/\s+/g, ' ').trim(); }); });
+  // a cell copied from Excel with a line break inside comes quoted: keep it in its cell
+  text = String(text || '').replace(/\r/g, '').replace(/"([^"\t]*)"/g, function (m, inner) { return /\n/.test(inner) ? inner.replace(/\n+/g, ' ') : m; });
+  var rows = String(text || '').split('\n').map(function (r) { return r.split('\t').map(function (c) { return c.replace(/\s+/g, ' ').trim(); }); });
   var info = rows.map(function (r) {
     var k = { code: 0, num: 0, txt: 0, n: 0 };
     r.forEach(function (c) { var t = cellKind(c); if (t) { k[t]++; k.n++; } });
@@ -161,12 +164,15 @@ function parsePaste(text) {
       var upShared = near(up, -1) >= 0 && info[near(up, -1)].type === 'code', dnShared = near(dn, 1) >= 0 && info[near(dn, 1)].type === 'code';
       if (upShared && !dnShared) { lab = dn; side = 'bottom'; } else { lab = up; side = 'top'; }
     } else if (upOk) { lab = up; side = 'top'; } else if (dnOk) { lab = dn; side = 'bottom'; }
-    var cells = [];
+    var cells = [], up1 = 0, dn1 = 0;
     rows[i].forEach(function (c, col) {
       if (cellKind(c) !== 'code') return;
-      cells.push({ col: col, code: normCode(c), op: lab >= 0 ? (rows[lab][col] || '') : '' });
+      var oc = typeof opCodeOf === 'function' && /\s|[-–—:.]/.test(c) ? opCodeOf(c) : null;
+      if (oc) { cells.push({ col: col, code: oc.code, op: oc.op }); if (oc.opFirst) up1++; else dn1++; }   // number written above / before the code: operator on that side
+      else cells.push({ col: col, code: normCode(c), op: lab >= 0 ? (rows[lab][col] || '') : '' });
       nCols = Math.max(nCols, col + 1);
     });
+    if (up1 + dn1 >= cells.length / 2 && up1 + dn1) side = up1 >= dn1 ? 'top' : 'bottom';
     out.push({ cells: cells, side: side || (idx < codeRows.length / 2 ? 'top' : 'bottom'), sideFound: !!side });
   });
   return { rows: out, nCols: nCols, nMc: out.reduce(function (s, r) { return s + r.cells.length; }, 0) };

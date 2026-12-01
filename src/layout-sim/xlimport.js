@@ -43,8 +43,9 @@ function xlShapes(xml) {
       var p0 = T(num(o, 'x'), num(o, 'y')), p1 = T(num(o, 'x') + num(e, 'cx'), num(o, 'y') + num(e, 'cy'));
       var x0 = Math.min(p0.x, p1.x), x1 = Math.max(p0.x, p1.x), y0 = Math.min(p0.y, p1.y), y1 = Math.max(p0.y, p1.y);
       if (rot === 5400000 || rot === 16200000) { var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0; x0 = cx - h / 2; x1 = cx + h / 2; y0 = cy - w / 2; y1 = cy + w / 2; }
-      var text = xlAll(sp, 'p').map(function (pp) { return xlAll(pp, 't').map(function (tt) { return tt.textContent; }).join(''); }).join(' ').replace(/\s+/g, ' ').trim();
-      out.push({ kind: sp.localName, text: text, x0: x0 / E, y0: y0 / E, x1: x1 / E, y1: y1 / E });
+      var paras = xlAll(sp, 'p').map(function (pp) { return xlAll(pp, 't').map(function (tt) { return tt.textContent; }).join('').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+      var text = paras.join(' ').replace(/\s+/g, ' ').trim();
+      out.push({ kind: sp.localName, text: text, lines: paras.length, x0: x0 / E, y0: y0 / E, x1: x1 / E, y1: y1 / E });
     });
     xlKids(el, 'grpSp').forEach(function (g) {
       var x = xf(g); if (!x) return walk(g, T);
@@ -68,6 +69,17 @@ function xlIsCode(cl) {
 var OPS_RE = /^\d{1,3}[a-z]?(\s*[\/+,&]\s*\d{1,3}[a-z]?)*$/i;
 /* one box with both: "31- 1SLM", "35/41- 1CSM", "51 -1ZZM", "116-GFIS" (operation, dash, machine code) */
 var OPCODE_RE = /^(\d{1,3}[a-z]?(?:\s*[\/+,&]\s*\d{1,3}[a-z]?)*)\s*[-–—:.]\s*([A-Za-z0-9]{3,5})$/;
+/* operation and machine code written together in one box or cell, in either order, separated by a dash, a space or a line break:
+   "31- 1SLM", "33 1ZZM", "33⏎1ZZM", "1ZZM⏎32", "1ZZM - 32" -> {op, code, opFirst} */
+var OPN_RX = '(\\d{1,3}[a-z]?(?:\\s*[\\/+,&]\\s*\\d{1,3}[a-z]?)*)', SEP_RX = '\\s*[-–—:.]\\s*|\\s+';
+var OPC1_RE = new RegExp('^' + OPN_RX + '(?:' + SEP_RX + ')([A-Za-z0-9]{3,5})$', 'i'), OPC2_RE = new RegExp('^([A-Za-z0-9]{3,5})(?:' + SEP_RX + ')' + OPN_RX + '$', 'i');
+function opCodeOf(txt) {
+  var t0 = String(txt || '').replace(/\s+/g, ' ').trim(), m = t0.match(OPC1_RE);
+  if (m && xlIsCode(m[2].toUpperCase())) return { op: m[1].replace(/\s+/g, ''), code: m[2].toUpperCase(), opFirst: true };
+  m = t0.match(OPC2_RE);
+  if (m && /[A-Z]/i.test(m[1]) && xlIsCode(m[1].toUpperCase())) return { op: m[2].replace(/\s+/g, ''), code: m[1].toUpperCase(), opFirst: false };
+  return null;
+}
 /* the central table / conveyor drawn as a long box ("Băng chuyền đôi 30cm", "Bàn giữa") */
 var BELT_RE = /băng\s*chuyền|bang\s*chuyen|conveyor|bàn\s*giữa|ban\s*giua|central\s*table|center\s*table/i;
 /* machine boxes paired with the operation box touching them, grouped into layouts (blocks separated by empty space) and rows */
@@ -76,11 +88,11 @@ function xlLayouts(shapes) {
   shapes.forEach(function (s) {
     if (s.kind === 'pic') { s.cx = (s.x0 + s.x1) / 2; s.cy = (s.y0 + s.y1) / 2; s.w = s.x1 - s.x0; s.h = s.y1 - s.y0; pics.push(s); return; }
     if (s.kind !== 'sp' || !s.text) return;
-    var t0 = s.text.trim(), cl = t0.toUpperCase().replace(/[^A-Z0-9]/g, ''), mm = t0.match(OPCODE_RE);
+    var t0 = s.text.trim(), cl = t0.toUpperCase().replace(/[^A-Z0-9]/g, ''), oc = opCodeOf(t0);
     s.cx = (s.x0 + s.x1) / 2; s.cy = (s.y0 + s.y1) / 2; s.w = s.x1 - s.x0; s.h = s.y1 - s.y0;
     if (BELT_RE.test(t0) && s.w > 3 * s.h) belts.push(s);
     else if (OPS_RE.test(t0)) { s.op = t0.replace(/\s+/g, ''); nums.push(s); }
-    else if (mm && xlIsCode(mm[2].toUpperCase())) st.push({ code: mm[2].toUpperCase(), op: mm[1].replace(/\s+/g, ''), side: null, cx: s.cx, x0: s.x0, x1: s.x1, w: s.w, cy: s.cy, y0: s.y0, y1: s.y1, h: s.h, one: true });
+    else if (oc) st.push({ code: oc.code, op: oc.op, side: s.lines >= 2 ? (oc.opFirst ? 'top' : 'bottom') : null, cx: s.cx, x0: s.x0, x1: s.x1, w: s.w, cy: s.cy, y0: s.y0, y1: s.y1, h: s.h, one: true });   // two lines: the number is on the operator's side
     else if (cl.length === 4 && t0.replace(/\s/g, '').length <= 5 && xlIsCode(cl)) { s.code = cl; codes.push(s); }
   });
   codes.forEach(function (c) {
@@ -176,7 +188,7 @@ function xlCellLayouts(ws) {
   if (!ws || !ws['!ref']) return [];
   var R = XLSX.utils.decode_range(ws['!ref']), r1 = Math.min(R.e.r, 3000), c1 = Math.min(R.e.c, 120), segs = [];
   function txt(r, c) { var x = ws[XLSX.utils.encode_cell({ r: r, c: c })]; return x && x.v != null ? String(x.w != null ? x.w : x.v).trim() : ''; }
-  function isC(v) { var cl = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); return cl.length === 4 && v.replace(/\s/g, '').length <= 5 && xlIsCode(cl); }
+  function isC(v) { var cl = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); return (cl.length === 4 && v.replace(/\s/g, '').length <= 5 && xlIsCode(cl)) || !!opCodeOf(v); }
   for (var r = R.s.r; r <= r1; r++) {           // runs of 3+ codes side by side (gaps of up to 4 empty columns)
     var run = [], last = -9;
     for (var c = R.s.c; c <= c1 + 5; c++) {
@@ -193,9 +205,9 @@ function xlCellLayouts(ws) {
   });
   return blocks.map(function (b) {
     var lines = [];
-    for (var rr = Math.max(R.s.r, b.r0 - 1); rr <= b.r1 + 1; rr++) { var cells = []; for (var cc = b.c0; cc <= b.c1; cc++) { var v = txt(rr, cc); cells.push(/^#/.test(v) ? '' : v); } lines.push(cells.join('\t')); }
+    for (var rr = Math.max(R.s.r, b.r0 - 1); rr <= b.r1 + 1; rr++) { var cells = []; for (var cc = b.c0; cc <= b.c1; cc++) { var v = txt(rr, cc); cells.push(/^#/.test(v) ? '' : v.replace(/\s+/g, ' ')); } lines.push(cells.join('\t')); }
     var tsv = lines.join('\n') + '\n', p = parsePaste(tsv);
-    var withOp = 0; p.rows.forEach(function (r) { r.cells.forEach(function (c) { if (OPS_RE.test(String(c.op || '').trim())) withOp++; }); });
+    var withOp = 0; p.rows.forEach(function (r) { r.cells.forEach(function (c) { if (OPS_RE.test(String(c.op || '').trim().replace(/\s+/g, ''))) withOp++; }); });
     return { cells: true, tsv: tsv, rows: p.rows, n: p.nMc, withOp: withOp, ref: XLSX.utils.encode_range({ s: { r: b.r0, c: b.c0 }, e: { r: b.r1, c: b.c1 } }) };
   }).filter(function (l) { return l.n >= 3 && l.withOp >= l.n * 0.6 && l.rows.length <= 8; });   // a real layout has operation numbers next to its machines (not a code / group table)
 }
