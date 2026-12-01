@@ -93,6 +93,8 @@ select{max-width:360px;width:100%;font-size:13px}
 .empty{padding:30px;text-align:center;color:var(--muted)}
 .pg td,.pg th{padding:3px 5px;text-align:right;white-space:nowrap}
 .pg td.l,.pg th.l{text-align:left;white-space:nowrap}
+/* similar layouts board: fixed columns that fit the screen, text wraps, the layout file column is cut with … (full text in the tooltip) */
+.pg.lk{table-layout:fixed;width:100%}.pg.lk td,.pg.lk th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.pg.lk td.fl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .pg .s1,.pg .s2,.pg .s3{position:sticky;background:var(--panel);z-index:1}.pg th.s1,.pg th.s2,.pg th.s3{z-index:2}
 .pg .s1{left:0;min-width:44px}.pg .s2{left:44px;min-width:56px}.pg .s3{left:100px;min-width:300px;border-right:1px solid var(--line)}
 .pg tr.tot .s3,.pg tr.tot td.l{background:var(--bg)}
