@@ -681,6 +681,7 @@ var I18N = {
     dSimTitle: 'Layout giống nhau (Khớp layout / Có thể khớp layout / Máy tương thích)', dSimNote: 'Tham khảo, không bắt buộc. Lấy từ kết quả quét layout của IE Báo cáo máy, xác nhận “Cùng layout” của IE Tech và tên mã hàng trong đề xuất (14 ký tự đầu giống nhau = Có thể khớp layout; cùng khách hàng và máy trùng từ 70% = Máy tương thích). Bấm tên file để xem layout.', dSimNoScan: 'IE Báo cáo máy chưa lưu kết quả quét layout: chỉ có “Có thể khớp layout” theo tên mã hàng.', dSimNone: 'Không thấy mã nào giống mã của lần chuyển này.', dSimCur: 'mã của dòng này',
     lkKpiCom: 'nhóm Máy tương thích ({0} mã)', lkPct: 'Máy tương thích: khớp máy từ', lkNoDb: 'Chưa nạp MACHINE DATABASE: không xét được “Máy tương thích” (khớp máy).', lkColMach: 'Khớp máy / khác biệt', lkAnchor: 'mã gốc của nhóm', lkMore: 'còn {0} mã khác', lvMATCH: 'Khớp layout', lvPOTENTIAL: 'Có thể khớp layout', lvCOMPATIBLE: 'Máy tương thích',
     lkShow: 'Xem danh sách', lkHide: 'Ẩn danh sách',
+    lkSameTag: 'Khớp layout · chờ xác nhận', lkSameBtn: 'Xác nhận cùng layout', lkSameQ: 'Xác nhận {0} và {1} dùng cùng layout? Chuẩn bị của cặp này sẽ được bỏ và ghi nhớ (mọi nhóm máy, mọi chuyền).', dSimBanner: '{0} và {1} nằm trong cùng file layout ({2}). Chỉ cần xác nhận.',
     idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
     idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
     idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
@@ -895,6 +896,7 @@ var I18N = {
     dSimTitle: 'Similar layouts (Match / Potential Match)', dSimNote: 'A reference, nothing to do. From the layout scan of IE Báo cáo máy, the "Same layout" confirmations of IE Tech and the style names of the proposal (first 14 characters equal = Potential Match). Click a file name to view the layout.', dSimNoScan: 'IE Báo cáo máy has not saved a layout scan: only Potential Match by style name.', dSimNone: 'No similar style found for this changeover.', dSimCur: 'style of this row',
     lkKpiCom: 'Compatible groups ({0} styles)', lkPct: 'Compatible: machines in common from', lkNoDb: 'No MACHINE DATABASE loaded: Compatible (machine match) cannot be checked.', lkColMach: 'Machine match / differences', lkAnchor: 'anchor style of the group', lkMore: '{0} more styles', lvMATCH: 'Match', lvPOTENTIAL: 'Potential Match', lvCOMPATIBLE: 'Compatible',
     lkShow: 'Show the list', lkHide: 'Hide the list',
+    lkSameTag: 'Layout match · to confirm', lkSameBtn: 'Confirm same layout', lkSameQ: 'Confirm that {0} and {1} use the same layout? The prep of this pair will be removed and remembered (every machine group and line).', dSimBanner: '{0} and {1} are in the same layout file ({2}). Only a confirmation is needed.',
     idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
     idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
     idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
@@ -3142,7 +3144,7 @@ async function reuseDir(key, mode) {
 }
 async function pickDir(key, id, mode) { return (await reuseDir(key, mode)) || chooseDir(key, id, mode); }      // used where a quiet reconnect is wanted
 async function useDataDir(d) {
-  TS.dir = d; await tLoadAll(d); techRender();
+  TS.dir = d; await tLoadAll(d); techRender(); tSimLoad().then(function () { TS.simSig = null; techRender(); }).catch(function () { });
   var props = TS.props.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }), p0 = props[0];
   $('tConn').className = 'small ' + (props.length ? 'st-ok' : 'st-bad');
   $('tConn').textContent = props.length ? t('tConnInfo', [d.name, props.length, String(p0.at).slice(0, 16).replace('T', ' '), p0.by || '', TS.reviews.length]) : t('tConnNone', [d.name]);
@@ -3290,6 +3292,7 @@ function techRender() {
           ' <span class="muted small">' + esc(t('prLoad', [d2(x.loadActual || x.load)])) + '</span>' +
           ' <span class="tag ' + psCls(x) + '">' + esc(psLabel(x)) + (x.status === 'ADJUSTED' || (x.status === 'KEPT' && x.eff !== x.prep) ? ' ' + x.prep + '→' + x.eff : '') + '</span>' +
           (x.flags.indexOf('dateSet') >= 0 || x.flags.indexOf('endSet') >= 0 ? ' <span class="tag t-info">' + esc(d2(x.load)) + '→' + esc(d2(x.loadActual)) + '</span>' : '') + (x.overdue ? ' <span class="tag t-bad">' + esc(t('prOVERDUE')) + '</span>' : '') +
+          (x.status === 'PENDING' && tSimMatch(x) ? ' <span class="tag t-ok" title="' + esc(tSimMatch(x).files.join(' · ')) + '">' + esc(t('lkSameTag')) + '</span><button class="qa" data-qs="' + esc(x.key) + '" title="' + esc(t('lkSameBtn')) + '">🔗 ' + esc(t('lkSameBtn')) + '</button>' : '') +
           '<button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">✎</button><button class="qa" data-qk="' + esc(x.key) + '" title="' + esc(t('prKeep')) + '">✔</button><button class="qa" data-qr="' + esc(x.key) + '" title="' + esc(t('prRemove')) + '">✖</button></td>' +
           days.map(function (d) { return (x.days || []).indexOf(d) < 0 ? '<td></td>' : (skip ? '<td class="sk">' + x.prep + '</td>' : '<td class="pr">' + prepQtyOn(x, d) + '</td>'); }).join('') + '</tr>';
         shown = true;
@@ -3326,6 +3329,7 @@ function techRender() {
   [].forEach.call($('tGrid').querySelectorAll('tr.prow'), function (tr) { tr.onclick = function () { openDrawer(tr.dataset.k); }; });
   var one = function (k) { return TS.rows.filter(function (x) { return x.key === k; })[0]; };
   [].forEach.call($('tGrid').querySelectorAll('[data-qe]'), function (b) { b.onclick = function (e) { e.stopPropagation(); openDrawer(b.dataset.qe); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-qs]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var x = TS.rows.filter(function (r) { return r.key === b.dataset.qs; })[0]; if (x) techConfirmSame(x); }; });
   [].forEach.call($('tGrid').querySelectorAll('[data-qk],[data-qr]'), function (b) {
     b.onclick = function (e) { e.stopPropagation(); var x = one(b.dataset.qk || b.dataset.qr); writeReview(x, b.dataset.qk ? { decision: x.review && x.review.decision === 'ADJUST' ? 'ADJUST' : 'KEEP' } : { decision: 'REMOVE', reason: '' }).then(techRender).catch(function (er) { alert(er.message); }); };
   });
@@ -3462,9 +3466,9 @@ function pctRead(x, n) {                                              // null wh
 }
 $('dDays').oninput = function () { var x = TS.cur; if (!x) return; pctDraw(x, Math.max(1, Math.min(30, Math.round(+$('dDays').value || 1))), pctCurrent()); };
 $('dRemove').onclick = function () { drawerSave({ decision: 'REMOVE', reason: '' }); };
-$('dSame').onclick = function () {
-  var x = TS.cur, me = $('tName').value.trim();
-  writeReview(x, { decision: 'REMOVE', reason: t('prR1'), sameLayout: true }).then(async function () {
+function techSameLayout(x) {                                              // "same layout": no prep for this pair (every group and line), remembered by style pair
+  var me = $('tName').value.trim();
+  return writeReview(x, { decision: 'REMOVE', reason: t('prR1'), sameLayout: true }).then(async function () {
     if (x.from) for (const A of x.from.split(' + ')) {                // remember the pair; every machine group and line with it is skipped from now on
       const rec = { styles: [A, x.to], by: me, at: new Date().toISOString() };
       await tWrite(TS.dir, 'prep/shared', tStamp() + '.json', rec); (TS.shared = TS.shared || []).push(rec);
@@ -3472,7 +3476,18 @@ $('dSame').onclick = function () {
     $('tDrawer').hidden = true; techRender();
     if (x.from) alert(t('prSameAdded', [x.from, x.to]));
   }).catch(function (e) { alert(e.message); });
-};
+}
+$('dSame').onclick = function () { techSameLayout(TS.cur); };
+// v7.31: the pair (running style -> next style) sits in one Match group made by the SAME layout file (scan of IE Báo cáo máy): IE Tech only has to confirm
+function tSimMatch(x) {
+  if (!x || !x.from || !TS.scanFiles) return null;
+  var rows = tSimRows(), to = baseKey(x.to), froms = x.from.split(' + ').map(baseKey), hit = null;
+  var byG = {}; rows.forEach(function (r) { if (r.level === 'MATCH') (byG[r.gid] = byG[r.gid] || []).push(r); });
+  Object.keys(byG).forEach(function (g) { if (hit) return; var m = byG[g], ks = m.map(function (r) { return baseKey(r.style); });
+    if (ks.indexOf(to) >= 0 && froms.some(function (f) { return ks.indexOf(f) >= 0; })) { var me = m.filter(function (r) { return baseKey(r.style) === to; })[0]; if (m.some(function (r) { return r.source.indexOf('FILE') >= 0; })) hit = { files: me.files.slice(0, 2), group: m }; } });
+  return hit;
+}
+function techConfirmSame(x) { if (window.confirm(t('lkSameQ', [x.from, x.to]))) techSameLayout(x); }
 // open the layout: machine table preview + download to open in Excel
 $('dOpenLay').onclick = function () { previewFiles((TS.cur && TS.cur.files) || []); };
 // layout viewer like Layout Check: sheets with a machine table to tick, machines of the ticked sheets, compared with the database
@@ -3601,7 +3616,8 @@ function renderSimilar() {
   var rows = tSimRows(), hit = {}; rows.forEach(function (r) { if (mine[baseKey(r.style)]) hit[r.level + r.gid] = 1; });
   var list = rows.filter(function (r) { return hit[r.level + r.gid]; }), idx = TS.layIdx || [];
   var open = function (f) { var m = idx.filter(function (i) { return i.path === f.path; })[0] || idx.filter(function (i) { return i.name.toUpperCase() === f.name.toUpperCase(); })[0]; return m ? m.path : null; };
-  var h = '<div class="row"><b class="small">' + esc(t('dSimTitle')) + '</b></div><div class="muted small" style="margin:2px 0 6px">' + esc(t('dSimNote')) + '</div>' + (TS.scanFiles ? '' : '<div class="muted small">' + esc(t('dSimNoScan')) + '</div>');
+  var mt = x.status === 'PENDING' ? tSimMatch(x) : null;
+  var h = (mt ? '<div style="margin:0 0 8px;padding:8px 10px;border:1px solid var(--ok);border-radius:8px;background:var(--okbg)"><span class="tag t-ok">' + esc(t('lvMATCH')) + '</span> ' + esc(t('dSimBanner', [x.from, x.to, mt.files.join(' · ')])) + ' <button class="primary" id="dSimOk" style="margin-left:6px">🔗 ' + esc(t('lkSameBtn')) + '</button></div>' : '') + '<div class="row"><b class="small">' + esc(t('dSimTitle')) + '</b></div><div class="muted small" style="margin:2px 0 6px">' + esc(t('dSimNote')) + '</div>' + (TS.scanFiles ? '' : '<div class="muted small">' + esc(t('dSimNoScan')) + '</div>');
   if (!list.length) h += '<div class="muted small" style="margin:4px 0">' + esc(t('dSimNone')) + '</div>';
   var lastG = null;
   list.forEach(function (r) {
@@ -3611,7 +3627,7 @@ function renderSimilar() {
       var f = (TS.scanFiles || []).filter(function (s) { return s.name === nm; })[0] || { name: nm, path: nm }, p = open(f); return p ? '<button class="qa" data-sim-open="' + esc(p) + '" title="' + esc(p) + '">👁 ' + esc(nm) + '</button>' : '<span class="muted">' + esc(nm) + '</span>';
     }).join(' ') + '</div>';
   });
-  host.innerHTML = h;
+  host.innerHTML = h; if ($('dSimOk')) $('dSimOk').onclick = function () { techConfirmSame(x); };
   [].forEach.call(host.querySelectorAll('[data-sim-open]'), function (b) { b.onclick = function () { previewFiles([b.dataset.simOpen]); }; });
 }
 var _lq = null; $('dLayQ').oninput = function () { clearTimeout(_lq); _lq = setTimeout(renderLaySug, 250); };

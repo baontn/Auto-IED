@@ -51,6 +51,7 @@ with sync_playwright() as p:
     check('the SUMMARY formulas recalculate to the values written', not bad, str(bad))
     check('the tab bar is only the Consolidator\'s: IE Tech and the Supervisor use the card at the bottom of their screens (next checks)', True)
     # ---- v7.29: panel "Layout giong nhau" in the layout section of the IE Tech drawer
+    clone('DMO26-00101-1101.xlsx', 'combo2.xlsx', 'DMO26-00101-1101(XX) / DMO26-00102-1201(XX)')               # found by the scan AFTER the proposal was made: the pair (line A: 101-1101 -> 102-1201) is still a pending row for IE Tech
     files = {}
     for pth in sorted((SHARE / 'lay').rglob('*.xlsx')):
         w = openpyxl.load_workbook(pth); files[str(pth.relative_to(SHARE / 'lay')).replace(os.sep, '/')] = {'status': 'OK', 'units': [{'styleText': str(w.worksheets[0]['B3'].value)}]}
@@ -62,10 +63,17 @@ with sync_playwright() as p:
     hp.click('#roleSeg [data-role="tech"]'); hp.fill('#tName', 'Hoa'); hp.dispatch_event('#tName', 'input'); hp.click('#tConnect'); hp.wait_for_timeout(2500); hp.click('#tLayConnect'); hp.wait_for_timeout(2500)
     hp.click('#tGroupChips [data-tg="BT1M"]'); hp.wait_for_timeout(800)
     key = hp.evaluate("TS.rows.filter(x=>x.to.indexOf('DMO26-00102-1201')===0)[0].key"); hp.evaluate("openDrawer(arguments[0])", key) if False else hp.evaluate(f"openDrawer({json.dumps(key)})"); hp.wait_for_timeout(1500)
+    check('drawer banner: "Khớp layout", same layout file, only a confirmation is needed', 'Chỉ cần xác nhận' in hp.inner_text('#dSim') and hp.query_selector('#dSimOk') is not None, hp.inner_text('#dSim')[:160].replace('\n', ' '))
     sim = hp.inner_text('#dSim'); check('IE Tech drawer: panel shows the Match group of the style (same layout file with another style)', 'Khớp layout' in sim and 'DMO26-00104-1101' in sim and 'combo.xlsx' in sim, sim.replace('\n', ' | ')[:300])
     check('the panel also shows the Potential Match of the running style (14 characters)', 'Có thể khớp layout' in sim and 'DMO26-00101-1102' in sim, sim.replace('\n', ' | ')[:300])
     if os.environ.get('SHOT2'): hp.set_viewport_size({'width': 1500, 'height': 1100}); hp.wait_for_timeout(300); hp.locator('#tDrawer').screenshot(path=os.environ['SHOT2'])
+    hp.evaluate("document.getElementById('tDrawer').hidden = true")
+    tagk = hp.evaluate("[...document.querySelectorAll('#tGrid tr.prow .tag.t-ok')].filter(x=>x.textContent.indexOf('Khớp layout')>=0).length"); check('grid row: label "Khớp layout · chờ xác nhận" and a confirm button on the pending row', tagk >= 1 and hp.query_selector('#tGrid [data-qs]') is not None, f'{tagk} labels')
+    k2 = hp.get_attribute('#tGrid [data-qs]', 'data-qs'); hp.click('#tGrid [data-qs]'); hp.wait_for_timeout(1500)
+    st2 = hp.evaluate("(k=>{const x=TS.rows.filter(r=>r.key===k)[0];return x?x.status:null})(%s)" % json.dumps(k2)); pairs = hp.evaluate("(TS.shared||[]).map(p=>p.styles.join('>'))")
+    check('one click confirms: the prep of the pair is removed and the pair is remembered (same-layout list)', st2 in ('REMOVED', 'AUTO_SKIP') and any('DMO26-00101-1101' in x and 'DMO26-00102-1201' in x for x in pairs), f'{st2} {pairs}')
     check('the panel says it is a reference only', 'Tham khảo, không bắt buộc' in sim)
+    hp.evaluate(f"openDrawer({json.dumps(key)})"); hp.wait_for_timeout(1500)
     btn = hp.query_selector('#dSim [data-sim-open]'); check('a file button opens the layout in the viewer', btn is not None)
     if btn: btn.click(); hp.wait_for_timeout(2500); check('the viewer shows the layout', len(hp.inner_text('#dLayView')) > 20, hp.inner_text('#dLayView')[:120].replace('\n', ' '))
     pg.click('#roleSeg [data-role="tech"]'); pg.wait_for_timeout(500); check('the tab bar is hidden for IE Tech', not pg.is_visible('#mainTabs'))
