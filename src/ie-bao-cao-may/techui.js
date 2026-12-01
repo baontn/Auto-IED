@@ -506,12 +506,13 @@ async function tSimLoad() {
     TS.scanFiles = Object.keys(by).map(function (p) { return { path: p, name: p.split('/').pop(), status: by[p].status || 'OK', units: by[p].units || [], type: by[p].type || '', obd: by[p].obd || 0 }; }); } catch (e) { TS.scanFiles = null; }
 }
 function tSimRows() {
-  var sig = (TS.shared || []).length + '|' + (TS.props || []).length + '|' + (TS.scanFiles ? TS.scanFiles.length : -1);
+  var sig = (TS.shared || []).length + '|' + (TS.props || []).length + '|' + (TS.scanFiles ? TS.scanFiles.length : -1) + '|' + (TS.props || []).reduce(function (n, p) { return n + Object.keys(p.profiles || {}).length; }, 0);
   if (TS.simSig === sig && TS.simRows) return TS.simRows;
   var plan = {}; (TS.rows || []).forEach(function (r) {
     (r.from ? r.from.split(' + ') : []).concat([r.to]).forEach(function (s) { var k = baseKey(s); if (!k) return; var o = plan[k] = plan[k] || { name: s, lines: [], first: null }; if (o.lines.indexOf(r.line) < 0) o.lines.push(r.line); var ms = Date.parse(r.load + 'T00:00:00Z'); if (!isNaN(ms) && (o.first == null || ms < o.first)) o.first = ms; });
   });
-  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, {}); TS.simSig = sig; return TS.simRows;
+  var prof = {}; (TS.props || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (p) { Object.keys(p.profiles || {}).forEach(function (k) { prof[k] = p.profiles[k]; }); });       // machine profiles the Consolidator sent with the proposals
+  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, { profiles: prof, pct: 70 }); TS.simSig = sig; return TS.simRows;
 }
 function renderSimilar() {
   var x = TS.cur, host = $('dSim'); if (!x || $('tDrawer').hidden || !host) return;
@@ -523,9 +524,9 @@ function renderSimilar() {
   if (!list.length) h += '<div class="muted small" style="margin:4px 0">' + esc(t('dSimNone')) + '</div>';
   var lastG = null;
   list.forEach(function (r) {
-    if (r.level + r.gid !== lastG) { lastG = r.level + r.gid; h += '<div style="margin:8px 0 2px">' + (r.level === 'MATCH' ? '<span class="tag t-ok">Match</span>' : '<span class="tag t-warn">Potential Match</span>') + ' <span class="muted small">' + esc(r.level === 'MATCH' ? lkSource(r) + (r.confirm ? ' · ' + r.confirm : '') : r.key14) + '</span></div>'; }
+    if (r.level + r.gid !== lastG) { lastG = r.level + r.gid; h += '<div style="margin:8px 0 2px">' + (r.level === 'MATCH' ? '<span class="tag t-ok">Match</span>' : r.level === 'COMPATIBLE' ? '<span class="tag t-info">Compatible</span>' : '<span class="tag t-warn">Potential Match</span>') + ' <span class="muted small">' + esc(r.level === 'MATCH' ? lkSource(r) + (r.confirm ? ' · ' + r.confirm : '') : r.level === 'COMPATIBLE' ? r.cust : r.key14) + '</span></div>'; }
     var cur = mine[baseKey(r.style)];
-    h += '<div class="small" style="margin:1px 0 1px 8px">' + (cur ? '<b>' + esc(r.style) + '</b> <span class="muted">(' + esc(t('dSimCur')) + ')</span>' : esc(r.style)) + ' ' + (r.files || []).map(function (nm, i) {
+    h += '<div class="small" style="margin:1px 0 1px 8px">' + (cur ? '<b>' + esc(r.style) + '</b> <span class="muted">(' + esc(t('dSimCur')) + ')</span>' : esc(r.style)) + (r.level === 'COMPATIBLE' && !r.firstRow ? ' <b>' + r.pct + '%</b> <span class="muted">' + esc(r.diff) + '</span>' : '') + ' ' + (r.files || []).map(function (nm, i) {
       var f = (TS.scanFiles || []).filter(function (s) { return s.name === nm; })[0] || { name: nm, path: nm }, p = open(f); return p ? '<button class="qa" data-sim-open="' + esc(p) + '" title="' + esc(p) + '">👁 ' + esc(nm) + '</button>' : '<span class="muted">' + esc(nm) + '</span>';
     }).join(' ') + '</div>';
   });

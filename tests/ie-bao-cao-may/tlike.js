@@ -30,4 +30,26 @@ ok('"only styles in the plan": a group without any plan style is dropped, the re
   const pl = plan(['CCC26-00003-1101(XX)'], 5); Object.assign(pl, plan(['BBB26-00002-1101(XX)'], 2));
   const r = layoutLike(f, [], pl, { inPlan: true }); assert.deepEqual([...new Set(r.map(x => x.style[0]))], ['B', 'C']); assert.strictEqual(r.length, 4);
 });
+const prof = (name, g) => ({ name, prof: g });
+const PR = (...xs) => { const o = {}; xs.forEach(x => { o[vm.runInContext('skey', ctx)(x.name).replace(/\(.*$/, '')] = x; }); return o; };
+ok('Compatible: same customer and >= 70 % of the machines in common (shared / larger total)', () => {
+  const profiles = PR(prof('VSS26-00001-1101(XX)', { BT1M: 4, '1SLM': 6 }), prof('VSS26-00002-1101(XX)', { BT1M: 4, '1SLM': 5, CSM: 1 }), prof('PKS26-00003-1101(XX)', { BT1M: 4, '1SLM': 6 }), prof('VSS26-00004-1101(XX)', { BT1M: 2, OLM: 8 }));
+  const r = layoutLike([], [], plan(['VSS26-00001-1101(XX)'], 1), { profiles });
+  const c = r.filter(x => x.level === 'COMPATIBLE'); assert.deepEqual(c.map(x => x.style), ['VSS26-00001-1101(XX)', 'VSS26-00002-1101(XX)']); assert.deepEqual([c[1].pct, c[1].diff, c[0].firstRow, c[1].firstRow], [90, '1SLM −1, CSM +1', 1, 0]);
+});
+ok('Compatible: the 70 % line can be moved and a style with no customer code never matches', () => {
+  const profiles = PR(prof('VSS26-00001-1101(XX)', { BT1M: 5, '1SLM': 5 }), prof('VSS26-00002-1101(XX)', { BT1M: 3, '1SLM': 3, CSM: 4 }), prof('SP34558V01', { BT1M: 5, '1SLM': 5 }), prof('SP34559V01', { BT1M: 5, '1SLM': 5 }));
+  assert.strictEqual(layoutLike([], [], {}, { profiles }).filter(x => x.level === 'COMPATIBLE').length, 0);               // 6 / 10 = 60 %
+  assert.strictEqual(layoutLike([], [], {}, { profiles, pct: 60 }).filter(x => x.level === 'COMPATIBLE').length, 2);
+});
+ok('Compatible: pairs already in a Match group or with the same 14 characters are not repeated; each style is used once', () => {
+  const profiles = PR(prof('VSS26-00001-1101(XX)', { BT1M: 5 }), prof('VSS26-00001-1102(XX)', { BT1M: 5 }), prof('VSS26-00005-2001(XX)', { BT1M: 5 }), prof('VSS26-00006-2001(XX)', { BT1M: 5 }), prof('VSS26-00007-2001(XX)', { BT1M: 5 }));
+  const r = layoutLike([file('x/a.xlsx', 'VSS26-00005-2001(XX) VSS26-00006-2001(XX)')], [], plan(['VSS26-00001-1101(XX)', 'VSS26-00001-1102(XX)'], 1), { profiles }), c = r.filter(x => x.level === 'COMPATIBLE');
+  assert.strictEqual(r.filter(x => x.level === 'POTENTIAL').length, 2); assert.ok(!c.some(x => x.style.indexOf('VSS26-00001-1102') === 0 && c.some(y => y.gid === x.gid && y.style.indexOf('VSS26-00001-1101') === 0)));
+  assert.strictEqual(new Set(c.map(x => x.style)).size, c.length);
+});
+ok('Compatible with only plan styles as anchors ("in plan"), earliest first; the partners may be older styles', () => {
+  const profiles = PR(prof('VSS26-00010-1101(XX)', { BT1M: 4 }), prof('VSS26-00011-1101(XX)', { BT1M: 4 }), prof('VSS26-00012-1101(XX)', { BT1M: 4 }));
+  const c = layoutLike([], [], plan(['VSS26-00012-1101(XX)'], 3), { profiles, inPlan: true }).filter(x => x.level === 'COMPATIBLE'); assert.strictEqual(c.length, 3); assert.strictEqual(c[0].style, 'VSS26-00012-1101(XX)');
+});
 console.log(n + ' passed');
