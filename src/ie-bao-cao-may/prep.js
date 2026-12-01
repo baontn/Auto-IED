@@ -72,6 +72,14 @@ function isSameRemoval(r) { return !!(r && r.decision === 'REMOVE' && (r.sameLay
 function psLabel(x) { return t(x.status === 'REMOVED' && x.sameRem ? 'ps_AUTO_SKIP' : 'ps_' + x.status); }     // "Cùng layout — bỏ" instead of just "Đã bỏ"
 function psCls(x) { return x.status === 'REMOVED' && x.sameRem ? 't-ok' : { PENDING: 't-warn', KEPT: 't-ok', ADJUSTED: 't-info', REMOVED: 't-bad', AUTO_SKIP: 't-ok' }[x.status]; }
 function loadPuList(aoa) { var m = {}, h = aoa[0] || [], li = findCol(h, 'Line'), pi = findCol(h, 'PU'); aoa.slice(1).forEach(function (r) { var l = String(r[li] || '').trim().toUpperCase(); if (l) m[l] = String(r[pi] || '').trim(); }); return m; }
+// v7.33: PU names come from Linemapping.xlsx of the data folder (the file Layout Check uses: PU2 Sport / PU2 Intimate ...) first, then from PU LIST of the MC Report for the lines it does not list
+function loadPuMap(aoa) {
+  var m = {}; (aoa || []).slice(0, 8).some(function (h, i) {
+    var li = findCol(h || [], 'Line'), pi = findCol(h || [], 'PU'); if (li < 0 || pi < 0) return false;
+    aoa.slice(i + 1).forEach(function (r) { var l = String(r[li] || '').trim().toUpperCase(); if (l) m[l] = String(r[pi] || '').trim(); }); return true;
+  }); return m;
+}
+function mergePuMaps(mc, lm) { var o = Object.assign({}, mc || {}); Object.keys(lm || {}).forEach(function (k) { if (lm[k]) o[k] = lm[k]; }); return o; }
 function puOf(m, line) { var k = String(line).trim().toUpperCase(); if (m[k]) return m[k]; var b = k.match(/^[^\-_ (]+/); return (b && m[b[0]]) || '?'; }
 // demand from the latest plan x MACHINE DATABASE (latest date per style, totals per machine group) = MACHINE BY LINE
 function buildDemand(planAoa, db, groups) {
@@ -126,6 +134,29 @@ function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
 // v7.29: board of styles with similar layouts (decided with the user). Levels: MATCH = the same layout file covers the styles (scan) or IE Tech confirmed "same layout" (prep/shared);
 // POTENTIAL = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 / VSS26-00133-2302) and the styles are not one Match group yet.
 // files = scan result files {path, name, status, units[{styleText}], type, obd}; manual = prep/shared records {styles:[A,B], by, at}; plan = { baseKey: { name, lines[], first (ms) } }; opts.inPlan = keep only groups with a style in the plan
+// v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
+// A run = consecutive working days of one style on a line. Only a style that is NEW on its loading day gets a name and a status; the first style of a line is already running (no status, not counted).
+function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
+  var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [] };
+  var at = function (ms) { for (var i = 0; i < days.length; i++) if (days[i] >= ms) return i; return days.length; }, upTo = function (ms) { var j = -1; for (var i = 0; i < days.length; i++) if (days[i] <= ms) j = i; return j; };
+  Object.keys(mbl.lines).forEach(function (line) {
+    var L = mbl.lines[line], seq = [], runs = [], vis = [];
+    W.forEach(function (d) { var e = L[d]; if (e) { var s = Object.keys(e)[0]; if (s) seq.push([d, s]); } });
+    seq.forEach(function (x) { var r = runs[runs.length - 1]; if (r && r.style === x[1]) r.last = x[0]; else runs.push({ style: x[1], first: x[0], last: x[0] }); });
+    runs.forEach(function (r, i) {
+      if (r.last < fromMs || r.first > toMs) return;
+      var running = i === 0, prev = i > 0 ? runs[i - 1].style : null, st = running ? null : cls(prev, r.style), startIn = r.first >= fromMs;
+      var v = { style: r.style, prev: prev, status: st, running: running, startIn: startIn, load: r.first, i0: at(Math.max(r.first, fromMs)), i1: upTo(Math.min(r.last, toMs)) };
+      vis.push(v);
+      if (startIn && !running) {
+        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, EASY: 0, NEW: 0, pu: {} }, p = puOfLine(line) || '?';
+        b.total++; b[st]++; b.pu[p] = (b.pu[p] || 0) + 1; out.events.push({ line: line, pu: p, day: r.first, style: r.style, prev: prev, status: st });
+      }
+    });
+    if (vis.length) out.lines[line] = vis;
+  });
+  return out;
+}
 // customer of a style = the letters before the season digits of the first code part (VSS26-00133-2301 -> VSS); special codes (SP34558V01, S2707XXX...) have none
 function styleCustomer(name) { var m = /^([A-Z]+)\d*-/.exec(skey(name)); return m ? m[1] : ''; }
 // share of machines in common: sum over machine groups of min(a, b) / the larger total (a, b = { group: qty })

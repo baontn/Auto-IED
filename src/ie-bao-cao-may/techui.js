@@ -30,6 +30,7 @@ async function tLoadAll(root) {
   TS.notices = await pReadDir(root, 'prep/notices'); TS.res = await pReadDir(root, 'prep/noticeres'); TS.done = await pReadDir(root, 'prep/complete');
   TS.shared = await pReadDir(root, 'prep/shared');      // style pairs that share a layout (remembered from "Cùng layout")
   TS.ends = await pReadDir(root, 'prep/lineends');      // end dates of the running styles
+  TS.puLM = {}; try { var lf = await (await root.getFileHandle('Linemapping.xlsx')).getFile(), lw = await readWb(lf); TS.puLM = loadPuMap(sheetAoa(lw.Sheets[lw.SheetNames[0]], 3)); } catch (e) { }       // v7.33: PU names of Linemapping.xlsx (PU2 Sport / PU2 Intimate) also for proposals sent before
   TS.scanFiles = undefined; TS.simRows = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
 }
 // a pair is remembered by style (not by line or machine group): previous style(s) and next style listed together in one entry
@@ -98,11 +99,12 @@ function copyText(s) {
   old(); return Promise.resolve();
 }
 // latest proposal per key + latest decision per key
+function tPuOver(line) { var p = TS.puLM && TS.puLM[String(line).trim().toUpperCase()]; return p ? { pu: p } : {}; }
 function techRows() {
   var rows = {}, last = {}, today = isoToday();
   var latestFor = {};                                                        // latest proposal per machine group: older proposals are replaced, not added
   TS.props.forEach(function (p) { (p.groups || []).forEach(function (g) { if (!latestFor[g] || String(p.at) > String(latestFor[g].at)) latestFor[g] = p; }); });
-  TS.props.forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (!L || L === p) rows[r.key + '@' + r.load] = Object.assign({}, r); }); });
+  TS.props.forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (!L || L === p) rows[r.key + '@' + r.load] = Object.assign({}, r, tPuOver(r.line)); }); });
   TS.reviews.slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
   var chg = changeoverDates(TS.reviews); CHG_DATES = chg;
   var LB = loadsByKey(Object.keys(rows).map(function (k) { return rows[k]; }));
@@ -135,7 +137,8 @@ function latestGrid(g) {
   var ps = TS.props.filter(function (p) { return p.grid && p.grid[g]; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
   if (!ps.length) return null;
   var G = ps[0].grid[g], sun = function (d) { return new Date(typeof d === 'number' ? d : d + 'T00:00:00Z').getUTCDay() === 0; };
-  return Object.assign({}, G, { days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
+  var LN = {}; Object.keys(G.lines || {}).forEach(function (l) { LN[l] = Object.assign({}, G.lines[l], tPuOver(l)); });
+  return Object.assign({}, G, { lines: LN, days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
 }
 function noticeStatus(n) { var r = TS.res.concat(PS.noticeRes || []).filter(function (x) { return x.id === n.id; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).pop(); return r || null; }
 function puSort(p) { return !p || p === '?' ? 1 : 0; }

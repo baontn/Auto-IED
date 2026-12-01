@@ -278,9 +278,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <style>
 /* ===== Theme: identical tokens and components to LayoutCheck.html ===== */
 :root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;
---ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
+--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff;--og:#b45309;--ogbg:#ffe6c8;--ogln:#f59e0b;--pk:#be185d;--pkbg:#fde1ef;--pkln:#ec4899}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;
---ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
+--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;--og:#ffb866;--ogbg:#3d2a10;--ogln:#c47a12;--pk:#ff8cc8;--pkbg:#3b1530;--pkln:#c2418b;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
 button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
@@ -360,6 +360,15 @@ select{max-width:360px;width:100%;font-size:13px}
 .pg td,.pg th{padding:3px 5px;text-align:right;white-space:nowrap}
 .pg td.l,.pg th.l{text-align:left;white-space:nowrap}
 /* similar layouts board: fixed columns that fit the screen, text wraps, the layout file column is cut with … (full text in the tooltip) */
+.gt-wrap{overflow-x:auto}.gt{min-width:max-content;font-size:12px}.gt-r{display:flex;align-items:stretch}.gt-l{flex:0 0 170px;position:sticky;left:0;z-index:3;background:var(--panel);padding:3px 6px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+.gt-hd .gt-d,.gt-c{flex:0 0 auto;text-align:center;border-left:1px solid var(--line);box-sizing:border-box;padding:2px 0}.gt-hd .gt-d.mon,.gt-c.mon{border-left:2px solid var(--muted)}.gt-hd{position:sticky;top:0;z-index:4;background:var(--panel);font-size:11px;line-height:1.2}
+.gt-pu{background:var(--sel);font-weight:700;padding:3px 6px;border-bottom:1px solid var(--line);position:sticky;left:0}
+.gt-t{position:relative;height:42px;border-bottom:1px solid var(--line);background-image:repeating-linear-gradient(to right,var(--line) 0,var(--line) 1px,transparent 1px,transparent 100%)}
+.gt-b{position:absolute;top:3px;height:36px;box-sizing:border-box;border:1px solid var(--line);border-left-width:4px;border-radius:5px;padding:1px 4px;overflow:hidden;line-height:1.15;background:var(--bg)}.gt-b .nm{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gt-b .st{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gt-NC{background:var(--okbg);border-color:var(--ok);color:var(--ok)}.gt-EASY{background:var(--ogbg);border-color:var(--ogln);color:var(--og)}.gt-NEW{background:var(--pkbg);border-color:var(--pkln);color:var(--pk)}.gt-RUN{background:var(--bg);border-color:var(--muted);color:var(--muted)}.gt-b.dim{opacity:.22}
+.gt-b.gt-NC,.gt-b.gt-EASY,.gt-b.gt-NEW,.gt-b.gt-RUN{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent}
+.gt-chip.gt-NC.on,.gt-tag.gt-NC{background:var(--okbg);color:var(--ok)}.gt-chip.gt-EASY.on,.gt-tag.gt-EASY{background:var(--ogbg);color:var(--og)}.gt-chip.gt-NEW.on,.gt-tag.gt-NEW{background:var(--pkbg);color:var(--pk)}
+.gt-s .gt-c{border-bottom:1px solid var(--line);font-weight:600}.gt-s.tot .gt-c{background:var(--sel)}.gt-s.pu .gt-c{color:var(--muted);font-weight:400}
 .pg.lk{table-layout:fixed;width:100%}.pg.lk td,.pg.lk th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.pg.lk td.fl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .pg .s1,.pg .s2,.pg .s3{position:sticky;background:var(--panel);z-index:1}.pg th.s1,.pg th.s2,.pg th.s3{z-index:2}
 .pg .s1{left:0;min-width:44px}.pg .s2{left:44px;min-width:56px}.pg .s3{left:100px;min-width:300px;border-right:1px solid var(--line)}
@@ -437,13 +446,13 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.32</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.33</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
   <div class="lang" role="group" aria-label="Language" style="margin-left:8px"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
 </header>
-<nav class="mtabs" id="mainTabs"><button data-tab="data" data-t="tabData"></button><button data-tab="db" data-t="tabDb"></button><button data-tab="prep" data-t="tabPrep"></button><button data-tab="resid" data-t="tabResid"></button><button data-tab="like" data-t="tabLike"></button><button data-tab="notice" data-t="tabNotice"></button><button data-tab="activity" data-t="tabAct"></button></nav>
+<nav class="mtabs" id="mainTabs"><button data-tab="data" data-t="tabData"></button><button data-tab="db" data-t="tabDb"></button><button data-tab="prep" data-t="tabPrep"></button><button data-tab="resid" data-t="tabResid"></button><button data-tab="plan" data-t="tabPlan"></button><button data-tab="like" data-t="tabLike"></button><button data-tab="notice" data-t="tabNotice"></button><button data-tab="activity" data-t="tabAct"></button></nav>
 <main id="techView" hidden>
   <div class="card">
     <h3><span class="num">1</span> <span data-t="tTitle"></span></h3>
@@ -642,6 +651,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
   </div>
 </section>
 <section data-pane="resid" hidden><div id="rsC"></div></section>
+<section data-pane="plan" hidden><div id="gtC"></div></section>
 <section data-pane="like" hidden><div id="lkC"></div></section>
 <section data-pane="activity" hidden>
   <div class="card" id="actEmpty"><div class="empty" data-t="nNeedLc"></div></div>
@@ -683,6 +693,7 @@ var I18N = {
     lkShow: 'Xem danh sách', lkHide: 'Ẩn danh sách',
     lkSameTag: 'Khớp layout · chờ xác nhận', lkSameBtn: 'Xác nhận cùng layout', lkSameQ: 'Xác nhận {0} và {1} dùng cùng layout? Chuẩn bị của cặp này sẽ được bỏ và ghi nhớ (mọi nhóm máy, mọi chuyền).', dSimBanner: '{0} và {1} nằm trong cùng file layout ({2}). Chỉ cần xác nhận.',
     rsThType: 'Loại thiếu máy', rsMonthNo: 'Ngoài phạm vi đề xuất đã gửi', rsMonthDays: '({0} ngày)',
+    tabPlan: 'Kế hoạch', gtTitle: 'Kế hoạch theo chuyền', gtNote: 'Mỗi dòng một chuyền, mỗi cột một ngày làm việc. Tên mã hàng chỉ hiện ở ngày mã đó vào chuyền (các ngày sau để trống). Nhãn theo layout của mã bị thay: Khớp layout = Không đổi (xanh lá), Có thể khớp layout = Dễ đổi (cam), còn lại = Mới (hồng). Mã đang chạy ở ngày đầu kế hoạch không có nhãn. Dưới bảng là số mã mới vào chuyền mỗi ngày.', gtNeed: 'Cần nạp MC Report và Master plan (tab Dữ liệu) để xem kế hoạch.', gtFrom: 'Từ ngày', gtWeeks: 'Số tuần', gtSearch: 'Tìm chuyền / mã hàng…', gtNC: 'Không đổi', gtEASY: 'Dễ đổi', gtNEW: 'Mới', gtRun: 'đang chạy', gtLoad: 'vào chuyền {0}', gtPrev: 'mã trước: {0}', gtSum: 'Số mã mới vào chuyền mỗi ngày', gtTotal: 'Tổng',
     idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
     idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
     idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
@@ -899,6 +910,7 @@ var I18N = {
     lkShow: 'Show the list', lkHide: 'Hide the list',
     lkSameTag: 'Layout match · to confirm', lkSameBtn: 'Confirm same layout', lkSameQ: 'Confirm that {0} and {1} use the same layout? The prep of this pair will be removed and remembered (every machine group and line).', dSimBanner: '{0} and {1} are in the same layout file ({2}). Only a confirmation is needed.',
     rsThType: 'Shortage type', rsMonthNo: 'Outside the days of the proposal', rsMonthDays: '({0} days)',
+    tabPlan: 'Plan', gtTitle: 'Plan by line', gtNote: 'One row per line, one column per working day. The style name only shows on the day the style loads (the next days stay empty). Label by the layout of the style it replaces: Match layout = Not change (green), Potential match = Easy (orange), otherwise = New (pink). The style already running on the first plan day has no label. Under the board: the number of new styles loading on each day.', gtNeed: 'Load the MC Report and the Master plan (Data tab) to see the plan.', gtFrom: 'From', gtWeeks: 'Weeks', gtSearch: 'Search line / style…', gtNC: 'Not change', gtEASY: 'Easy', gtNEW: 'New', gtRun: 'running', gtLoad: 'loads {0}', gtPrev: 'previous: {0}', gtSum: 'New styles loading per day', gtTotal: 'Total',
     idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
     idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
     idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
@@ -1679,6 +1691,14 @@ function isSameRemoval(r) { return !!(r && r.decision === 'REMOVE' && (r.sameLay
 function psLabel(x) { return t(x.status === 'REMOVED' && x.sameRem ? 'ps_AUTO_SKIP' : 'ps_' + x.status); }     // "Cùng layout — bỏ" instead of just "Đã bỏ"
 function psCls(x) { return x.status === 'REMOVED' && x.sameRem ? 't-ok' : { PENDING: 't-warn', KEPT: 't-ok', ADJUSTED: 't-info', REMOVED: 't-bad', AUTO_SKIP: 't-ok' }[x.status]; }
 function loadPuList(aoa) { var m = {}, h = aoa[0] || [], li = findCol(h, 'Line'), pi = findCol(h, 'PU'); aoa.slice(1).forEach(function (r) { var l = String(r[li] || '').trim().toUpperCase(); if (l) m[l] = String(r[pi] || '').trim(); }); return m; }
+// v7.33: PU names come from Linemapping.xlsx of the data folder (the file Layout Check uses: PU2 Sport / PU2 Intimate ...) first, then from PU LIST of the MC Report for the lines it does not list
+function loadPuMap(aoa) {
+  var m = {}; (aoa || []).slice(0, 8).some(function (h, i) {
+    var li = findCol(h || [], 'Line'), pi = findCol(h || [], 'PU'); if (li < 0 || pi < 0) return false;
+    aoa.slice(i + 1).forEach(function (r) { var l = String(r[li] || '').trim().toUpperCase(); if (l) m[l] = String(r[pi] || '').trim(); }); return true;
+  }); return m;
+}
+function mergePuMaps(mc, lm) { var o = Object.assign({}, mc || {}); Object.keys(lm || {}).forEach(function (k) { if (lm[k]) o[k] = lm[k]; }); return o; }
 function puOf(m, line) { var k = String(line).trim().toUpperCase(); if (m[k]) return m[k]; var b = k.match(/^[^\-_ (]+/); return (b && m[b[0]]) || '?'; }
 // demand from the latest plan x MACHINE DATABASE (latest date per style, totals per machine group) = MACHINE BY LINE
 function buildDemand(planAoa, db, groups) {
@@ -1733,6 +1753,29 @@ function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
 // v7.29: board of styles with similar layouts (decided with the user). Levels: MATCH = the same layout file covers the styles (scan) or IE Tech confirmed "same layout" (prep/shared);
 // POTENTIAL = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 / VSS26-00133-2302) and the styles are not one Match group yet.
 // files = scan result files {path, name, status, units[{styleText}], type, obd}; manual = prep/shared records {styles:[A,B], by, at}; plan = { baseKey: { name, lines[], first (ms) } }; opts.inPlan = keep only groups with a style in the plan
+// v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
+// A run = consecutive working days of one style on a line. Only a style that is NEW on its loading day gets a name and a status; the first style of a line is already running (no status, not counted).
+function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
+  var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [] };
+  var at = function (ms) { for (var i = 0; i < days.length; i++) if (days[i] >= ms) return i; return days.length; }, upTo = function (ms) { var j = -1; for (var i = 0; i < days.length; i++) if (days[i] <= ms) j = i; return j; };
+  Object.keys(mbl.lines).forEach(function (line) {
+    var L = mbl.lines[line], seq = [], runs = [], vis = [];
+    W.forEach(function (d) { var e = L[d]; if (e) { var s = Object.keys(e)[0]; if (s) seq.push([d, s]); } });
+    seq.forEach(function (x) { var r = runs[runs.length - 1]; if (r && r.style === x[1]) r.last = x[0]; else runs.push({ style: x[1], first: x[0], last: x[0] }); });
+    runs.forEach(function (r, i) {
+      if (r.last < fromMs || r.first > toMs) return;
+      var running = i === 0, prev = i > 0 ? runs[i - 1].style : null, st = running ? null : cls(prev, r.style), startIn = r.first >= fromMs;
+      var v = { style: r.style, prev: prev, status: st, running: running, startIn: startIn, load: r.first, i0: at(Math.max(r.first, fromMs)), i1: upTo(Math.min(r.last, toMs)) };
+      vis.push(v);
+      if (startIn && !running) {
+        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, EASY: 0, NEW: 0, pu: {} }, p = puOfLine(line) || '?';
+        b.total++; b[st]++; b.pu[p] = (b.pu[p] || 0) + 1; out.events.push({ line: line, pu: p, day: r.first, style: r.style, prev: prev, status: st });
+      }
+    });
+    if (vis.length) out.lines[line] = vis;
+  });
+  return out;
+}
 // customer of a style = the letters before the season digits of the first code part (VSS26-00133-2301 -> VSS); special codes (SP34558V01, S2707XXX...) have none
 function styleCustomer(name) { var m = /^([A-Z]+)\d*-/.exec(skey(name)); return m ? m[1] : ''; }
 // share of machines in common: sum over machine groups of min(a, b) / the larger total (a, b = { group: qty })
@@ -2188,6 +2231,7 @@ function withFill(mbl, info) {
 <script>// ===================== APP =====================
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+function applyPuMap() { REF.pu = mergePuMaps(REF.puMc, REF.puLM); try { localStorage.setItem('mdb_pus', JSON.stringify([...new Set(Object.values(REF.pu || {}).filter(Boolean))])); } catch (e) { } }
 var REF = { groups: null, db: null, plan: null, costing: {} }, PREV = {}, FILES = [], DONE = [], RV = null, cancel = false;
 var LC = null, LCDIR = null;
 var SLOT = { sMc: null, sPlan: null, sPrev: null, sCk: null, sDir: null, sLc: null }, UNKNOWN = [], PROG = null, SAVED = null;
@@ -2234,8 +2278,7 @@ function processExcel(f) {
           REF.costing = hasC ? loadCosting(sheetAoa(wb.Sheets['COSTING PROPOSAL'], 10)) : {};
           REF.mbl = wb.Sheets['MACHINE BY LINE'] ? loadMbl(sheetAoa(wb.Sheets['MACHINE BY LINE'], 5)) : null;
           REF.avail = wb.Sheets['MC STATUS'] ? loadAvail(sheetAoa(wb.Sheets['MC STATUS'], 20), REF.groups, wb.Sheets['MC STATUS']) : {};
-          REF.pu = wb.Sheets['PU LIST'] ? loadPuList(sheetAoa(wb.Sheets['PU LIST'], 2)) : {};
-          try { localStorage.setItem('mdb_pus', JSON.stringify([...new Set(Object.values(REF.pu || {}).filter(Boolean))])); } catch (e) { }
+          REF.puMc = wb.Sheets['PU LIST'] ? loadPuList(sheetAoa(wb.Sheets['PU LIST'], 2)) : {}; applyPuMap();
           SLOT.sMc = { key: 'mcInfo', args: [Object.keys(REF.db.byKey).length, Object.keys(REF.groups).length, hasC ? t('costingN', [Object.keys(REF.costing).length]) : t('noCosting')], cls: hasC ? 'ok' : 'bad' };
           renderSlots(); ready();
         });
@@ -2385,6 +2428,7 @@ async function connectLc(d) {
     var actsFlat = []; acts.forEach(function (a) { (a.keys && a.keys.length ? [a] : [a]).forEach(function (x) { actsFlat.push(x); }); });
     var lines = [];
     try { var lf = await (await d.getFileHandle('Linemapping.xlsx')).getFile(); var lw = await readWb(lf); lines = sheetAoa(lw.Sheets[lw.SheetNames[0]], 3); } catch (e) { }
+    REF.puLM = loadPuMap(lines); applyPuMap();                                    // v7.33: the PU names of Linemapping.xlsx (as in Layout Check) win over PU LIST
     LC = loadLayoutCheck(vals, actsFlat, lines, apprs); LCDIR = d; await loadKeeps(d);
     if (window.prepLoadLc) await prepLoadLc(d);
     try {
@@ -3115,6 +3159,7 @@ async function tLoadAll(root) {
   TS.notices = await pReadDir(root, 'prep/notices'); TS.res = await pReadDir(root, 'prep/noticeres'); TS.done = await pReadDir(root, 'prep/complete');
   TS.shared = await pReadDir(root, 'prep/shared');      // style pairs that share a layout (remembered from "Cùng layout")
   TS.ends = await pReadDir(root, 'prep/lineends');      // end dates of the running styles
+  TS.puLM = {}; try { var lf = await (await root.getFileHandle('Linemapping.xlsx')).getFile(), lw = await readWb(lf); TS.puLM = loadPuMap(sheetAoa(lw.Sheets[lw.SheetNames[0]], 3)); } catch (e) { }       // v7.33: PU names of Linemapping.xlsx (PU2 Sport / PU2 Intimate) also for proposals sent before
   TS.scanFiles = undefined; TS.simRows = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
 }
 // a pair is remembered by style (not by line or machine group): previous style(s) and next style listed together in one entry
@@ -3183,11 +3228,12 @@ function copyText(s) {
   old(); return Promise.resolve();
 }
 // latest proposal per key + latest decision per key
+function tPuOver(line) { var p = TS.puLM && TS.puLM[String(line).trim().toUpperCase()]; return p ? { pu: p } : {}; }
 function techRows() {
   var rows = {}, last = {}, today = isoToday();
   var latestFor = {};                                                        // latest proposal per machine group: older proposals are replaced, not added
   TS.props.forEach(function (p) { (p.groups || []).forEach(function (g) { if (!latestFor[g] || String(p.at) > String(latestFor[g].at)) latestFor[g] = p; }); });
-  TS.props.forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (!L || L === p) rows[r.key + '@' + r.load] = Object.assign({}, r); }); });
+  TS.props.forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (!L || L === p) rows[r.key + '@' + r.load] = Object.assign({}, r, tPuOver(r.line)); }); });
   TS.reviews.slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
   var chg = changeoverDates(TS.reviews); CHG_DATES = chg;
   var LB = loadsByKey(Object.keys(rows).map(function (k) { return rows[k]; }));
@@ -3220,7 +3266,8 @@ function latestGrid(g) {
   var ps = TS.props.filter(function (p) { return p.grid && p.grid[g]; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
   if (!ps.length) return null;
   var G = ps[0].grid[g], sun = function (d) { return new Date(typeof d === 'number' ? d : d + 'T00:00:00Z').getUTCDay() === 0; };
-  return Object.assign({}, G, { days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
+  var LN = {}; Object.keys(G.lines || {}).forEach(function (l) { LN[l] = Object.assign({}, G.lines[l], tPuOver(l)); });
+  return Object.assign({}, G, { lines: LN, days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
 }
 function noticeStatus(n) { var r = TS.res.concat(PS.noticeRes || []).filter(function (x) { return x.id === n.id; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).pop(); return r || null; }
 function puSort(p) { return !p || p === '?' ? 1 : 0; }
@@ -4514,6 +4561,90 @@ window.lkOpen = lkOpen;
 if ($('tLikeBtn')) $('tLikeBtn').onclick = function () { lkToggleShared(this, $('tLike'), function () { return TS.dir; }); };       // IE Tech: the same list at the bottom of the screen
 if ($('sLikeBtn')) $('sLikeBtn').onclick = function () { lkToggleShared(this, $('sLike'), function () { return RS.root; }); };       // Supervisor
 </script>
+<script>// ===================== PLAN BOARD, Gantt-like (v7.33, requested by the user) =====================
+// One row per line (grouped by PU), one column per working day. A style gets its NAME only on its loading day (the next days of the bar stay empty); a style that is new on its loading day gets a status
+// by the layout of the style it replaces: Match (same layout file / IE Tech confirmed) = "Không đổi" / Not change (green), Potential (first 14 characters equal) = "Dễ đổi" / Easy (orange), otherwise "Mới" / New (pink).
+// Under the board: how many new styles load on each day (total, by status, by PU).
+var GT = { from: '', weeks: 4, pu: '', q: '', st: '' };
+function gtBase() { if (!REF.demand && REF.planRows && REF.db) REF.demand = buildDemand(REF.planRows, effDb(), REF.groups || {}); return REF.demand || REF.mbl || null; }
+function gtClassifier() {
+  var rows = layoutLike(lkFiles(), PS.shared || [], lkPlan(), {}), mid = {};
+  rows.forEach(function (r) { if (r.matchId) mid[baseKey(r.style)] = r.matchId; });
+  return function (a, b) {
+    var ka = baseKey(a), kb = baseKey(b); if (ka === kb) return 'NC'; if (mid[ka] && mid[ka] === mid[kb]) return 'NC';
+    if (ka.length >= 14 && kb.length >= 14 && ka.slice(0, 14) === kb.slice(0, 14)) return 'EASY'; return 'NEW';
+  };
+}
+function gtStName(s) { return s === 'NC' ? t('gtNC') : s === 'EASY' ? t('gtEASY') : t('gtNEW'); }
+async function gtOpen() {
+  if (typeof LCDIR !== 'undefined' && LCDIR) { try { PS.shared = await pReadDir(LCDIR, 'prep/shared'); } catch (e) { } }       // IE Tech's "same layout" confirmations
+  gtRender();
+}
+function gtIso(ms) { return new Date(ms).toISOString().slice(0, 10); }
+function gtRange(base) {
+  var D = base.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), today = Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+  var from = GT.from ? Date.parse(GT.from + 'T00:00:00Z') : (D.filter(function (d) { return d >= today; })[0] || D[0]); if (isNaN(from)) from = D[0];
+  return { from: from, to: from + (7 * GT.weeks - 1) * 864e5 };
+}
+function gtData() {
+  var base = gtBase(); if (!base) return null; var R = gtRange(base);
+  return { R: R, X: planRuns(base, R.from, R.to, gtClassifier(), function (l) { return puOf(REF.pu || {}, l); }) };
+}
+function gtRender() {
+  var host = $('gtC'); if (!host) return;
+  var D = gtData(); if (!D) { host.innerHTML = '<div class="card"><div class="empty">' + esc(t('gtNeed')) + '</div></div>'; return; }
+  var X = D.X, n = X.days.length, labelW = 170, cw = Math.max(24, Math.floor(((host.clientWidth || 1300) - labelW - 40) / Math.max(n, 1))), q = (GT.q || '').trim().toUpperCase();
+  var pus = {}; Object.keys(X.lines).forEach(function (l) { pus[puOf(REF.pu || {}, l)] = 1; });
+  var puList = Object.keys(pus).sort(function (a, b) { return (a === '?') - (b === '?') || a.localeCompare(b); });
+  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('gtTitle')) + '</h3><span style="margin-left:auto"></span><button class="gtX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+    '<div class="muted small" style="margin:4px 0 8px">' + esc(t('gtNote')) + '</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><label class="small">' + esc(t('gtFrom')) + ' <input type="date" class="gtFrom" value="' + gtIso(D.R.from) + '"></label>' +
+    '<label class="small">' + esc(t('gtWeeks')) + ' <select class="gtWeeks">' + [2, 4, 6, 8].map(function (w) { return '<option value="' + w + '"' + (w === GT.weeks ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></label>' +
+    '<select class="gtPu"><option value="">' + esc(t('idleAllPU')) + '</option>' + puList.map(function (p) { return '<option value="' + esc(p) + '"' + (p === GT.pu ? ' selected' : '') + '>' + esc(puNameC(p)) + '</option>'; }).join('') + '</select>' +
+    '<input type="text" class="gtQ" placeholder="' + esc(t('gtSearch')) + '" value="' + esc(GT.q) + '" style="min-width:200px">' +
+    '<div class="chips"><button data-gt-st="" class="' + (GT.st === '' ? 'on' : '') + '">' + esc(t('lkAll')) + '</button>' + ['NC', 'EASY', 'NEW'].map(function (s) { return '<button data-gt-st="' + s + '" class="gt-chip gt-' + s + (GT.st === s ? ' on' : '') + '">' + esc(gtStName(s)) + '</button>'; }).join('') + '</div></div>';
+  var hdr = '<div class="gt-r gt-hd"><div class="gt-l"></div>' + X.days.map(function (d) { var dt = new Date(d), wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][dt.getUTCDay()]; return '<div class="gt-d' + (dt.getUTCDay() === 1 ? ' mon' : '') + '" style="width:' + cw + 'px"><b>' + wd + '</b><br>' + String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '</div>'; }).join('') + '</div>';
+  var body = '', lastPu = null, lines = Object.keys(X.lines).sort(function (a, b) { var pa = puOf(REF.pu || {}, a), pb = puOf(REF.pu || {}, b); return (pa === '?') - (pb === '?') || pa.localeCompare(pb) || a.localeCompare(b); });
+  lines.forEach(function (l) {
+    var pu = puOf(REF.pu || {}, l), vis = X.lines[l]; if (GT.pu && pu !== GT.pu) return;
+    if (q && l.toUpperCase().indexOf(q) < 0 && !vis.some(function (v) { return v.style.toUpperCase().indexOf(q) >= 0; })) return;
+    if (pu !== lastPu) { body += '<div class="gt-pu">' + esc(puNameC(pu)) + '</div>'; lastPu = pu; }
+    body += '<div class="gt-r"><div class="gt-l"><b>' + esc(l) + '</b></div><div class="gt-t" style="width:' + (n * cw) + 'px;background-size:' + cw + 'px 100%">' + vis.map(function (v) {
+      if (v.i1 < v.i0) return '';
+      var cls = v.running ? 'RUN' : v.status, dim = GT.st && v.status !== GT.st ? ' dim' : '', tip = v.style + ' · ' + l + (v.startIn ? ' · ' + t('gtLoad', [gtIso(v.load)]) : '') + (v.prev ? ' · ' + t('gtPrev', [v.prev]) : '') + (v.status ? ' · ' + gtStName(v.status) : '');
+      return '<div class="gt-b gt-' + cls + dim + '" style="left:' + (v.i0 * cw) + 'px;width:' + ((v.i1 - v.i0 + 1) * cw - 2) + 'px" title="' + esc(tip) + '">' + (v.startIn ? '<span class="nm">' + esc(v.style) + '</span><span class="st">' + esc(v.running ? t('gtRun') : gtStName(v.status)) + '</span>' : '') + '</div>';
+    }).join('') + '</div></div>';
+  });
+  var cell = function (v) { return '<div class="gt-c" style="width:' + cw + 'px">' + (v ? v : '') + '</div>'; }, sumRow = function (lbl, f, cls) { return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(X.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, pu: {} })); }).join('') + '</div>'; };
+  var sum = '<div class="gt-pu">' + esc(t('gtSum')) + '</div>' + sumRow('<b>' + esc(t('gtTotal')) + '</b>', function (b) { return b.total; }, 'tot') +
+    ['NC', 'EASY', 'NEW'].map(function (s) { return sumRow('<span class="tag gt-tag gt-' + s + '">' + esc(gtStName(s)) + '</span>', function (b) { return b[s]; }); }).join('') +
+    puList.map(function (p) { return sumRow(esc(puNameC(p)), function (b) { return b.pu[p] || 0; }, 'pu'); }).join('');
+  host.innerHTML = h + '<div class="gt-wrap"><div class="gt" style="--cw:' + cw + 'px">' + hdr + body + sum + '</div></div></div>';
+  var g = function (c) { return host.querySelector(c); };
+  g('.gtFrom').onchange = function () { GT.from = this.value; setTimeout(gtRender, 0); }; g('.gtWeeks').onchange = function () { GT.weeks = +this.value || 4; setTimeout(gtRender, 0); }; g('.gtPu').onchange = function () { GT.pu = this.value; setTimeout(gtRender, 0); };
+  var qi = g('.gtQ'); qi.oninput = function () { GT.q = qi.value; var pos = qi.selectionStart; gtRender(); var q2 = host.querySelector('.gtQ'); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) { } };
+  [].forEach.call(host.querySelectorAll('[data-gt-st]'), function (b) { b.onclick = function () { GT.st = b.dataset.gtSt; gtRender(); }; });
+  g('.gtX').onclick = function () { gtExport().catch(function (e) { alert(t('xlErr', [e.message])); }); };
+}
+// Excel: EVENTS (one row per new style) + BY DAY with live COUNTIFS formulas over EVENTS
+async function gtExport() {
+  var D = gtData(); if (!D) return; var X = D.X, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('EVENTS');
+  ws.addRow(['Date', 'PU', 'Line', 'Style', 'Previous style', 'Status']).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
+  X.events.slice().sort(function (a, b) { return a.day - b.day || a.pu.localeCompare(b.pu) || a.line.localeCompare(b.line); }).forEach(function (e) { ws.addRow([new Date(e.day), e.pu, e.line, e.style, e.prev || '', gtStName(e.status)]); });
+  ws.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 14, 8, 30, 30, 12].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+  var n = X.events.length + 1, sm = wb.addWorksheet('BY DAY'), st = ['NC', 'EASY', 'NEW'];
+  sm.addRow(['Date', 'Total'].concat(st.map(gtStName))).font = { bold: true }; sm.getColumn(1).numFmt = 'dd/mm/yyyy'; sm.getColumn(1).width = 12;
+  X.days.forEach(function (d, i) {
+    var r = i + 2, b = X.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0 };
+    sm.addRow([new Date(d), { formula: 'COUNTIFS(EVENTS!$A$2:$A$' + n + ',A' + r + ')', result: b.total }].concat(st.map(function (s, j) { return { formula: 'COUNTIFS(EVENTS!$A$2:$A$' + n + ',$A' + r + ',EVENTS!$F$2:$F$' + n + ',' + sm.getColumn(j + 3).letter + '$1)', result: b[s] }; })));
+  });
+  var last = X.days.length + 1; sm.addRow(['Total'].concat([2, 3, 4, 5].map(function (c) { var L = sm.getColumn(c).letter; return { formula: 'SUM(' + L + '2:' + L + last + ')', result: X.days.reduce(function (a, d) { var b = X.byDay[d]; return a + (b ? (c === 2 ? b.total : b[st[c - 3]]) : 0); }, 0) }; }))).font = { bold: true };
+  var buf = await wb.xlsx.writeBuffer(), a = document.createElement('a'), d0 = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'PLAN_BOARD_' + d0.getFullYear() + p(d0.getMonth() + 1) + p(d0.getDate()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
+}
+window.gtOpen = gtOpen;
+</script>
 <script>// ===================== CLOSE REPORT + ACTIVITY (IE Báo cáo máy) =====================
 function stamp16(iso) { return String(iso || '').slice(5, 16).replace('T', ' '); }
 function safeName(s) { return String(s || '').replace(/[^\w\-]+/g, '_'); }
@@ -4749,6 +4880,7 @@ function setTab(tb) {
   [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.classList.toggle('on', b.dataset.tab === tb); });
   $('savebar').hidden = !(tb === 'db' && RV && ROLE !== 'tech' && ROLE !== 'sup');
   if (tb === 'resid' && window.rsOpen) rsOpen();
+  if (tb === 'plan' && window.gtOpen) gtOpen().catch(function (e) { $('gtC').textContent = e.message; });
   if (tb === 'like' && window.lkOpen) lkOpen().catch(function (e) { $('lkC').textContent = e.message; });
   if (tb === 'prep') { ensurePrep(); if (window.refreshPrepData) refreshPrepData(); }
   if (tb === 'activity') { applyPh(); actLoad(); }
@@ -4768,6 +4900,7 @@ function paintTabs() {
   lbl('db', nRev ? '<span class="cnt">' + nRev + '</span>' : '');
   lbl('prep', '');
   var nS = window.rsShortCount && RS.root ? rsShortCount() : 0; lbl('resid', nS ? '<span class="cnt">' + nS + '</span>' : '');
+  lbl('plan', '');
   lbl('like', '');
   lbl('activity', '');
   var nN = (PS.notices || []).filter(function (n) { return !(PS.noticeRes || []).some(function (r) { return r.id === n.id; }); }).length;
@@ -4812,7 +4945,7 @@ function busyWrap(name, key, delay) {
     busyOn(name, t(key)); try { if (delay) await new Promise(function (r) { setTimeout(r, 30); }); return await f.apply(this, arguments); } finally { busyOff(name); }
   };
 }
-[['reconnect', 'busyData'], ['useMcHandle', 'busyExcel'], ['useFileHandle', 'busyExcel'], ['useLayoutDir', 'busyScan'], ['buildLayIndex', 'busyScan'], ['prepExport', 'busyXl'], ['srcExportXlsx', 'busyXl'], ['rsExportTable', 'busyXl'], ['poolExportXlsx', 'busyXl'], ['lkExport', 'busyXl'], ['lkOpen', 'busyData'],
+[['reconnect', 'busyData'], ['useMcHandle', 'busyExcel'], ['useFileHandle', 'busyExcel'], ['useLayoutDir', 'busyScan'], ['buildLayIndex', 'busyScan'], ['prepExport', 'busyXl'], ['srcExportXlsx', 'busyXl'], ['rsExportTable', 'busyXl'], ['poolExportXlsx', 'busyXl'], ['lkExport', 'busyXl'], ['gtExport', 'busyXl'], ['lkOpen', 'busyData'],
  ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
   .forEach(function (x) { busyWrap(x[0], x[1], true); });
 // handlers: the long ones get the indicator too
