@@ -14,7 +14,7 @@ function setTab(tb) {
   $('paneWork').style.display = tb === 'lib' || tb === 'proj' || tb === 'sim' ? 'none' : '';
   $('paneLib').style.display = tb === 'lib' ? '' : 'none'; $('paneProj').style.display = tb === 'proj' ? '' : 'none'; $('paneSim').style.display = tb === 'sim' ? '' : 'none';
   if (tb === 'sim') renderSim();
-  if (tb === 'proj') renderProj();
+  if (tb === 'proj') renderProj(); else if ($('pjStart')) $('pjStart').style.display = 'none';
   $('plan').style.display = tb === 'plan' ? '' : 'none'; $('tb2d').style.display = tb === 'plan' ? '' : 'none'; $('wipBar').style.display = tb === 'plan' && WIPBAR.on ? '' : 'none';
   $('v3').style.display = tb === '3d' ? '' : 'none'; $('tb3d').style.display = tb === '3d' ? '' : 'none';
   if (tb === 'plan') render2d();
@@ -526,7 +526,7 @@ function startApp() {
   document.addEventListener('keydown', onKey);
   init2d();
   runChecks(); renderSide();
-  requestAnimationFrame(function () { fitView(); firstRun(); });
+  requestAnimationFrame(function () { fitView(); showStart(); firstRun(); });
   initSim(); initChanges();
   $('bMeas').onclick = function () { setMeasure(!MEAS.on); };
   $('bMeasClr').onclick = function () { ST.meas = []; SEL = SEL.filter(itemById); measUi(); changed(); onSelChange(); };
