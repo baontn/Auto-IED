@@ -516,6 +516,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
     <div id="dLaySug" class="laysug"></div>
     <div class="row" style="margin-top:6px"><button id="dOpenLay" data-t="dOpenLay" hidden></button><span id="dLayMsg" class="muted small"></span></div>
   </div>
+  <div id="dSim" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"></div>
   <div id="dLayView" style="margin-top:8px"></div>
 </aside>
 <main id="consView">
@@ -667,6 +668,7 @@ var I18N = {
     tDoneStale: 'đã hoàn tất lúc {0}, nhưng đề xuất mới lúc {1} có {2} dòng mới hoặc thay đổi: duyệt rồi bấm Hoàn tất lại', pDoneStale: 'đề xuất mới có {0} dòng mới / thay đổi', pf_repeat: 'cặp mã này chuyển nhiều lần: quyết định áp dụng cho mọi lần',
     noAvailNote: 'Đề xuất này chưa có số máy sẵn có của nhóm {0} (gửi từ phiên bản cũ hoặc MC STATUS thiếu nhóm này). IE Báo cáo máy mở lại phiên bản mới nhất và gửi lại đề xuất.', noAvailNote2: 'Chưa có số máy sẵn có trong đề xuất của: {0}. IE Báo cáo máy gửi lại đề xuất bằng phiên bản mới nhất (hoặc kiểm tra MC STATUS).',
     tabLike: 'Layout giống nhau', lkTitle: 'Mã hàng có layout giống nhau', lkNote: 'Match = cùng một file layout (kết quả quét layout của IE Báo cáo máy) hoặc IE Tech đã xác nhận “cùng layout” khi duyệt chuẩn bị. Potential Match = 14 ký tự đầu của mã hàng giống nhau (ví dụ VSS26-00133-2301 và VSS26-00133-2302): khả năng cao giống nhau, chưa được xác nhận. Đây chỉ là danh sách để xem và xuất Excel; IE Tech không phải làm gì ở đây.', lkNoScan: 'Chưa quét layout (hoặc chưa nạp kết quả quét): chỉ có thể liệt kê Potential Match theo tên mã hàng.', lkNoPlan: 'Chưa nạp Master plan: không có cột chuyền / ngày bắt đầu và không lọc được theo kế hoạch.', lkKpiMatch: 'nhóm Match ({0} mã)', lkKpiPot: 'nhóm Potential Match ({0} mã)', lkAll: 'Tất cả', lkInPlan: 'Chỉ nhóm có mã đang trong kế hoạch', lkSearch: 'Tìm mã hàng / file / 14 ký tự…', lkColLevel: 'Mức', lkColKey: '14 ký tự / nhóm', lkColFirst: 'Ngày đầu trong kế hoạch', lkColFiles: 'File layout', lkColType: 'Loại · OBD', lkColSrc: 'Nguồn', lkColConf: 'IE Tech xác nhận', lkGroupOf: '{0} mã', lkNone: 'Không có nhóm nào.', lkSrc_FILE: 'Cùng file layout', lkSrc_IETECH: 'IE Tech xác nhận', lkExport: 'Xuất Excel',
+    dSimTitle: 'Layout giống nhau (Match / Potential Match)', dSimNote: 'Tham khảo, không bắt buộc. Lấy từ kết quả quét layout của IE Báo cáo máy, xác nhận “Cùng layout” của IE Tech và tên mã hàng trong đề xuất (14 ký tự đầu giống nhau = Potential Match). Bấm tên file để xem layout.', dSimNoScan: 'IE Báo cáo máy chưa lưu kết quả quét layout: chỉ có Potential Match theo tên mã hàng.', dSimNone: 'Không thấy mã nào giống mã của lần chuyển này.', dSimCur: 'mã của dòng này',
     idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
     idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
     idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
@@ -878,6 +880,7 @@ var I18N = {
     tDoneStale: 'completed at {0}, but the newer proposal of {1} has {2} new or changed rows: review them and complete again', pDoneStale: 'newer proposal: {0} new / changed rows', pf_repeat: 'this style pair changes over several times: the decision applies to every time',
     noAvailNote: 'This proposal has no available-machine number for group {0} (sent by an older version, or MC STATUS has no row for it). IE Báo cáo máy: open the latest version and send the proposal again.', noAvailNote2: 'No available machines in the proposal for: {0}. IE Báo cáo máy: send the proposal again with the latest version (or check MC STATUS).',
     tabLike: 'Similar layouts', lkTitle: 'Styles with similar layouts', lkNote: 'Match = the same layout file (result of the layout scan of IE Báo cáo máy) or IE Tech confirmed "same layout" while reviewing a changeover. Potential Match = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 and VSS26-00133-2302): a high chance of being similar, not confirmed. This is only a list to read and export to Excel; IE Tech has nothing to do here.', lkNoScan: 'No layout scan loaded: only Potential Match by style name can be listed.', lkNoPlan: 'No Master plan loaded: no line / first-day columns and no plan filter.', lkKpiMatch: 'Match groups ({0} styles)', lkKpiPot: 'Potential Match groups ({0} styles)', lkAll: 'All', lkInPlan: 'Only groups with a style in the plan', lkSearch: 'Search style / file / 14 characters…', lkColLevel: 'Level', lkColKey: '14 characters / group', lkColFirst: 'First day in plan', lkColFiles: 'Layout files', lkColType: 'Type · OBD', lkColSrc: 'Source', lkColConf: 'Confirmed by IE Tech', lkGroupOf: '{0} styles', lkNone: 'No group.', lkSrc_FILE: 'Same layout file', lkSrc_IETECH: 'IE Tech confirmed', lkExport: 'Export Excel',
+    dSimTitle: 'Similar layouts (Match / Potential Match)', dSimNote: 'A reference, nothing to do. From the layout scan of IE Báo cáo máy, the "Same layout" confirmations of IE Tech and the style names of the proposal (first 14 characters equal = Potential Match). Click a file name to view the layout.', dSimNoScan: 'IE Báo cáo máy has not saved a layout scan: only Potential Match by style name.', dSimNone: 'No similar style found for this changeover.', dSimCur: 'style of this row',
     idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
     idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
     idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
@@ -3066,6 +3069,7 @@ async function tLoadAll(root) {
   TS.notices = await pReadDir(root, 'prep/notices'); TS.res = await pReadDir(root, 'prep/noticeres'); TS.done = await pReadDir(root, 'prep/complete');
   TS.shared = await pReadDir(root, 'prep/shared');      // style pairs that share a layout (remembered from "Cùng layout")
   TS.ends = await pReadDir(root, 'prep/lineends');      // end dates of the running styles
+  TS.scanFiles = undefined; TS.simRows = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
 }
 // a pair is remembered by style (not by line or machine group): previous style(s) and next style listed together in one entry
 function tIsShared(from, to) {
@@ -3385,7 +3389,7 @@ function openDrawer(key) {
   $('dInfo').textContent = t('dInfoTxt', [x.line, x.from || t('prEmpty'), x.to, d2(x.loadActual || x.load), x.group, x.qtyB, Math.round(x.ratio * 100), x.prep]);
   $('dQty').value = x.eff; $('dQty').dataset.touched = ''; $('dLay').value = x.review && x.review.qtyBActual != null ? x.review.qtyBActual : ''; $('dLay').placeholder = x.qtyB;
   $('dDate').value = x.loadActual || x.load; $('dDays').value = (x.days || []).length; pctDraw(x, (x.days || []).length, null); $('dLayView').innerHTML = ''; $('dLayMsg').textContent = ''; $('dLayQ').value = '';
-  $('tDrawer').hidden = false; renderLaySug();
+  $('tDrawer').hidden = false; renderLaySug(); tSimLoad().then(renderSimilar).catch(function () { renderSimilar(); });
 }
 $('dClose').onclick = function () { $('tDrawer').hidden = true; };
 // prep follows the layout quantity until IE Tech types her own prep number
@@ -3531,6 +3535,41 @@ function renderLaySug() {
     return '<button data-li="' + i + '"><span class="nm">' + esc(f.name) + '<span class="pth">' + esc(f.path.split('/').slice(0, -1).join(' / ')) + '</span></span><span class="tag ' + cls + '">' + esc(t('sc' + f.score)) + '</span></button>';
   }).join('') : '<div class="muted small">' + esc(t('dLayNone')) + '</div>';
   [].forEach.call($('dLaySug').querySelectorAll('[data-li]'), function (b) { b.onclick = function () { previewFiles([list[+b.dataset.li].path]); }; });
+}
+// v7.29: panel "Layout giống nhau" in the layout section of the drawer: the Match / Potential Match styles of the changeover's styles, with their layout files to open in the viewer.
+// Source: the layout scan of IE Báo cáo máy (data\machinedb\scanstate.json) + the "same layout" confirmations (prep/shared) + the styles of the proposals. A reference only: nothing has to be done here.
+async function tSimLoad() {
+  if (!TS.dir || TS.scanFiles !== undefined) return;
+  TS.scanFiles = null;
+  try { var md = await TS.dir.getDirectoryHandle('machinedb'), js = JSON.parse(await (await (await md.getFileHandle('scanstate.json')).getFile()).text()), by = loadScanStateJson(js);
+    TS.scanFiles = Object.keys(by).map(function (p) { return { path: p, name: p.split('/').pop(), status: by[p].status || 'OK', units: by[p].units || [], type: by[p].type || '', obd: by[p].obd || 0 }; }); } catch (e) { TS.scanFiles = null; }
+}
+function tSimRows() {
+  var sig = (TS.shared || []).length + '|' + (TS.props || []).length + '|' + (TS.scanFiles ? TS.scanFiles.length : -1);
+  if (TS.simSig === sig && TS.simRows) return TS.simRows;
+  var plan = {}; (TS.rows || []).forEach(function (r) {
+    (r.from ? r.from.split(' + ') : []).concat([r.to]).forEach(function (s) { var k = baseKey(s); if (!k) return; var o = plan[k] = plan[k] || { name: s, lines: [], first: null }; if (o.lines.indexOf(r.line) < 0) o.lines.push(r.line); var ms = Date.parse(r.load + 'T00:00:00Z'); if (!isNaN(ms) && (o.first == null || ms < o.first)) o.first = ms; });
+  });
+  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, {}); TS.simSig = sig; return TS.simRows;
+}
+function renderSimilar() {
+  var x = TS.cur, host = $('dSim'); if (!x || $('tDrawer').hidden || !host) return;
+  var mine = {}; (x.from ? x.from.split(' + ') : []).concat([x.to]).forEach(function (s) { mine[baseKey(s)] = 1; });
+  var rows = tSimRows(), hit = {}; rows.forEach(function (r) { if (mine[baseKey(r.style)]) hit[r.level + r.gid] = 1; });
+  var list = rows.filter(function (r) { return hit[r.level + r.gid]; }), idx = TS.layIdx || [];
+  var open = function (f) { var m = idx.filter(function (i) { return i.path === f.path; })[0] || idx.filter(function (i) { return i.name.toUpperCase() === f.name.toUpperCase(); })[0]; return m ? m.path : null; };
+  var h = '<div class="row"><b class="small">' + esc(t('dSimTitle')) + '</b></div><div class="muted small" style="margin:2px 0 6px">' + esc(t('dSimNote')) + '</div>' + (TS.scanFiles ? '' : '<div class="muted small">' + esc(t('dSimNoScan')) + '</div>');
+  if (!list.length) h += '<div class="muted small" style="margin:4px 0">' + esc(t('dSimNone')) + '</div>';
+  var lastG = null;
+  list.forEach(function (r) {
+    if (r.level + r.gid !== lastG) { lastG = r.level + r.gid; h += '<div style="margin:8px 0 2px">' + (r.level === 'MATCH' ? '<span class="tag t-ok">Match</span>' : '<span class="tag t-warn">Potential Match</span>') + ' <span class="muted small">' + esc(r.level === 'MATCH' ? lkSource(r) + (r.confirm ? ' · ' + r.confirm : '') : r.key14) + '</span></div>'; }
+    var cur = mine[baseKey(r.style)];
+    h += '<div class="small" style="margin:1px 0 1px 8px">' + (cur ? '<b>' + esc(r.style) + '</b> <span class="muted">(' + esc(t('dSimCur')) + ')</span>' : esc(r.style)) + ' ' + (r.files || []).map(function (nm, i) {
+      var f = (TS.scanFiles || []).filter(function (s) { return s.name === nm; })[0] || { name: nm, path: nm }, p = open(f); return p ? '<button class="qa" data-sim-open="' + esc(p) + '" title="' + esc(p) + '">👁 ' + esc(nm) + '</button>' : '<span class="muted">' + esc(nm) + '</span>';
+    }).join(' ') + '</div>';
+  });
+  host.innerHTML = h;
+  [].forEach.call(host.querySelectorAll('[data-sim-open]'), function (b) { b.onclick = function () { previewFiles([b.dataset.simOpen]); }; });
 }
 var _lq = null; $('dLayQ').oninput = function () { clearTimeout(_lq); _lq = setTimeout(renderLaySug, 250); };
 $('dLayRescan').onclick = function () { buildLayIndex(true).catch(function (e) { $('dLayMsg').textContent = e.message; }); };

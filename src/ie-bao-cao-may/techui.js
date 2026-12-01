@@ -30,6 +30,7 @@ async function tLoadAll(root) {
   TS.notices = await pReadDir(root, 'prep/notices'); TS.res = await pReadDir(root, 'prep/noticeres'); TS.done = await pReadDir(root, 'prep/complete');
   TS.shared = await pReadDir(root, 'prep/shared');      // style pairs that share a layout (remembered from "Cùng layout")
   TS.ends = await pReadDir(root, 'prep/lineends');      // end dates of the running styles
+  TS.scanFiles = undefined; TS.simRows = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
 }
 // a pair is remembered by style (not by line or machine group): previous style(s) and next style listed together in one entry
 function tIsShared(from, to) {
@@ -349,7 +350,7 @@ function openDrawer(key) {
   $('dInfo').textContent = t('dInfoTxt', [x.line, x.from || t('prEmpty'), x.to, d2(x.loadActual || x.load), x.group, x.qtyB, Math.round(x.ratio * 100), x.prep]);
   $('dQty').value = x.eff; $('dQty').dataset.touched = ''; $('dLay').value = x.review && x.review.qtyBActual != null ? x.review.qtyBActual : ''; $('dLay').placeholder = x.qtyB;
   $('dDate').value = x.loadActual || x.load; $('dDays').value = (x.days || []).length; pctDraw(x, (x.days || []).length, null); $('dLayView').innerHTML = ''; $('dLayMsg').textContent = ''; $('dLayQ').value = '';
-  $('tDrawer').hidden = false; renderLaySug();
+  $('tDrawer').hidden = false; renderLaySug(); tSimLoad().then(renderSimilar).catch(function () { renderSimilar(); });
 }
 $('dClose').onclick = function () { $('tDrawer').hidden = true; };
 // prep follows the layout quantity until IE Tech types her own prep number
@@ -495,6 +496,41 @@ function renderLaySug() {
     return '<button data-li="' + i + '"><span class="nm">' + esc(f.name) + '<span class="pth">' + esc(f.path.split('/').slice(0, -1).join(' / ')) + '</span></span><span class="tag ' + cls + '">' + esc(t('sc' + f.score)) + '</span></button>';
   }).join('') : '<div class="muted small">' + esc(t('dLayNone')) + '</div>';
   [].forEach.call($('dLaySug').querySelectorAll('[data-li]'), function (b) { b.onclick = function () { previewFiles([list[+b.dataset.li].path]); }; });
+}
+// v7.29: panel "Layout giống nhau" in the layout section of the drawer: the Match / Potential Match styles of the changeover's styles, with their layout files to open in the viewer.
+// Source: the layout scan of IE Báo cáo máy (data\machinedb\scanstate.json) + the "same layout" confirmations (prep/shared) + the styles of the proposals. A reference only: nothing has to be done here.
+async function tSimLoad() {
+  if (!TS.dir || TS.scanFiles !== undefined) return;
+  TS.scanFiles = null;
+  try { var md = await TS.dir.getDirectoryHandle('machinedb'), js = JSON.parse(await (await (await md.getFileHandle('scanstate.json')).getFile()).text()), by = loadScanStateJson(js);
+    TS.scanFiles = Object.keys(by).map(function (p) { return { path: p, name: p.split('/').pop(), status: by[p].status || 'OK', units: by[p].units || [], type: by[p].type || '', obd: by[p].obd || 0 }; }); } catch (e) { TS.scanFiles = null; }
+}
+function tSimRows() {
+  var sig = (TS.shared || []).length + '|' + (TS.props || []).length + '|' + (TS.scanFiles ? TS.scanFiles.length : -1);
+  if (TS.simSig === sig && TS.simRows) return TS.simRows;
+  var plan = {}; (TS.rows || []).forEach(function (r) {
+    (r.from ? r.from.split(' + ') : []).concat([r.to]).forEach(function (s) { var k = baseKey(s); if (!k) return; var o = plan[k] = plan[k] || { name: s, lines: [], first: null }; if (o.lines.indexOf(r.line) < 0) o.lines.push(r.line); var ms = Date.parse(r.load + 'T00:00:00Z'); if (!isNaN(ms) && (o.first == null || ms < o.first)) o.first = ms; });
+  });
+  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, {}); TS.simSig = sig; return TS.simRows;
+}
+function renderSimilar() {
+  var x = TS.cur, host = $('dSim'); if (!x || $('tDrawer').hidden || !host) return;
+  var mine = {}; (x.from ? x.from.split(' + ') : []).concat([x.to]).forEach(function (s) { mine[baseKey(s)] = 1; });
+  var rows = tSimRows(), hit = {}; rows.forEach(function (r) { if (mine[baseKey(r.style)]) hit[r.level + r.gid] = 1; });
+  var list = rows.filter(function (r) { return hit[r.level + r.gid]; }), idx = TS.layIdx || [];
+  var open = function (f) { var m = idx.filter(function (i) { return i.path === f.path; })[0] || idx.filter(function (i) { return i.name.toUpperCase() === f.name.toUpperCase(); })[0]; return m ? m.path : null; };
+  var h = '<div class="row"><b class="small">' + esc(t('dSimTitle')) + '</b></div><div class="muted small" style="margin:2px 0 6px">' + esc(t('dSimNote')) + '</div>' + (TS.scanFiles ? '' : '<div class="muted small">' + esc(t('dSimNoScan')) + '</div>');
+  if (!list.length) h += '<div class="muted small" style="margin:4px 0">' + esc(t('dSimNone')) + '</div>';
+  var lastG = null;
+  list.forEach(function (r) {
+    if (r.level + r.gid !== lastG) { lastG = r.level + r.gid; h += '<div style="margin:8px 0 2px">' + (r.level === 'MATCH' ? '<span class="tag t-ok">Match</span>' : '<span class="tag t-warn">Potential Match</span>') + ' <span class="muted small">' + esc(r.level === 'MATCH' ? lkSource(r) + (r.confirm ? ' · ' + r.confirm : '') : r.key14) + '</span></div>'; }
+    var cur = mine[baseKey(r.style)];
+    h += '<div class="small" style="margin:1px 0 1px 8px">' + (cur ? '<b>' + esc(r.style) + '</b> <span class="muted">(' + esc(t('dSimCur')) + ')</span>' : esc(r.style)) + ' ' + (r.files || []).map(function (nm, i) {
+      var f = (TS.scanFiles || []).filter(function (s) { return s.name === nm; })[0] || { name: nm, path: nm }, p = open(f); return p ? '<button class="qa" data-sim-open="' + esc(p) + '" title="' + esc(p) + '">👁 ' + esc(nm) + '</button>' : '<span class="muted">' + esc(nm) + '</span>';
+    }).join(' ') + '</div>';
+  });
+  host.innerHTML = h;
+  [].forEach.call(host.querySelectorAll('[data-sim-open]'), function (b) { b.onclick = function () { previewFiles([b.dataset.simOpen]); }; });
 }
 var _lq = null; $('dLayQ').oninput = function () { clearTimeout(_lq); _lq = setTimeout(renderLaySug, 250); };
 $('dLayRescan').onclick = function () { buildLayIndex(true).catch(function (e) { $('dLayMsg').textContent = e.message; }); };

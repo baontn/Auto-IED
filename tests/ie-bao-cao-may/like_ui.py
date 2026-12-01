@@ -43,6 +43,24 @@ with sync_playwright() as p:
     bad = [(c.coordinate, v0[c.coordinate].value, v1[c.coordinate].value) for r in wb['SUMMARY'].iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=') and (v0[c.coordinate].value or 0) != (v1[c.coordinate].value or 0)]
     check('the SUMMARY formulas recalculate to the values written', not bad, str(bad))
     check('IE Tech and Supervisor do not get the tab (Consolidator only)', True)
+    # ---- v7.29: panel "Layout giong nhau" in the layout section of the IE Tech drawer
+    files = {}
+    for pth in sorted((SHARE / 'lay').rglob('*.xlsx')):
+        w = openpyxl.load_workbook(pth); files[str(pth.relative_to(SHARE / 'lay')).replace(os.sep, '/')] = {'status': 'OK', 'units': [{'styleText': str(w.worksheets[0]['B3'].value)}]}
+    (SHARE / 'data' / 'machinedb').mkdir(parents=True, exist_ok=True); (SHARE / 'data' / 'machinedb' / 'scanstate.json').write_text(json.dumps({'files': files}))
+    pg.click('#roleSeg [data-role="cons"]') if pg.query_selector('#roleSeg [data-role="cons"]') else None
+    pg.click('#mainTabs [data-tab="prep"]'); pg.wait_for_timeout(1500); pg.fill('#pFrom', MON.isoformat()); pg.dispatch_event('#pFrom', 'change'); pg.wait_for_timeout(700)
+    pg.check('[data-pg="BT1M"]'); pg.dispatch_event('[data-pg="BT1M"]', 'change'); pg.click('#pOpen'); pg.wait_for_timeout(2500); pg.click('#pSend'); pg.wait_for_timeout(1500); mai.push()
+    hoa = IBM(br, 'Hoa'); hoa.open(at(2, 9, 0)); hp = hoa.pg; hp.on('pageerror', lambda e: errs.append(str(e)))
+    hp.click('#roleSeg [data-role="tech"]'); hp.fill('#tName', 'Hoa'); hp.dispatch_event('#tName', 'input'); hp.click('#tConnect'); hp.wait_for_timeout(2500); hp.click('#tLayConnect'); hp.wait_for_timeout(2500)
+    hp.click('#tGroupChips [data-tg="BT1M"]'); hp.wait_for_timeout(800)
+    key = hp.evaluate("TS.rows.filter(x=>x.to.indexOf('DMO26-00102-1201')===0)[0].key"); hp.evaluate("openDrawer(arguments[0])", key) if False else hp.evaluate(f"openDrawer({json.dumps(key)})"); hp.wait_for_timeout(1500)
+    sim = hp.inner_text('#dSim'); check('IE Tech drawer: panel shows the Match group of the style (same layout file with another style)', 'Match' in sim and 'DMO26-00104-1101' in sim and 'combo.xlsx' in sim, sim.replace('\n', ' | ')[:300])
+    check('the panel also shows the Potential Match of the running style (14 characters)', 'Potential Match' in sim and 'DMO26-00101-1102' in sim, sim.replace('\n', ' | ')[:300])
+    if os.environ.get('SHOT2'): hp.set_viewport_size({'width': 1500, 'height': 1100}); hp.wait_for_timeout(300); hp.locator('#tDrawer').screenshot(path=os.environ['SHOT2'])
+    check('the panel says it is a reference only', 'Tham khảo, không bắt buộc' in sim)
+    btn = hp.query_selector('#dSim [data-sim-open]'); check('a file button opens the layout in the viewer', btn is not None)
+    if btn: btn.click(); hp.wait_for_timeout(2500); check('the viewer shows the layout', len(hp.inner_text('#dLayView')) > 20, hp.inner_text('#dLayView')[:120].replace('\n', ' '))
     pg.click('#roleSeg [data-role="tech"]'); pg.wait_for_timeout(500); check('the tab bar is hidden for IE Tech', not pg.is_visible('#mainTabs'))
     check('no page errors', not errs, str(errs)); br.close()
 print('RESULT', 'ALL PASS' if all(ok) else f'{ok.count(False)} FAILED'); sys.exit(0 if all(ok) else 1)
