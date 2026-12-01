@@ -35,7 +35,7 @@ function ocrEngine() {
 /* image -> canvas scaled so that text is ~30 px high, grey, thresholded, long box lines removed */
 function ocrPrepare(img) {
   var w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
-  var k = Math.max(1, Math.min(4, 2600 / Math.max(w0, 1))); if (w0 * k > 5000) k = 5000 / w0;
+  var k = Math.max(1, Math.min(4, Math.max(2600 / Math.max(w0, 1), 600 / Math.max(h0, 1)))); if (w0 * k > 5000) k = Math.max(1, 5000 / w0);   // a long, low strip (screenshot of a line) is enlarged more
   var W = Math.round(w0 * k), H = Math.round(h0 * k), c = document.createElement('canvas'); c.width = W; c.height = H;
   var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, W, H);
   var d = x.getImageData(0, 0, W, H), p = d.data, g = new Uint8Array(W * H);
@@ -45,7 +45,12 @@ function ocrPrepare(img) {
   var tot = W * H, sum = 0; for (i = 0; i < 256; i++) sum += i * hist[i];
   var sB = 0, wB = 0, best = 0, th = 128;
   for (i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; var wF = tot - wB; if (!wF) break; sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, bt = wB * wF * (mB - mF) * (mB - mF); if (bt > best) { best = bt; th = i; } }
-  var dark = new Uint8Array(W * H); for (j = 0; j < W * H; j++) dark[j] = g[j] < th ? 1 : 0;
+  var dark = new Uint8Array(W * H), nd = 0; for (j = 0; j < W * H; j++) { dark[j] = g[j] < th ? 1 : 0; nd += dark[j]; }
+  if (nd > W * H * 0.5) {   // dark background (screenshot of a dark screen): the light text is the ink, the grey picture is inverted too
+    for (j = 0; j < W * H; j++) { dark[j] = 1 - dark[j]; g[j] = 255 - g[j]; }
+    for (i = 0, j = 0; i < p.length; i += 4, j++) { p[i] = p[i + 1] = p[i + 2] = g[j]; }
+    x.putImageData(d, 0, 0); d = x.getImageData(0, 0, W, H); p = d.data;
+  }
   var grey = document.createElement('canvas'); grey.width = W; grey.height = H; grey.getContext('2d').drawImage(c, 0, 0);
   // remove straight lines longer than ~ 2.2 x the expected text height (box borders, table grid)
   var minRun = Math.max(40, Math.round(H * 0.06), Math.round(W * 0.025)), kill = new Uint8Array(W * H);
@@ -251,7 +256,8 @@ function boxCells(prep) {
       if (y < H - 1 && !wall[v + W] && !lab[v + W]) { lab[v + W] = id; q[qt++] = v + W; }
     }
     var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    if (!edge && bw >= 12 * k && bh >= 10 * k && bw <= W * 0.4 && bh <= H * 0.6 && n / (bw * bh) > 0.6) cells.push({ x0: x0, y0: y0, x1: x1, y1: y1 });
+    // boxes touching the picture edge count too (a screenshot cut close to the boxes); the background never passes the size limits
+    if (bw >= 12 * k && bh >= 10 * k && bw <= W * 0.4 && bh <= H * (edge ? 0.95 : 0.6) && n / (bw * bh) > 0.6) cells.push({ x0: x0, y0: y0, x1: x1, y1: y1 });
   }
   return cells;
 }

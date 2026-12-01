@@ -318,6 +318,19 @@ async def main():
           pastePreview(); const got=[];PASTE.rows.forEach(r=>r.cells.forEach(c=>got.push(c.code+':'+c.op)));
           return [want, got.sort().join(' '), PASTE.rows.map(r=>r.side).join(',')];}""")
         check(ok[0] == ok[1] and ok[2] == 'top,bottom', 'OCR of a layout picture: ' + ok[1] + ' / sides ' + ok[2])
+        # dark screenshot: rounded boxes, light text, number and code in the same box (number above the code on top, below it under)
+        ok = await pg.evaluate("""async()=>{const top=[['31','4CSM'],['32','1SLA'],['33','2CSM'],['36','3OLM'],['38','BT1M'],['97','4OLB']],
+          bot=[['34','3OLM'],['32','1SLA'],['37','4OLB'],['38','BT1M'],['97','2CSM']];
+          const cw=100,ch=64,c=document.createElement('canvas');c.width=20+7*(cw+6);c.height=2*(ch+8)+10;const x=c.getContext('2d');x.fillStyle='#1b1f27';x.fillRect(0,0,c.width,c.height);
+          x.textAlign='center';x.textBaseline='middle';x.strokeStyle='#3a7bd5';x.lineWidth=2;
+          function box(i,j,a,b){const X=10+i*(cw+6),Y=5+j*(ch+8);x.fillStyle='#141821';x.beginPath();x.roundRect(X,Y,cw,ch,6);x.fill();x.stroke();
+            x.fillStyle='#ffffff';x.font=(j?'14px':'bold 15px')+' Arial';x.fillText(a,X+cw/2,Y+ch*0.3);x.font=(j?'bold 15px':'14px')+' Arial';x.fillText(b,X+cw/2,Y+ch*0.7);}
+          top.forEach((v,i)=>box(i,0,v[0],v[1])); bot.forEach((v,i)=>box(i+1,1,v[1],v[0]));
+          const blob=await new Promise(r=>c.toBlob(r,'image/png'));await ocrImage(blob);
+          const want=top.map(v=>v[1]+':'+v[0]).concat(bot.map(v=>v[1]+':'+v[0])).sort().join(' ');
+          pastePreview(); const got=[];PASTE.rows.forEach(r=>r.cells.forEach(c=>got.push(c.code+':'+c.op)));
+          return [want, got.sort().join(' '), PASTE.rows.map(r=>r.side).join(',')];}""")
+        check(ok[0] == ok[1] and ok[2] == 'top,bottom', 'OCR of a dark screenshot with the number and the code in one box: ' + ok[1] + ' / sides ' + ok[2])
         check(not [u for u in NET if not u.startswith(('file:', 'blob:', 'data:'))], 'no network request ' + str(NET[:3]))
         await pg.evaluate("()=>document.getElementById('dlgPaste').close()")
         # branch line + layout Excel file with shapes + operation sequence + flow suggestions
