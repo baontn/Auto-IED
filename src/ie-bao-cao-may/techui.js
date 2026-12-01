@@ -30,6 +30,8 @@ async function tLoadAll(root) {
   TS.notices = await pReadDir(root, 'prep/notices'); TS.res = await pReadDir(root, 'prep/noticeres'); TS.done = await pReadDir(root, 'prep/complete');
   TS.shared = await pReadDir(root, 'prep/shared');      // style pairs that share a layout (remembered from "Cùng layout")
   TS.ends = await pReadDir(root, 'prep/lineends');      // end dates of the running styles
+  TS.puLM = {}; try { var lf = await (await root.getFileHandle('Linemapping.xlsx')).getFile(), lw = await readWb(lf); TS.puLM = loadPuMap(sheetAoa(lw.Sheets[lw.SheetNames[0]], 3)); } catch (e) { }       // v7.33: PU names of Linemapping.xlsx (PU2 Sport / PU2 Intimate) also for proposals sent before
+  TS.scanFiles = undefined; TS.simRows = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
 }
 // a pair is remembered by style (not by line or machine group): previous style(s) and next style listed together in one entry
 function tIsShared(from, to) {
@@ -60,7 +62,7 @@ async function reuseDir(key, mode) {
 }
 async function pickDir(key, id, mode) { return (await reuseDir(key, mode)) || chooseDir(key, id, mode); }      // used where a quiet reconnect is wanted
 async function useDataDir(d) {
-  TS.dir = d; await tLoadAll(d); techRender();
+  TS.dir = d; await tLoadAll(d); techRender(); tSimLoad().then(function () { TS.simSig = null; techRender(); }).catch(function () { });
   var props = TS.props.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }), p0 = props[0];
   $('tConn').className = 'small ' + (props.length ? 'st-ok' : 'st-bad');
   $('tConn').textContent = props.length ? t('tConnInfo', [d.name, props.length, String(p0.at).slice(0, 16).replace('T', ' '), p0.by || '', TS.reviews.length]) : t('tConnNone', [d.name]);
@@ -97,18 +99,19 @@ function copyText(s) {
   old(); return Promise.resolve();
 }
 // latest proposal per key + latest decision per key
+function tPuOver(line) { var p = TS.puLM && TS.puLM[String(line).trim().toUpperCase()]; return p ? { pu: p } : {}; }
 function techRows() {
   var rows = {}, last = {}, today = isoToday();
   var latestFor = {};                                                        // latest proposal per machine group: older proposals are replaced, not added
   TS.props.forEach(function (p) { (p.groups || []).forEach(function (g) { if (!latestFor[g] || String(p.at) > String(latestFor[g].at)) latestFor[g] = p; }); });
-  TS.props.forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (!L || L === p) rows[r.key + '@' + r.load] = Object.assign({}, r); }); });
+  TS.props.forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (!L || L === p) rows[r.key + '@' + r.load] = Object.assign({}, r, tPuOver(r.line)); }); });
   TS.reviews.slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
   var chg = changeoverDates(TS.reviews); CHG_DATES = chg;
+  var LB = loadsByKey(Object.keys(rows).map(function (k) { return rows[k]; }));
   var list = Object.keys(rows).map(function (k) {
-    var x = rows[k], r = last[x.key], ch = chgFor(chg, x, x.load, r); x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null; x.review = r || null; x.flags = []; x.dateAt = ch ? ch.at : null; x.ruleDays = (x.days || []).length;   // decision key = line|from|to|group (no date)
+    var x = rows[k], r = last[x.key], ch = chgFor(chg, x, x.load, r); x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null; x.review = r || null; x.flags = []; if (planMoved(r, LB)) x.flags.push('dateMoved'); if (Object.keys(LB[x.key] || {}).length > 1) x.flags.push('repeat'); x.dateAt = ch ? ch.at : null; x.ruleDays = (x.days || []).length;   // decision key = line|from|to|group (no date)
     if (!r || r.decision === 'DATE') { var listed = x.same || (tIsShared(x.from, x.to) ? 'list' : null); if (listed && !x.same) x.same = listed; x.status = listed ? 'AUTO_SKIP' : 'PENDING'; x.eff = listed ? 0 : x.prep; }
     else {
-      if (r.loadDate && r.loadDate !== x.load) x.flags.push('dateMoved');
       if (r.qtyB != null && r.qtyB !== x.qtyB) { x.status = 'PENDING'; x.eff = x.prep; x.flags.push('qtyChanged'); }
       else if (r.decision === 'REMOVE') { x.status = 'REMOVED'; x.eff = 0; x.sameRem = isSameRemoval(r); }
       else if (r.decision === 'ADJUST') { x.status = 'ADJUSTED'; x.eff = +r.qty || 0; }
@@ -134,7 +137,8 @@ function latestGrid(g) {
   var ps = TS.props.filter(function (p) { return p.grid && p.grid[g]; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
   if (!ps.length) return null;
   var G = ps[0].grid[g], sun = function (d) { return new Date(typeof d === 'number' ? d : d + 'T00:00:00Z').getUTCDay() === 0; };
-  return Object.assign({}, G, { days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
+  var LN = {}; Object.keys(G.lines || {}).forEach(function (l) { LN[l] = Object.assign({}, G.lines[l], tPuOver(l)); });
+  return Object.assign({}, G, { lines: LN, days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
 }
 function noticeStatus(n) { var r = TS.res.concat(PS.noticeRes || []).filter(function (x) { return x.id === n.id; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).pop(); return r || null; }
 function puSort(p) { return !p || p === '?' ? 1 : 0; }
@@ -208,6 +212,7 @@ function techRender() {
           ' <span class="muted small">' + esc(t('prLoad', [d2(x.loadActual || x.load)])) + '</span>' +
           ' <span class="tag ' + psCls(x) + '">' + esc(psLabel(x)) + (x.status === 'ADJUSTED' || (x.status === 'KEPT' && x.eff !== x.prep) ? ' ' + x.prep + '→' + x.eff : '') + '</span>' +
           (x.flags.indexOf('dateSet') >= 0 || x.flags.indexOf('endSet') >= 0 ? ' <span class="tag t-info">' + esc(d2(x.load)) + '→' + esc(d2(x.loadActual)) + '</span>' : '') + (x.overdue ? ' <span class="tag t-bad">' + esc(t('prOVERDUE')) + '</span>' : '') +
+          (x.status === 'PENDING' && tSimMatch(x) ? ' <span class="tag t-ok" title="' + esc(tSimMatch(x).files.join(' · ')) + '">' + esc(t('lkSameTag')) + '</span><button class="qa" data-qs="' + esc(x.key) + '" title="' + esc(t('lkSameBtn')) + '">🔗 ' + esc(t('lkSameBtn')) + '</button>' : '') +
           '<button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">✎</button><button class="qa" data-qk="' + esc(x.key) + '" title="' + esc(t('prKeep')) + '">✔</button><button class="qa" data-qr="' + esc(x.key) + '" title="' + esc(t('prRemove')) + '">✖</button></td>' +
           days.map(function (d) { return (x.days || []).indexOf(d) < 0 ? '<td></td>' : (skip ? '<td class="sk">' + x.prep + '</td>' : '<td class="pr">' + prepQtyOn(x, d) + '</td>'); }).join('') + '</tr>';
         shown = true;
@@ -234,7 +239,8 @@ function techRender() {
   var sT = keep ? tw0.scrollTop : 0, sL = keep ? tw0.scrollLeft : 0, pY = window.scrollY, pX = window.scrollX;     // approving a row must not throw the user back to the top
   var basisNote = G0.basis && G0.basis.overlay ? '<div class="muted small" style="margin:0 0 6px;padding:6px 10px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:6px">' + esc(t('tBasis', [G0.basis.overlay, String(G0.basis.at || '').slice(0, 16).replace('T', ' '), G0.basis.by || '-'])) + '</div>' : '';
   var fillNote = G0.fill && G0.fill.on ? '<div class="muted small" style="margin:0 0 6px">' + esc(t('tFillNote', [G0.fill.cap])) + '</div>' : '';
-  $('tGrid').innerHTML = basisNote + fillNote + h; TS.gridKey = gk;
+  var availNote = G0.avail == null ? '<div class="st-bad small" style="margin:0 0 6px">⚠ ' + esc(t('noAvailNote', [g])) + '</div>' : '';
+  $('tGrid').innerHTML = availNote + basisNote + fillNote + h; TS.gridKey = gk;
   var tw1 = $('tGrid').querySelector('.tw'); if (tw1) { tw1.scrollTop = sT; tw1.scrollLeft = sL; }
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
@@ -243,6 +249,7 @@ function techRender() {
   [].forEach.call($('tGrid').querySelectorAll('tr.prow'), function (tr) { tr.onclick = function () { openDrawer(tr.dataset.k); }; });
   var one = function (k) { return TS.rows.filter(function (x) { return x.key === k; })[0]; };
   [].forEach.call($('tGrid').querySelectorAll('[data-qe]'), function (b) { b.onclick = function (e) { e.stopPropagation(); openDrawer(b.dataset.qe); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-qs]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var x = TS.rows.filter(function (r) { return r.key === b.dataset.qs; })[0]; if (x) techConfirmSame(x); }; });
   [].forEach.call($('tGrid').querySelectorAll('[data-qk],[data-qr]'), function (b) {
     b.onclick = function (e) { e.stopPropagation(); var x = one(b.dataset.qk || b.dataset.qr); writeReview(x, b.dataset.qk ? { decision: x.review && x.review.decision === 'ADJUST' ? 'ADJUST' : 'KEEP' } : { decision: 'REMOVE', reason: '' }).then(techRender).catch(function (er) { alert(er.message); }); };
   });
@@ -254,7 +261,8 @@ function renderComplete() {
   if (!TS.dir) { $('tDoneInfo').textContent = ''; return; }
   var rows = scopeRows(), pend = rows.filter(function (x) { return x.status === 'PENDING'; }).length, me = $('tName').value.trim();
   var mine = (TS.done || []).filter(function (c) { return c.by === me && c.pu === $('tPU').value && c.lines === $('tLines').value.trim(); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })[0];
-  $('tDoneInfo').innerHTML = esc(t('tDoneScope', [rows.length, pend])) + (mine ? ' · <span class="st-ok">' + esc(t('tDoneLast', [String(mine.at).slice(0, 16).replace('T', ' ')])) + '</span>' : '');
+  var nw = mine ? doneNewer(mine, TS.props) : null;                              // v7.27: a newer proposal with new / changed rows re-opens the completion
+  $('tDoneInfo').innerHTML = esc(t('tDoneScope', [rows.length, pend])) + (mine ? (nw && nw.stale ? ' · <span class="st-bad">' + esc(t('tDoneStale', [String(mine.at).slice(0, 16).replace('T', ' '), String(nw.at).slice(0, 16).replace('T', ' '), nw.n])) + '</span>' : ' · <span class="st-ok">' + esc(t('tDoneLast', [String(mine.at).slice(0, 16).replace('T', ' ')])) + '</span>') : '');
 }
 $('tComplete').onclick = async function () {
   try {
@@ -347,7 +355,7 @@ function openDrawer(key) {
   $('dInfo').textContent = t('dInfoTxt', [x.line, x.from || t('prEmpty'), x.to, d2(x.loadActual || x.load), x.group, x.qtyB, Math.round(x.ratio * 100), x.prep]);
   $('dQty').value = x.eff; $('dQty').dataset.touched = ''; $('dLay').value = x.review && x.review.qtyBActual != null ? x.review.qtyBActual : ''; $('dLay').placeholder = x.qtyB;
   $('dDate').value = x.loadActual || x.load; $('dDays').value = (x.days || []).length; pctDraw(x, (x.days || []).length, null); $('dLayView').innerHTML = ''; $('dLayMsg').textContent = ''; $('dLayQ').value = '';
-  $('tDrawer').hidden = false; renderLaySug();
+  $('tDrawer').hidden = false; renderLaySug(); tSimLoad().then(renderSimilar).catch(function () { renderSimilar(); });
 }
 $('dClose').onclick = function () { $('tDrawer').hidden = true; };
 // prep follows the layout quantity until IE Tech types her own prep number
@@ -378,9 +386,9 @@ function pctRead(x, n) {                                              // null wh
 }
 $('dDays').oninput = function () { var x = TS.cur; if (!x) return; pctDraw(x, Math.max(1, Math.min(30, Math.round(+$('dDays').value || 1))), pctCurrent()); };
 $('dRemove').onclick = function () { drawerSave({ decision: 'REMOVE', reason: '' }); };
-$('dSame').onclick = function () {
-  var x = TS.cur, me = $('tName').value.trim();
-  writeReview(x, { decision: 'REMOVE', reason: t('prR1'), sameLayout: true }).then(async function () {
+function techSameLayout(x) {                                              // "same layout": no prep for this pair (every group and line), remembered by style pair
+  var me = $('tName').value.trim();
+  return writeReview(x, { decision: 'REMOVE', reason: t('prR1'), sameLayout: true }).then(async function () {
     if (x.from) for (const A of x.from.split(' + ')) {                // remember the pair; every machine group and line with it is skipped from now on
       const rec = { styles: [A, x.to], by: me, at: new Date().toISOString() };
       await tWrite(TS.dir, 'prep/shared', tStamp() + '.json', rec); (TS.shared = TS.shared || []).push(rec);
@@ -388,7 +396,18 @@ $('dSame').onclick = function () {
     $('tDrawer').hidden = true; techRender();
     if (x.from) alert(t('prSameAdded', [x.from, x.to]));
   }).catch(function (e) { alert(e.message); });
-};
+}
+$('dSame').onclick = function () { techSameLayout(TS.cur); };
+// v7.31: the pair (running style -> next style) sits in one Match group made by the SAME layout file (scan of IE Báo cáo máy): IE Tech only has to confirm
+function tSimMatch(x) {
+  if (!x || !x.from || !TS.scanFiles) return null;
+  var rows = tSimRows(), to = baseKey(x.to), froms = x.from.split(' + ').map(baseKey), hit = null;
+  var byG = {}; rows.forEach(function (r) { if (r.level === 'MATCH') (byG[r.gid] = byG[r.gid] || []).push(r); });
+  Object.keys(byG).forEach(function (g) { if (hit) return; var m = byG[g], ks = m.map(function (r) { return baseKey(r.style); });
+    if (ks.indexOf(to) >= 0 && froms.some(function (f) { return ks.indexOf(f) >= 0; })) { var me = m.filter(function (r) { return baseKey(r.style) === to; })[0]; if (m.some(function (r) { return r.source.indexOf('FILE') >= 0; })) hit = { files: me.files.slice(0, 2), group: m }; } });
+  return hit;
+}
+function techConfirmSame(x) { if (window.confirm(t('lkSameQ', [x.from, x.to]))) techSameLayout(x); }
 // open the layout: machine table preview + download to open in Excel
 $('dOpenLay').onclick = function () { previewFiles((TS.cur && TS.cur.files) || []); };
 // layout viewer like Layout Check: sheets with a machine table to tick, machines of the ticked sheets, compared with the database
@@ -493,6 +512,43 @@ function renderLaySug() {
     return '<button data-li="' + i + '"><span class="nm">' + esc(f.name) + '<span class="pth">' + esc(f.path.split('/').slice(0, -1).join(' / ')) + '</span></span><span class="tag ' + cls + '">' + esc(t('sc' + f.score)) + '</span></button>';
   }).join('') : '<div class="muted small">' + esc(t('dLayNone')) + '</div>';
   [].forEach.call($('dLaySug').querySelectorAll('[data-li]'), function (b) { b.onclick = function () { previewFiles([list[+b.dataset.li].path]); }; });
+}
+// v7.29: panel "Layout giống nhau" in the layout section of the drawer: the Match / Potential Match styles of the changeover's styles, with their layout files to open in the viewer.
+// Source: the layout scan of IE Báo cáo máy (data\machinedb\scanstate.json) + the "same layout" confirmations (prep/shared) + the styles of the proposals. A reference only: nothing has to be done here.
+async function tSimLoad() {
+  if (!TS.dir || TS.scanFiles !== undefined) return;
+  TS.scanFiles = null;
+  try { var md = await TS.dir.getDirectoryHandle('machinedb'), js = JSON.parse(await (await (await md.getFileHandle('scanstate.json')).getFile()).text()), by = loadScanStateJson(js);
+    TS.scanFiles = Object.keys(by).map(function (p) { return { path: p, name: p.split('/').pop(), status: by[p].status || 'OK', units: by[p].units || [], type: by[p].type || '', obd: by[p].obd || 0 }; }); } catch (e) { TS.scanFiles = null; }
+}
+function tSimRows() {
+  var sig = (TS.shared || []).length + '|' + (TS.props || []).length + '|' + (TS.scanFiles ? TS.scanFiles.length : -1) + '|' + (TS.props || []).reduce(function (n, p) { return n + Object.keys(p.profiles || {}).length; }, 0);
+  if (TS.simSig === sig && TS.simRows) return TS.simRows;
+  var plan = {}; (TS.rows || []).forEach(function (r) {
+    (r.from ? r.from.split(' + ') : []).concat([r.to]).forEach(function (s) { var k = baseKey(s); if (!k) return; var o = plan[k] = plan[k] || { name: s, lines: [], first: null }; if (o.lines.indexOf(r.line) < 0) o.lines.push(r.line); var ms = Date.parse(r.load + 'T00:00:00Z'); if (!isNaN(ms) && (o.first == null || ms < o.first)) o.first = ms; });
+  });
+  var prof = {}; (TS.props || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (p) { Object.keys(p.profiles || {}).forEach(function (k) { prof[k] = p.profiles[k]; }); });       // machine profiles the Consolidator sent with the proposals
+  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, { profiles: prof, pct: 70 }); TS.simSig = sig; return TS.simRows;
+}
+function renderSimilar() {
+  var x = TS.cur, host = $('dSim'); if (!x || $('tDrawer').hidden || !host) return;
+  var mine = {}; (x.from ? x.from.split(' + ') : []).concat([x.to]).forEach(function (s) { mine[baseKey(s)] = 1; });
+  var rows = tSimRows(), hit = {}; rows.forEach(function (r) { if (mine[baseKey(r.style)]) hit[r.level + r.gid] = 1; });
+  var list = rows.filter(function (r) { return hit[r.level + r.gid]; }), idx = TS.layIdx || [];
+  var open = function (f) { var m = idx.filter(function (i) { return i.path === f.path; })[0] || idx.filter(function (i) { return i.name.toUpperCase() === f.name.toUpperCase(); })[0]; return m ? m.path : null; };
+  var mt = x.status === 'PENDING' ? tSimMatch(x) : null;
+  var h = (mt ? '<div style="margin:0 0 8px;padding:8px 10px;border:1px solid var(--ok);border-radius:8px;background:var(--okbg)"><span class="tag t-ok">' + esc(t('lvMATCH')) + '</span> ' + esc(t('dSimBanner', [x.from, x.to, mt.files.join(' · ')])) + ' <button class="primary" id="dSimOk" style="margin-left:6px">🔗 ' + esc(t('lkSameBtn')) + '</button></div>' : '') + '<div class="row"><b class="small">' + esc(t('dSimTitle')) + '</b></div><div class="muted small" style="margin:2px 0 6px">' + esc(t('dSimNote')) + '</div>' + (TS.scanFiles ? '' : '<div class="muted small">' + esc(t('dSimNoScan')) + '</div>');
+  if (!list.length) h += '<div class="muted small" style="margin:4px 0">' + esc(t('dSimNone')) + '</div>';
+  var lastG = null;
+  list.forEach(function (r) {
+    if (r.level + r.gid !== lastG) { lastG = r.level + r.gid; h += '<div style="margin:8px 0 2px">' + ('<span class="tag ' + (r.level === 'MATCH' ? 't-ok' : r.level === 'COMPATIBLE' ? 't-info' : 't-warn') + '">' + esc(lkLvName(r.level)) + '</span>') + ' <span class="muted small">' + esc(r.level === 'MATCH' ? lkSource(r) + (r.confirm ? ' · ' + r.confirm : '') : r.level === 'COMPATIBLE' ? r.cust : r.key14) + '</span></div>'; }
+    var cur = mine[baseKey(r.style)];
+    h += '<div class="small" style="margin:1px 0 1px 8px">' + (cur ? '<b>' + esc(r.style) + '</b> <span class="muted">(' + esc(t('dSimCur')) + ')</span>' : esc(r.style)) + (r.level === 'COMPATIBLE' && !r.firstRow ? ' <b>' + r.pct + '%</b> <span class="muted">' + esc(r.diff) + '</span>' : '') + ' ' + (r.files || []).map(function (nm, i) {
+      var f = (TS.scanFiles || []).filter(function (s) { return s.name === nm; })[0] || { name: nm, path: nm }, p = open(f); return p ? '<button class="qa" data-sim-open="' + esc(p) + '" title="' + esc(p) + '">👁 ' + esc(nm) + '</button>' : '<span class="muted">' + esc(nm) + '</span>';
+    }).join(' ') + '</div>';
+  });
+  host.innerHTML = h; if ($('dSimOk')) $('dSimOk').onclick = function () { techConfirmSame(x); };
+  [].forEach.call(host.querySelectorAll('[data-sim-open]'), function (b) { b.onclick = function () { previewFiles([b.dataset.simOpen]); }; });
 }
 var _lq = null; $('dLayQ').oninput = function () { clearTimeout(_lq); _lq = setTimeout(renderLaySug, 250); };
 $('dLayRescan').onclick = function () { buildLayIndex(true).catch(function (e) { $('dLayMsg').textContent = e.message; }); };

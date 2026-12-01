@@ -1,6 +1,7 @@
 // ===================== APP =====================
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+function applyPuMap() { REF.pu = mergePuMaps(REF.puMc, REF.puLM); try { localStorage.setItem('mdb_pus', JSON.stringify([...new Set(Object.values(REF.pu || {}).filter(Boolean))])); } catch (e) { } }
 var REF = { groups: null, db: null, plan: null, costing: {} }, PREV = {}, FILES = [], DONE = [], RV = null, cancel = false;
 var LC = null, LCDIR = null;
 var SLOT = { sMc: null, sPlan: null, sPrev: null, sCk: null, sDir: null, sLc: null }, UNKNOWN = [], PROG = null, SAVED = null;
@@ -47,8 +48,7 @@ function processExcel(f) {
           REF.costing = hasC ? loadCosting(sheetAoa(wb.Sheets['COSTING PROPOSAL'], 10)) : {};
           REF.mbl = wb.Sheets['MACHINE BY LINE'] ? loadMbl(sheetAoa(wb.Sheets['MACHINE BY LINE'], 5)) : null;
           REF.avail = wb.Sheets['MC STATUS'] ? loadAvail(sheetAoa(wb.Sheets['MC STATUS'], 20), REF.groups, wb.Sheets['MC STATUS']) : {};
-          REF.pu = wb.Sheets['PU LIST'] ? loadPuList(sheetAoa(wb.Sheets['PU LIST'], 2)) : {};
-          try { localStorage.setItem('mdb_pus', JSON.stringify([...new Set(Object.values(REF.pu || {}).filter(Boolean))])); } catch (e) { }
+          REF.puMc = wb.Sheets['PU LIST'] ? loadPuList(sheetAoa(wb.Sheets['PU LIST'], 2)) : {}; applyPuMap();
           SLOT.sMc = { key: 'mcInfo', args: [Object.keys(REF.db.byKey).length, Object.keys(REF.groups).length, hasC ? t('costingN', [Object.keys(REF.costing).length]) : t('noCosting')], cls: hasC ? 'ok' : 'bad' };
           renderSlots(); ready();
         });
@@ -198,6 +198,7 @@ async function connectLc(d) {
     var actsFlat = []; acts.forEach(function (a) { (a.keys && a.keys.length ? [a] : [a]).forEach(function (x) { actsFlat.push(x); }); });
     var lines = [];
     try { var lf = await (await d.getFileHandle('Linemapping.xlsx')).getFile(); var lw = await readWb(lf); lines = sheetAoa(lw.Sheets[lw.SheetNames[0]], 3); } catch (e) { }
+    REF.puLM = loadPuMap(lines); applyPuMap();                                    // v7.33: the PU names of Linemapping.xlsx (as in Layout Check) win over PU LIST
     LC = loadLayoutCheck(vals, actsFlat, lines, apprs); LCDIR = d; await loadKeeps(d);
     if (window.prepLoadLc) await prepLoadLc(d);
     try {

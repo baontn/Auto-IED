@@ -12,9 +12,9 @@
 <style>
 /* ===== Theme: identical tokens and components to LayoutCheck.html ===== */
 :root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;
---ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
+--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff;--og:#b45309;--ogbg:#ffe6c8;--ogln:#f59e0b;--pk:#be185d;--pkbg:#fde1ef;--pkln:#ec4899}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;
---ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
+--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;--og:#ffb866;--ogbg:#3d2a10;--ogln:#c47a12;--pk:#ff8cc8;--pkbg:#3b1530;--pkln:#c2418b;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
 button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
@@ -93,6 +93,18 @@ select{max-width:360px;width:100%;font-size:13px}
 .empty{padding:30px;text-align:center;color:var(--muted)}
 .pg td,.pg th{padding:3px 5px;text-align:right;white-space:nowrap}
 .pg td.l,.pg th.l{text-align:left;white-space:nowrap}
+/* similar layouts board: fixed columns that fit the screen, text wraps, the layout file column is cut with … (full text in the tooltip) */
+.gt-wrap{overflow-x:auto}.gt{min-width:max-content;font-size:12px}.gt-r{display:flex;align-items:stretch}.gt-l{flex:0 0 170px;position:sticky;left:0;z-index:3;background:var(--panel);padding:3px 6px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+.gt-hd .gt-d,.gt-c{flex:0 0 auto;text-align:center;border-left:1px solid var(--line);box-sizing:border-box;padding:2px 0}.gt-hd .gt-d.mon,.gt-c.mon{border-left:2px solid var(--muted)}.gt-hd{position:sticky;top:0;z-index:4;background:var(--panel);font-size:11px;line-height:1.2}
+.gt-pu{background:var(--sel);font-weight:700;padding:3px 6px;border-bottom:1px solid var(--line);position:sticky;left:0}
+.gt-t{position:relative;height:42px;border-bottom:1px solid var(--line);background-image:repeating-linear-gradient(to right,var(--line) 0,var(--line) 1px,transparent 1px,transparent 100%)}
+.gt-b{position:absolute;top:3px;height:36px;box-sizing:border-box;border:1px solid var(--line);border-left-width:4px;border-radius:5px;padding:1px 4px;overflow:hidden;line-height:1.15;background:var(--bg)}.gt-b .nm{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gt-b .st{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gt-NC{background:var(--okbg);border-color:var(--ok);color:var(--ok)}.gt-EASY{background:var(--ogbg);border-color:var(--ogln);color:var(--og)}.gt-NEW{background:var(--pkbg);border-color:var(--pkln);color:var(--pk)}.gt-RUN{background:var(--bg);border-color:var(--muted);color:var(--muted)}.gt-b.dim{opacity:.22}
+.gt-EMPTY{background:var(--badbg);border-color:var(--bad);color:var(--bad)}.gt-b.gt-EMPTY{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;z-index:1}.gt-chip.gt-EMPTY.on,.gt-tag.gt-EMPTY{background:var(--badbg);color:var(--bad)}
+.gt-b.gt-NC,.gt-b.gt-EASY,.gt-b.gt-NEW,.gt-b.gt-RUN{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent}
+.gt-chip.gt-NC.on,.gt-tag.gt-NC{background:var(--okbg);color:var(--ok)}.gt-chip.gt-EASY.on,.gt-tag.gt-EASY{background:var(--ogbg);color:var(--og)}.gt-chip.gt-NEW.on,.gt-tag.gt-NEW{background:var(--pkbg);color:var(--pk)}
+.gt-s .gt-c{border-bottom:1px solid var(--line);font-weight:600}.gt-s.tot .gt-c{background:var(--sel)}.gt-s.pu .gt-c{color:var(--muted);font-weight:400}
+.pg.lk{table-layout:fixed;width:100%}.pg.lk td,.pg.lk th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.pg.lk td.fl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .pg .s1,.pg .s2,.pg .s3{position:sticky;background:var(--panel);z-index:1}.pg th.s1,.pg th.s2,.pg th.s3{z-index:2}
 .pg .s1{left:0;min-width:44px}.pg .s2{left:44px;min-width:56px}.pg .s3{left:100px;min-width:300px;border-right:1px solid var(--line)}
 .pg tr.tot .s3,.pg tr.tot td.l{background:var(--bg)}
@@ -175,7 +187,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
   <div class="lang" role="group" aria-label="Language" style="margin-left:8px"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
 </header>
-<nav class="mtabs" id="mainTabs"><button data-tab="data" data-t="tabData"></button><button data-tab="db" data-t="tabDb"></button><button data-tab="prep" data-t="tabPrep"></button><button data-tab="resid" data-t="tabResid"></button><button data-tab="notice" data-t="tabNotice"></button><button data-tab="activity" data-t="tabAct"></button></nav>
+<nav class="mtabs" id="mainTabs"><button data-tab="data" data-t="tabData"></button><button data-tab="db" data-t="tabDb"></button><button data-tab="prep" data-t="tabPrep"></button><button data-tab="resid" data-t="tabResid"></button><button data-tab="plan" data-t="tabPlan"></button><button data-tab="like" data-t="tabLike"></button><button data-tab="notice" data-t="tabNotice"></button><button data-tab="activity" data-t="tabAct"></button></nav>
 <main id="techView" hidden>
   <div class="card">
     <h3><span class="num">1</span> <span data-t="tTitle"></span></h3>
@@ -214,6 +226,10 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
     <h3><span class="num">3</span> <span data-t="tMyNotices"></span></h3>
     <div class="tw"><table id="tNotices"></table></div>
   </div>
+  <div class="card">
+    <div class="row"><h3 style="margin:4px 0"><span data-t="tabLike"></span></h3><button id="tLikeBtn" style="margin-left:auto" data-t="lkShow"></button></div>
+    <div id="tLike" hidden></div>
+  </div>
 </main>
 <main id="supView" hidden>
   <div class="card">
@@ -222,6 +238,10 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
     <div class="row" style="margin-top:10px"><button class="pick" id="sConnect" type="button" data-t="tDataPick"></button><button id="sReuse" type="button" hidden></button><span id="sInfo" class="muted small"></span></div>
   </div>
   <div id="rsS"></div>
+  <div class="card">
+    <div class="row"><h3 style="margin:4px 0"><span data-t="tabLike"></span></h3><button id="sLikeBtn" style="margin-left:auto" data-t="lkShow"></button></div>
+    <div id="sLike" hidden></div>
+  </div>
 </main>
 <div class="dlg-ov" id="eDlg" hidden><div class="dlg">
   <b id="eTitle"></b><div class="muted small" id="eHint"></div>
@@ -250,6 +270,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
     <div id="dLaySug" class="laysug"></div>
     <div class="row" style="margin-top:6px"><button id="dOpenLay" data-t="dOpenLay" hidden></button><span id="dLayMsg" class="muted small"></span></div>
   </div>
+  <div id="dSim" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"></div>
   <div id="dLayView" style="margin-top:8px"></div>
 </aside>
 <main id="consView">
@@ -365,6 +386,8 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
   </div>
 </section>
 <section data-pane="resid" hidden><div id="rsC"></div></section>
+<section data-pane="plan" hidden><div id="gtC"></div></section>
+<section data-pane="like" hidden><div id="lkC"></div></section>
 <section data-pane="activity" hidden>
   <div class="card" id="actEmpty"><div class="empty" data-t="nNeedLc"></div></div>
   <div class="card" id="actCard" hidden>
@@ -398,6 +421,8 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <script>/*__TECHUI__*/</script>
 <script>/*__RESIDUI__*/</script>
 <script>/*__POOLUI__*/</script>
+<script>/*__LIKEUI__*/</script>
+<script>/*__GANTTUI__*/</script>
 <script>/*__CLOSEACT__*/</script>
 <script>/*__TABS__*/</script>
 <script>/*__RESIZE__*/</script>

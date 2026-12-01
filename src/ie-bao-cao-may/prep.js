@@ -72,6 +72,14 @@ function isSameRemoval(r) { return !!(r && r.decision === 'REMOVE' && (r.sameLay
 function psLabel(x) { return t(x.status === 'REMOVED' && x.sameRem ? 'ps_AUTO_SKIP' : 'ps_' + x.status); }     // "Cùng layout — bỏ" instead of just "Đã bỏ"
 function psCls(x) { return x.status === 'REMOVED' && x.sameRem ? 't-ok' : { PENDING: 't-warn', KEPT: 't-ok', ADJUSTED: 't-info', REMOVED: 't-bad', AUTO_SKIP: 't-ok' }[x.status]; }
 function loadPuList(aoa) { var m = {}, h = aoa[0] || [], li = findCol(h, 'Line'), pi = findCol(h, 'PU'); aoa.slice(1).forEach(function (r) { var l = String(r[li] || '').trim().toUpperCase(); if (l) m[l] = String(r[pi] || '').trim(); }); return m; }
+// v7.33: PU names come from Linemapping.xlsx of the data folder (the file Layout Check uses: PU2 Sport / PU2 Intimate ...) first, then from PU LIST of the MC Report for the lines it does not list
+function loadPuMap(aoa) {
+  var m = {}; (aoa || []).slice(0, 8).some(function (h, i) {
+    var li = findCol(h || [], 'Line'), pi = findCol(h || [], 'PU'); if (li < 0 || pi < 0) return false;
+    aoa.slice(i + 1).forEach(function (r) { var l = String(r[li] || '').trim().toUpperCase(); if (l) m[l] = String(r[pi] || '').trim(); }); return true;
+  }); return m;
+}
+function mergePuMaps(mc, lm) { var o = Object.assign({}, mc || {}); Object.keys(lm || {}).forEach(function (k) { if (lm[k]) o[k] = lm[k]; }); return o; }
 function puOf(m, line) { var k = String(line).trim().toUpperCase(); if (m[k]) return m[k]; var b = k.match(/^[^\-_ (]+/); return (b && m[b[0]]) || '?'; }
 // demand from the latest plan x MACHINE DATABASE (latest date per style, totals per machine group) = MACHINE BY LINE
 function buildDemand(planAoa, db, groups) {
@@ -122,6 +130,106 @@ function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
     out.push({ group: g, avail: a, peak: peak, bal: a == null ? null : a - peak, first: first, est: pk == null ? 0 : estQtyOfMbl(mbl, g, pk), lab: groupLabel(pr, tt, dl, a, pct) });
   });
   return out.sort(function (x, y) { return (x.bal == null) - (y.bal == null) || x.bal - y.bal || x.group.localeCompare(y.group); });
+}
+// v7.29: board of styles with similar layouts (decided with the user). Levels: MATCH = the same layout file covers the styles (scan) or IE Tech confirmed "same layout" (prep/shared);
+// POTENTIAL = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 / VSS26-00133-2302) and the styles are not one Match group yet.
+// files = scan result files {path, name, status, units[{styleText}], type, obd}; manual = prep/shared records {styles:[A,B], by, at}; plan = { baseKey: { name, lines[], first (ms) } }; opts.inPlan = keep only groups with a style in the plan
+// v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
+// A run = consecutive working days of one style on a line. Only a style that is NEW on its loading day gets a name and a status; the first style of a line is already running (no status, not counted).
+function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
+  var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [], empty: {}, byPu: {} };
+  var at = function (ms) { for (var i = 0; i < days.length; i++) if (days[i] >= ms) return i; return days.length; }, upTo = function (ms) { var j = -1; for (var i = 0; i < days.length; i++) if (days[i] <= ms) j = i; return j; };
+  Object.keys(mbl.lines).forEach(function (line) {
+    var L = mbl.lines[line], seq = [], runs = [], vis = [];
+    W.forEach(function (d) { var e = L[d]; if (e) { var s = Object.keys(e)[0]; if (s) seq.push([d, s]); } });
+    seq.forEach(function (x) { var r = runs[runs.length - 1]; if (r && r.style === x[1]) r.last = x[0]; else runs.push({ style: x[1], first: x[0], last: x[0] }); });
+    runs.forEach(function (r, i) {
+      if (r.last < fromMs || r.first > toMs) return;
+      var running = i === 0, prev = i > 0 ? runs[i - 1].style : null, st = running ? null : cls(prev, r.style), startIn = r.first >= fromMs;
+      var v = { style: r.style, prev: prev, status: st, running: running, startIn: startIn, load: r.first, i0: at(Math.max(r.first, fromMs)), i1: upTo(Math.min(r.last, toMs)) };
+      vis.push(v);
+      if (startIn && !running) {
+        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }, p = puOfLine(line) || '?';
+        b.total++; b[st]++; b.pu[p] = (b.pu[p] || 0) + 1; out.events.push({ line: line, pu: p, day: r.first, style: r.style, prev: prev, status: st });
+        var q = (out.byPu[p] = out.byPu[p] || {})[r.first] = (out.byPu[p][r.first] || { NC: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q[st]++;
+      }
+    });
+    // empty working days (v7.34): no entry for the line on a working day after its first entry (gap between styles or tail after the last one; the days before the first entry are not counted)
+    var first = seq.length ? seq[0][0] : null, em = [];
+    if (first != null) days.forEach(function (d, i) {
+      if (d <= first || seq.some(function (x) { return x[0] === d; })) return;
+      var last = em[em.length - 1]; if (last && last.i1 === i - 1) { last.i1 = i; last.to = d; } else em.push({ i0: i, i1: i, from: d, to: d });
+      var p = puOfLine(line) || '?', b = out.byDay[d] = out.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }; b.EMPTY++; out.events.push({ line: line, pu: p, day: d, style: '', prev: '', status: 'EMPTY' });
+      var q = (out.byPu[p] = out.byPu[p] || {})[d] = (out.byPu[p][d] || { NC: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q.EMPTY++;
+    });
+    if (em.length) out.empty[line] = em;
+    if (vis.length || em.length) out.lines[line] = vis;
+  });
+  return out;
+}
+// customer of a style = the letters before the season digits of the first code part (VSS26-00133-2301 -> VSS); special codes (SP34558V01, S2707XXX...) have none
+function styleCustomer(name) { var m = /^([A-Z]+)\d*-/.exec(skey(name)); return m ? m[1] : ''; }
+// share of machines in common: sum over machine groups of min(a, b) / the larger total (a, b = { group: qty })
+function machineMatch(a, b) { var ta = 0, tb = 0, mm = 0; Object.keys(a || {}).forEach(function (k) { ta += a[k] || 0; if (b && b[k]) mm += Math.min(a[k] || 0, b[k]); }); Object.keys(b || {}).forEach(function (k) { tb += b[k] || 0; }); var d = Math.max(ta, tb); return d > 0 ? mm / d : 0; }
+function machineDiff(a, b) { var ks = {}, out = []; Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function (k) { ks[k] = 1; }); Object.keys(ks).forEach(function (k) { var d = ((b || {})[k] || 0) - ((a || {})[k] || 0); if (d) out.push([k, d]); }); out.sort(function (x, y) { return Math.abs(y[1]) - Math.abs(x[1]) || x[0].localeCompare(y[0]); }); return out.slice(0, 4).map(function (x) { return x[0] + ' ' + (x[1] > 0 ? '+' : '−') + Math.abs(x[1]); }).join(', '); }
+function layoutLike(files, manual, plan, opts) {
+  opts = opts || {}; var S = {}, par = {};
+  var st = function (name) { var k = baseKey(name); if (!k) return null; if (!S[k]) { S[k] = { key: k, name: String(name).trim(), files: {}, plan: null, conf: [], viaFile: false, viaIe: false }; par[k] = k; } return S[k]; };
+  var find = function (k) { while (par[k] !== k) { par[k] = par[par[k]]; k = par[k]; } return k; }, uni = function (a, b) { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+  Object.keys(plan || {}).forEach(function (k) { var p = plan[k], s = st(p.name); if (s) s.plan = p; });
+  (files || []).forEach(function (f) {
+    if (f.status !== 'OK') return; var names = {}; (f.units || []).forEach(function (u) { expandStyles(u.styleText).forEach(function (s) { names[baseKey(s)] = s; }); });
+    if (!Object.keys(names).length) expandStyles(f.name).forEach(function (s) { names[baseKey(s)] = s; });
+    var ks = Object.keys(names).map(function (k) { var s = st(names[k]); s.files[f.path] = { name: f.name, type: f.type || '', obd: f.obd || 0 }; return s.key; });
+    for (var i = 1; i < ks.length; i++) { uni(ks[0], ks[i]); } if (ks.length > 1) ks.forEach(function (k) { S[k].viaFile = true; });
+  });
+  (manual || []).forEach(function (m) { var ks = (m.styles || []).map(function (n) { var s = st(n); return s && s.key; }).filter(Boolean); for (var i = 1; i < ks.length; i++) uni(ks[0], ks[i]); ks.forEach(function (k) { S[k].viaIe = true; S[k].conf.push({ by: m.by || '', at: m.at || '' }); }); });
+  var comps = {}; Object.keys(S).forEach(function (k) { (comps[find(k)] = comps[find(k)] || []).push(S[k]); });
+  var inPlan = function (m) { return m.some(function (s) { return !!s.plan; }); }, firstOf = function (m) { var f = null; m.forEach(function (s) { if (s.plan && s.plan.first != null && (f == null || s.plan.first < f)) f = s.plan.first; }); return f; };
+  var out = [], gid = 0, compId = {};
+  var push = function (level, key14, members, extra) {
+    if (opts.inPlan && !inPlan(members)) return; gid++; var gf = firstOf(members); extra = extra || {};
+    (level === 'COMPATIBLE' ? members : members.slice().sort(function (a, b) { return (a.plan ? 0 : 1) - (b.plan ? 0 : 1) || a.key.localeCompare(b.key); })).forEach(function (s, i) {
+      var cf = s.conf.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })[0] || null, ff = Object.keys(s.files).map(function (p) { return s.files[p]; });
+      out.push({ level: level, gid: gid, key14: key14 || '', size: members.length, firstRow: i === 0 ? 1 : 0, style: s.name, inPlan: !!s.plan, lines: s.plan ? s.plan.lines.slice() : [], planFirst: s.plan ? s.plan.first : null,
+        files: ff.map(function (x) { return x.name; }), types: ff.map(function (x) { return x.type; }).filter(Boolean).join(', '), obd: Math.max.apply(null, [0].concat(ff.map(function (x) { return x.obd || 0; }))),
+        source: level === 'MATCH' ? [s.viaFile ? 'FILE' : '', s.viaIe ? 'IETECH' : ''].filter(Boolean).join('+') : '', confirm: cf ? cf.by + (cf.at ? ' · ' + String(cf.at).slice(0, 10) : '') : '', matchId: compId[s.key] || '', groupFirst: gf,
+        cust: styleCustomer(s.name), pct: extra[s.key] ? extra[s.key].pct : null, diff: extra[s.key] ? extra[s.key].diff : '', more: i === 0 ? (extra.__more || 0) : 0 });
+    });
+  };
+  var ci = 0; Object.keys(comps).forEach(function (r) { if (comps[r].length > 1) { ci++; comps[r].forEach(function (s) { compId[s.key] = 'M' + ci; }); } });
+  Object.keys(comps).forEach(function (r) { if (comps[r].length > 1) push('MATCH', '', comps[r]); });
+  var by14 = {}; Object.keys(S).forEach(function (k) { if (k.length >= 14) (by14[k.slice(0, 14)] = by14[k.slice(0, 14)] || []).push(S[k]); });
+  Object.keys(by14).sort().forEach(function (k14) {
+    var m = by14[k14]; if (m.length < 2) return; var ids = {}; m.forEach(function (s) { ids[compId[s.key] || s.key] = 1; });
+    if (Object.keys(ids).length < 2) return;                                   // every member is already one Match group
+    push('POTENTIAL', k14, m);
+  });
+  // COMPATIBLE (v7.30, decided with the user): same customer and at least `pct` % (default 70) of the machines in common; star groups around an anchor (a style in the plan first), each style used once;
+  // pairs that are already one Match group or share the 14 characters are not repeated here. opts.profiles = { baseKey: { name, prof: { machineGroup: qty } } } (MACHINE DATABASE of IBM, or the profiles the Consolidator sent with the proposal)
+  if (opts.profiles) {
+    var PR = opts.profiles, thr = (opts.pct || 70) / 100, maxP = opts.maxPartners || 8, nodes = {}, used = {};
+    Object.keys(PR).forEach(function (k) { var p = PR[k], cu = styleCustomer(p.name); if (cu && p.prof && Object.keys(p.prof).length) nodes[k] = { key: k, name: (S[k] && S[k].name) || p.name, prof: p.prof, cust: cu, plan: S[k] ? S[k].plan : (plan || {})[k] || null }; });
+    var seeds = Object.keys(nodes).filter(function (k) { return !opts.inPlan || nodes[k].plan; }).sort(function (a, b) { var A = nodes[a].plan, B = nodes[b].plan; return (!A - !B) || ((A && B) ? (A.first == null) - (B.first == null) || A.first - B.first : 0) || a.localeCompare(b); });
+    var byCu = {}; Object.keys(nodes).forEach(function (k) { (byCu[nodes[k].cust] = byCu[nodes[k].cust] || []).push(k); });
+    seeds.forEach(function (sk) {
+      if (used[sk]) return; var sn = nodes[sk], cand = [];
+      (byCu[sn.cust] || []).forEach(function (k) {
+        if (k === sk || used[k]) return; if (compId[sk] && compId[sk] === compId[k]) return; if (sk.length >= 14 && k.length >= 14 && sk.slice(0, 14) === k.slice(0, 14)) return;
+        var m = machineMatch(sn.prof, nodes[k].prof); if (m >= thr) cand.push([k, m]);
+      });
+      if (!cand.length) return; cand.sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0]); });
+      var chosen = cand.slice(0, maxP), extra = { __more: cand.length - chosen.length }; extra[sk] = { pct: 100, diff: '' };
+      var members = [st(sn.name)]; used[sk] = 1;
+      chosen.forEach(function (c) { var s = st(nodes[c[0]].name); if (!s.plan && nodes[c[0]].plan) s.plan = nodes[c[0]].plan; members.push(s); used[c[0]] = 1; extra[c[0]] = { pct: Math.round(c[1] * 100), diff: machineDiff(sn.prof, nodes[c[0]].prof) }; });
+      if (!members[0].plan && sn.plan) members[0].plan = sn.plan;
+      push('COMPATIBLE', '', members, extra);
+    });
+  }
+  // Match first, then Potential, then Compatible; inside a level the group with the earliest plan date first (no plan last); the rows of a group stay together
+  var rank = { MATCH: 0, POTENTIAL: 1, COMPATIBLE: 2 };
+  out.sort(function (a, b) { return (rank[a.level] - rank[b.level]) || ((a.groupFirst == null) - (b.groupFirst == null)) || (a.groupFirst - b.groupFirst) || a.gid - b.gid; });
+  return out;
 }
 // which styles share a layout file (from the scan) + the manual "Dùng chung layout" list
 function sharedIndex(files, manual) {
@@ -175,7 +283,10 @@ function buildPrep(mbl, groups, rules, share, puMap, fromKey, toKey) {
 // (ZZM, ZZF ...) applies to every group of that changeover; setting the planned date again cancels it. Prep days stay per group.
 function chgKey(key) { var i = String(key).lastIndexOf('|'); return i < 0 ? String(key) : String(key).slice(0, i); }
 function changeoverDates(reviews) {
-  var m = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { if (r && r.key && r.loadDateActual) m[chgKey(r.key)] = { date: r.loadDateActual, at: r.at, planned: r.loadDate || null, own: r.key }; });
+  var m = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) {
+    if (!(r && r.key && r.loadDateActual)) return; var ck = chgKey(r.key), rec = { date: r.loadDateActual, at: r.at, planned: r.loadDate || null, own: r.key };
+    m[ck] = rec; if (r.loadDate) m[ck + '@' + r.loadDate] = rec;                       // v7.27: a date belongs to ONE loading event (the planned date it was set on)
+  });
   return m;
 }
 var CHG_DATES = {};      // changeover dates set by IE Tech (changeoverDates), set by the screen before it builds a grid
@@ -184,7 +295,7 @@ function ghostRows(styles, realRows, line, chg) {
   var toMs = function (k) { return isNaN(+k) ? Date.parse(k + 'T00:00:00Z') : +k; }, iso = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
   var first = {}, names = Object.keys(styles).filter(function (s) { var ks = Object.keys(styles[s]); if (!ks.length) return false; first[s] = Math.min.apply(null, ks.map(toMs)); return true; }).sort(function (a, b) { return first[a] - first[b]; }), out = [];
   for (var i = 1; i < names.length; i++) {
-    var A = names[i - 1], B = names[i], c = chg[[line, A, B].join('|')]; if (!c || (c.planned != null && c.planned !== iso(first[B]))) continue;
+    var A = names[i - 1], B = names[i], ck = [line, A, B].join('|'), c = chg[ck + '@' + iso(first[B])] || (chg[ck] && chg[ck].planned == null ? chg[ck] : null); if (!c) continue;
     if (realRows.some(function (r) { return r.line === line && r.to === B && String(r.from || '').split(' + ').indexOf(A) >= 0; })) continue;
     var q = null; Object.keys(styles[B]).forEach(function (k) { if (toMs(k) === first[B]) q = styles[B][k]; });
     out.push({ line: line, from: A, to: B, load: iso(first[B]), loadActual: c.date, qtyB: q });
@@ -192,14 +303,35 @@ function ghostRows(styles, realRows, line, chg) {
   return out;
 }
 // the date set in ANOTHER group only counts while the plan still shows the changeover on the date it had when IE Tech set it (a changed plan = a new changeover); a group's own saved date always counts (as before)
+// v7.27 (decided with the user): an explicit loading date belongs to the loading event it was set on (the planned date at that time). When the plan moves that changeover the old date is NOT applied any more (the row is flagged "dateMoved": re-check). Records written before this version have no planned date and still apply to the pair.
 function chgFor(chg, x, loadIso, r) {
-  var c = chg[chgKey(x.key)]; if (!c) return null;
-  return c.own === x.key || (r && r.loadDateActual) || c.planned == null || c.planned === loadIso ? c : null;
+  var ck = chgKey(x.key), c = chg[ck + '@' + loadIso]; if (c) return c;
+  c = chg[ck]; return c && c.planned == null ? c : null;
+}
+// loading events of each decision key (line|from|to|group): a decision / quantity / prep % applies to ALL of them; 'repeat' marks the pair that occurs more than once
+function loadsByKey(list) { var m = {}; list.forEach(function (x) { var iso = typeof x.load === 'number' ? new Date(x.load).toISOString().slice(0, 10) : x.load; (m[x.key] = m[x.key] || {})[iso] = 1; }); return m; }
+// the plan moved the loading event a decision / date was recorded on: it no longer exists at that date
+function planMoved(r, loads) { return !!(r && r.loadDate && loads[r.key] && !loads[r.key][r.loadDate]); }
+// a completion ("Hoàn tất duyệt") is outdated when a newer proposal brought rows that did not exist in the one IE Tech reviewed: { stale, n, at }
+function doneNewer(c, props) {
+  var gs = (c.groups || []).map(function (g) { return g.group; }).filter(Boolean), has = function (p, g) { return !g || (p.groups || []).indexOf(g) >= 0; };
+  var cur = {}, old = {}, newest = null, pu = c.pu || '';
+  var gl = gs.length ? gs : (function () { var o = {}; (props || []).forEach(function (p) { (p.groups || []).forEach(function (g) { o[g] = 1; }); }); return Object.keys(o); })();
+  gl.forEach(function (g) {
+    var ps = (props || []).filter(function (p) { return has(p, g); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }); if (!ps.length) return;
+    var latest = ps[0], was = ps.filter(function (p) { return String(p.at) <= String(c.at); })[0];
+    if (String(latest.at) <= String(c.at)) return;
+    if (!newest || String(latest.at) > String(newest)) newest = latest.at;
+    var oldSet = {}; if (was) (was.rows || []).forEach(function (r) { if (r.group === g) oldSet[r.key + '@' + r.load] = 1; });
+    (latest.rows || []).forEach(function (r) { if (r.group === g && (!pu || r.pu === pu) && !oldSet[r.key + '@' + r.load]) cur[r.key + '@' + r.load] = 1; });
+  });
+  var n = Object.keys(cur).length; return { stale: n > 0, n: n, at: newest };
 }
 function applyReviews(rows, reviews) {
   var last = {}, chg = changeoverDates(reviews); (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
+  var LB = loadsByKey(rows);
   rows.forEach(function (x) {
-    var r = last[x.key], ch = chgFor(chg, x, new Date(x.load).toISOString().slice(0, 10), r); x.review = r || null; x.flags = []; x.dateAt = ch ? ch.at : null; x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null;
+    var r = last[x.key], ch = chgFor(chg, x, new Date(x.load).toISOString().slice(0, 10), r); if (planMoved(r, LB)) { x.flagsPre = ['dateMoved']; } if (Object.keys(LB[x.key] || {}).length > 1) x.flagsPre = (x.flagsPre || []).concat('repeat'); x.review = r || null; x.flags = (x.flagsPre || []).slice(); delete x.flagsPre; x.dateAt = ch ? ch.at : null; x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null;
     if ((r && r.prepDays) || ch) {                                            // IE Tech set the real loading date (any group of the changeover) and / or the number of prep days
       var L = ch ? Date.parse(ch.date + 'T00:00:00Z') : x.load;
       x.days = prepDaysBefore(L, (r && r.prepDays) || x.days.length);
@@ -207,7 +339,6 @@ function applyReviews(rows, reviews) {
       if (r && r.prepDays) x.flags.push('daysSet');
     }
     if (!r || r.decision === 'DATE') { x.status = x.same ? 'AUTO_SKIP' : 'PENDING'; x.eff = x.same ? 0 : x.prep; return; }       // 'DATE' = only the loading date was set (end date of a style), no decision on the prep
-    if (r.loadDate && r.loadDate !== new Date(x.load).toISOString().slice(0, 10)) x.flags.push('dateMoved');
     if (r.decision === 'REMOVE') { x.status = 'REMOVED'; x.eff = 0; x.sameRem = isSameRemoval(r); return; }
     if (r.qtyBActual != null && r.qtyBActual !== x.qtyB && !(r.qtyB != null && r.qtyB !== x.qtyB)) { x.qtyAct = +r.qtyBActual; x.flags.push('layoutQty'); }     // the layout quantity also changes the production of the style on the line
     if (r.decision === 'ADJUST') {

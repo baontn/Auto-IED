@@ -54,7 +54,7 @@ with sync_playwright() as p:
     bd = sp.inner_text('#rsBoard') if sp.query_selector('#rsBoard') else ''
     check('Supervisor screen opens with the five-line summary board', bd.count('\n') >= 5 and 'Nhóm máy thiếu' in bd and 'ước tính' in bd, bd.replace('\n', ' | ')[:300])
     check('Supervisor still cannot save anything', sp.evaluate("document.querySelectorAll('[data-rs-save],[data-rs-conf]').length") == 0)
-    check('Remaining-shortage table has the column "Trong đó ước tính"', 'Trong đó ước tính' in sp.inner_text('[data-rs-summary]'))
+    hdr = sp.inner_text('[data-rs-summary]'); check('Machine Status summary: group, shortage type, the next 3 months, after confirmed actions (no other columns)', 'Loại thiếu máy' in hdr and 'Sau hành động đã chốt' in hdr and 'Máy có sẵn' not in hdr and 'Chưa duyệt' not in hdr and len(sp.query_selector_all('[data-rs-summary] tr:first-child th')) == 6, hdr.replace('\n', ' ')[:160])
     check('Remaining-shortage table has a label for the short group and the board counts the labels', ('PEAK' in sp.inner_text('[data-rs-summary]') or 'STRUCTURAL' in sp.inner_text('[data-rs-summary]') or 'PREP ONLY' in sp.inner_text('[data-rs-summary]')) and 'Nhãn nhóm máy' in sp.inner_text('#rsBoard'), sp.inner_text('[data-rs-summary]').replace('\n', ' ')[:200])
     check('Consolidator group table has the label column and the threshold box', 'Nhãn' in pg.inner_text('#pRank') and pg.is_visible('#pStruct'), pg.inner_text('#pRank').replace('\n', ' ')[:260])
     check('Consolidator group table has the column "Trong đó ước tính"', 'Trong đó ước tính' in pg.inner_text('#pRank'))
