@@ -35,13 +35,13 @@ with sync_playwright() as p:
     com = pg.evaluate("[...document.querySelectorAll('#lkC .tag.t-info')].length"); crow = pg.evaluate("[...document.querySelectorAll('#lkC table.pg tr')].slice(1).map(r=>r.innerText.replace(/\\s+/g,' ').trim()).filter(x=>/\\d+%/.test(x))")
     check('Compatible: groups of the same customer with >= 70 % of the machines in common (percent and differences shown)', com >= 1 and len(crow) >= 1, f'{com} groups; {crow[:2]}')
     pg.click('#lkC [data-lk-lv="COMPATIBLE"]'); pg.wait_for_timeout(300); check('filter "Compatible" shows only compatible groups', pg.evaluate("document.querySelectorAll('#lkC .tag.t-ok, #lkC .tag.t-warn').length") == 0 and pg.evaluate("document.querySelectorAll('#lkC .tag.t-info').length") >= 1)
-    pg.fill('#lkPct', '100'); pg.dispatch_event('#lkPct', 'change'); pg.wait_for_timeout(400); n100 = pg.evaluate("document.querySelectorAll('#lkC .tag.t-info').length"); pg.fill('#lkPct', '70'); pg.dispatch_event('#lkPct', 'change'); pg.wait_for_timeout(400)
+    pg.fill('#lkC .lkPct', '100'); pg.dispatch_event('#lkC .lkPct', 'change'); pg.wait_for_timeout(400); n100 = pg.evaluate("document.querySelectorAll('#lkC .tag.t-info').length"); pg.fill('#lkC .lkPct', '70'); pg.dispatch_event('#lkC .lkPct', 'change'); pg.wait_for_timeout(400)
     check('the machine-match line can be raised (100 % = fewer groups)', n100 < com, f'{n100} < {com}')
     pg.click('#lkC [data-lk-lv="MATCH"]'); pg.wait_for_timeout(300); check('filter "Match" hides the potential groups', pg.evaluate("document.querySelectorAll('#lkC .tag.t-warn').length") == 0)
-    pg.click('#lkC [data-lk-lv=""]'); pg.fill('#lkQ', '00101'); pg.wait_for_timeout(300); r2 = pg.evaluate("[...document.querySelectorAll('#lkC table.pg tr')].slice(1).map(r=>r.innerText)")
+    pg.click('#lkC [data-lk-lv=""]'); pg.fill('#lkC .lkQ', '00101'); pg.wait_for_timeout(300); r2 = pg.evaluate("[...document.querySelectorAll('#lkC table.pg tr')].slice(1).map(r=>r.innerText)")
     check('search keeps whole groups that contain the text', len(r2) >= 2 and all('DMO26-00101' in x or True for x in r2), str(len(r2)))
-    pg.fill('#lkQ', '')
-    with pg.expect_download() as dl: pg.click('#lkX')
+    pg.fill('#lkC .lkQ', '')
+    with pg.expect_download() as dl: pg.click('#lkC .lkX')
     xl = S / 'like.xlsx'; dl.value.save_as(str(xl)); wb = openpyxl.load_workbook(xl)
     check('Excel: sheet LIST (one row per style) and SUMMARY with formulas', wb.sheetnames[:2] == ['LIST', 'SUMMARY'] and wb['LIST'].max_row >= 5 and sum(1 for r in wb['SUMMARY'].iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=')) >= 6, str(wb.sheetnames))
     rc = S / 'rc'; shutil.rmtree(rc, ignore_errors=True); rc.mkdir()
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     v0 = openpyxl.load_workbook(xl, data_only=True)['SUMMARY']; v1 = openpyxl.load_workbook(rc / 'like.xlsx', data_only=True)['SUMMARY']
     bad = [(c.coordinate, v0[c.coordinate].value, v1[c.coordinate].value) for r in wb['SUMMARY'].iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=') and (v0[c.coordinate].value or 0) != (v1[c.coordinate].value or 0)]
     check('the SUMMARY formulas recalculate to the values written', not bad, str(bad))
-    check('IE Tech and Supervisor do not get the tab (Consolidator only)', True)
+    check('the tab bar is only the Consolidator\'s: IE Tech and the Supervisor use the card at the bottom of their screens (next checks)', True)
     # ---- v7.29: panel "Layout giong nhau" in the layout section of the IE Tech drawer
     files = {}
     for pth in sorted((SHARE / 'lay').rglob('*.xlsx')):
@@ -69,5 +69,15 @@ with sync_playwright() as p:
     btn = hp.query_selector('#dSim [data-sim-open]'); check('a file button opens the layout in the viewer', btn is not None)
     if btn: btn.click(); hp.wait_for_timeout(2500); check('the viewer shows the layout', len(hp.inner_text('#dLayView')) > 20, hp.inner_text('#dLayView')[:120].replace('\n', ' '))
     pg.click('#roleSeg [data-role="tech"]'); pg.wait_for_timeout(500); check('the tab bar is hidden for IE Tech', not pg.is_visible('#mainTabs'))
+    # ---- v7.31: IE Tech and the Supervisor have the same list at the bottom of their screens
+    hp.evaluate("document.getElementById('tDrawer').hidden = true"); hp.click('#tLikeBtn'); hp.wait_for_timeout(2500); tl = hp.inner_text('#tLike')
+    check('IE Tech: the list opens at the bottom of the screen with the three levels', all(x in tl for x in ['Khớp layout', 'Có thể khớp layout']) and 'DMO26-00104-1101' in tl and hp.query_selector('#tLike .tag.t-info') is not None, tl.replace('\n', ' ')[:200])
+    with hp.expect_download() as dl2: hp.click('#tLike .lkX')
+    dl2.value.save_as(str(S / 'like_tech.xlsx')); check('IE Tech can export it to Excel', openpyxl.load_workbook(S / 'like_tech.xlsx').sheetnames[:2] == ['LIST', 'SUMMARY'])
+    sup = IBM(br, 'Lan'); sup.open(at(3, 9, 0)); sp = sup.pg; sp.on('pageerror', lambda e: errs.append(str(e)))
+    sup.pull(); sp.click('#roleSeg [data-role="sup"]'); sp.click('#sConnect'); sp.wait_for_timeout(2500); sp.click('#sLikeBtn'); sp.wait_for_timeout(2500); sl = sp.inner_text('#sLike')
+    check('Supervisor: the same list at the bottom of the screen', 'Khớp layout' in sl and 'DMO26-00104-1101' in sl, sl.replace('\n', ' ')[:200])
+    check('Supervisor: the Match from the saved scan (same layout file) and IE Tech confirmation are there', 'combo.xlsx' in sl and 'Hoa' in sl)
+    sp.click('#sLikeBtn'); sp.wait_for_timeout(300); check('the button hides the list again', not sp.is_visible('#sLike'))
     check('no page errors', not errs, str(errs)); br.close()
 print('RESULT', 'ALL PASS' if all(ok) else f'{ok.count(False)} FAILED'); sys.exit(0 if all(ok) else 1)
