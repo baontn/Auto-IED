@@ -17,6 +17,11 @@ lay = SHARE / 'lay' / 'PU1'; wb = openpyxl.load_workbook(lay / 'DMO26-00101-1101
 pl = SHARE / 'TransformedMasterPlan.xlsx'; w = openpyxl.load_workbook(pl); ws = w['MasterPlan-Full']
 for r in ws.iter_rows(min_row=2):
     if r[0].value == 'E' and str(r[2].value).startswith('DMO26-00305-3201'): r[2].value = 'DMO26-00304-3102(XX)'
+# empty days: line K loses two days in the middle (gap), line J loses its last two days (tail)
+rows = {}
+for r in ws.iter_rows(min_row=2):
+    if r[0].value: rows.setdefault(r[0].value, []).append(r[0].row)
+for rr in sorted(rows['K'][8:10] + rows['J'][-2:], reverse=True): ws.delete_rows(rr)
 w.save(pl)
 # Linemapping.xlsx (the PU names of Layout Check): PU2 is split in Sport and Intimate
 lm = SHARE / 'data' / 'Linemapping.xlsx'; w = openpyxl.load_workbook(lm); ws = w.worksheets[0]
@@ -42,10 +47,14 @@ with sync_playwright() as p:
     check('Potential (first 14 characters equal) = "Dễ đổi" with the orange class', st('DMO26-00304-3102') == ['Dễ đổi'] and any('gt-EASY' in b['c'] for b in named if 'DMO26-00304-3102' in b['n']), str(st('DMO26-00304-3102')))
     check('nothing in common = "Mới" with the pink class', st('DMO26-00103-1301') == ['Mới'] and any('gt-NEW' in b['c'] for b in named if 'DMO26-00103-1301' in b['n']), str(st('DMO26-00103-1301')))
     check('the style already running on the first plan day has no status (it says "đang chạy")', any(b['s'] == 'đang chạy' for b in named))
-    tot = pg.evaluate("[...document.querySelectorAll('#gtC .gt-s.tot .gt-c')].map(c=>+c.textContent||0).reduce((a,b)=>a+b,0)"); nnew = len([b for b in named if b['s'] in ('Không đổi', 'Dễ đổi', 'Mới')])
+    sums = pg.evaluate("[...document.querySelectorAll('#gtC .gt-s.tot')].map(r=>[...r.querySelectorAll('.gt-c')].reduce((a,c)=>a+(+c.textContent||0),0))"); tot = sums[0]; nnew = len([b for b in named if b['s'] in ('Không đổi', 'Dễ đổi', 'Mới')])
     check('the summary under the board counts the new styles per day (total = the bars with a status)', tot == nnew and tot >= 5, f'{tot} vs {nnew}')
-    by = pg.evaluate("['Không đổi','Dễ đổi','Mới'].map(n=>[...document.querySelectorAll('#gtC .gt-s')].filter(r=>r.querySelector('.gt-tag')&&r.querySelector('.gt-tag').textContent===n).map(r=>[...r.querySelectorAll('.gt-c')].reduce((a,c)=>a+(+c.textContent||0),0))[0])")
-    check('and by status and by PU', sum(by) == tot and pg.evaluate("[...document.querySelectorAll('#gtC .gt-s.pu')].length") >= 3, str(by))
+    check('every PU has its own summary block (sum of the PU totals = all PUs)', len(sums) >= 4 and sum(sums[1:]) == tot, str(sums))
+    blk = pg.evaluate("[...document.querySelectorAll('#gtC .gt-pu')].map(x=>x.textContent.trim()).filter(x=>x.indexOf(' · ')>0)"); check('blocks are named by PU', any(b.endswith('PU2 Sport') for b in blk) and any(b.endswith('PU1') for b in blk), str(blk))
+    tags = pg.evaluate("[...document.querySelectorAll('#gtC .gt-pu')].length"); lab = pg.evaluate("[...document.querySelectorAll('#gtC .gt-s:not(.tot) .gt-tag')].map(x=>x.textContent)"); check('each block has Không đổi / Dễ đổi / Mới / Trống rows', lab[:4] == ['Không đổi', 'Dễ đổi', 'Mới', 'Trống'], str(lab[:4]))
+    emp = pg.evaluate("[...document.querySelectorAll('#gtC .gt-b.gt-EMPTY')].map(b=>b.querySelector('.st').textContent)"); er = pg.evaluate("[...document.querySelectorAll('#gtC .gt-s:not(.tot)')].filter(r=>r.querySelector('.gt-tag.gt-EMPTY'))[0] ? [...[...document.querySelectorAll('#gtC .gt-s:not(.tot)')].filter(r=>r.querySelector('.gt-tag.gt-EMPTY'))[0].querySelectorAll('.gt-c')].reduce((a,c)=>a+(+c.textContent||0),0) : -1")
+    nd = sum(int(x.split()[0]) for x in emp); check('empty working days are red bars and the Trống row counts the same days', len(emp) >= 1 and nd == er, f'{len(emp)} bars {nd} days vs {er}')
+    bg = pg.evaluate("getComputedStyle(document.querySelector('#gtC .gt-b.gt-EMPTY')).backgroundColor"); check('empty bar uses the red background', bg != 'rgba(0, 0, 0, 0)', bg)
     fit = pg.evaluate("(()=>{const w=document.querySelector('#gtC .gt-wrap');return [w.scrollWidth,w.clientWidth]})()"); check('4 weeks fit the screen without a sideways scroll', fit[0] <= fit[1] + 2, str(fit))
     pg.click('#gtC [data-gt-st="EASY"]'); pg.wait_for_timeout(300); check('status filter dims the other bars', pg.evaluate("document.querySelectorAll('#gtC .gt-b.dim').length") >= 3); pg.click('#gtC [data-gt-st=""]')
     with pg.expect_download() as dl: pg.click('#gtC .gtX')

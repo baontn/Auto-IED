@@ -137,7 +137,7 @@ function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
 // v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
 // A run = consecutive working days of one style on a line. Only a style that is NEW on its loading day gets a name and a status; the first style of a line is already running (no status, not counted).
 function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
-  var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [] };
+  var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [], empty: {}, byPu: {} };
   var at = function (ms) { for (var i = 0; i < days.length; i++) if (days[i] >= ms) return i; return days.length; }, upTo = function (ms) { var j = -1; for (var i = 0; i < days.length; i++) if (days[i] <= ms) j = i; return j; };
   Object.keys(mbl.lines).forEach(function (line) {
     var L = mbl.lines[line], seq = [], runs = [], vis = [];
@@ -149,11 +149,21 @@ function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
       var v = { style: r.style, prev: prev, status: st, running: running, startIn: startIn, load: r.first, i0: at(Math.max(r.first, fromMs)), i1: upTo(Math.min(r.last, toMs)) };
       vis.push(v);
       if (startIn && !running) {
-        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, EASY: 0, NEW: 0, pu: {} }, p = puOfLine(line) || '?';
+        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }, p = puOfLine(line) || '?';
         b.total++; b[st]++; b.pu[p] = (b.pu[p] || 0) + 1; out.events.push({ line: line, pu: p, day: r.first, style: r.style, prev: prev, status: st });
+        var q = (out.byPu[p] = out.byPu[p] || {})[r.first] = (out.byPu[p][r.first] || { NC: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q[st]++;
       }
     });
-    if (vis.length) out.lines[line] = vis;
+    // empty working days (v7.34): no entry for the line on a working day after its first entry (gap between styles or tail after the last one; the days before the first entry are not counted)
+    var first = seq.length ? seq[0][0] : null, em = [];
+    if (first != null) days.forEach(function (d, i) {
+      if (d <= first || seq.some(function (x) { return x[0] === d; })) return;
+      var last = em[em.length - 1]; if (last && last.i1 === i - 1) { last.i1 = i; last.to = d; } else em.push({ i0: i, i1: i, from: d, to: d });
+      var p = puOfLine(line) || '?', b = out.byDay[d] = out.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }; b.EMPTY++; out.events.push({ line: line, pu: p, day: d, style: '', prev: '', status: 'EMPTY' });
+      var q = (out.byPu[p] = out.byPu[p] || {})[d] = (out.byPu[p][d] || { NC: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q.EMPTY++;
+    });
+    if (em.length) out.empty[line] = em;
+    if (vis.length || em.length) out.lines[line] = vis;
   });
   return out;
 }
