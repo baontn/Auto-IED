@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.31: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.32: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -15,7 +15,7 @@
 <a class="sub" href="#b4">Bước 4: Đưa vào MC Report</a>
 <a href="#thieu-may">4. Thiếu máy và chuẩn bị</a>
 <a href="#tech">5. IE Tech: duyệt chuẩn bị</a>
-<a href="#resid">6. Thiếu máy còn lại, hành động</a>
+<a href="#resid">6. Machine Status, hành động</a>
 <a href="#chot">7. Chốt báo cáo, xuất Excel</a>
 <a href="#bao-sai-lech">8. Báo sai lệch và Nhật ký</a>
 <a href="#quy-tac">9. Quy tắc</a>
@@ -31,11 +31,11 @@
 <tr><td><b>Dữ liệu</b></td><td>Chọn MC Report, Master plan, thư mục layout, thư mục <code>data</code> của Layout Check, nhập họ tên. Có dấu ✓ khi đã nạp đủ.</td></tr>
 <tr><td><b>Cập nhật CSDL</b></td><td>Quét layout, duyệt thay đổi, <b>Lưu MACHINE DATABASE</b> (thanh lưu chỉ hiện ở tab này). Số trên tab = mục cần duyệt.</td></tr>
 <tr><td><b>Thiếu máy &amp; chuẩn bị</b></td><td>Xếp hạng nguy cơ thiếu máy, chi tiết theo ngày, gửi IE Tech duyệt, chốt báo cáo, xuất Excel.</td></tr>
-<tr><td><b>Thiếu máy còn lại</b></td><td>Máy còn thiếu sau khi IE Tech duyệt (bảng ngang, chọn nhóm máy/PU), hành động xử lý (thuê, mua, mượn, dời kế hoạch) ghi ngay dưới bảng của từng nhóm máy thiếu, thấy kết quả tức thì, và thẻ tổng hợp (mục 6).</td></tr>
+<tr><td><b>Machine Status</b></td><td>Máy còn thiếu sau khi IE Tech duyệt (bảng ngang, chọn nhóm máy/PU), hành động xử lý (thuê, mua, mượn, dời kế hoạch) ghi ngay dưới bảng của từng nhóm máy thiếu, thấy kết quả tức thì, và thẻ tổng hợp (mục 6).</td></tr>
 <tr><td><b>Báo sai lệch</b></td><td>Thông báo của IE Tech. Số trên tab = thông báo chưa xử lý.</td></tr>
 <tr><td><b>Nhật ký</b></td><td>Lịch sử thao tác chuẩn bị máy theo loại máy và theo chuyền.</td></tr></table>
 <p><b>Quay về trang chủ:</b> bấm <b>Trang chủ</b> ở góc trên bên phải. <b>Đổi độ rộng cột:</b> ở mọi bảng, kéo mép phải của tiêu đề cột để đổi độ rộng (chữ trong bảng tự xuống dòng); bấm đúp vào mép đó để trở về tự động.</p>
-<p>Góc trên bên phải có ba nút <b>vai trò</b> (<b>IE Báo cáo máy</b> / <b>IE Tech</b> / <b>Giám sát</b>) và nút ngôn ngữ <b>VI / EN</b>. Vai trò IE Tech chỉ thấy màn hình “Duyệt chuẩn bị” (mục 5); vai trò Giám sát chỉ xem “Thiếu máy còn lại” (mục 6).</p>
+<p>Góc trên bên phải có ba nút <b>vai trò</b> (<b>IE Báo cáo máy</b> / <b>IE Tech</b> / <b>Giám sát</b>) và nút ngôn ngữ <b>VI / EN</b>. Vai trò IE Tech chỉ thấy màn hình “Duyệt chuẩn bị” (mục 5); vai trò Giám sát chỉ xem “Machine Status” (mục 6).</p>
 <div class="note">Mã hàng chỉ <b>hoàn tất</b> khi Nhân viên IE lưu Đạt/Chấp nhận trong <a href="layout-check.html">Layout Check</a>. IE Báo cáo máy không bao giờ ghi “Đạt”; chỉ ghi chú “Đã duyệt”.<br>Các ảnh trong tài liệu dùng <b>dữ liệu mẫu giả</b> (mã hàng DMO26-…, chuyền A, B, K, J, D, E), không phải dữ liệu công ty.</div>
 </section>
 
@@ -130,7 +130,7 @@
 <ul>
 <li>Mã hàng mới vào chuyền (không chạy ở ngày làm việc trước) cần <b>ROUNDUP(tỷ lệ × số máy của mã đó)</b> trong <b>N ngày làm việc</b> trước ngày vào chuyền (bỏ Chủ nhật).</li>
 <li>Không chuẩn bị khi hai mã dùng chung một file layout, hoặc nằm trong danh sách “Cùng layout”, hoặc IE Tech bỏ.</li>
-<li><b>Tỷ lệ chuẩn bị theo ngày (từ v7.21):</b> số máy chuẩn bị không giống nhau mọi ngày. Gọi ngày vào chuyền là D: <b>D-1 = 100 %</b> số máy chuẩn bị, <b>D-2 = 70 %</b>, <b>D-3 = 30 %</b>; nếu có nhiều ngày chuẩn bị hơn thì các ngày D-4, D-5… tự lấy tỷ lệ cuối (30 %). Mỗi ngày làm tròn lên. IE Báo cáo máy đổi tỷ lệ mặc định của từng loại máy ở cột <b>% chuẩn bị theo ngày</b> trong bảng chọn loại máy (nhập dạng <code>100, 70, 30</code>); IE Tech đổi riêng cho từng dòng trong bảng bên phải, mục <b>% theo ngày</b> (ô D-1, D-2… theo đúng số ngày chuẩn bị đang nhập). Bảng ngày, tổng, Thiếu máy còn lại và Excel đều dùng số máy theo ngày.</li>
+<li><b>Tỷ lệ chuẩn bị theo ngày (từ v7.21):</b> số máy chuẩn bị không giống nhau mọi ngày. Gọi ngày vào chuyền là D: <b>D-1 = 100 %</b> số máy chuẩn bị, <b>D-2 = 70 %</b>, <b>D-3 = 30 %</b>; nếu có nhiều ngày chuẩn bị hơn thì các ngày D-4, D-5… tự lấy tỷ lệ cuối (30 %). Mỗi ngày làm tròn lên. IE Báo cáo máy đổi tỷ lệ mặc định của từng loại máy ở cột <b>% chuẩn bị theo ngày</b> trong bảng chọn loại máy (nhập dạng <code>100, 70, 30</code>); IE Tech đổi riêng cho từng dòng trong bảng bên phải, mục <b>% theo ngày</b> (ô D-1, D-2… theo đúng số ngày chuẩn bị đang nhập). Bảng ngày, tổng, Machine Status và Excel đều dùng số máy theo ngày.</li>
 <li>Ngày đầu tiên của kế hoạch không tính chuẩn bị (mã đang chạy). Chủ nhật không tính là ngày làm việc: mã hàng bắt đầu vào Chủ nhật được tính bắt đầu từ thứ Hai (không bị mất), các ngày Chủ nhật của mã đang chạy bị bỏ qua, và chuẩn bị tính lùi từ thứ Bảy trước đó (N ngày làm việc trước thứ Hai: ví dụ thứ Năm, thứ Sáu, thứ Bảy). Mỗi lần đổi mã chỉ có một dòng chuẩn bị.</li>
 <li>Chuẩn bị chỉ tính cho loại máy được chọn.</li></ul>
 <h3>4.4 Gửi IE Tech</h3>
@@ -155,7 +155,7 @@
 <figure><a href="img/ibm-13-drawer.png"><img src="img/ibm-13-drawer.png" alt="Bảng chỉnh" loading="lazy"></a><figcaption>Bảng bên phải (chỉ nhập khi khác): số máy chuẩn bị, SL theo layout, ngày vào chuyền, số ngày chuẩn bị, các nút Lưu / Bỏ chuẩn bị / Cùng layout, và ô Tìm layout.</figcaption></figure>
 <ul>
 <li><b>Số máy chuẩn bị</b>: số máy IE Tech quyết định.</li>
-<li><b>SL theo layout</b>: nếu khác CSDL, số chuẩn bị tự tính lại theo số này, <b>số máy của mã đó trên chuyền cũng đổi theo số này từ ngày vào chuyền</b> (đến hết đợt chạy của mã đó trên chuyền đó; lưới, “Thiếu máy còn lại” và lưới của IE Báo cáo máy đều dùng số mới) và <b>IE Báo cáo máy tự nhận thông báo</b> ở tab Báo sai lệch. Khi CSDL / MC Report đã có đúng số này thì điều chỉnh không còn tác dụng thêm.</li>
+<li><b>SL theo layout</b>: nếu khác CSDL, số chuẩn bị tự tính lại theo số này, <b>số máy của mã đó trên chuyền cũng đổi theo số này từ ngày vào chuyền</b> (đến hết đợt chạy của mã đó trên chuyền đó; lưới, “Machine Status” và lưới của IE Báo cáo máy đều dùng số mới) và <b>IE Báo cáo máy tự nhận thông báo</b> ở tab Báo sai lệch. Khi CSDL / MC Report đã có đúng số này thì điều chỉnh không còn tác dụng thêm.</li>
 <li><b>Ngày vào chuyền</b>: ngày thực tế, <b>áp dụng cho mọi loại máy của cùng đợt đổi mã (chuyền + mã trước + mã sau)</b>: đổi ở BT1M thì ZZM, ZZF… tự đổi theo (kể cả loại máy chưa có dòng chuẩn bị; dòng của loại máy khác vẫn chờ IE Tech quyết định riêng); nhập lại đúng ngày kế hoạch để hủy; chỉ tính khi kế hoạch vẫn để mã đó ở đúng ngày cũ. Ngày chuẩn bị tự lùi theo (N ngày làm việc trước, bỏ Chủ nhật) và sản xuất trên chuyền dời theo. Thẻ hiển thị “vào chuyền 15/11 → 18/11”. Dòng chưa duyệt được coi là “Giữ” khi chỉnh ngày.</li>
 <li><b>Số ngày chuẩn bị</b>.</li>
 <li><span class="btn">Lưu</span>, <span class="btn">✖ Bỏ chuẩn bị</span>, <span class="btn">Cùng layout (bỏ và ghi nhớ)</span>: ghi nhớ theo <b>cặp mã hàng</b> (mã trước → mã sau), áp dụng ngay cho mọi loại máy và mọi chuyền có cùng cặp mã; IE Báo cáo máy bấm “Mở chi tiết” sẽ đọc lại. Muốn chuẩn bị lại một dòng cụ thể: bấm Giữ hoặc Chỉnh trên dòng đó (ưu tiên hơn).</li></ul>
@@ -176,18 +176,19 @@
 <ul><li><b>Dòng không đổi thì giữ nguyên:</b> quyết định, số lượng, ngày vào chuyền của các chuyền kế hoạch không thay đổi vẫn như cũ (mọi PU).</li>
 <li><b>Một cặp mã chuyển nhiều lần trên cùng chuyền:</b> quyết định (Giữ / Chỉnh / Bỏ, SL theo layout, số ngày và % chuẩn bị) áp dụng cho <b>mọi lần chuyển mã của cặp đó</b>; dòng có nhãn “cặp mã này chuyển nhiều lần”.</li>
 <li><b>Ngày vào chuyền IE Tech đã chọn chỉ thuộc về đúng lần chuyển mã đó.</b> Nếu kế hoạch dời lần chuyển mã đi chỗ khác, ngày cũ <b>không còn được áp dụng</b> và dòng có nhãn “kế hoạch đổi ngày, kiểm tra lại” (quyết định Giữ / Chỉnh / Bỏ vẫn còn).</li>
-<li><b>“Hoàn tất duyệt” hết hiệu lực</b> khi đề xuất mới hơn có dòng mới hoặc thay đổi: màn hình IE Tech, thẻ “IE Tech đã hoàn tất” của IE Báo cáo máy và tab Thiếu máy còn lại báo “đề xuất mới có N dòng mới / thay đổi”; báo cáo chốt không tính là đã hoàn tất. Duyệt phần mới rồi bấm Hoàn tất lại.</li></ul>
+<li><b>“Hoàn tất duyệt” hết hiệu lực</b> khi đề xuất mới hơn có dòng mới hoặc thay đổi: màn hình IE Tech, thẻ “IE Tech đã hoàn tất” của IE Báo cáo máy và tab Machine Status báo “đề xuất mới có N dòng mới / thay đổi”; báo cáo chốt không tính là đã hoàn tất. Duyệt phần mới rồi bấm Hoàn tất lại.</li></ul>
 </section>
 
-<section id="resid"><h2>6. Thiếu máy còn lại, hành động</h2>
+<section id="resid"><h2>6. Machine Status, hành động</h2>
+<p><b>Bảng tóm tắt (từ v7.32):</b> mỗi nhóm máy một dòng với 4 cột: <b>Nhóm máy</b>, <b>Loại thiếu máy</b> (STRUCTURAL / PEAK / PREP ONLY / OK), <b>thiếu theo tháng cho 3 tháng tới</b> (tháng hiện tại và 2 tháng sau: số máy thiếu nhiều nhất trong tháng và số ngày thiếu; “—” = tháng nằm ngoài các ngày của đề xuất đã gửi) và <b>Sau hành động đã chốt</b>. Các bảng máy theo ngày bên dưới giữ nguyên.</p>
 <p>Sau khi IE Tech duyệt, nhóm máy nào vẫn còn thiếu thì cần quyết định thuê, mua, mượn hoặc dời kế hoạch với PPC. Màn hình này tập hợp số liệu cho người quyết định (Giám sát) và cho IE Báo cáo máy ghi lại hành động.</p>
 <h3>6.1 Mở màn hình</h3>
 <ul>
-<li><b>IE Báo cáo máy:</b> tab <b>Thiếu máy còn lại</b> (cần đã kết nối thư mục data; số trên tab = số nhóm máy còn thiếu).</li>
+<li><b>IE Báo cáo máy:</b> tab <b>Machine Status</b> (cần đã kết nối thư mục data; số trên tab = số nhóm máy còn thiếu).</li>
 <li><b>Giám sát (chỉ xem):</b> bấm vai trò <b>Giám sát</b> &rarr; <span class="btn">Chọn thư mục data…</span> (hoặc “🔁 Dùng lại”) &rarr; chọn thư mục <code>data</code> dùng chung. Không cần MC Report hay Master plan. Từ v7.23 màn hình mở đầu bằng <b>Bảng tóm tắt cho Giám sát</b> (5 dòng): nhóm máy thiếu (ngày thiếu sớm nhất, thiếu nhiều nhất), % dòng IE Tech đã duyệt theo PU, số dòng quá hạn chưa duyệt, hành động đã chốt / dự kiến, phần ước tính trong ngày xấu nhất.</li></ul>
 <p>Số liệu lấy từ đề xuất mới nhất của từng nhóm máy và quyết định của IE Tech, bằng <b>đúng cách tính của bảng IE Tech</b>. Bấm <span class="btn">Làm mới</span> để đọc lại khi có người vừa lưu.</p>
 <h3>6.2 Xem số liệu: bảng ngang theo ngày</h3>
-<figure><a href="img/ibm-24-residual.png"><img src="img/ibm-24-residual.png" alt="Thiếu máy còn lại" loading="lazy"></a><figcaption>Bảng tóm tắt từng nhóm máy ở trên; bên dưới là bảng <b>ngang</b> (ngày ở cột) của từng nhóm máy, giống bảng IE Tech. Khung đỏ: các nút chọn.</figcaption></figure>
+<figure><a href="img/ibm-24-residual.png"><img src="img/ibm-24-residual.png" alt="Machine Status" loading="lazy"></a><figcaption>Bảng tóm tắt từng nhóm máy ở trên; bên dưới là bảng <b>ngang</b> (ngày ở cột) của từng nhóm máy, giống bảng IE Tech. Khung đỏ: các nút chọn.</figcaption></figure>
 <ul>
 <li><b>Chọn nhóm máy và PU:</b> bấm một nhóm máy (hoặc PU) để chỉ xem nhóm đó; bấm thêm để thêm hoặc bỏ; <span class="btn">Tất cả nhóm máy</span> / <span class="btn">Tất cả PU</span> để bỏ lọc. Bấm một dòng ở bảng tóm tắt cũng chọn nhóm máy đó. <b>Chọn PU chỉ lọc các dòng PU</b>; “Máy có sẵn” và “Còn lại” luôn tính cho cả nhóm máy (số máy có sẵn không chia theo PU).</li>
 <li><span class="btn">Chỉ ngày thiếu</span> (mặc định): mỗi nhóm máy hiện từ <b>ngày thiếu đầu tiên đến ngày thiếu cuối cùng</b>. Nếu giữa hai đợt thiếu có một đợt đủ máy thì các <b>ngày đủ máy ở giữa vẫn được hiện</b>. <span class="btn">Cả kế hoạch</span>: hiện toàn bộ các ngày của đề xuất.</li>
@@ -243,13 +244,13 @@
 <ul><li><b>Dòng xám “Chưa xếp mã (Not Set up)”</b> dưới mỗi chuyền: <b>—</b> ngày trống giữa hai mã chưa ước tính, <b>·</b> ngày trống đầu kế hoạch (bỏ qua). Nhãn dòng màu đỏ; ngày đã ước tính hiện <b>số máy ước tính ngay trên dòng này</b> (chữ đỏ), dòng mã không còn số ở những ngày đó. Dưới bảng có dòng <b>“Trong đó số lượng ước tính”</b> (tổng máy-ngày), thẻ danh sách cũng ghi tổng.</li>
 <li><b>Ước tính Advance B</b> (công tắc “Ước tính cho ngày chưa xếp mã”, mặc định bật, tối đa 14 ngày làm việc): khoảng trống giữa hai mã lấy <b>số máy của mã sau</b> (mã sau bắt đầu sớm hơn; ngày vào chuyền và ngày chuẩn bị của nó dời theo). Nếu mã sau chưa có dữ liệu máy thì kéo mã trước. Sau mã cuối của chuyền, mã cuối được <b>kéo dài đến hết kế hoạch</b>. Khoảng trống dài hơn số ngày tối đa và ngày đầu kế hoạch <b>không điền</b> (để Planning quyết định). Tắt công tắc để trở lại số liệu như MC Report.</li>
 <li><b>Thẻ “Khoảng trống chưa xếp mã”</b> dưới các bảng: mỗi dòng là một khoảng trống (PU, chuyền, từ, đến, số ngày làm việc, loại, mã trước, mã sau, cách tính, máy/ngày), lọc theo PU, nút <span class="btn">⬇ Excel</span>. File Excel của tab cũng có sheet <code>NOT SET UP</code>.</li>
-<li><b>Nhãn nhóm máy (từ v7.23):</b> bảng chọn nhóm máy và bảng Thiếu máy còn lại có cột <b>Nhãn</b>: <b>STRUCTURAL (thiếu cả kỳ)</b> = riêng sản xuất đã thiếu từ 60% số ngày trở lên (ngưỡng đổi được ở ô “Ngưỡng STRUCTURAL”); <b>PEAK (thiếu cao điểm)</b> = thiếu ít ngày hơn; <b>PREP ONLY (chỉ do chuẩn bị)</b> = sản xuất đủ máy (thiếu không quá 1 máy), chỉ thiếu khi cộng chuẩn bị / cộng chung; <b>OK</b>. Số ngày tính cả ngày ước tính. Dòng “Nhãn nhóm máy” trên bảng tóm tắt Giám sát đếm từng loại.</li>
-<li><b>Từ v7.23:</b> phần kéo dài sau mã cuối của chuyền cũng chỉ <b>tối đa bằng số ngày tối đa ở trên</b> (mặc định 14); phần còn lại là <b>chưa xếp mã</b>, hiện “—”, không tính vào nhu cầu. Bảng chọn nhóm máy có cột <b>Trong đó ước tính</b> (số máy ước tính trong ngày nhu cầu cao nhất), tab Thiếu máy còn lại có cột tương tự cho ngày thiếu nhiều nhất.</li>
+<li><b>Nhãn nhóm máy (từ v7.23):</b> bảng chọn nhóm máy và bảng Machine Status có cột <b>Nhãn</b>: <b>STRUCTURAL (thiếu cả kỳ)</b> = riêng sản xuất đã thiếu từ 60% số ngày trở lên (ngưỡng đổi được ở ô “Ngưỡng STRUCTURAL”); <b>PEAK (thiếu cao điểm)</b> = thiếu ít ngày hơn; <b>PREP ONLY (chỉ do chuẩn bị)</b> = sản xuất đủ máy (thiếu không quá 1 máy), chỉ thiếu khi cộng chuẩn bị / cộng chung; <b>OK</b>. Số ngày tính cả ngày ước tính. Dòng “Nhãn nhóm máy” trên bảng tóm tắt Giám sát đếm từng loại.</li>
+<li><b>Từ v7.23:</b> phần kéo dài sau mã cuối của chuyền cũng chỉ <b>tối đa bằng số ngày tối đa ở trên</b> (mặc định 14); phần còn lại là <b>chưa xếp mã</b>, hiện “—”, không tính vào nhu cầu. Bảng chọn nhóm máy có cột <b>Trong đó ước tính</b> (số máy ước tính trong ngày nhu cầu cao nhất), tab Machine Status có cột tương tự cho ngày thiếu nhiều nhất.</li>
 <li>Đề xuất gửi IE Tech mang theo ước tính này (IE Tech thấy ghi chú và các ô ≈), nên số liệu hai màn hình giống nhau.</li></ul>
 <figure><a href="img/ibm-31-idle-grid.png"><img src="img/ibm-31-idle-grid.png" alt="Dòng Chưa xếp mã" loading="lazy"></a><figcaption>Dòng “Chưa xếp mã (Not Set up)” màu đỏ; số máy ước tính nằm ngay trên dòng này.</figcaption></figure>
 <figure><a href="img/ibm-32-idle-card.png"><img src="img/ibm-32-idle-card.png" alt="Thẻ khoảng trống" loading="lazy"></a><figcaption>Thẻ “Khoảng trống chưa xếp mã”, có tổng máy-ngày ước tính.</figcaption></figure>
 <h3>Gộp loại máy dùng thay nhau</h3>
-<p>Có những loại máy dùng thay nhau được (ví dụ máy zigzag có cắt chỉ và zigzag thường: thiếu máy có cắt chỉ vẫn làm được trên máy thường nhưng tốn thêm SAM). Bấm <span class="btn">🔗 Gộp loại máy</span> (ở tab <b>Thiếu máy &amp; chuẩn bị</b> dưới các bảng, ở <b>màn hình IE Tech</b> và ở tab <b>Thiếu máy còn lại</b> của IE Báo cáo máy và Giám sát). Mọi vai trò đều tạo được bộ gộp:</p>
+<p>Có những loại máy dùng thay nhau được (ví dụ máy zigzag có cắt chỉ và zigzag thường: thiếu máy có cắt chỉ vẫn làm được trên máy thường nhưng tốn thêm SAM). Bấm <span class="btn">🔗 Gộp loại máy</span> (ở tab <b>Thiếu máy &amp; chuẩn bị</b> dưới các bảng, ở <b>màn hình IE Tech</b> và ở tab <b>Machine Status</b> của IE Báo cáo máy và Giám sát). Mọi vai trò đều tạo được bộ gộp:</p>
 <ol><li><b>① Chọn loại máy:</b> bấm các nút loại máy (có ô tìm). Số trên nút là <b>thứ tự mượn máy</b>. Một loại máy có thể nằm trong nhiều bộ gộp.</li>
 <li><b>② Ai mượn máy dư của ai:</b> mỗi loại máy đã chọn có một dòng “thiếu → mượn máy dư từ:”, bấm nút loại máy để bật / tắt. Nút <span class="btn">Mọi cặp</span> / <span class="btn">Bỏ hết</span> chọn nhanh. Mặc định mọi cặp đều được phép.</li>
 <li>Bấm <span class="btn">Lưu và hiện</span>. Bộ gộp chỉ hiện khi bạn bật (bấm nút 🔗 trên thanh); công cụ không tự gộp.</li></ol>
@@ -291,7 +292,7 @@
 <tr><td>So sánh layout – CSDL</td><td><b>Theo nhóm máy</b> (nhóm lấy từ sheet MACHINE GROUP): tổng số máy mỗi nhóm bằng nhau là khớp; khác mã máy trong cùng nhóm không tạo đề xuất và không làm mất “Đã kiểm tra”. Mã máy chưa có nhóm được so sánh riêng.</td></tr>
 <tr><td>Dữ liệu CSDL</td><td>Gộp <b>mọi ngày</b> theo từng máy: với mỗi mã hàng và mỗi mã máy, dùng dòng có <b>ngày mới nhất của máy đó</b>; máy chỉ có ở ngày cũ vẫn được giữ (ví dụ ngày sau chỉ ghi 1SLM thì các máy khác của ngày trước vẫn tính). Muốn bỏ hẳn một máy thì ghi số lượng 0 ở ngày mới. Dòng cũ đã bị thay thế được báo ở mục “Phiên bản cũ trong database” để xóa.</td></tr>
 <tr><td>Quyết định mới nhất có hiệu lực</td><td>Công cụ đọc lại đúng file và sheet của bản ghi Layout Check: máy trong file = bản ghi và CSDL = bản ghi → “Đã kiểm tra”; file đã được sửa sau lần kiểm tra → “Cần duyệt”, IE kiểm tra lại; file khác file IE đã kiểm tra → “Lỗi dữ liệu: File layout khác file IE đã kiểm tra”.</td></tr>
-<tr><td>Thiếu máy còn lại</td><td>Tính bằng đúng cách tính của bảng IE Tech (đề xuất mới nhất của từng nhóm máy + quyết định IE Tech). Hành động Thuê/Mua/Mượn (và Khác có nhập số máy) cộng máy theo ngày, Dời kế hoạch dời cả chuyền từ mã hàng đã chọn (Đã chốt và Dự kiến tính riêng; dời đã vào kế hoạch mới thì không tính nữa); mỗi nhóm máy thiếu có khung hành động riêng với kết quả hiện ngay; chỉ IE Báo cáo máy ghi hành động, Giám sát chỉ thử. Thẻ tổng hợp tạo khi mọi hành động đã chốt.</td></tr>
+<tr><td>Machine Status</td><td>Tính bằng đúng cách tính của bảng IE Tech (đề xuất mới nhất của từng nhóm máy + quyết định IE Tech). Hành động Thuê/Mua/Mượn (và Khác có nhập số máy) cộng máy theo ngày, Dời kế hoạch dời cả chuyền từ mã hàng đã chọn (Đã chốt và Dự kiến tính riêng; dời đã vào kế hoạch mới thì không tính nữa); mỗi nhóm máy thiếu có khung hành động riêng với kết quả hiện ngay; chỉ IE Báo cáo máy ghi hành động, Giám sát chỉ thử. Thẻ tổng hợp tạo khi mọi hành động đã chốt.</td></tr>
 <tr><td>Số liệu ngay sau khi lưu</td><td>Báo cáo thiếu máy tính cả các thay đổi vừa duyệt (có nhãn), dù MC Report chưa cập nhật.</td></tr>
 <tr><td>Mã băm</td><td><b>File Hash</b> (SHA-256 cả file): giống lần trước thì bỏ qua. <b>Content Hash</b> (chỉ máy và số lượng): đổi định dạng, ghi chú, tên sheet, ô mã hàng không tính là thay đổi.</td></tr></table>
 </section>

@@ -40,6 +40,13 @@ function rsBoard(M) {
 }
 // label of a group over the days of its table: production alone (prep taken out) against what is usable
 function rsLabel(x) { var tot = {}; x.M.days.forEach(function (d) { tot[d] = (x.M.prod[d] || 0) + (x.M.prep[d] || 0); }); return groupLabel(x.M.prod, tot, x.M.days, x.M.avail, structPct()); }
+// "Machine Status" summary: the shortage of the group in each of the next 3 months (this month included), after IE Tech's decisions
+function rsMonths() { var d = new Date(), out = []; for (var i = 0; i < 3; i++) { var m = new Date(d.getFullYear(), d.getMonth() + i, 1); out.push({ key: m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'), label: String(m.getMonth() + 1).padStart(2, '0') + '/' + m.getFullYear() }); } return out; }
+function rsMonthCell(x, m) {
+  var days = x.M.days.filter(function (d) { return String(d).slice(0, 7) === m.key; }); if (!days.length) return '<span class="muted" title="' + esc(t('rsMonthNo')) + '">—</span>';
+  var gap = 0, n = 0; days.forEach(function (d) { var b = x.M.bal[d]; if (b != null && b < 0) { n++; if (-b > gap) gap = -b; } });
+  return gap > 0 ? '<span class="st-bad"><b>−' + gap + '</b></span> <span class="muted small">' + esc(t('rsMonthDays', [n])) + '</span>' : '<span class="st-ok">' + esc(t('rsEnough')) + '</span>';
+}
 function rsRange(s) { return s.first ? d2(s.first) + (s.last !== s.first ? ' – ' + d2(s.last) : '') : ''; }
 function rsGapCell(s, ok) { return s.gap > 0 ? '<span class="st-bad"><b>−' + s.gap + '</b> (' + esc(d2(s.worst)) + ')</span>' : '<span class="st-ok">' + esc(ok || t('rsEnough')) + '</span>'; }
 function rsSelected() { return RS.cache.filter(function (x) { return !RS.selG || RS.selG[x.g]; }); }
@@ -229,9 +236,10 @@ function rsHtml(edit) {
   var noAv = M.filter(function (x) { return x.M.avail == null; }).map(function (x) { return x.g; });
   if (noAv.length) h += '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('noAvailNote2', [noAv.join(', ')])) + '</div>';
   if (!edit) h += rsBoard(M);
-  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th>' + t('lbHead') + '</th><th>' + t('rsThAvail') + '</th><th>' + t('rsThDays') + '</th><th>' + t('rsThWorst') + '</th><th>' + t('rsThRange') + '</th><th>' + t('rsThEst') + '</th><th>' + t('rsThAfterConf') + '</th><th>' + t('rsThAfterPlan') + '</th><th>' + t('rsThPend') + '</th></tr>' +
+  var mo = rsMonths();
+  h += '<div class="tw"><table class="pg" data-rs-summary="1"><tr><th class="l">' + t('rsThGroup') + '</th><th class="l">' + t('rsThType') + '</th>' + mo.map(function (m) { return '<th>' + esc(m.label) + '</th>'; }).join('') + '<th>' + t('rsThAfterConf') + '</th></tr>' +
     M.map(function (x) {
-      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td>' + lblTag(rsLabel(x)) + '</td><td>' + (x.M.avail == null ? '' : x.M.avail) + '</td><td>' + x.s.n + ' / ' + x.s.of + '</td><td>' + rsGapCell(x.s) + '</td><td>' + esc(rsRange(x.s)) + '</td><td>' + rsEstCell(x) + '</td><td>' + rsGapCell(x.s2) + '</td><td>' + rsGapCell(x.s3) + '</td><td>' + (x.pending ? '<span class="st-bad">' + x.pending + '</span>' : '0') + '</td></tr>';
+      return '<tr data-rs-g="' + esc(x.g) + '" style="cursor:pointer"><td class="l"><b>' + esc(x.g) + '</b></td><td class="l">' + lblTag(rsLabel(x)) + '</td>' + mo.map(function (m) { return '<td>' + rsMonthCell(x, m) + '</td>'; }).join('') + '<td>' + rsGapCell(x.s2) + '</td></tr>';
     }).join('') + '</table></div>';
   h += rsControls();
   var sel = rsSelected(), shown = 0;
