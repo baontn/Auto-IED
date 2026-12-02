@@ -203,7 +203,10 @@ function layoutLike(files, manual, plan, opts) {
   Object.keys(by14).sort().forEach(function (k14) {
     var m = by14[k14]; if (m.length < 2) return; var ids = {}; m.forEach(function (s) { ids[compId[s.key] || s.key] = 1; });
     if (Object.keys(ids).length < 2) return;                                   // every member is already one Match group
-    push('POTENTIAL', k14, m);
+    // styles that are already one Match group are not a Potential pair: only one representative of each Match group (a style in the plan first) goes into the Potential group
+    var rep = {}, ms = [];
+    m.forEach(function (x) { var id = compId[x.key]; if (!id) { ms.push(x); return; } if (!rep[id]) { rep[id] = x; ms.push(x); } else if (!rep[id].plan && x.plan) { ms[ms.indexOf(rep[id])] = x; rep[id] = x; } });
+    push('POTENTIAL', k14, ms);
   });
   // COMPATIBLE (v7.30, decided with the user): same customer and at least `pct` % (default 70) of the machines in common; star groups around an anchor (a style in the plan first), each style used once;
   // pairs that are already one Match group or share the 14 characters are not repeated here. opts.profiles = { baseKey: { name, prof: { machineGroup: qty } } } (MACHINE DATABASE of IBM, or the profiles the Consolidator sent with the proposal)

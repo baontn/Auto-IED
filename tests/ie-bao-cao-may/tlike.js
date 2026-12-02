@@ -17,7 +17,7 @@ ok('first 14 characters equal, no shared file = Potential Match; the key is the 
 });
 ok('styles of a Match group are not listed again as Potential; a third style with the same 14 characters makes a Potential group', () => {
   const f = [file('x/a.xlsx', 'VSS26-00133-2301(XX) VSS26-00133-2302(XX)'), file('x/c.xlsx', 'VSS26-00133-2303(XX)')];
-  const r = layoutLike(f, [], {}); assert.strictEqual(r.filter(x => x.level === 'MATCH').length, 2); const p = r.filter(x => x.level === 'POTENTIAL'); assert.strictEqual(p.length, 3); assert.ok(p.some(x => x.matchId === 'M1'));
+  const r = layoutLike(f, [], {}); assert.strictEqual(r.filter(x => x.level === 'MATCH').length, 2); const p = r.filter(x => x.level === 'POTENTIAL'); assert.strictEqual(p.length, 2); assert.strictEqual(p.filter(x => x.matchId === 'M1').length, 1);   // a matched pair is not a Potential pair: only one of them goes into the group with the third style
   const r2 = layoutLike([file('x/a.xlsx', 'VSS26-00133-2301(XX) VSS26-00133-2302(XX)')], [], {}); assert.strictEqual(r2.filter(x => x.level === 'POTENTIAL').length, 0);
 });
 ok('IE Tech confirmation (same layout list) = Match with the name and date', () => {
