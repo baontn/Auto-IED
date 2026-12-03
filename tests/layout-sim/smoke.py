@@ -43,13 +43,13 @@ def make_lib(path):
         for _ in range(q): s.append([n, b, m])
     wb.save(path)
 
-def make_layout_xlsx(path, combined=False):
+def make_layout_xlsx(path, combined=False, twoline=False):
     """a minimal .xlsx whose sheet holds a layout drawn with shapes (as the IE layouts are), synthetic data"""
     E = 9525
     def sp(i, txt, x, y, w=86, h=50):
         return ('<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
                 '<xdr:sp><xdr:nvSpPr><xdr:cNvPr id="%d" name="R%d"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>'
-                '<xdr:txBody><a:bodyPr/><a:p><a:r><a:t>%s</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor>') % (i, i, x * E, y * E, w * E, h * E, txt)
+                '<xdr:txBody><a:bodyPr/>%s</xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor>') % (i, i, x * E, y * E, w * E, h * E, ''.join('<a:p><a:r><a:t>%s</a:t></a:r></a:p>' % ln for ln in txt.split('\n')))
     shapes, i = [], 2
     def add(t, x, y, w=86, h=50):
         nonlocal i; shapes.append(sp(i, t, x, y, w, h)); i += 1
@@ -57,6 +57,9 @@ def make_layout_xlsx(path, combined=False):
         nonlocal i
         shapes.append(('<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
                        '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="%d" name="P%d"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill/><xdr:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>') % (i, i, x * E, y * E, w * E, h * E)); i += 1
+    if twoline:   # one box per machine with the operation number and the code on two lines (number on the operator's side)
+        for k, tx in enumerate(['33\n1SLA', '35\n4CSM', '36\n3OLM', '37/38\n2CSM']): add(tx, 5000 + k * 100, 5000, 96, 60)
+        for k, tx in enumerate(['1SLA\n32', '2CSM\n34', '3OLM\n39']): add(tx, 5000 + k * 100, 5070, 96, 60)
     if combined:   # one box per machine "31- 1SLA" (vertical boxes), a conveyor between the two rows, a manual table box
         for k, tx in enumerate(['31- 1SLA', '32 -3OLM', '33/34- 2CSM', '35-BT1M']): add(tx, 3000 + k * 100, 3000, 46, 110)
         for k in range(3): chair(3048 + k * 100, 3050)   # chairs on the right of the first three (the fourth has none: right, as usual above the conveyor)
@@ -142,7 +145,10 @@ async def main():
         await pg.goto(HTML); await pg.wait_for_timeout(500)
         check(await pg.evaluate("()=>document.getElementById('dlgDir').open"), 'first start asks where projects are saved')
         await pg.click('#dirLater'); await pg.wait_for_timeout(200)
-        check(await pg.evaluate("()=>document.getElementById('dlgLine').open"), 'line set-up dialog on first start')
+        r = await pg.evaluate("()=>[TAB, getComputedStyle(document.getElementById('pjStart')).display!='none', getComputedStyle(document.getElementById('pjContinue')).display=='none', document.getElementById('dlgLine').open]")
+        check(r == ['proj', True, True, False], 'the program starts on the project tab with the start card (no project to continue yet) ' + str(r))
+        await pg.click('#pjNew2'); await pg.wait_for_timeout(200)
+        check(await pg.evaluate("()=>document.getElementById('dlgLine').open"), 'new project: line set-up dialog')
         await pg.fill('#lsName', 'Line D3'); await pg.fill('#lsUnits', '17'); await pg.dispatch_event('#lsUnits', 'input'); await pg.click('#lsOk')
         r = await pg.evaluate('()=>{const c=centerTable(),i=zoneById("input"),m=zoneById("main");return [c.L,c.W,ST.line.length,c.x-c.L/2,i.x,i.L,i.x+i.L,i.W==m.W]}')
         check(r == [1819, 30, 1849, 0, -120, 90, -30, True], 'central table 17 x 107 cm from 0 m, width 30; line 1819+30; input area 90 cm, 30 cm in front, as wide as the line ' + str(r))
@@ -315,6 +321,19 @@ async def main():
           pastePreview(); const got=[];PASTE.rows.forEach(r=>r.cells.forEach(c=>got.push(c.code+':'+c.op)));
           return [want, got.sort().join(' '), PASTE.rows.map(r=>r.side).join(',')];}""")
         check(ok[0] == ok[1] and ok[2] == 'top,bottom', 'OCR of a layout picture: ' + ok[1] + ' / sides ' + ok[2])
+        # dark screenshot: rounded boxes, light text, number and code in the same box (number above the code on top, below it under)
+        ok = await pg.evaluate("""async()=>{const top=[['31','4CSM'],['32','1SLA'],['33','2CSM'],['36','3OLM'],['38','BT1M'],['97','4OLB']],
+          bot=[['34','3OLM'],['32','1SLA'],['37','4OLB'],['38','BT1M'],['97','2CSM']];
+          const cw=100,ch=64,c=document.createElement('canvas');c.width=20+7*(cw+6);c.height=2*(ch+8)+10;const x=c.getContext('2d');x.fillStyle='#1b1f27';x.fillRect(0,0,c.width,c.height);
+          x.textAlign='center';x.textBaseline='middle';x.strokeStyle='#3a7bd5';x.lineWidth=2;
+          function box(i,j,a,b){const X=10+i*(cw+6),Y=5+j*(ch+8);x.fillStyle='#141821';x.beginPath();x.roundRect(X,Y,cw,ch,6);x.fill();x.stroke();
+            x.fillStyle='#ffffff';x.font=(j?'14px':'bold 15px')+' Arial';x.fillText(a,X+cw/2,Y+ch*0.3);x.font=(j?'bold 15px':'14px')+' Arial';x.fillText(b,X+cw/2,Y+ch*0.7);}
+          top.forEach((v,i)=>box(i,0,v[0],v[1])); bot.forEach((v,i)=>box(i+1,1,v[1],v[0]));
+          const blob=await new Promise(r=>c.toBlob(r,'image/png'));await ocrImage(blob);
+          const want=top.map(v=>v[1]+':'+v[0]).concat(bot.map(v=>v[1]+':'+v[0])).sort().join(' ');
+          pastePreview(); const got=[];PASTE.rows.forEach(r=>r.cells.forEach(c=>got.push(c.code+':'+c.op)));
+          return [want, got.sort().join(' '), PASTE.rows.map(r=>r.side).join(',')];}""")
+        check(ok[0] == ok[1] and ok[2] == 'top,bottom', 'OCR of a dark screenshot with the number and the code in one box: ' + ok[1] + ' / sides ' + ok[2])
         check(not [u for u in NET if not u.startswith(('file:', 'blob:', 'data:'))], 'no network request ' + str(NET[:3]))
         await pg.evaluate("()=>document.getElementById('dlgPaste').close()")
         # branch line + layout Excel file with shapes + operation sequence + flow suggestions
@@ -445,6 +464,22 @@ async def main():
         await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(100)
         await pg.evaluate("()=>{openPaste()}")
         await pg.evaluate("()=>document.getElementById('dlgPaste').close()")
+                # one box per machine, operation number and code on two lines ("33" / "1SLA"), and the same written in cells
+        tl = os.path.join(tmp, 'twoline.xlsx'); make_layout_xlsx(tl, twoline=True)
+        await pg.evaluate("()=>{openPaste()}"); await pg.set_input_files('#fileXl', tl); await pg.wait_for_timeout(700)
+        r = await pg.evaluate("()=>{const o=[...document.querySelectorAll('#xlPick option')];const i=o.findIndex(x=>/7 máy|7 machines/.test(x.textContent));if(i>=0){document.getElementById('xlPick').selectedIndex=i;xlUse()}return PASTE.rows.map(r=>r.side+':'+r.cells.map(c=>c.code+'/'+c.op).join(',')).join(' | ')}")
+        check(r == 'top:1SLA/33,4CSM/35,3OLM/36,2CSM/37/38 | bottom:1SLA/32,2CSM/34,3OLM/39', 'boxes with the operation and the code on two lines read; operator side from which line the number is on ' + r)
+        wb2 = Workbook(); w2 = wb2.active; w2.title = 'Initial layout'
+        for k, v in enumerate(['33\n1SLA', '35\n4CSM', '36\n3OLM', '97\nBT1M']): w2.cell(row=10, column=3 + k, value=v)
+        for k, v in enumerate(['1SLA\n32', '2CSM\n34', '3OLM\n38']): w2.cell(row=11, column=3 + k, value=v)
+        cxl = os.path.join(tmp, 'cells2.xlsx'); wb2.save(cxl)
+        await pg.evaluate("()=>{openPaste()}"); await pg.set_input_files('#fileXl', cxl); await pg.wait_for_timeout(700)
+        r = await pg.evaluate("()=>PASTE.rows.map(r=>r.side+':'+r.cells.map(c=>c.code+'/'+c.op).join(',')).join(' | ')")
+        check(r == 'top:1SLA/33,4CSM/35,3OLM/36,BT1M/97 | bottom:1SLA/32,2CSM/34,3OLM/38', 'cells holding the operation and the code (line break in the cell) read ' + r)
+        await pg.evaluate("()=>{document.getElementById('pasteTxt').value='\"33\\n1SLA\"\\t\"35\\n4CSM\"\\t\"36\\n3OLM\"';pastePreview()}")
+        r = await pg.evaluate("()=>PASTE.rows.map(r=>r.side+':'+r.cells.map(c=>c.code+'/'+c.op).join(',')).join(' | ')")
+        check(r == 'top:1SLA/33,4CSM/35,3OLM/36', 'the same copied from Excel and pasted (quoted cells with a line break) ' + r)
+        await pg.evaluate("()=>document.getElementById('dlgPaste').close()")
                 # automatic layout: operation table + work flow, no layout drawn
         ax = os.path.join(tmp, 'auto.xlsx'); make_auto_xlsx(ax)
         await pg.evaluate("()=>{openPaste()}"); await pg.set_input_files('#fileXl', ax); await pg.wait_for_timeout(700)
@@ -503,6 +538,12 @@ async def main():
         await pg.click('#pjNew'); await pg.wait_for_timeout(200); await pg.evaluate("()=>document.getElementById('dlgLine').close()")
         await pg.click('[data-tab="proj"]'); await pg.wait_for_timeout(300); await pg.click('#pjRecent [data-open="r:0"]'); await pg.wait_for_timeout(300)
         check(await pg.evaluate("()=>[ST.items.filter(i=>i.kind=='mc').length, ST.info.style]") == [nmc, 'ABC26-00001-1101(XX)'], 'reopened from recent projects with its style')
+        await pg.reload(); await pg.wait_for_timeout(800)
+        if await pg.evaluate("()=>document.getElementById('dlgDir').open"): await pg.click('#dirLater')
+        r = await pg.evaluate("()=>[TAB, getComputedStyle(document.getElementById('pjContinue')).display!='none', document.getElementById('pjStartInfo').textContent.includes('ABC26-00001-1101(XX)')]")
+        await pg.click('#pjContinue'); await pg.wait_for_timeout(200)
+        r2 = await pg.evaluate("()=>[TAB, ST.items.filter(i=>i.kind=='mc').length, getComputedStyle(document.getElementById('pjStart')).display]")
+        check(r == ['proj', True, True] and r2 == ['plan', nmc, 'none'], 'reopening the program: start card first, "Tiếp tục" goes on with the project left in the browser ' + str([r, r2]))
         check(await pg.evaluate("()=>xlExpandStyles('Mã hàng ABC26-00115_116-3901.04(XX)').join(' ')") == 'ABC26-00115-3901(XX) ABC26-00115-3904(XX) ABC26-00116-3901(XX) ABC26-00116-3904(XX)', 'style names expanded like IE Báo cáo máy')
         await pg.select_option('#lang', 'en'); await pg.wait_for_timeout(150)
         check(await pg.inner_text('h1') == 'Line layout simulator', 'English UI'); await pg.select_option('#lang', 'vi')

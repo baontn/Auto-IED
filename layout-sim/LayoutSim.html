@@ -30,6 +30,7 @@ button.danger{color:var(--bad);border-color:var(--bad)}
 input.effFile::placeholder{color:var(--info);font-weight:700;opacity:1}
 .mccol{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0}.mccol input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line);border-radius:5px}.mccol .sw{width:18px;height:18px;padding:0;border:1px solid var(--line);border-radius:4px}
 body.measmode #plan{cursor:crosshair}
+.startcard{border:2px solid var(--accent)}
 .chgtag{background:var(--badbg);color:var(--bad);border-color:var(--bad);font-weight:700}
 .rmop{padding:0 5px;font-size:11px;line-height:1.3;opacity:.55}.rmop:hover{opacity:1;background:var(--badbg);color:var(--bad)}
 header{background:var(--panel);border-bottom:1px solid var(--line);padding:7px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:none}
@@ -123,7 +124,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <body>
 <header>
   <a id="bHome" class="homebtn" href="../index.html" data-t="bHome" data-tt="bHomeTip">← IE Tools</a>
-  <h1 data-t="appTitle">Mô phỏng bố trí chuyền</h1><span class="tag t-info">v2.10</span>
+  <h1 data-t="appTitle">Mô phỏng bố trí chuyền</h1><span class="tag t-info">v2.12</span>
   <nav class="tabs"><button data-tab="proj" data-t="tabProj">🏠 Dự án</button><button data-tab="plan" class="on" data-t="tabPlan">Mặt bằng 2D</button><button data-tab="3d" data-t="tab3d">3D</button><button data-tab="sim" data-t="tabSim">⏱ Mô phỏng WIP</button><button data-tab="lib" data-t="tabLib">Thư viện máy</button></nav>
   <div class="hr">
     <button id="bNew" data-t="bNew">Mới</button><button id="bOpen" data-t="bOpen">Mở…</button><button id="bSave" class="primary" data-t="bSave" data-tt="bSaveTip">Lưu</button>
@@ -204,6 +205,10 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 </div>
 
 <div id="paneProj" style="display:none">
+  <div class="card startcard" id="pjStart" style="display:none"><h3 data-t="startTitle">Bắt đầu</h3>
+    <div id="pjStartInfo" class="small"></div>
+    <div class="btns"><button id="pjContinue" class="primary" data-t="startCont">▶ Tiếp tục dự án đang làm</button><button id="pjNew2" data-t="pjNew">➕ Dự án mới</button><button id="pjOpen2" data-t="pjOpen">📂 Mở file dự án…</button><button id="pjPaste2" data-t="pjPaste">📋 Dán / mở layout Excel…</button></div>
+    <div class="muted small" data-t="startHelp">Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.</div></div>
   <div class="card"><h3 data-t="projCur">Dự án hiện tại</h3>
     <div class="grid2"><label class="f"><span data-t="pjStyle">Mã hàng</span><input id="pjStyle" data-tp="pjStylePh" placeholder="VD: MNS25-00013-1103(MB)"></label><label class="f"><span data-t="lnName">Tên chuyền</span><input id="pjLine"></label></div>
     <div id="pjInfo" class="small muted"></div>
@@ -368,6 +373,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 var LANG = 'vi';
 var I18N = {
   vi: {
+    startTitle: 'Bắt đầu', startCont: '▶ Tiếp tục dự án đang làm', startHelp: 'Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.',
+    startLast: 'Dự án đang làm dở trong trình duyệt này: mã hàng {0} · chuyền {1} · {2} máy · sửa lần cuối {3}.', startNone: 'Chưa có dự án đang làm: tạo dự án mới, mở file dự án hoặc layout Excel.',
     lsFinGap: 'Khu hoàn thiện cách cuối chuyền (cm)', lsFinLen: 'Khu hoàn thiện dài (cm, để trống = vừa đủ)',
     fObjOpr: 'Có người đứng làm việc (phía cạnh dài; xoay bàn để đổi phía)',
     copied: 'Đã sao chép {0} đối tượng (Ctrl+V để dán).', selMeasN: '{0} thước đo đang chọn: kéo để di chuyển, kéo đầu tròn để đổi điểm đo, Delete để xóa, Ctrl+C / Ctrl+V để sao chép.',
@@ -519,6 +526,8 @@ var I18N = {
     ocrIgnored: 'bỏ qua', ocrLegend: 'Viền xanh lá: đọc đúng mã · cam: đã sửa theo thư viện · đỏ: không có trong thư viện · xanh dương: số công đoạn · xám: bỏ qua. Đưa chuột vào ô để xem chữ đọc được.'
   },
   en: {
+    startTitle: 'Start', startCont: '▶ Continue the current project', startHelp: 'Or pick a project of the project folder / the recent projects below.',
+    startLast: 'Project left open in this browser: style {0} · line {1} · {2} machines · last change {3}.', startNone: 'No project in progress: create a new project, open a project file or a layout Excel file.',
     lsFinGap: 'Finishing area gap after the line (cm)', lsFinLen: 'Finishing area length (cm, empty = just fits)',
     fObjOpr: 'Standing operator (on the long side; turn the table to change the side)',
     copied: '{0} objects copied (Ctrl+V to paste).', selMeasN: '{0} measurements selected: drag to move, drag a round end to change it, Delete to remove, Ctrl+C / Ctrl+V to copy.',
@@ -1018,13 +1027,16 @@ function flowPath() {
 /* ---------- paste from Excel ---------- */
 function cellKind(s) {
   if (!s) return '';
+  if (typeof opCodeOf === 'function' && /\s|[-–—:.]/.test(s) && opCodeOf(s)) return 'code';   // operation + machine code in one cell
   if (LIB.codes[normCode(s)]) return 'code';
   if (/^\d+(\.\d+)?[a-z]?$/i.test(s) && s.length <= 5 && !/^\d{4}$/.test(s)) return 'num';
   if (isCode(s)) return 'code';
   return 'txt';
 }
 function parsePaste(text) {
-  var rows = String(text || '').replace(/\r/g, '').split('\n').map(function (r) { return r.split('\t').map(function (c) { return c.replace(/\s+/g, ' ').trim(); }); });
+  // a cell copied from Excel with a line break inside comes quoted: keep it in its cell
+  text = String(text || '').replace(/\r/g, '').replace(/"([^"\t]*)"/g, function (m, inner) { return /\n/.test(inner) ? inner.replace(/\n+/g, ' ') : m; });
+  var rows = String(text || '').split('\n').map(function (r) { return r.split('\t').map(function (c) { return c.replace(/\s+/g, ' ').trim(); }); });
   var info = rows.map(function (r) {
     var k = { code: 0, num: 0, txt: 0, n: 0 };
     r.forEach(function (c) { var t = cellKind(c); if (t) { k[t]++; k.n++; } });
@@ -1041,12 +1053,15 @@ function parsePaste(text) {
       var upShared = near(up, -1) >= 0 && info[near(up, -1)].type === 'code', dnShared = near(dn, 1) >= 0 && info[near(dn, 1)].type === 'code';
       if (upShared && !dnShared) { lab = dn; side = 'bottom'; } else { lab = up; side = 'top'; }
     } else if (upOk) { lab = up; side = 'top'; } else if (dnOk) { lab = dn; side = 'bottom'; }
-    var cells = [];
+    var cells = [], up1 = 0, dn1 = 0;
     rows[i].forEach(function (c, col) {
       if (cellKind(c) !== 'code') return;
-      cells.push({ col: col, code: normCode(c), op: lab >= 0 ? (rows[lab][col] || '') : '' });
+      var oc = typeof opCodeOf === 'function' && /\s|[-–—:.]/.test(c) ? opCodeOf(c) : null;
+      if (oc) { cells.push({ col: col, code: oc.code, op: oc.op }); if (oc.opFirst) up1++; else dn1++; }   // number written above / before the code: operator on that side
+      else cells.push({ col: col, code: normCode(c), op: lab >= 0 ? (rows[lab][col] || '') : '' });
       nCols = Math.max(nCols, col + 1);
     });
+    if (up1 + dn1 >= cells.length / 2 && up1 + dn1) side = up1 >= dn1 ? 'top' : 'bottom';
     out.push({ cells: cells, side: side || (idx < codeRows.length / 2 ? 'top' : 'bottom'), sideFound: !!side });
   });
   return { rows: out, nCols: nCols, nMc: out.reduce(function (s, r) { return s + r.cells.length; }, 0) };
@@ -1263,7 +1278,7 @@ function commit() {         // call after every finished change
   var s = snap();
   if (LAST !== null && s !== LAST) { UNDO.push(LAST); if (UNDO.length > 150) UNDO.shift(); REDO = []; }
   LAST = s;
-  try { localStorage.setItem('ls_work', s); } catch (e) {}
+  try { localStorage.setItem('ls_work', s); localStorage.setItem('ls_work_at', new Date().toISOString()); } catch (e) {}
 }
 function undo() { if (!UNDO.length) return false; REDO.push(LAST); LAST = UNDO.pop(); restore(LAST); SEL = SEL.filter(function (id) { return itemById(id) || measById(id); }); try { localStorage.setItem('ls_work', LAST); } catch (e) {} return true; }
 function redo() { if (!REDO.length) return false; UNDO.push(LAST); LAST = REDO.pop(); restore(LAST); SEL = SEL.filter(function (id) { return itemById(id) || measById(id); }); try { localStorage.setItem('ls_work', LAST); } catch (e) {} return true; }
@@ -2172,7 +2187,7 @@ function ocrEngine() {
 /* image -> canvas scaled so that text is ~30 px high, grey, thresholded, long box lines removed */
 function ocrPrepare(img) {
   var w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
-  var k = Math.max(1, Math.min(4, 2600 / Math.max(w0, 1))); if (w0 * k > 5000) k = 5000 / w0;
+  var k = Math.max(1, Math.min(4, Math.max(2600 / Math.max(w0, 1), 600 / Math.max(h0, 1)))); if (w0 * k > 5000) k = Math.max(1, 5000 / w0);   // a long, low strip (screenshot of a line) is enlarged more
   var W = Math.round(w0 * k), H = Math.round(h0 * k), c = document.createElement('canvas'); c.width = W; c.height = H;
   var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, W, H);
   var d = x.getImageData(0, 0, W, H), p = d.data, g = new Uint8Array(W * H);
@@ -2182,7 +2197,12 @@ function ocrPrepare(img) {
   var tot = W * H, sum = 0; for (i = 0; i < 256; i++) sum += i * hist[i];
   var sB = 0, wB = 0, best = 0, th = 128;
   for (i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; var wF = tot - wB; if (!wF) break; sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, bt = wB * wF * (mB - mF) * (mB - mF); if (bt > best) { best = bt; th = i; } }
-  var dark = new Uint8Array(W * H); for (j = 0; j < W * H; j++) dark[j] = g[j] < th ? 1 : 0;
+  var dark = new Uint8Array(W * H), nd = 0; for (j = 0; j < W * H; j++) { dark[j] = g[j] < th ? 1 : 0; nd += dark[j]; }
+  if (nd > W * H * 0.5) {   // dark background (screenshot of a dark screen): the light text is the ink, the grey picture is inverted too
+    for (j = 0; j < W * H; j++) { dark[j] = 1 - dark[j]; g[j] = 255 - g[j]; }
+    for (i = 0, j = 0; i < p.length; i += 4, j++) { p[i] = p[i + 1] = p[i + 2] = g[j]; }
+    x.putImageData(d, 0, 0); d = x.getImageData(0, 0, W, H); p = d.data;
+  }
   var grey = document.createElement('canvas'); grey.width = W; grey.height = H; grey.getContext('2d').drawImage(c, 0, 0);
   // remove straight lines longer than ~ 2.2 x the expected text height (box borders, table grid)
   var minRun = Math.max(40, Math.round(H * 0.06), Math.round(W * 0.025)), kill = new Uint8Array(W * H);
@@ -2388,7 +2408,8 @@ function boxCells(prep) {
       if (y < H - 1 && !wall[v + W] && !lab[v + W]) { lab[v + W] = id; q[qt++] = v + W; }
     }
     var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    if (!edge && bw >= 12 * k && bh >= 10 * k && bw <= W * 0.4 && bh <= H * 0.6 && n / (bw * bh) > 0.6) cells.push({ x0: x0, y0: y0, x1: x1, y1: y1 });
+    // boxes touching the picture edge count too (a screenshot cut close to the boxes); the background never passes the size limits
+    if (bw >= 12 * k && bh >= 10 * k && bw <= W * 0.4 && bh <= H * (edge ? 0.95 : 0.6) && n / (bw * bh) > 0.6) cells.push({ x0: x0, y0: y0, x1: x1, y1: y1 });
   }
   return cells;
 }
@@ -2407,7 +2428,12 @@ function cropNorm(src, rect, targetH) {
   var sum = 0; for (i = 0; i < 256; i++) sum += i * hist[i];
   var sB = 0, wB = 0, best = 0, th = 128;
   for (i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; var wF = n - wB; if (!wF) break; sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, bt = wB * wF * (mB - mF) * (mB - mF); if (bt > best) { best = bt; th = i; } }
-  for (i = 0; i < p.length; i += 4) { var v = ((p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) | 0) < th ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; }
+  var dark = 0;
+  for (i = 0; i < p.length; i += 4) { var v = ((p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) | 0) < th ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; if (!v) dark++; }
+  if (dark > n * 0.5) {   // light text on a dark box (photo of a screen, dark theme): make it dark text on white for the OCR
+    for (i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 255 - p[i];
+    var g2 = x.getImageData(0, 0, w, h), q = g2.data; for (i = 0; i < q.length; i += 4) { q[i] = 255 - q[i]; q[i + 1] = 255 - q[i + 1]; q[i + 2] = 255 - q[i + 2]; } x.putImageData(g2, 0, 0);
+  }
   y.putImageData(d, 0, 0);
   return [a, b];
 }
@@ -2418,6 +2444,7 @@ function classifyText(txt) {
 /* read each box alone (one line of text), so the result does not depend on the zoom of the picture */
 function ocrCells(o, words) {
   var cells = boxCells(o.prep), w = o.w, k = o.k, out = [], inset = Math.max(2, Math.round(k * 1.2));
+  OCR.cells = cells; OCR.words1 = words;
   if (cells.length < 4) return Promise.resolve(words);
   var n = 0;
   return w.setParameters({ tessedit_pageseg_mode: '7' }).then(function () {
@@ -2440,11 +2467,38 @@ function ocrCells(o, words) {
             });
           }, Promise.resolve());
         }
-        return readAll(cropNorm(o.grey, rect, 64)).then(function () {
-          if (!best || best.score < 2 || best.conf < 50 || (best.score === 2 && best.txt.length === 1)) return readAll(cropNorm(o.grey, rect, 40).concat(cropNorm(o.grey, rect, 96)));
-        }).then(function () {
-          c.read = best;
-          if (best && best.score > 0.5) out.push({ text: best.txt, confidence: best.conf, cell: true, bbox: { x0: c.x0 / k, x1: c.x1 / k, y0: c.y0 / k, y1: c.y1 / k } });
+        // first: the box may hold two lines (operation number above / below the machine code)
+        function readTwo() {
+          var vars = cropNorm(o.grey, rect, 120), got = null;
+          return w.setParameters({ tessedit_pageseg_mode: '6' }).then(function () {
+            return vars.reduce(function (p2, src) {
+              return p2.then(function () {
+                if (got) return;
+                return w.recognize(src).then(function (r) {
+                  var ls = String(r.data.text || '').split(/\n+/).map(function (s) { return s.toUpperCase().replace(/[^A-Z0-9\/]/g, ''); }).filter(Boolean);
+                  if (ls.length < 2) return;
+                  var cls = ls.map(function (s) { var c = s.length >= 4 && s.length <= 6 ? fixCodeLoose(s) : null; return c && !c.unknown ? 'code' : /^\d{1,3}(\/\d{1,3})?$/.test(s) ? 'num' : fixNum(s) && s.length <= 3 ? 'num' : ''; });
+                  var ci = cls.indexOf('code'), ni = cls.indexOf('num');
+                  if (ci >= 0 && ni >= 0) got = { code: ls[ci], num: /^\d{1,3}(\/\d{1,3})?$/.test(ls[ni]) ? ls[ni] : fixNum(ls[ni]), numFirst: ni < ci, conf: r.data.confidence || 0 };
+                });
+              });
+            }, Promise.resolve());
+          }).then(function () { return w.setParameters({ tessedit_pageseg_mode: '7' }); }).then(function () { return got; });
+        }
+        return readTwo().then(function (two) {
+          if (two) {   // two values: the machine code and the operation number, each in its half of the box
+            c.read = { txt: two.code, score: 3, conf: two.conf };
+            var X0 = c.x0 / k, X1 = c.x1 / k, Y0 = c.y0 / k, Y1 = c.y1 / k, mid = (Y0 + Y1) / 2, hh = (Y1 - Y0) / 4;
+            var top = { x0: X0, x1: X1, y0: Y0 + hh * 0.3, y1: mid - hh * 0.3 }, bot = { x0: X0, x1: X1, y0: mid + hh * 0.3, y1: Y1 - hh * 0.3 };
+            out.push({ text: two.code, confidence: two.conf, cell: true, bbox: two.numFirst ? bot : top }, { text: two.num, confidence: two.conf, cell: true, bbox: two.numFirst ? top : bot });
+            return;
+          }
+          return readAll(cropNorm(o.grey, rect, 64)).then(function () {
+            if (!best || best.score < 2 || best.conf < 50 || (best.score === 2 && best.txt.length === 1)) return readAll(cropNorm(o.grey, rect, 40).concat(cropNorm(o.grey, rect, 96)));
+          }).then(function () {
+            c.read = best;
+            if (best && best.score > 0.5) out.push({ text: best.txt, confidence: best.conf, cell: true, bbox: { x0: c.x0 / k, x1: c.x1 / k, y0: c.y0 / k, y1: c.y1 / k } });
+          });
         });
       });
     }, Promise.resolve());
@@ -2567,8 +2621,9 @@ function xlShapes(xml) {
       var p0 = T(num(o, 'x'), num(o, 'y')), p1 = T(num(o, 'x') + num(e, 'cx'), num(o, 'y') + num(e, 'cy'));
       var x0 = Math.min(p0.x, p1.x), x1 = Math.max(p0.x, p1.x), y0 = Math.min(p0.y, p1.y), y1 = Math.max(p0.y, p1.y);
       if (rot === 5400000 || rot === 16200000) { var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0; x0 = cx - h / 2; x1 = cx + h / 2; y0 = cy - w / 2; y1 = cy + w / 2; }
-      var text = xlAll(sp, 'p').map(function (pp) { return xlAll(pp, 't').map(function (tt) { return tt.textContent; }).join(''); }).join(' ').replace(/\s+/g, ' ').trim();
-      out.push({ kind: sp.localName, text: text, x0: x0 / E, y0: y0 / E, x1: x1 / E, y1: y1 / E });
+      var paras = xlAll(sp, 'p').map(function (pp) { return xlAll(pp, 't').map(function (tt) { return tt.textContent; }).join('').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+      var text = paras.join(' ').replace(/\s+/g, ' ').trim();
+      out.push({ kind: sp.localName, text: text, lines: paras.length, x0: x0 / E, y0: y0 / E, x1: x1 / E, y1: y1 / E });
     });
     xlKids(el, 'grpSp').forEach(function (g) {
       var x = xf(g); if (!x) return walk(g, T);
@@ -2592,6 +2647,17 @@ function xlIsCode(cl) {
 var OPS_RE = /^\d{1,3}[a-z]?(\s*[\/+,&]\s*\d{1,3}[a-z]?)*$/i;
 /* one box with both: "31- 1SLM", "35/41- 1CSM", "51 -1ZZM", "116-GFIS" (operation, dash, machine code) */
 var OPCODE_RE = /^(\d{1,3}[a-z]?(?:\s*[\/+,&]\s*\d{1,3}[a-z]?)*)\s*[-–—:.]\s*([A-Za-z0-9]{3,5})$/;
+/* operation and machine code written together in one box or cell, in either order, separated by a dash, a space or a line break:
+   "31- 1SLM", "33 1ZZM", "33⏎1ZZM", "1ZZM⏎32", "1ZZM - 32" -> {op, code, opFirst} */
+var OPN_RX = '(\\d{1,3}[a-z]?(?:\\s*[\\/+,&]\\s*\\d{1,3}[a-z]?)*)', SEP_RX = '\\s*[-–—:.]\\s*|\\s+';
+var OPC1_RE = new RegExp('^' + OPN_RX + '(?:' + SEP_RX + ')([A-Za-z0-9]{3,5})$', 'i'), OPC2_RE = new RegExp('^([A-Za-z0-9]{3,5})(?:' + SEP_RX + ')' + OPN_RX + '$', 'i');
+function opCodeOf(txt) {
+  var t0 = String(txt || '').replace(/\s+/g, ' ').trim(), m = t0.match(OPC1_RE);
+  if (m && xlIsCode(m[2].toUpperCase())) return { op: m[1].replace(/\s+/g, ''), code: m[2].toUpperCase(), opFirst: true };
+  m = t0.match(OPC2_RE);
+  if (m && /[A-Z]/i.test(m[1]) && xlIsCode(m[1].toUpperCase())) return { op: m[2].replace(/\s+/g, ''), code: m[1].toUpperCase(), opFirst: false };
+  return null;
+}
 /* the central table / conveyor drawn as a long box ("Băng chuyền đôi 30cm", "Bàn giữa") */
 var BELT_RE = /băng\s*chuyền|bang\s*chuyen|conveyor|bàn\s*giữa|ban\s*giua|central\s*table|center\s*table/i;
 /* machine boxes paired with the operation box touching them, grouped into layouts (blocks separated by empty space) and rows */
@@ -2600,11 +2666,11 @@ function xlLayouts(shapes) {
   shapes.forEach(function (s) {
     if (s.kind === 'pic') { s.cx = (s.x0 + s.x1) / 2; s.cy = (s.y0 + s.y1) / 2; s.w = s.x1 - s.x0; s.h = s.y1 - s.y0; pics.push(s); return; }
     if (s.kind !== 'sp' || !s.text) return;
-    var t0 = s.text.trim(), cl = t0.toUpperCase().replace(/[^A-Z0-9]/g, ''), mm = t0.match(OPCODE_RE);
+    var t0 = s.text.trim(), cl = t0.toUpperCase().replace(/[^A-Z0-9]/g, ''), oc = opCodeOf(t0);
     s.cx = (s.x0 + s.x1) / 2; s.cy = (s.y0 + s.y1) / 2; s.w = s.x1 - s.x0; s.h = s.y1 - s.y0;
     if (BELT_RE.test(t0) && s.w > 3 * s.h) belts.push(s);
     else if (OPS_RE.test(t0)) { s.op = t0.replace(/\s+/g, ''); nums.push(s); }
-    else if (mm && xlIsCode(mm[2].toUpperCase())) st.push({ code: mm[2].toUpperCase(), op: mm[1].replace(/\s+/g, ''), side: null, cx: s.cx, x0: s.x0, x1: s.x1, w: s.w, cy: s.cy, y0: s.y0, y1: s.y1, h: s.h, one: true });
+    else if (oc) st.push({ code: oc.code, op: oc.op, side: s.lines >= 2 ? (oc.opFirst ? 'top' : 'bottom') : null, cx: s.cx, x0: s.x0, x1: s.x1, w: s.w, cy: s.cy, y0: s.y0, y1: s.y1, h: s.h, one: true });   // two lines: the number is on the operator's side
     else if (cl.length === 4 && t0.replace(/\s/g, '').length <= 5 && xlIsCode(cl)) { s.code = cl; codes.push(s); }
   });
   codes.forEach(function (c) {
@@ -2700,7 +2766,7 @@ function xlCellLayouts(ws) {
   if (!ws || !ws['!ref']) return [];
   var R = XLSX.utils.decode_range(ws['!ref']), r1 = Math.min(R.e.r, 3000), c1 = Math.min(R.e.c, 120), segs = [];
   function txt(r, c) { var x = ws[XLSX.utils.encode_cell({ r: r, c: c })]; return x && x.v != null ? String(x.w != null ? x.w : x.v).trim() : ''; }
-  function isC(v) { var cl = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); return cl.length === 4 && v.replace(/\s/g, '').length <= 5 && xlIsCode(cl); }
+  function isC(v) { var cl = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); return (cl.length === 4 && v.replace(/\s/g, '').length <= 5 && xlIsCode(cl)) || !!opCodeOf(v); }
   for (var r = R.s.r; r <= r1; r++) {           // runs of 3+ codes side by side (gaps of up to 4 empty columns)
     var run = [], last = -9;
     for (var c = R.s.c; c <= c1 + 5; c++) {
@@ -2717,9 +2783,9 @@ function xlCellLayouts(ws) {
   });
   return blocks.map(function (b) {
     var lines = [];
-    for (var rr = Math.max(R.s.r, b.r0 - 1); rr <= b.r1 + 1; rr++) { var cells = []; for (var cc = b.c0; cc <= b.c1; cc++) { var v = txt(rr, cc); cells.push(/^#/.test(v) ? '' : v); } lines.push(cells.join('\t')); }
+    for (var rr = Math.max(R.s.r, b.r0 - 1); rr <= b.r1 + 1; rr++) { var cells = []; for (var cc = b.c0; cc <= b.c1; cc++) { var v = txt(rr, cc); cells.push(/^#/.test(v) ? '' : v.replace(/\s+/g, ' ')); } lines.push(cells.join('\t')); }
     var tsv = lines.join('\n') + '\n', p = parsePaste(tsv);
-    var withOp = 0; p.rows.forEach(function (r) { r.cells.forEach(function (c) { if (OPS_RE.test(String(c.op || '').trim())) withOp++; }); });
+    var withOp = 0; p.rows.forEach(function (r) { r.cells.forEach(function (c) { if (OPS_RE.test(String(c.op || '').trim().replace(/\s+/g, ''))) withOp++; }); });
     return { cells: true, tsv: tsv, rows: p.rows, n: p.nMc, withOp: withOp, ref: XLSX.utils.encode_range({ s: { r: b.r0, c: b.c0 }, e: { r: b.r1, c: b.c1 } }) };
   }).filter(function (l) { return l.n >= 3 && l.withOp >= l.n * 0.6 && l.rows.length <= 8; });   // a real layout has operation numbers next to its machines (not a code / group table)
 }
@@ -3229,7 +3295,7 @@ function loadProject(txt, handle, label) {
 }
 function newProject() {
   if (ST.items.some(function (i) { return i.kind === 'mc'; }) && !confirm(t('projNewConfirm'))) return;
-  ST.items = []; ST.seqText = ''; ST.info = {}; ST.ops = {}; ST.base = null; ST.opsOff = []; ST.line = { name: '', length: 2400, width: 600, fixed: false }; SEL = []; PROJ.handle = null;
+  ST.items = []; ST.seqText = ''; ST.info = {}; ST.ops = {}; ST.base = null; ST.opsOff = []; ST.meas = []; ST.line = { name: '', length: 2400, width: 600, fixed: false }; SEL = []; PROJ.handle = null;
   LAST = null; commit(); UNDO = []; REDO = []; renderAll(); setTab('plan'); fitView(); openLineSetup();
 }
 
@@ -3248,7 +3314,7 @@ function pickDir(then) {
 }
 /* first start: ask once where projects are saved (remembered), then the line set-up */
 function firstRun() {
-  var next = function () { if (!ST.line.fixed && !ST.items.length) openLineSetup(); };
+  var next = function () {};   // the start card of the project tab offers: continue, new project (line set-up), open
   (PROJ.ready || Promise.resolve()).then(function () {
     if (PROJ.dir || !window.showDirectoryPicker) return next();
     $('dirName').textContent = ''; $('dlgDir').showModal();
@@ -3293,7 +3359,20 @@ function renderProj(err) {
     $('pjRecent').innerHTML = all.length ? '<table>' + head + all.map(function (o, k) { return row(o, 'r', k); }).join('') + '</table>' : '<div class="muted small">' + esc(t('projNoRecent')) + '</div>';
   });
 }
+/* start of the program: the project tab with a choice (continue the work left in this browser / new / open) instead of the old plan */
+function showStart() {
+  var mc = ST.items.filter(function (x) { return x.kind === 'mc'; }), i = ST.info || {}, at = null;
+  try { at = localStorage.getItem('ls_work_at'); } catch (e) {}
+  $('pjContinue').style.display = mc.length ? '' : 'none';
+  $('pjStartInfo').innerHTML = mc.length ? esc(t('startLast', [i.style || '—', ST.line.name || '—', mc.length, at ? fmtDate(at) : '—'])) : '<span class="muted">' + esc(t('startNone')) + '</span>';
+  $('pjStart').style.display = '';
+  setTab('proj');
+}
 function initProj() {
+  $('pjContinue').onclick = function () { $('pjStart').style.display = 'none'; setTab('plan'); fitView(); };
+  $('pjNew2').onclick = function () { $('pjStart').style.display = 'none'; newProject(); };
+  $('pjOpen2').onclick = function () { $('fileOpen').value = ''; $('fileOpen').click(); };
+  $('pjPaste2').onclick = function () { $('pjStart').style.display = 'none'; setTab('plan'); openPaste(); };
   $('pjNew').onclick = newProject;
   $('pjSave').onclick = function () { saveProject(false); };
   $('pjSaveAs').onclick = function () { saveProject(true); };
@@ -3887,7 +3966,7 @@ function setTab(tb) {
   $('paneWork').style.display = tb === 'lib' || tb === 'proj' || tb === 'sim' ? 'none' : '';
   $('paneLib').style.display = tb === 'lib' ? '' : 'none'; $('paneProj').style.display = tb === 'proj' ? '' : 'none'; $('paneSim').style.display = tb === 'sim' ? '' : 'none';
   if (tb === 'sim') renderSim();
-  if (tb === 'proj') renderProj();
+  if (tb === 'proj') renderProj(); else if ($('pjStart')) $('pjStart').style.display = 'none';
   $('plan').style.display = tb === 'plan' ? '' : 'none'; $('tb2d').style.display = tb === 'plan' ? '' : 'none'; $('wipBar').style.display = tb === 'plan' && WIPBAR.on ? '' : 'none';
   $('v3').style.display = tb === '3d' ? '' : 'none'; $('tb3d').style.display = tb === '3d' ? '' : 'none';
   if (tb === 'plan') render2d();
@@ -4399,7 +4478,7 @@ function startApp() {
   document.addEventListener('keydown', onKey);
   init2d();
   runChecks(); renderSide();
-  requestAnimationFrame(function () { fitView(); firstRun(); });
+  requestAnimationFrame(function () { fitView(); showStart(); firstRun(); });
   initSim(); initChanges();
   $('bMeas').onclick = function () { setMeasure(!MEAS.on); };
   $('bMeasClr').onclick = function () { ST.meas = []; SEL = SEL.filter(itemById); measUi(); changed(); onSelChange(); };

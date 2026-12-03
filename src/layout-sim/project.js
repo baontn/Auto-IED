@@ -72,7 +72,7 @@ function loadProject(txt, handle, label) {
 }
 function newProject() {
   if (ST.items.some(function (i) { return i.kind === 'mc'; }) && !confirm(t('projNewConfirm'))) return;
-  ST.items = []; ST.seqText = ''; ST.info = {}; ST.ops = {}; ST.base = null; ST.opsOff = []; ST.line = { name: '', length: 2400, width: 600, fixed: false }; SEL = []; PROJ.handle = null;
+  ST.items = []; ST.seqText = ''; ST.info = {}; ST.ops = {}; ST.base = null; ST.opsOff = []; ST.meas = []; ST.line = { name: '', length: 2400, width: 600, fixed: false }; SEL = []; PROJ.handle = null;
   LAST = null; commit(); UNDO = []; REDO = []; renderAll(); setTab('plan'); fitView(); openLineSetup();
 }
 
@@ -91,7 +91,7 @@ function pickDir(then) {
 }
 /* first start: ask once where projects are saved (remembered), then the line set-up */
 function firstRun() {
-  var next = function () { if (!ST.line.fixed && !ST.items.length) openLineSetup(); };
+  var next = function () {};   // the start card of the project tab offers: continue, new project (line set-up), open
   (PROJ.ready || Promise.resolve()).then(function () {
     if (PROJ.dir || !window.showDirectoryPicker) return next();
     $('dirName').textContent = ''; $('dlgDir').showModal();
@@ -136,7 +136,20 @@ function renderProj(err) {
     $('pjRecent').innerHTML = all.length ? '<table>' + head + all.map(function (o, k) { return row(o, 'r', k); }).join('') + '</table>' : '<div class="muted small">' + esc(t('projNoRecent')) + '</div>';
   });
 }
+/* start of the program: the project tab with a choice (continue the work left in this browser / new / open) instead of the old plan */
+function showStart() {
+  var mc = ST.items.filter(function (x) { return x.kind === 'mc'; }), i = ST.info || {}, at = null;
+  try { at = localStorage.getItem('ls_work_at'); } catch (e) {}
+  $('pjContinue').style.display = mc.length ? '' : 'none';
+  $('pjStartInfo').innerHTML = mc.length ? esc(t('startLast', [i.style || '—', ST.line.name || '—', mc.length, at ? fmtDate(at) : '—'])) : '<span class="muted">' + esc(t('startNone')) + '</span>';
+  $('pjStart').style.display = '';
+  setTab('proj');
+}
 function initProj() {
+  $('pjContinue').onclick = function () { $('pjStart').style.display = 'none'; setTab('plan'); fitView(); };
+  $('pjNew2').onclick = function () { $('pjStart').style.display = 'none'; newProject(); };
+  $('pjOpen2').onclick = function () { $('fileOpen').value = ''; $('fileOpen').click(); };
+  $('pjPaste2').onclick = function () { $('pjStart').style.display = 'none'; setTab('plan'); openPaste(); };
   $('pjNew').onclick = newProject;
   $('pjSave').onclick = function () { saveProject(false); };
   $('pjSaveAs').onclick = function () { saveProject(true); };

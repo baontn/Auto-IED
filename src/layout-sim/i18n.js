@@ -2,6 +2,8 @@
 var LANG = 'vi';
 var I18N = {
   vi: {
+    startTitle: 'Bắt đầu', startCont: '▶ Tiếp tục dự án đang làm', startHelp: 'Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.',
+    startLast: 'Dự án đang làm dở trong trình duyệt này: mã hàng {0} · chuyền {1} · {2} máy · sửa lần cuối {3}.', startNone: 'Chưa có dự án đang làm: tạo dự án mới, mở file dự án hoặc layout Excel.',
     lsFinGap: 'Khu hoàn thiện cách cuối chuyền (cm)', lsFinLen: 'Khu hoàn thiện dài (cm, để trống = vừa đủ)',
     fObjOpr: 'Có người đứng làm việc (phía cạnh dài; xoay bàn để đổi phía)',
     copied: 'Đã sao chép {0} đối tượng (Ctrl+V để dán).', selMeasN: '{0} thước đo đang chọn: kéo để di chuyển, kéo đầu tròn để đổi điểm đo, Delete để xóa, Ctrl+C / Ctrl+V để sao chép.',
@@ -153,6 +155,8 @@ var I18N = {
     ocrIgnored: 'bỏ qua', ocrLegend: 'Viền xanh lá: đọc đúng mã · cam: đã sửa theo thư viện · đỏ: không có trong thư viện · xanh dương: số công đoạn · xám: bỏ qua. Đưa chuột vào ô để xem chữ đọc được.'
   },
   en: {
+    startTitle: 'Start', startCont: '▶ Continue the current project', startHelp: 'Or pick a project of the project folder / the recent projects below.',
+    startLast: 'Project left open in this browser: style {0} · line {1} · {2} machines · last change {3}.', startNone: 'No project in progress: create a new project, open a project file or a layout Excel file.',
     lsFinGap: 'Finishing area gap after the line (cm)', lsFinLen: 'Finishing area length (cm, empty = just fits)',
     fObjOpr: 'Standing operator (on the long side; turn the table to change the side)',
     copied: '{0} objects copied (Ctrl+V to paste).', selMeasN: '{0} measurements selected: drag to move, drag a round end to change it, Delete to remove, Ctrl+C / Ctrl+V to copy.',
