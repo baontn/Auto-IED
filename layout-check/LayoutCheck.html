@@ -165,7 +165,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 
 <!-- ============ TOP BAR ============ -->
 <header>
-  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag" title="Version">V4.5.1</span>
+  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag" title="Version">V4.5.2</span>
   <nav class="tabs">
     <button data-tab="check" data-i18n="tabCheck"></button>
     <button data-tab="variation" data-i18n="tabVar"></button>
@@ -503,7 +503,7 @@ function fmt(s, year = true) {
 }
 function toSerial(v) {
   if (typeof v === 'number' && isFinite(v)) return Math.floor(v);
-  if (v instanceof Date && !isNaN(v)) return serOf(v.getFullYear(), v.getMonth() + 1, v.getDate());
+  if (v instanceof Date && !isNaN(v)) { const r = new Date(v.getTime() + 432e5); return serOf(r.getFullYear(), r.getMonth() + 1, r.getDate()); }   // SheetJS can give 23:59:30 of the day before (Vietnam time): round to the nearest day
   if (typeof v === 'string' && v.trim()) {
     const s = v.trim(); let m;
     if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return serOf(+m[1], +m[2], +m[3]);

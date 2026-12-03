@@ -76,7 +76,7 @@ class LC:
 class IBM:
     def __init__(self, br, name, role='cons'):
         self.name, self.role = name, role
-        self.pg = br.new_page(viewport={'width': 1450, 'height': 950}, accept_downloads=True); self.errs = []
+        self.pg = br.new_page(viewport={'width': 1450, 'height': 950}, accept_downloads=True, timezone_id=os.environ.get('SIM_TZ') or None); self.errs = []
         self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.dlg = []
         self.pg.on('dialog', lambda d: d.accept(self.dlg.pop(0) if (d.type == 'prompt' and self.dlg) else ''))
         fs = {}

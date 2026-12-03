@@ -7,7 +7,7 @@ function lkPlan() {                                                       // sty
   var out = {}, A = REF.planRows; if (!A || !A.length) return out;
   var h = A[0], li = findCol(h, 'Line'), di = findCol(h, 'Date'), si = findCol(h, 'Style No');
   A.slice(1).forEach(function (r) {
-    var s = String(r[si] == null ? '' : r[si]).trim(); if (!s || /^(not\s*set\s*up|n\/a|-)$/i.test(s)) return; var k = baseKey(s), d = r[di], ms = d instanceof Date ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : null, l = String(r[li]).trim();
+    var s = String(r[si] == null ? '' : r[si]).trim(); if (!s || /^(not\s*set\s*up|n\/a|-)$/i.test(s)) return; var k = baseKey(s), d = r[di], ms = d instanceof Date ? dk(d) : null, l = String(r[li]).trim();
     var o = out[k] = out[k] || { name: s, lines: [], first: null }; if (l && o.lines.indexOf(l) < 0) o.lines.push(l); if (ms != null && (o.first == null || ms < o.first)) o.first = ms;
   });
   return out;

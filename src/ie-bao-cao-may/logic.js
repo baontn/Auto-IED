@@ -16,11 +16,12 @@ function sheetAoa(ws, maxCol) {
   var R = XLSX.utils.decode_range(ws['!ref']); R.e.r = maxR; if (maxCol != null) R.e.c = Math.min(R.e.c, maxCol);
   return XLSX.utils.sheet_to_json(ws, { header: 1, range: R, defval: '', raw: true, blankrows: false });
 }
-function fmtDate(d) { if (!(d instanceof Date)) return d ? String(d) : ''; var p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); }
+function fixD(d) { var r = new Date(d.getTime() + 432e5); return new Date(r.getFullYear(), r.getMonth(), r.getDate()); }     // local midnight of the nearest day (see dk in prep.js)
+function fmtDate(d) { if (!(d instanceof Date)) return d ? String(d) : ''; d = fixD(d); var p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); }
 
 // ---------- reference data ----------
 function loadGroups(aoa) { var m = {}; aoa.slice(1).forEach(function (r) { var c = skey(r[0]); if (c) m[c] = String(r[1] == null ? '' : r[1]).trim(); }); return m; }
-function dayKey(v) { return v instanceof Date ? Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) : (typeof v === 'number' ? Math.round((v - 25569) * 864e5) : null); }
+function dayKey(v) { return v instanceof Date ? (v = fixD(v), Date.UTC(v.getFullYear(), v.getMonth(), v.getDate())) : (typeof v === 'number' ? Math.round((v - 25569) * 864e5) : null); }
 function loadDb(aoa) {               // v7.13: ALL dates are merged per machine: for every machine code of a style the rows of its LATEST date count; machines only found on an older date are kept (same rule as Layout Check)
   var header = aoa[0] || [], rows = aoa.slice(1).filter(function (r) { return String(r[0]).trim() !== ''; });
   var ix = { style: findCol(header, 'STYLE'), mc: findCol(header, 'MACHINE'), qty: findCol(header, 'QUANTITY'), rm: findCol(header, 'REMARK'), grp: findCol(header, 'MACHINE GROUP'), date: findCol(header, 'DATE') };
@@ -52,7 +53,7 @@ function loadPlan(aoa) {           // MasterPlan-Full: Line, GOP, Style No, Date
     if (s.indexOf(')') < 0 && !isSpecial(s)) return;                       // "Not Set up" etc.
     var p = splitFull(s), k = skey(s);
     (byBase[p.base] = byBase[p.base] || {})[skey(p.variant)] = 1; names[k] = s;
-    var e = info[k] = info[k] || { first: null, any: null, lines: {}, lineFirst: {} }, d = r[di] instanceof Date ? r[di] : null;
+    var e = info[k] = info[k] || { first: null, any: null, lines: {}, lineFirst: {} }, d = r[di] instanceof Date ? fixD(r[di]) : null;
     var ln = li >= 0 ? String(r[li]).trim() : '';
     if (d) { if (d >= today && (!e.first || d < e.first)) e.first = d; if (!e.any || d < e.any) e.any = d; }
     if (ln) { e.lines[ln] = 1; if (d && (!e.lineFirst[ln] || d < e.lineFirst[ln])) e.lineFirst[ln] = d; }
@@ -232,7 +233,7 @@ function lcPU(lc, line) {                // same lookup as Layout Check: exact l
   var k = String(line).trim().toUpperCase(); if (lc.lineMap[k]) return lc.lineMap[k];
   var m = k.match(/^[^\-_ (]+/); return (m && lc.lineMap[m[0]]) || 'UNMAPPED';
 }
-function isoDay(d) { return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); }
+function isoDay(d) { d = fixD(d); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); }
 function lcIsoWeek(d) { var t = isoDay(d), day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day + 3); var y = t.getUTCFullYear(), j4 = new Date(Date.UTC(y, 0, 4)); return 1 + Math.round(((t - j4) / 864e5 - 3 + ((j4.getUTCDay() + 6) % 7)) / 7); }
 function lcFmt(d) { var p = function (x) { return String(x).padStart(2, '0'); }; return d ? p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() : ''; }
 function fp(set) { return Object.keys(set || {}).sort().map(function (k) { return k + ':' + (+set[k]); }).join(';'); }

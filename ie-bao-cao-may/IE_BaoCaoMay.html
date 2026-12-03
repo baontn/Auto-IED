@@ -447,7 +447,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.34</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.36</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -1167,11 +1167,12 @@ function sheetAoa(ws, maxCol) {
   var R = XLSX.utils.decode_range(ws['!ref']); R.e.r = maxR; if (maxCol != null) R.e.c = Math.min(R.e.c, maxCol);
   return XLSX.utils.sheet_to_json(ws, { header: 1, range: R, defval: '', raw: true, blankrows: false });
 }
-function fmtDate(d) { if (!(d instanceof Date)) return d ? String(d) : ''; var p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); }
+function fixD(d) { var r = new Date(d.getTime() + 432e5); return new Date(r.getFullYear(), r.getMonth(), r.getDate()); }     // local midnight of the nearest day (see dk in prep.js)
+function fmtDate(d) { if (!(d instanceof Date)) return d ? String(d) : ''; d = fixD(d); var p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); }
 
 // ---------- reference data ----------
 function loadGroups(aoa) { var m = {}; aoa.slice(1).forEach(function (r) { var c = skey(r[0]); if (c) m[c] = String(r[1] == null ? '' : r[1]).trim(); }); return m; }
-function dayKey(v) { return v instanceof Date ? Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) : (typeof v === 'number' ? Math.round((v - 25569) * 864e5) : null); }
+function dayKey(v) { return v instanceof Date ? (v = fixD(v), Date.UTC(v.getFullYear(), v.getMonth(), v.getDate())) : (typeof v === 'number' ? Math.round((v - 25569) * 864e5) : null); }
 function loadDb(aoa) {               // v7.13: ALL dates are merged per machine: for every machine code of a style the rows of its LATEST date count; machines only found on an older date are kept (same rule as Layout Check)
   var header = aoa[0] || [], rows = aoa.slice(1).filter(function (r) { return String(r[0]).trim() !== ''; });
   var ix = { style: findCol(header, 'STYLE'), mc: findCol(header, 'MACHINE'), qty: findCol(header, 'QUANTITY'), rm: findCol(header, 'REMARK'), grp: findCol(header, 'MACHINE GROUP'), date: findCol(header, 'DATE') };
@@ -1203,7 +1204,7 @@ function loadPlan(aoa) {           // MasterPlan-Full: Line, GOP, Style No, Date
     if (s.indexOf(')') < 0 && !isSpecial(s)) return;                       // "Not Set up" etc.
     var p = splitFull(s), k = skey(s);
     (byBase[p.base] = byBase[p.base] || {})[skey(p.variant)] = 1; names[k] = s;
-    var e = info[k] = info[k] || { first: null, any: null, lines: {}, lineFirst: {} }, d = r[di] instanceof Date ? r[di] : null;
+    var e = info[k] = info[k] || { first: null, any: null, lines: {}, lineFirst: {} }, d = r[di] instanceof Date ? fixD(r[di]) : null;
     var ln = li >= 0 ? String(r[li]).trim() : '';
     if (d) { if (d >= today && (!e.first || d < e.first)) e.first = d; if (!e.any || d < e.any) e.any = d; }
     if (ln) { e.lines[ln] = 1; if (d && (!e.lineFirst[ln] || d < e.lineFirst[ln])) e.lineFirst[ln] = d; }
@@ -1383,7 +1384,7 @@ function lcPU(lc, line) {                // same lookup as Layout Check: exact l
   var k = String(line).trim().toUpperCase(); if (lc.lineMap[k]) return lc.lineMap[k];
   var m = k.match(/^[^\-_ (]+/); return (m && lc.lineMap[m[0]]) || 'UNMAPPED';
 }
-function isoDay(d) { return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); }
+function isoDay(d) { d = fixD(d); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); }
 function lcIsoWeek(d) { var t = isoDay(d), day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day + 3); var y = t.getUTCFullYear(), j4 = new Date(Date.UTC(y, 0, 4)); return 1 + Math.round(((t - j4) / 864e5 - 3 + ((j4.getUTCDay() + 6) % 7)) / 7); }
 function lcFmt(d) { var p = function (x) { return String(x).padStart(2, '0'); }; return d ? p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() : ''; }
 function fp(set) { return Object.keys(set || {}).sort().map(function (k) { return k + ':' + (+set[k]); }).join(';'); }
@@ -1623,7 +1624,8 @@ function loadIndex(wb) {
 <script>// ===================== MACHINE GROUP ANALYSIS + PREP (pure functions) =====================
 var PREP_DEFAULT = { ratios: { BT1M: 0.5 }, days: 3 };
 function baseKey(s) { return skey(s).replace(/\(.*$/, ''); }                // style without (size) and suffix
-function dk(d) { return d instanceof Date ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : null; }
+// Excel dates read by SheetJS can sit a few seconds before midnight of the day (e.g. 23:59:30 the day before in Vietnam time): round to the nearest day by adding 12 h before reading the local fields
+function dk(d) { if (!(d instanceof Date)) return null; var r = new Date(d.getTime() + 432e5); return Date.UTC(r.getFullYear(), r.getMonth(), r.getDate()); }
 function dFromKey(k) { var d = new Date(k); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
 // MACHINE BY LINE: Line | Date | GOP | Style No | MACHINE GROUP | Qty
 function loadMbl(aoa) {
@@ -1710,7 +1712,7 @@ function buildDemand(planAoa, db, groups) {
   planAoa.slice(1).forEach(function (r) {
     var style = String(r[si] == null ? '' : r[si]).trim(); if (!style || /^(not\s*set\s*up|n\/a|-)$/i.test(style)) return;
     var k = skey(style), e = db.byKey[k];
-    if (!e) { var m = missing[k] = missing[k] || { style: style, first: null, lines: {} }; var d = r[di]; if (d instanceof Date && (!m.first || d < m.first)) m.first = d; m.lines[String(r[li]).trim()] = 1;
+    if (!e) { var m = missing[k] = missing[k] || { style: style, first: null, lines: {} }; var d = r[di]; if (d instanceof Date && (!m.first || dk(d) < m.first.getTime())) m.first = new Date(dk(d)); m.lines[String(r[li]).trim()] = 1;
       aoa.push([r[li], r[di], r[gi], style, '', 0]); return; }                 // keeps the line's style sequence right (no machines known)
     var gs = cache[k] = cache[k] || toGroups(e.set, groups);
     Object.keys(gs).forEach(function (g) { if (gs[g]) aoa.push([r[li], r[di], r[gi], style, g.indexOf('? ') === 0 ? g.slice(2) : g, gs[g]]); });
@@ -1825,7 +1827,10 @@ function layoutLike(files, manual, plan, opts) {
   Object.keys(by14).sort().forEach(function (k14) {
     var m = by14[k14]; if (m.length < 2) return; var ids = {}; m.forEach(function (s) { ids[compId[s.key] || s.key] = 1; });
     if (Object.keys(ids).length < 2) return;                                   // every member is already one Match group
-    push('POTENTIAL', k14, m);
+    // styles that are already one Match group are not a Potential pair: only one representative of each Match group (a style in the plan first) goes into the Potential group
+    var rep = {}, ms = [];
+    m.forEach(function (x) { var id = compId[x.key]; if (!id) { ms.push(x); return; } if (!rep[id]) { rep[id] = x; ms.push(x); } else if (!rep[id].plan && x.plan) { ms[ms.indexOf(rep[id])] = x; rep[id] = x; } });
+    push('POTENTIAL', k14, ms);
   });
   // COMPATIBLE (v7.30, decided with the user): same customer and at least `pct` % (default 70) of the machines in common; star groups around an anchor (a style in the plan first), each style used once;
   // pairs that are already one Match group or share the 14 characters are not repeated here. opts.profiles = { baseKey: { name, prof: { machineGroup: qty } } } (MACHINE DATABASE of IBM, or the profiles the Consolidator sent with the proposal)
@@ -4466,7 +4471,7 @@ function lkPlan() {                                                       // sty
   var out = {}, A = REF.planRows; if (!A || !A.length) return out;
   var h = A[0], li = findCol(h, 'Line'), di = findCol(h, 'Date'), si = findCol(h, 'Style No');
   A.slice(1).forEach(function (r) {
-    var s = String(r[si] == null ? '' : r[si]).trim(); if (!s || /^(not\s*set\s*up|n\/a|-)$/i.test(s)) return; var k = baseKey(s), d = r[di], ms = d instanceof Date ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : null, l = String(r[li]).trim();
+    var s = String(r[si] == null ? '' : r[si]).trim(); if (!s || /^(not\s*set\s*up|n\/a|-)$/i.test(s)) return; var k = baseKey(s), d = r[di], ms = d instanceof Date ? dk(d) : null, l = String(r[li]).trim();
     var o = out[k] = out[k] || { name: s, lines: [], first: null }; if (l && o.lines.indexOf(l) < 0) o.lines.push(l); if (ms != null && (o.first == null || ms < o.first)) o.first = ms;
   });
   return out;
@@ -4616,7 +4621,7 @@ function gtRender() {
     '<select class="gtPu"><option value="">' + esc(t('idleAllPU')) + '</option>' + puList.map(function (p) { return '<option value="' + esc(p) + '"' + (p === GT.pu ? ' selected' : '') + '>' + esc(puNameC(p)) + '</option>'; }).join('') + '</select>' +
     '<input type="text" class="gtQ" placeholder="' + esc(t('gtSearch')) + '" value="' + esc(GT.q) + '" style="min-width:200px">' +
     '<div class="chips"><button data-gt-st="" class="' + (GT.st === '' ? 'on' : '') + '">' + esc(t('lkAll')) + '</button>' + ['NC', 'EASY', 'NEW', 'EMPTY'].map(function (s) { return '<button data-gt-st="' + s + '" class="gt-chip gt-' + s + (GT.st === s ? ' on' : '') + '">' + esc(gtStName(s)) + '</button>'; }).join('') + '</div></div>';
-  var hdr = '<div class="gt-r gt-hd"><div class="gt-l"></div>' + X.days.map(function (d) { var dt = new Date(d), wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][dt.getUTCDay()]; return '<div class="gt-d' + (dt.getUTCDay() === 1 ? ' mon' : '') + '" style="width:' + cw + 'px"><b>' + wd + '</b><br>' + String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '</div>'; }).join('') + '</div>';
+  var hdr = '<div class="gt-r gt-hd"><div class="gt-l"></div>' + X.days.map(function (d) { var dt = new Date(d), wd = (LANG === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'])[dt.getUTCDay()]; return '<div class="gt-d' + (dt.getUTCDay() === 1 ? ' mon' : '') + '" style="width:' + cw + 'px"><b>' + wd + '</b><br>' + String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '</div>'; }).join('') + '</div>';
   var body = '', lastPu = null, lines = Object.keys(X.lines).sort(function (a, b) { var pa = puOf(REF.pu || {}, a), pb = puOf(REF.pu || {}, b); return (pa === '?') - (pb === '?') || pa.localeCompare(pb) || a.localeCompare(b); });
   lines.forEach(function (l) {
     var pu = puOf(REF.pu || {}, l), vis = X.lines[l]; if (GT.pu && pu !== GT.pu) return;
