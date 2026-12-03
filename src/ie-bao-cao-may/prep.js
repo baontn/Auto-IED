@@ -1,7 +1,8 @@
 // ===================== MACHINE GROUP ANALYSIS + PREP (pure functions) =====================
 var PREP_DEFAULT = { ratios: { BT1M: 0.5 }, days: 3 };
 function baseKey(s) { return skey(s).replace(/\(.*$/, ''); }                // style without (size) and suffix
-function dk(d) { return d instanceof Date ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : null; }
+// Excel dates read by SheetJS can sit a few seconds before midnight of the day (e.g. 23:59:30 the day before in Vietnam time): round to the nearest day by adding 12 h before reading the local fields
+function dk(d) { if (!(d instanceof Date)) return null; var r = new Date(d.getTime() + 432e5); return Date.UTC(r.getFullYear(), r.getMonth(), r.getDate()); }
 function dFromKey(k) { var d = new Date(k); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
 // MACHINE BY LINE: Line | Date | GOP | Style No | MACHINE GROUP | Qty
 function loadMbl(aoa) {
@@ -88,7 +89,7 @@ function buildDemand(planAoa, db, groups) {
   planAoa.slice(1).forEach(function (r) {
     var style = String(r[si] == null ? '' : r[si]).trim(); if (!style || /^(not\s*set\s*up|n\/a|-)$/i.test(style)) return;
     var k = skey(style), e = db.byKey[k];
-    if (!e) { var m = missing[k] = missing[k] || { style: style, first: null, lines: {} }; var d = r[di]; if (d instanceof Date && (!m.first || d < m.first)) m.first = d; m.lines[String(r[li]).trim()] = 1;
+    if (!e) { var m = missing[k] = missing[k] || { style: style, first: null, lines: {} }; var d = r[di]; if (d instanceof Date && (!m.first || dk(d) < m.first.getTime())) m.first = new Date(dk(d)); m.lines[String(r[li]).trim()] = 1;
       aoa.push([r[li], r[di], r[gi], style, '', 0]); return; }                 // keeps the line's style sequence right (no machines known)
     var gs = cache[k] = cache[k] || toGroups(e.set, groups);
     Object.keys(gs).forEach(function (g) { if (gs[g]) aoa.push([r[li], r[di], r[gi], style, g.indexOf('? ') === 0 ? g.slice(2) : g, gs[g]]); });

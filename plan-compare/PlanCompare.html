@@ -131,7 +131,7 @@ function norm(v) { return String(v == null ? '' : v).toLowerCase().replace(/\s+/
 function skey(s) { return String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ''); }
 function findCol(h, name) { var n = norm(name); for (var i = 0; i < h.length; i++) if (norm(h[i]) === n) return i; return -1; }
 function sheetAoa(ws) { return ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true, blankrows: false }) : []; }
-function dk(v) { return v instanceof Date ? Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) : (typeof v === 'number' && v > 20000 && v < 80000 ? Math.round((v - 25569) * DAY) : null); }
+function dk(v) { if (v instanceof Date) v = new Date(v.getTime() + 432e5); return v instanceof Date ? Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) : (typeof v === 'number' && v > 20000 && v < 80000 ? Math.round((v - 25569) * DAY) : null); }
 function fd(k) { if (k == null) return ''; var d = new Date(k), p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1); }
 function isoDate(k) { return new Date(k).toISOString().slice(0, 10); }
 function isoWeek(k) { var d = new Date(k); d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7)); var y0 = Date.UTC(d.getUTCFullYear(), 0, 1); return Math.ceil(((d - y0) / DAY + 1) / 7); }
