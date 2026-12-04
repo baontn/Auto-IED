@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.36: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.37: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -111,6 +111,8 @@
 <li><b>Khuyến nghị:</b> lưu các file vào một thư mục cố định và dùng <code>machinedb_latest_query.pq</code>.</li></ol>
 <p>Sau đó <b>Refresh All</b> trong MC Report. Giữ file vừa lưu (trạng thái quét cũng được ghi sang thư mục data nếu đã kết nối Layout Check).</p>
 <div class="warn">Mã hàng đã “Đã duyệt” trong IE Báo cáo máy nhưng database chưa có sẽ nhắc: “kiểm tra đã dán vào Table1 chưa”.</div>
+<h3 id="b5">Nhật ký thay đổi theo tuần và theo PU (từ v7.37)</h3>
+<p>Mỗi lần bấm <b>Lưu MACHINE DATABASE</b>, các mã đã duyệt được ghi vào <code>data\machinedb\changelog\</code> (một file mỗi lần lưu: mã hàng, PU của chuyền đầu tiên, <b>mới</b> hoặc <b>cập nhật</b>, nguồn, file layout, số máy trước và sau). Không có thư mục data thì nhật ký lưu trong trình duyệt này. Thẻ <b>Nhật ký thay đổi MACHINE DATABASE theo tuần</b> ở cuối tab <i>Cập nhật CSDL</i> đếm số mã (không trùng) đã đổi theo tuần (thứ Hai – Chủ nhật) và theo PU; bấm một tuần để xem danh sách mã, chọn 4 / 8 / 13 / 26 tuần, <b>Xuất Excel</b> (sheet LOG + WEEKLY có công thức COUNTIFS). Chỉ tính những thay đổi đã <b>lưu</b>; mã bị giữ nguyên hoặc chưa lưu thì không vào nhật ký.</p>
 </section>
 
 <section id="thieu-may"><h2>4. Thiếu máy và chuẩn bị</h2>

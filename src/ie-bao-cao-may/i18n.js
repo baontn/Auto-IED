@@ -1,6 +1,7 @@
 // ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    dlogTitle: 'Nhật ký thay đổi MACHINE DATABASE theo tuần', dlogNote: 'Mỗi lần lưu cơ sở dữ liệu máy ghi lại các mã đã duyệt. Bảng đếm số mã (không trùng) có thay đổi theo tuần (thứ Hai – Chủ nhật) và theo PU; bấm một tuần để xem chi tiết.', dlogNone: 'Chưa có thay đổi nào được lưu.', dlogNew: 'mới', dlogUpd: 'cập nhật', dlogWeek: 'Tuần (thứ Hai)', dlogDetail: 'Tuần {0}: {1} mã', dlogStyle: 'Mã hàng', dlogLine: 'Chuyền', dlogKind: 'Loại', dlogSrc: 'Nguồn', dlogFile: 'File layout', dlogBefore: 'Máy trước', dlogAfter: 'Máy sau', dlogCodes: 'Loại máy đổi',
     idleFillOn: 'Ước tính cho ngày chưa xếp mã (Advance B)', idleCap: 'tối đa', idleLegend: '{0} khoảng trống giữa hai mã. Ngày làm việc; — chưa xếp mã (Not Set up), số đỏ = ước tính: mã sau bắt đầu sớm hơn (mã sau chưa có dữ liệu thì kéo mã trước; cuối kế hoạch kéo dài mã cuối, tối đa cùng số ngày), · đầu kế hoạch (bỏ qua).',
     pcEst: 'Trong đó ước tính', rsThEst: 'Trong đó ước tính (ngày xấu nhất)', idleNoCap: 'Quá giới hạn {0} ngày làm việc: chưa xếp mã, không tính',
     rsBTitle: 'Bảng tóm tắt cho Giám sát', rsBShort: 'Nhóm máy thiếu', rsBShortTxt: '{0} / {1} nhóm. Ngày thiếu sớm nhất {2} ({3}). Thiếu nhiều nhất: {4} −{5} ({6})', rsBReview: 'IE Tech đã duyệt (theo PU)', rsBOver: 'Dòng quá hạn chưa duyệt', rsBAct: 'Hành động', rsBActTxt: '{0} đã chốt, {1} dự kiến', rsBEst: 'Phần ước tính trong ngày xấu nhất', rsBEstTxt: '{0} máy ({1}%) là ước tính (ngày chưa xếp mã)',
@@ -219,6 +220,7 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    dlogTitle: 'MACHINE DATABASE change log by week', dlogNote: 'Every database save records the approved styles. The table counts distinct styles changed per week (Monday – Sunday) and PU; click a week for the detail.', dlogNone: 'No saved change yet.', dlogNew: 'new', dlogUpd: 'updated', dlogWeek: 'Week (Monday)', dlogDetail: 'Week {0}: {1} styles', dlogStyle: 'Style', dlogLine: 'Line', dlogKind: 'Type', dlogSrc: 'Source', dlogFile: 'Layout file', dlogBefore: 'Machines before', dlogAfter: 'Machines after', dlogCodes: 'Codes changed',
     idleFillOn: 'Estimate the empty days (Advance B)', idleCap: 'up to', idleLegend: '{0} gaps between two styles. Working days; — empty (Not Set up), red number = estimated: the next style starts earlier (next style without data: the previous style is dragged; after the last style the last style is dragged, up to the same number of days), · before the first style (ignored).',
     pcEst: 'Of which estimate', rsThEst: 'Of which estimate (worst day)', idleNoCap: 'Beyond the {0} working day limit: unplanned, not counted',
     rsBTitle: 'Summary board for the Supervisor', rsBShort: 'Machine groups short', rsBShortTxt: '{0} of {1} groups. First short day {2} ({3}). Largest gap: {4} −{5} ({6})', rsBReview: 'IE Tech reviewed (by PU)', rsBOver: 'Overdue rows not reviewed', rsBAct: 'Actions', rsBActTxt: '{0} confirmed, {1} planned', rsBEst: 'Estimated part of the worst day', rsBEstTxt: '{0} machines ({1}%) are estimates (empty line days)',

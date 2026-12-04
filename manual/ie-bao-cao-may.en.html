@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.36: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.37: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -111,6 +111,8 @@
 <li><b>Recommended:</b> save the files in a fixed folder and use <code>machinedb_latest_query.pq</code>.</li></ol>
 <p>Then <b>Refresh All</b> in the MC Report. Keep the file just saved (the scan state is also written to the data folder if Layout Check is connected).</p>
 <div class="warn">A style that is "Approved" in IE Báo cáo máy but not yet in the database will remind you: "check that it was pasted into Table1".</div>
+<h3 id="b5">Weekly change log by PU (from v7.37)</h3>
+<p>Every <b>Save MACHINE DATABASE</b> writes the approved styles to <code>data\machinedb\changelog\</code> (one file per save: style, PU of its first line, <b>new</b> or <b>updated</b>, source, layout file, machines before and after). Without the data folder the log stays in this browser. The card <b>MACHINE DATABASE change log by week</b> at the bottom of the <i>Database update</i> tab counts the distinct styles changed per week (Monday – Sunday) and PU; click a week for the style list, choose 4 / 8 / 13 / 26 weeks, <b>Export Excel</b> (sheets LOG + WEEKLY with COUNTIFS formulas). Only changes that were <b>saved</b> count; styles kept as they are or not saved are not logged.</p>
 </section>
 
 <section id="shortage"><h2>4. Shortage and prep machines</h2>
