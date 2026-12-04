@@ -9,6 +9,7 @@ function setTab(tb) {
   if (tb === 'resid' && window.rsOpen) rsOpen();
   if (tb === 'db' && window.chgRefresh) chgRefresh().catch(function (e) { $('chgC').textContent = e.message; });
   if (tb === 'plan' && window.gtOpen) gtOpen().catch(function (e) { $('gtC').textContent = e.message; });
+  if (tb === 'ops' && window.opxOpen) { try { opxOpen(); } catch (e) { $('opxC').textContent = e.message; } }
   if (tb === 'like' && window.lkOpen) lkOpen().catch(function (e) { $('lkC').textContent = e.message; });
   if (tb === 'prep') { ensurePrep(); if (window.refreshPrepData) refreshPrepData(); }
   if (tb === 'activity') { applyPh(); actLoad(); }
@@ -30,6 +31,7 @@ function paintTabs() {
   var nS = window.rsShortCount && RS.root ? rsShortCount() : 0; lbl('resid', nS ? '<span class="cnt">' + nS + '</span>' : '');
   lbl('plan', '');
   lbl('like', '');
+  lbl('ops', '');
   lbl('activity', '');
   var nN = (PS.notices || []).filter(function (n) { return !(PS.noticeRes || []).some(function (r) { return r.id === n.id; }); }).length;
   lbl('notice', nN ? '<span class="cnt">' + nN + '</span>' : '');

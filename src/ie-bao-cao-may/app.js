@@ -245,7 +245,7 @@ $('go').onclick = function () {
   function feed(w) {
     if (cancel || next >= FILES.length) { w.terminate(); if (--active === 0) finish(); return; }
     var i = next++, f = FILES[i], p = PREV[f.webkitRelativePath || f.name];
-    f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: p && p.status !== 'Failed' ? p.hash : '' }, [buf]); })
+    f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) ? p.hash : '' }, [buf]); })
       .catch(function (err) { var x = rec(i); x.status = 'Failed'; x.notes = [['readErr', err.message]]; x.units = []; recs[i] = x; done++; tick(); feed(w); });
   }
   for (var k = 0; k < n; k++) feed(make());

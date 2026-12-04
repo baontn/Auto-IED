@@ -7,12 +7,14 @@ function gtBase() { if (!REF.demand && REF.planRows && REF.db) REF.demand = buil
 function gtClassifier() {
   var rows = layoutLike(lkFiles(), PS.shared || [], lkPlan(), {}), mid = {};
   rows.forEach(function (r) { if (r.matchId) mid[baseKey(r.style)] = r.matchId; });
+  var idx = opSimIndex(lkFiles()), thr = LK.pct / 100;
   return function (a, b) {
     var ka = baseKey(a), kb = baseKey(b); if (ka === kb) return 'NC'; if (mid[ka] && mid[ka] === mid[kb]) return 'NC';
-    if (ka.length >= 14 && kb.length >= 14 && ka.slice(0, 14) === kb.slice(0, 14)) return 'EASY'; return 'NEW';
+    if (ka.length >= 14 && kb.length >= 14 && ka.slice(0, 14) === kb.slice(0, 14)) return 'REPEAT';       // Potential match = Repeat (v7.38)
+    var s = idx(a, b); return s && s.score >= thr ? 'EASY' : 'NEW';                                      // Compatible (operation tables >= threshold) = Easy
   };
 }
-function gtStName(s) { return s === 'EMPTY' ? t('gtEMPTY') : s === 'NC' ? t('gtNC') : s === 'EASY' ? t('gtEASY') : t('gtNEW'); }
+function gtStName(s) { return s === 'EMPTY' ? t('gtEMPTY') : s === 'NC' ? t('gtNC') : s === 'REPEAT' ? t('gtREPEAT') : s === 'EASY' ? t('gtEASY') : t('gtNEW'); }
 async function gtOpen() {
   if (typeof LCDIR !== 'undefined' && LCDIR) { try { PS.shared = await pReadDir(LCDIR, 'prep/shared'); } catch (e) { } }       // IE Tech's "same layout" confirmations
   gtRender();
@@ -39,7 +41,7 @@ function gtRender() {
     '<label class="small">' + esc(t('gtWeeks')) + ' <select class="gtWeeks">' + [2, 4, 6, 8].map(function (w) { return '<option value="' + w + '"' + (w === GT.weeks ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></label>' +
     '<select class="gtPu"><option value="">' + esc(t('idleAllPU')) + '</option>' + puList.map(function (p) { return '<option value="' + esc(p) + '"' + (p === GT.pu ? ' selected' : '') + '>' + esc(puNameC(p)) + '</option>'; }).join('') + '</select>' +
     '<input type="text" class="gtQ" placeholder="' + esc(t('gtSearch')) + '" value="' + esc(GT.q) + '" style="min-width:200px">' +
-    '<div class="chips"><button data-gt-st="" class="' + (GT.st === '' ? 'on' : '') + '">' + esc(t('lkAll')) + '</button>' + ['NC', 'EASY', 'NEW', 'EMPTY'].map(function (s) { return '<button data-gt-st="' + s + '" class="gt-chip gt-' + s + (GT.st === s ? ' on' : '') + '">' + esc(gtStName(s)) + '</button>'; }).join('') + '</div></div>';
+    '<div class="chips"><button data-gt-st="" class="' + (GT.st === '' ? 'on' : '') + '">' + esc(t('lkAll')) + '</button>' + ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'].map(function (s) { return '<button data-gt-st="' + s + '" class="gt-chip gt-' + s + (GT.st === s ? ' on' : '') + '">' + esc(gtStName(s)) + '</button>'; }).join('') + '</div></div>';
   var hdr = '<div class="gt-r gt-hd"><div class="gt-l"></div>' + X.days.map(function (d) { var dt = new Date(d), wd = (LANG === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'])[dt.getUTCDay()]; return '<div class="gt-d' + (dt.getUTCDay() === 1 ? ' mon' : '') + '" style="width:' + cw + 'px"><b>' + wd + '</b><br>' + String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '</div>'; }).join('') + '</div>';
   var body = '', lastPu = null, lines = Object.keys(X.lines).sort(function (a, b) { var pa = puOf(REF.pu || {}, a), pb = puOf(REF.pu || {}, b); return (pa === '?') - (pb === '?') || pa.localeCompare(pb) || a.localeCompare(b); });
   lines.forEach(function (l) {
@@ -53,8 +55,8 @@ function gtRender() {
     }).join('') + ((X.empty[l] || []).map(function (e) { return '<div class="gt-b gt-EMPTY' + (GT.st && GT.st !== 'EMPTY' ? ' dim' : '') + '" style="left:' + (e.i0 * cw) + 'px;width:' + ((e.i1 - e.i0 + 1) * cw - 2) + 'px" title="' + esc(l + ' · ' + t('gtEMPTY') + ' · ' + gtIso(e.from) + (e.i1 > e.i0 ? ' → ' + gtIso(e.to) : '')) + '"><span class="nm">' + esc(t('gtEMPTY')) + '</span><span class="st">' + (e.i1 - e.i0 + 1) + ' ' + esc(t('gtDays')) + '</span></div>'; }).join('')) + '</div></div>';
   });
   var cell = function (v) { return '<div class="gt-c" style="width:' + cw + 'px">' + (v ? v : '') + '</div>'; }, sumRow = function (lbl, f, cls, get) { get = get || function (d) { return X.byDay[d]; }; return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(get(d) || {})); }).join('') + '</div>'; }, sumRowOld = function (lbl, f, cls) { return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(X.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, pu: {} })); }).join('') + '</div>'; };
-  var ST4 = ['NC', 'EASY', 'NEW', 'EMPTY'], sumFor = function (title, get) {
-    return '<div class="gt-pu">' + esc(title) + '</div>' + sumRow('<b>' + esc(t('gtTotal')) + '</b>', function (b) { return (b.NC || 0) + (b.EASY || 0) + (b.NEW || 0); }, 'tot', get) +
+  var ST4 = ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'], sumFor = function (title, get) {
+    return '<div class="gt-pu">' + esc(title) + '</div>' + sumRow('<b>' + esc(t('gtTotal')) + '</b>', function (b) { return (b.NC || 0) + (b.REPEAT || 0) + (b.EASY || 0) + (b.NEW || 0); }, 'tot', get) +
       ST4.map(function (s) { return sumRow('<span class="tag gt-tag gt-' + s + '">' + esc(gtStName(s)) + '</span>', function (b) { return b[s] || 0; }, '', get); }).join('');
   };
   var sum = sumFor(t('gtSum') + ' · ' + t('gtAllPu'), function (d) { return X.byDay[d]; }) + puList.filter(function (p) { return !GT.pu || p === GT.pu; }).map(function (p) { return sumFor(t('gtSum') + ' · ' + puNameC(p), function (d) { return (X.byPu[p] || {})[d]; }); }).join('');
@@ -71,14 +73,14 @@ async function gtExport() {
   ws.addRow(['Date', 'PU', 'Line', 'Style', 'Previous style', 'Status']).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
   X.events.slice().sort(function (a, b) { return a.day - b.day || a.pu.localeCompare(b.pu) || a.line.localeCompare(b.line); }).forEach(function (e) { ws.addRow([new Date(e.day), e.pu, e.line, e.style, e.prev || '', gtStName(e.status)]); });
   ws.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 14, 8, 30, 30, 12].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
-  var n = X.events.length + 1, sm = wb.addWorksheet('BY DAY'), st = ['NC', 'EASY', 'NEW', 'EMPTY'], pus = {};
+  var n = X.events.length + 1, sm = wb.addWorksheet('BY DAY'), st = ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'], pus = {};
   X.events.forEach(function (e) { pus[e.pu] = 1; }); var pl = Object.keys(pus).sort();
-  sm.addRow(['Date', 'PU', 'New styles (total)'].concat(st.map(gtStName))).font = { bold: true }; sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 16, 18, 12, 12, 12, 12].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
+  sm.addRow(['Date', 'PU', 'New styles (total)'].concat(st.map(gtStName))).font = { bold: true }; sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 16, 18, 12, 12, 12, 12, 12].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
   var cnt = function (pu, d, s) { return X.events.filter(function (e) { return e.day === d && e.status === s && (pu === 'ALL' || e.pu === pu); }).length; }, r = 1;
   ['ALL'].concat(pl).forEach(function (pu) {
     X.days.forEach(function (d) {
       r++; var puc = pu === 'ALL' ? '"*"' : '$B' + r, row = [new Date(d), pu === 'ALL' ? 'ALL' : pu, null].concat(st.map(function (s, j) { return { formula: 'COUNTIFS(EVENTS!$A$2:$A$' + n + ',$A' + r + ',EVENTS!$B$2:$B$' + n + ',' + puc + ',EVENTS!$F$2:$F$' + n + ',"' + gtStName(s) + '")', result: cnt(pu, d, s) }; }));
-      row[2] = { formula: 'SUM(D' + r + ':F' + r + ')', result: cnt(pu, d, 'NC') + cnt(pu, d, 'EASY') + cnt(pu, d, 'NEW') }; sm.addRow(row);
+      row[2] = { formula: 'SUM(D' + r + ':G' + r + ')', result: cnt(pu, d, 'NC') + cnt(pu, d, 'REPEAT') + cnt(pu, d, 'EASY') + cnt(pu, d, 'NEW') }; sm.addRow(row);
     });
   });
   var buf = await wb.xlsx.writeBuffer(), a = document.createElement('a'), d0 = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
