@@ -55,6 +55,9 @@ with sync_playwright() as p:
     import openpyxl, shutil, subprocess
     wf = openpyxl.load_workbook(xp)['MP - A']; fs = [c.value for r in wf.iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=')]
     check(any('SUMPRODUCT' in x for x in fs) and any('AVERAGEIF' in x for x in fs) and any(x.startswith('=SUM(') for x in fs), 'export has live formulas')
+    fm = {c.number_format for r in wf.iter_rows() for c in r if c.value is not None and not isinstance(c.value, str)}
+    check(all(('0.00' in x) or x in ('General', 'ddd dd/mm') or ('#,##0;' in x) or x == '0.##' for x in fm) and not any('0.000' in x for x in fm), 'number formats max 2 decimals: %s' % fm)
+    check(any(c.fill.fgColor.rgb == 'FF1F3A5F' for r in wf.iter_rows() for c in r if c.value is not None) and wf.freeze_panes == 'E1', 'header fill + frozen columns: %s' % wf.freeze_panes)
     lo = shutil.which('soffice') or shutil.which('libreoffice')
     if lo:   # recalculated values must equal the values shown on screen (A: U1 07/12 = 18.75, U2 = 1.0 with off-time 5)
         od = os.path.join(d, 'lo'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od, xp], capture_output=True, timeout=120)
