@@ -144,5 +144,20 @@ with sync_playwright() as p:
         wv = openpyxl.load_workbook(os.path.join(od, 'cb.xlsx'), data_only=True)[cbn[0]]; vv = [c.value for r in wv.iter_rows() for c in r if isinstance(c.value, (int, float))]
         check(any(abs(v - 41.1764705882353) < 1e-6 for v in vv), 'combined formulas recalculate to 41.1765: %s' % vv[:20])
     pg.click('#mSel [data-cx]'); pg.wait_for_timeout(150); check(pg.locator('#mSel [data-m^="cb:"]').count() == 0, 'combo deleted')
+    # HC by CM type: no machine selection, no operators per machine (hours 8, eff 85: 480 x 15 / 408 = 17.647 for CM X, 480 x 20 / 408 = 23.529 for CM Y)
+    pg.click('[data-mode=hc]'); pg.wait_for_timeout(250)
+    check(pg.is_hidden('#chCodes') and pg.is_hidden('#iOpr') and pg.is_hidden('#cPm') and pg.is_visible('#chHc'), 'HC mode hides machine / operator controls')
+    pg.click('[data-tab=day]'); vh = pg.inner_text('#view'); check('41.2' in vh and '17.6' not in vh[:0], 'HC all CM U1 07/12 = 41.2: %r' % vh[:200])
+    pg.click('#chHc .chip[data-v=X]'); pg.wait_for_timeout(200); vx = pg.inner_text('#view'); check('17.6' in vx and '41.2' not in vx, 'HC CM X only = 17.6: %r' % vx[:200])
+    pg.click('[data-tab=detail]'); pg.hover('#view td.sk1[data-tip]'); pg.wait_for_timeout(150); check('Op' in pg.inner_text('#tip') or 'op' in pg.inner_text('#tip'), 'HC tooltip lists operations')
+    pg.mouse.move(2, 2)
+    with pg.expect_download() as dl3: pg.click('#bExport')
+    xp3 = os.path.join(d, 'hc.xlsx'); dl3.value.save_as(xp3); wh = openpyxl.load_workbook(xp3)
+    check('HC - X' in wh.sheetnames and not any(n.startswith('CB - ') for n in wh.sheetnames), 'HC export sheets: %s' % wh.sheetnames)
+    if lo:
+        od3 = os.path.join(d, 'lo3'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od3, xp3], capture_output=True, timeout=120)
+        w3 = openpyxl.load_workbook(os.path.join(od3, 'hc.xlsx'), data_only=True)['HC - X']; v3 = [c.value for r in w3.iter_rows() for c in r if isinstance(c.value, (int, float))]
+        check(any(abs(v - 17.647058823529413) < 1e-6 for v in v3), 'HC formulas recalculate to 17.647: %s' % v3[:20])
+    pg.click('[data-mode=mc]'); pg.wait_for_timeout(200); check(pg.is_visible('#chCodes'), 'back to machine mode')
     check(not errs2, 'page errors: %s' % errs2); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
