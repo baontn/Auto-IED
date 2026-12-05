@@ -345,8 +345,18 @@ function buildPrep(mbl, groups, rules, share, puMap, fromKey, toKey) {
 // v7.17 (decided with the user): the loading date is per CHANGEOVER (line | previous style | next style), not per machine group. The latest date set by IE Tech in ANY group
 // (ZZM, ZZF ...) applies to every group of that changeover; setting the planned date again cancels it. Prep days stay per group.
 function chgKey(key) { var i = String(key).lastIndexOf('|'); return i < 0 ? String(key) : String(key).slice(0, i); }
+// v7.44: a record { decision:'RESET' } (IE Tech "discard my changes of this line") wipes the earlier records of its key and the loading date set earlier in any group of its changeover
+function liveReviews(list) {
+  var out = [];
+  (list || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) {
+    if (!r) return;
+    if (r.decision !== 'RESET') { out.push(r); return; }
+    var ck = chgKey(r.key); out = out.filter(function (q) { return q.key !== r.key; }).map(function (q) { return q.loadDateActual && chgKey(q.key) === ck ? Object.assign({}, q, { loadDateActual: null }) : q; });
+  });
+  return out;
+}
 function changeoverDates(reviews) {
-  var m = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) {
+  var m = {}; liveReviews(reviews).forEach(function (r) {
     if (!(r && r.key && r.loadDateActual)) return; var ck = chgKey(r.key), rec = { date: r.loadDateActual, at: r.at, planned: r.loadDate || null, own: r.key };
     m[ck] = rec; if (r.loadDate) m[ck + '@' + r.loadDate] = rec;                       // v7.27: a date belongs to ONE loading event (the planned date it was set on)
   });
@@ -391,7 +401,7 @@ function doneNewer(c, props) {
   var n = Object.keys(cur).length; return { stale: n > 0, n: n, at: newest };
 }
 function applyReviews(rows, reviews) {
-  var last = {}, chg = changeoverDates(reviews); (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
+  var last = {}, chg = changeoverDates(reviews); liveReviews(reviews).forEach(function (r) { last[r.key] = r; });
   var LB = loadsByKey(rows);
   rows.forEach(function (x) {
     var r = last[x.key], ch = chgFor(chg, x, new Date(x.load).toISOString().slice(0, 10), r); if (planMoved(r, LB)) { x.flagsPre = ['dateMoved']; } if (Object.keys(LB[x.key] || {}).length > 1) x.flagsPre = (x.flagsPre || []).concat('repeat'); x.review = r || null; x.flags = (x.flagsPre || []).slice(); delete x.flagsPre; x.dateAt = ch ? ch.at : null; x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null;
@@ -416,7 +426,7 @@ function applyReviews(rows, reviews) {
 // ---- end date of the running style (set by IE Tech): record { line, style, endDate:'YYYY-MM-DD' | '', planEnd, by, at } ----
 function nextWorkDayMs(ms) { var d = ms + 864e5; while (new Date(d).getUTCDay() === 0) d += 864e5; return d; }
 function latestEnds(list) {
-  var m = {}; (list || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { if (r && r.line && r.style) m[r.line + '|' + r.style] = r; });
+  var m = {}; (list || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { if (r && r.line && r.style) m[r.line + '|' + r.style + (r.group && 'qty' in r ? '|' + r.group : '')] = r; });      // v7.44: a record with group + qty = machines of the running style in that group
   return m;
 }
 // the style running on the first scheduled day of the line
@@ -503,6 +513,9 @@ function applyLayoutQty(styles, x, days, keyOf) {
     S[k] = q;
   }
 }
+// v7.44: IE Tech sets the machines of the running style (every production day of it)
+function setStyleQty(styles, S, q) { var d = styles[S]; if (!d) return; Object.keys(d).forEach(function (k) { if (d[k]) d[k] = q; }); }
+function firstQty(styles, S) { var d = styles[S] || {}, k = Object.keys(d).filter(function (x) { return d[x]; }).sort()[0]; return k ? d[k] : null; }
 function groupGrid(mbl, group, prepRows, avail, fromKey, toKey, puMap, ends) {
   var days = mbl.dates.filter(function (d) { return d >= fromKey && d <= toKey && new Date(d).getUTCDay() !== 0; });   // working days only: Sundays are not shown or counted
   var lines = {}, prodTot = {}, prepTot = {};
@@ -513,6 +526,7 @@ function groupGrid(mbl, group, prepRows, avail, fromKey, toKey, puMap, ends) {
     ghostRows(styles, prepRows.filter(function (x) { return x.group === group && x.line === line; }), line, CHG_DATES).forEach(function (x) { shiftProduction(styles, x, Date.parse(x.load + 'T00:00:00Z'), Date.parse(x.loadActual + 'T00:00:00Z'), days, function (d) { return d; }); });
     prepRows.forEach(function (x) { if (x.group === group && x.line === line && x.loadActual) shiftProduction(styles, x, x.load, x.loadActual, days, function (d) { return d; }); });
     prepRows.forEach(function (x) { if (x.group === group && x.line === line && x.qtyAct != null) applyLayoutQty(styles, x, days, function (d) { return d; }); });
+    var q0 = run0 && ends[line + '|' + run0 + '|' + group]; if (q0 && q0.qty != null) setStyleQty(styles, run0, +q0.qty);
     var e0 = run0 && ends[line + '|' + run0]; if (e0 && e0.endDate) adjustRunningEnd(styles, run0, Date.parse(e0.endDate + 'T00:00:00Z'), days, function (d) { return d; });
     if (Object.keys(styles).length) lines[line] = { styles: styles, prep: [], idle: (mbl.idleBy || {})[line] || {}, est: (mbl.est || {})[line] || {} };
     Object.keys(styles).forEach(function (s) { Object.keys(styles[s]).forEach(function (d) { prodTot[d] = (prodTot[d] || 0) + styles[s][d]; }); });
@@ -542,6 +556,9 @@ function adjustLines(G0, rows, ends) {
     var run = runningStyle(G0.lines[l].styles, days); if (!run) return;
     var pe = runEnd(G0.lines[l].styles, run, days), e = ends && ends[l + '|' + run];
     runInfo[l] = { style: run, plan: pe, eff: e && e.endDate ? e.endDate : pe, edited: !!(e && e.endDate && e.endDate !== pe) };
+    var qe = ends && G0.group != null ? ends[l + '|' + run + '|' + G0.group] : null, pq = firstQty(G0.lines[l].styles, run);
+    if (pq != null) runInfo[l].qty = { plan: pq, eff: qe && qe.qty != null ? +qe.qty : pq, edited: !!(qe && qe.qty != null && +qe.qty !== pq) };
+    if (qe && qe.qty != null) setStyleQty(G.lines[l].styles, run, +qe.qty);
     if (e && e.endDate) adjustRunningEnd(G.lines[l].styles, run, isoMs(e.endDate), days, isoMs);
     // v7.42: the last style of the line (not the running one) can have its end date edited too
     var ls = lastStyle(G0.lines[l].styles, days);

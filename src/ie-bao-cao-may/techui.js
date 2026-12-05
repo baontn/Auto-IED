@@ -105,7 +105,7 @@ function techRows() {
   var latestFor = {};                                                        // latest proposal per machine group: older proposals are replaced, not added
   TS.props.forEach(function (p) { (p.groups || []).forEach(function (g) { if (!latestFor[g] || String(p.at) > String(latestFor[g].at)) latestFor[g] = p; }); });
   TS.props.forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (!L || L === p) rows[r.key + '@' + r.load] = Object.assign({}, r, tPuOver(r.line)); }); });
-  TS.reviews.slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
+  liveReviews(TS.reviews).forEach(function (r) { last[r.key] = r; });
   var chg = changeoverDates(TS.reviews); CHG_DATES = chg;
   var LB = loadsByKey(Object.keys(rows).map(function (k) { return rows[k]; }));
   var list = Object.keys(rows).map(function (k) {
@@ -138,7 +138,7 @@ function latestGrid(g) {
   if (!ps.length) return null;
   var G = ps[0].grid[g], sun = function (d) { return new Date(typeof d === 'number' ? d : d + 'T00:00:00Z').getUTCDay() === 0; };
   var LN = {}; Object.keys(G.lines || {}).forEach(function (l) { LN[l] = Object.assign({}, G.lines[l], tPuOver(l)); });
-  return Object.assign({}, G, { lines: LN, days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
+  return Object.assign({}, G, { group: g, lines: LN, days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
 }
 function noticeStatus(n) { var r = TS.res.concat(PS.noticeRes || []).filter(function (x) { return x.id === n.id; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).pop(); return r || null; }
 function puSort(p) { return !p || p === '?' ? 1 : 0; }
@@ -186,11 +186,18 @@ function techRender() {
     var st = (G.lines[l] || {}).styles || {}, f = function (k) { return Object.keys(st[k] || {}).sort()[0] || '9'; }, nm = Object.keys(st).filter(function (k) { return Object.keys(st[k]).length; }).sort(function (a, b) { return f(a).localeCompare(f(b)); }), i = nm.indexOf(s);
     return i >= 0 && i + 1 < nm.length ? nm[i + 1] : null;
   };
+  var qtyTag = function (l, s) { var q = runInfo[l] && runInfo[l].qty; return q ? ' <span class="muted small">' + esc(t('qMc', [q.eff])) + '</span>' + (q.edited ? ' <span class="tag t-info">' + q.plan + '→' + q.eff + '</span>' : '') + '<button class="qa" data-tq="' + esc(l) + '" title="' + esc(t('qBtn')) + '">✎</button>' : ''; };
+  var lineChanged = function (l) {
+    var ri = runInfo[l] || {};
+    return allRows.some(function (x) { return x.line === l && (x.review || x.flags.indexOf('dateSet') >= 0 || x.flags.indexOf('endSet') >= 0); }) || ri.edited || (ri.tail && ri.tail.edited) || (ri.qty && ri.qty.edited) ||
+      Object.keys(CHG_DATES).some(function (k) { return k.indexOf(l + '|') === 0 && k.indexOf('@') < 0 && (CHG_DATES[k].planned == null || CHG_DATES[k].date !== CHG_DATES[k].planned); });
+  };
+  var lineLbl = function (l) { return '<b>' + esc(l) + '</b>' + (lineChanged(l) ? ' <button class="qa" data-ld="' + esc(l) + '" title="' + esc(t('ldBtn')) + '">↩</button>' : ''); };
   var endTag = function (l, s) {
     var r = runInfo[l];
     if (r && r.tail && r.tail.style === s) return ' <span class="muted small">' + esc(t('eEnd', [d2(r.tail.eff)])) + '</span>' + (r.tail.edited ? ' <span class="tag t-info">' + esc(d2(r.tail.plan)) + '→' + esc(d2(r.tail.eff)) + '</span>' : '') + '<button class="qa" data-te="' + esc(l) + '" data-tes="' + esc(s) + '" title="' + esc(t('eBtn')) + '">✎</button>';      // last style of the line: no changeover follows, so its end date is a line-end record (v7.42)
     if (!r || r.style !== s || !r.eff) { var nx = nextOf(l, s); return nx ? ' <button class="qa" data-te2="' + esc(l + '|' + s + '|' + nx) + '" title="' + esc(t('eBtn2')) + '">✎</button>' : ''; }      // not the running style: the end date = the day before the next changeover
-    return ' <span class="muted small">' + esc(t('eEnd', [d2(r.eff)])) + '</span>' + (r.edited ? ' <span class="tag t-info">' + esc(d2(r.plan)) + '→' + esc(d2(r.eff)) + '</span>' : '') +
+    return qtyTag(l, s) + ' <span class="muted small">' + esc(t('eEnd', [d2(r.eff)])) + '</span>' + (r.edited ? ' <span class="tag t-info">' + esc(d2(r.plan)) + '→' + esc(d2(r.eff)) + '</span>' : '') +
       '<button class="qa" data-te="' + esc(l) + '" title="' + esc(t('eBtn')) + '">✎</button>';
   };
   var stCls = { PENDING: 't-warn', KEPT: 't-ok', ADJUSTED: 't-info', REMOVED: 't-bad', AUTO_SKIP: 't-ok' };
@@ -209,7 +216,7 @@ function techRender() {
     styles.forEach(function (s) {
       preps.filter(function (x) { return x.to === s; }).forEach(function (x) {
         var skip = x.status === 'REMOVED' || x.status === 'AUTO_SKIP';
-        h += '<tr class="prow" data-k="' + esc(x.key) + '"><td class="s1"></td><td class="l s2">' + (shown ? '' : '<b>' + esc(l) + '</b>') + '</td><td class="l s3" style="color:var(--warn)">↳ ' + esc(t('pgPrepOf', [s]).replace('↳ ', '')) +
+        h += '<tr class="prow" data-k="' + esc(x.key) + '"><td class="s1"></td><td class="l s2">' + (shown ? '' : lineLbl(l)) + '</td><td class="l s3" style="color:var(--warn)">↳ ' + esc(t('pgPrepOf', [s]).replace('↳ ', '')) +
           ' <span class="muted small">' + esc(t('prLoad', [d2(x.loadActual || x.load)])) + '</span>' +
           ' <span class="tag ' + psCls(x) + '">' + esc(psLabel(x)) + (x.status === 'ADJUSTED' || (x.status === 'KEPT' && x.eff !== x.prep) ? ' ' + x.prep + '→' + x.eff : '') + '</span>' +
           (x.flags.indexOf('dateSet') >= 0 || x.flags.indexOf('endSet') >= 0 ? ' <span class="tag t-info">' + esc(d2(x.load)) + '→' + esc(d2(x.loadActual)) + '</span>' : '') + (x.overdue ? ' <span class="tag t-bad">' + esc(t('prOVERDUE')) + '</span>' : '') +
@@ -220,7 +227,7 @@ function techRender() {
       });
       if (!L.styles[s] && !(runInfo[l] && runInfo[l].style === s)) return;
       var Ls = L.styles[s] || {};
-      h += '<tr><td class="s1"></td><td class="l s2">' + (shown ? '' : '<b>' + esc(l) + '</b>') + '</td><td class="l s3">' + esc(s) + endTag(l, s) + '</td>' + days.map(function (d) { return '<td>' + (L.est && L.est[d] ? '' : (Ls[d] || '')) + '</td>'; }).join('') + '</tr>';
+      h += '<tr><td class="s1"></td><td class="l s2">' + (shown ? '' : lineLbl(l)) + '</td><td class="l s3">' + esc(s) + endTag(l, s) + '</td>' + days.map(function (d) { return '<td>' + (L.est && L.est[d] ? '' : (Ls[d] || '')) + '</td>'; }).join('') + '</tr>';
       shown = true;
     });
     h += idleRowHtml(l, shown, days, function (d) { return (L.idle || {})[d]; }, function (d) { return estQtyOn(L, d); });
@@ -246,6 +253,8 @@ function techRender() {
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
   [].forEach.call($('tGrid').querySelectorAll('[data-te]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetEnd(b.dataset.te, b.dataset.tes || ''); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-tq]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetQty(b.dataset.tq); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-ld]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techDiscardLine(b.dataset.ld); }; });
   [].forEach.call($('tGrid').querySelectorAll('[data-te2]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var k = b.dataset.te2.split('|'); techSetEnd2(k[0], k[1], k[2]); }; });
   [].forEach.call($('tGrid').querySelectorAll('tr.prow'), function (tr) { tr.onclick = function () { openDrawer(tr.dataset.k); }; });
   var one = function (k) { return TS.rows.filter(function (x) { return x.key === k; })[0]; };
@@ -307,6 +316,47 @@ function techSetEnd(line, S) {
   dlg.onclick = function (ev) { if (ev.target === dlg) close(); };
   document.addEventListener('keydown', onKey, true);
   dlg.hidden = false; inp.focus();
+}
+// v7.44: machines of the RUNNING style on a line in the selected group: record { line, style, group, qty|null, planQty } in prep/lineends (null = as in the plan)
+function techSetQty(line) {
+  var me = $('tName').value.trim(); if (!TS.dir || !me) { alert(t('prNeedConn')); return; }
+  var g = $('tGroup').value, G0 = latestGrid(g), L = G0 && G0.lines[line]; if (!L) return;
+  var run = runningStyle(L.styles, G0.days); if (!run) return; var plan = firstQty(L.styles, run), q = latestEnds(TS.ends)[line + '|' + run + '|' + g], cur = q && q.qty != null ? q.qty : plan;
+  var dlg = $('qDlg'), inp = $('qNum');
+  $('qTitle').textContent = t('qDlgTitle', [run, line, g]); $('qHint').textContent = t('qDlgHint', [plan]); inp.value = cur;
+  var close = function () { dlg.hidden = true; $('qSave').onclick = $('qPlan').onclick = $('qCancel').onclick = null; dlg.onclick = null; document.removeEventListener('keydown', onKey, true); };
+  var save = function (v) {
+    var n = v === '' || v == null ? null : Math.max(0, Math.round(+v)); if (n != null && isNaN(n)) { alert(t('qBad')); return; }
+    if (n === plan) n = null;
+    close();
+    var rec = { line: line, style: run, group: g, qty: n, planQty: plan, by: me, at: new Date().toISOString() };
+    tWrite(TS.dir, 'prep/lineends', tStamp() + '_' + me.replace(/[^\w\-]+/g, '_') + '.json', rec).then(function () { (TS.ends = TS.ends || []).push(rec); techRender(); }).catch(function (er) { alert(er.message); });
+  };
+  var onKey = function (ev) { if (ev.key === 'Escape') close(); else if (ev.key === 'Enter') { ev.preventDefault(); save(inp.value); } };
+  $('qSave').onclick = function () { save(inp.value); }; $('qPlan').onclick = function () { save(null); }; $('qCancel').onclick = close;
+  dlg.onclick = function (ev) { if (ev.target === dlg) close(); };
+  document.addEventListener('keydown', onKey, true);
+  dlg.hidden = false; inp.focus();
+}
+// v7.44: discard every change IE Tech made on a line in the selected group (decisions, loading dates, end dates, machines of the running style): RESET records, the history stays in the folder
+async function techDiscardLine(line) {
+  var me = $('tName').value.trim(); if (!TS.dir || !me) { alert(t('prNeedConn')); return; }
+  var g = $('tGroup').value; if (!confirm(t('ldConfirm', [line, g]))) return;
+  var now = function () { return new Date().toISOString(); }, nm = tStamp() + '_' + me.replace(/[^\w\-]+/g, '_'), n = 0, seen = {};
+  var wr = async function (key, to) { if (seen[key]) return; seen[key] = 1; var rec = { key: key, decision: 'RESET', line: line, group: g, to: to, by: me, role: 'Tech', at: now() }; await tWrite(TS.dir, 'prep/reviews', nm + '_' + (n++) + '.json', rec); TS.reviews.push(rec); };
+  try {
+    for (var x of TS.rows.filter(function (r) { return r.group === g && r.line === line && r.review; })) await wr(x.key, x.to);
+    for (var ck of Object.keys(CHG_DATES).filter(function (k) { return k.indexOf(line + '|') === 0 && k.indexOf('@') < 0; })) await wr(ck + '|' + g, ck.split('|')[2]);
+    var E = latestEnds(TS.ends);
+    for (var k of Object.keys(E)) {
+      var e = E[k], p = k.split('|'); if (p[0] !== line) continue;
+      var rec = null;
+      if (p.length === 2 && e.endDate) rec = { line: line, style: e.style, endDate: '', planEnd: e.planEnd || '', by: me, at: now() };
+      else if (p.length === 3 && p[2] === g && e.qty != null) rec = { line: line, style: e.style, group: g, qty: null, planQty: e.planQty, by: me, at: now() };
+      if (rec) { await tWrite(TS.dir, 'prep/lineends', nm + '_' + (n++) + '.json', rec); (TS.ends = TS.ends || []).push(rec); }
+    }
+    techRender();
+  } catch (er) { alert(er.message); }
 }
 // end date of ANY style of a line (not only the running one): the next style loads on the next working day after it, i.e. the loading date of the changeover (all machine groups, production moves with it)
 function techSetEnd2(line, S, B, done) {
