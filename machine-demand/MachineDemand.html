@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Non C&amp;M Calculation</title>
+<!-- SheetJS: local copy (xlsx.full.min.js next to this file). No network access. -->
+<script src="xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;
+--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;
+--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}button.primary{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+input,select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}.t-info{background:var(--infobg);color:var(--info)}.t-bad{background:var(--badbg);color:var(--bad)}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;font-size:12px}td.n,th.n{text-align:right}
+tr.pk td{background:var(--badbg)}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0 8px 0 0}.tabs{display:flex;gap:4px;flex-wrap:wrap}.tabs button{border:none}.tabs button.on{background:var(--sel);color:var(--accent);font-weight:600}
+main{padding:14px 16px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}.card h2{font-size:14px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kpi b{display:block;font-size:24px;line-height:1.2}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow:auto;margin-top:6px}
+.chip{border:1px solid var(--line);border-radius:16px;padding:2px 10px;cursor:pointer;background:var(--panel);user-select:none}
+.chip.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}.chip i{font-style:normal;opacity:.7;font-size:11px;margin-left:4px}
+.scroll{overflow:auto;max-height:60vh}.map{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.map label{font-size:12px;color:var(--muted)}.map select{display:block;min-width:130px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+svg text{fill:var(--muted);font-size:11px}
+#toast{position:fixed;right:14px;bottom:14px;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:9}
+.sec{margin:14px 0 6px;font-weight:600}
+header .sub{font-size:12px;color:var(--muted)}
+.lang{display:flex;gap:4px}.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.homebtn{color:var(--accent);text-decoration:none;font-size:13px;white-space:nowrap}.homebtn:hover{text-decoration:underline}
+.mtabs{display:flex;gap:4px;padding:6px 16px 0;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mtabs button{border:none;border-radius:8px 8px 0 0;padding:8px 14px;background:transparent;color:var(--muted);font-weight:600}
+.mtabs button.on{background:var(--sel);color:var(--accent)}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-tx);align-items:center;justify-content:center;font-size:12px;margin-right:8px}
+.pick{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;font-weight:600}.pick:hover{border-color:var(--accent)}.pick input{display:none}
+.card{border-radius:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.0.0</span><span class="sub" data-t="sub"></span>
+  <span style="margin-left:auto" class="row"><button id="bExport" class="primary" data-t="export"></button><a class="homebtn" href="../index.html" data-t="home"></a>
+  <span class="lang" id="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span></span>
+</header>
+<nav class="mtabs" id="tabs"></nav>
+<main>
+  <div class="card"><h2><span class="num">1</span><span data-t="s1"></span></h2>
+    <div class="row"><label class="pick"><span data-t="pick"></span><input type="file" id="fData" accept=".xlsx,.xlsm,.xls,.csv"></label><select id="shData" hidden></select><span id="dInfo" class="muted small"></span></div>
+    <div class="small muted" data-t="s1h">Mở DataConso_PowerQuery.xlsx (sheet Data Conso) sau khi Làm mới tất cả, hoặc CSV cùng cột. Chỉ đọc, không lưu, không gửi đi.</div>
+    <div class="map" id="map"></div></div>
+  <div class="card" id="cSet" hidden>
+    <div class="row">
+      <label><span data-t="wh">Giờ làm việc</span> <input type="number" id="iWh" value="8" min="1" max="24" step="0.5" style="width:70px"></label>
+      <label><span data-t="eff">Hiệu suất %</span> <input type="number" id="iEff" value="85" min="1" max="100" style="width:70px"></label>
+      <label><span data-t="off">Thời gian nghỉ máy %</span> <input type="number" id="iOff" value="0" min="0" max="99" style="width:70px"></label>
+      <label><span data-t="opr">Số người/máy</span> <input type="number" id="iOpr" value="1" min="0.1" step="0.1" style="width:70px"></label>
+      <label><span data-t="from">Từ ngày</span> <input type="date" id="iFrom"></label>
+      <label><span data-t="to">Đến ngày</span> <input type="date" id="iTo"></label>
+    </div>
+    <div class="row" style="margin-top:8px;align-items:flex-start">
+      <div style="flex:1;min-width:240px"><b data-t="codes">Loại máy</b> <button id="bAll" class="small" data-t="all">Tất cả</button> <button id="bNone" class="small" data-t="none">Bỏ chọn</button> <input id="qCodes" placeholder="..." style="width:100px"><div class="chips" id="chCodes"></div></div>
+      <div style="flex:1;min-width:180px"><b data-t="cm">CM</b> <input id="qCm" placeholder="..." style="width:80px"><div class="chips" id="chCm"></div></div>
+      <div style="flex:1;min-width:200px"><b data-t="cust">Khách hàng</b> <input id="qCust" placeholder="..." style="width:100px"><div class="chips" id="chCust"></div></div>
+    </div>
+    <div class="small muted" style="margin-top:6px" data-t="hint">Không chọn CM hoặc Khách hàng = lấy tất cả. Chọn máy ở bên này sẽ lọc danh sách CM và ngược lại.</div>
+  </div>
+  <div class="row" id="mSel" style="margin-bottom:8px"></div>
+  <div id="view"></div>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+var I18N={vi:{pick:'Chọn file...',home:'Trang chủ',sub:'Số máy cần theo kế hoạch từ file Data Conso: loại máy, CM, khách hàng, theo ngày / tuần / tháng.',title:'Non C&M Calculation',export:'Xuất Excel',s1:'Dữ liệu Data Conso',s1h:'Mở DataConso_PowerQuery.xlsx (sheet Data Conso) sau khi Làm mới tất cả, hoặc CSV cùng cột. Chỉ đọc, không lưu, không gửi đi.',
+wh:'Giờ làm việc',eff:'Hiệu suất %',off:'Thời gian nghỉ máy %',opr:'Số người/máy',from:'Từ ngày',to:'Đến ngày',codes:'Loại máy',all:'Tất cả',none:'Bỏ chọn',cm:'CM',cust:'Khách hàng',
+hint:'Không chọn CM hoặc Khách hàng = lấy tất cả. Chọn máy ở bên này sẽ lọc danh sách CM và ngược lại.',tabDetail:'Kế hoạch chi tiết',tabDay:'Máy theo ngày',tabWeek:'Trung bình tuần',tabMonth:'Trung bình tháng',
+date:'Ngày',week:'Tuần (T2-T7)',month:'Tháng',total:'Tổng',unit:'Unit',style:'Mã hàng',sam:'SAM',allSel:'Tất cả máy đã chọn',pickM:'Chọn ít nhất một loại máy.',pickF:'Chưa chọn file.',rows:'dòng',need:'Chưa nhận ra cột: ',
+colname:{customer:'Khách hàng',unit:'Unit',line:'Chuyền',date:'Ngày kế hoạch',qty:'Số lượng',style:'Mã hàng',sam:'SAM',code:'Mã máy',cm:'CM',machine:'Tên máy'},opt:'(không có)',
+kPeak:'Ngày cao nhất',kPeakN:'Máy ngày cao nhất',kAvg:'Máy trung bình/ngày',kDays:'Số ngày',kSkip:'Mã hàng không có SAM của máy này (bỏ qua)',cap:'Chỉ hiển thị 1000 dòng đầu, xuất Excel để lấy đủ.',
+note:'Số máy = Số lượng x (SAM / số người) / (giờ x 60) / (hiệu suất - nghỉ máy). Tuần T2-T7; trung bình = trung bình các ngày có kế hoạch.'},
+en:{pick:'Choose file...',home:'Home',sub:'Machines needed by the plan from the Data Conso file: machine type, CM, customer, by day / week / month.',title:'Non C&M Calculation',export:'Export Excel',s1:'Data Conso data',s1h:'Open DataConso_PowerQuery.xlsx (sheet Data Conso) after Refresh All, or a CSV with the same columns. Read only, nothing stored or sent.',
+wh:'Working hours',eff:'Efficiency %',off:'Machine off-time %',opr:'Operators per machine',from:'From',to:'To',codes:'Machine types',all:'All',none:'None',cm:'CM',cust:'Customer',
+hint:'No CM or Customer selected = take all. Selecting machines filters the CM list and the other way round.',tabDetail:'Detail plan',tabDay:'Machines by day',tabWeek:'Weekly average',tabMonth:'Monthly average',
+date:'Date',week:'Week (Mon-Sat)',month:'Month',total:'Total',unit:'Unit',style:'Style',sam:'SAM',allSel:'All selected machines',pickM:'Select at least one machine type.',pickF:'No file selected.',rows:'rows',need:'Column not recognised: ',
+colname:{customer:'Customer',unit:'Unit',line:'Line',date:'Plan date',qty:'Quantity',style:'Style',sam:'SAM',code:'Machine code',cm:'CM',machine:'Machine name'},opt:'(none)',
+kPeak:'Peak day',kPeakN:'Machines on peak day',kAvg:'Average machines/day',kDays:'Days',kSkip:'Styles without SAM for this machine (skipped)',cap:'Showing the first 1000 rows only, export to Excel for all.',
+note:'Machines = Quantity x (SAM / operators) / (hours x 60) / (efficiency - off-time). Week = Mon-Sat; average = mean of the days that have a plan.'}};
+var LANG=(function(){try{return localStorage.getItem('ie_site_lang')||'vi'}catch(e){return 'vi'}})();
+function t(k){var d=I18N[LANG];return d[k]!=null?d[k]:k}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function $(i){return document.getElementById(i)}
+function toast(m){var e=$('toast');e.textContent=m;e.style.display='block';setTimeout(function(){e.style.display='none'},3000)}
+function p2(n){n=+n;return n<10?'0'+n:''+n}
+/* dates: ISO text yyyy-mm-dd everywhere, so text sorting = chronological sorting (the VBA 01-Jun / 01-Jul bug cannot happen).
+   SheetJS gives 23:59:30 of the previous day in UTC+7: add 12 h before reading local fields. */
+function dk(v){if(v==null||v==='')return '';
+  if(v instanceof Date){var d=new Date(v.getTime()+12*3600e3);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+  if(typeof v==='number'&&v>20000&&v<80000){var u=new Date(Math.round((v-25569)*86400e3)+12*3600e3);return u.getUTCFullYear()+'-'+p2(u.getUTCMonth()+1)+'-'+p2(u.getUTCDate())}
+  var s=String(v).trim(),m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return m[1]+'-'+p2(m[2])+'-'+p2(m[3]);
+  m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);return m?m[3]+'-'+p2(m[2])+'-'+p2(m[1]):''}
+function addDays(iso,n){var d=new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10)+n));return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())}
+function dow(iso){return new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10))).getUTCDay()}   // 0 = Sunday
+function weekStart(iso){var w=dow(iso);return addDays(iso,w===0?-6:1-w)}      // Monday
+function weekFinish(iso){return addDays(weekStart(iso),5)}                  // Saturday
+function num(v){if(typeof v==='number')return v;var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:0}
+function skey(s){return String(s==null?'':s).trim().toUpperCase()}
+function nk(s){return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]/g,'')}
+var ALIAS={customer:['customer','cust','customername','custnameshort','custname'],unit:['unit','pu'],line:['line','linename'],date:['plandate','date'],qty:['planqty','qty','quantity','value'],style:['styleno','style','stylecode'],sam:['basesam','sam'],code:['machinecode'],cm:['cm','gxtype'],machine:['machine','machinename']};
+var NEED=['unit','date','qty','style','sam','code'];var ORDER=['customer','unit','line','date','qty','style','sam','code','cm','machine'];
+function detect(heads){var m={};ORDER.forEach(function(f){m[f]=-1;ALIAS[f].forEach(function(a){if(m[f]<0)for(var i=0;i<heads.length;i++)if(nk(heads[i])===a&&!used(m,i)){m[f]=i;break}})});return m}
+function used(m,i){for(var k in m)if(m[k]===i)return true;return false}
+/* ---------- calculation (pure, also window.MD) ---------- */
+// rows: [{customer,unit,line,date,qty,style,sam,code,cm,machine}] -> model
+function build(rows){var ops={},plan={},codes={},cms={},custs={},link={};
+  rows.forEach(function(r){var k=skey(r.style);if(!k)return;
+    if(r.sam>0&&r.code!==''){var ok=k+'|'+r.code+'|'+r.cm+'|'+r.sam+'|'+r.op;ops[ok]={key:k,style:String(r.style).trim(),code:r.code,cm:r.cm,sam:r.sam};
+      var c=codes[r.code]||(codes[r.code]={code:r.code,name:r.machine||''});if(!c.name&&r.machine)c.name=r.machine;cms[r.cm]=1;link[r.code+'|'+r.cm]=1}
+    if(r.date&&r.qty){var pk=[r.customer,r.unit,r.line,r.date,k].join('|');if(!plan[pk])plan[pk]={customer:r.customer,unit:r.unit,line:r.line,date:r.date,key:k,style:String(r.style).trim(),qty:r.qty};custs[r.customer]=1}});
+  var P=Object.keys(plan).map(function(x){return plan[x]});return {ops:Object.keys(ops).map(function(x){return ops[x]}),plan:P,codes:codes,cms:Object.keys(cms).sort(),custs:Object.keys(custs).sort(),link:link}}
+// p = {wh, eff, off, opr, from, to, cms:{} (empty = all), custs:{} (empty = all)}; code = machine code
+function demand(model,code,p){var sam={},n=Object.keys;
+  model.ops.forEach(function(o){if(o.code!==code)return;if(n(p.cms).length&&!p.cms[o.cm])return;sam[o.key]=(sam[o.key]||0)+o.sam});
+  var denom=(p.wh*60)*((p.eff-p.off)/100),detail={},daily={},units={},skipped={};
+  model.plan.forEach(function(r){if(n(p.custs).length&&!p.custs[r.customer])return;if(p.from&&r.date<p.from)return;if(p.to&&r.date>p.to)return;
+    var s=sam[r.key];if(!(s>0)){skipped[r.key]=r.style;return}
+    var d=detail[r.unit]||(detail[r.unit]={}),st=d[r.style]||(d[r.style]={sam:s,days:{}});st.days[r.date]=(st.days[r.date]||0)+r.qty;
+    var dl=daily[r.unit]||(daily[r.unit]={});dl[r.date]=(dl[r.date]||0)+r.qty*(s/p.opr)/denom;units[r.unit]=1});
+  return {detail:detail,daily:daily,units:n(units).sort(),skipped:n(skipped).length}}
+function dates(daily){var s={};for(var u in daily)for(var d in daily[u])s[d]=1;return Object.keys(s).sort()}
+function groupAvg(daily,keyOf){var out={};for(var u in daily){out[u]={};var acc={};for(var d in daily[u]){var k=keyOf(d),a=acc[k]||(acc[k]={s:0,n:0});a.s+=daily[u][d];a.n++}for(var k2 in acc)out[u][k2]=acc[k2].s/acc[k2].n}return out}
+function keys(m){var s={};for(var u in m)for(var k in m[u])s[k]=1;return Object.keys(s).sort()}
+/* ---------- state ---------- */
+var ST={wb:null,aoa:[],hdr:0,map:{},name:''},M=null,SEL={codes:{},cms:{},custs:{}},CUR='*',TAB='day',EXP={name:'x',aoa:[]};
+function readFile(file){var csv=/\.csv$/i.test(file.name),fr=new FileReader();
+  fr.onload=function(){try{ST.wb=csv?XLSX.read(new TextDecoder('utf-8').decode(new Uint8Array(fr.result)),{type:'string',cellDates:true}):XLSX.read(fr.result,{type:'array',cellDates:true});ST.name=file.name;
+    var sel=$('shData');sel.innerHTML=ST.wb.SheetNames.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');sel.hidden=ST.wb.SheetNames.length<2;
+    if(ST.wb.SheetNames.indexOf('Data Conso')>=0)sel.value='Data Conso';loadSheet(sel.value||ST.wb.SheetNames[0])}catch(e){toast(e.message)}};fr.readAsArrayBuffer(file)}
+function loadSheet(n){ST.aoa=XLSX.utils.sheet_to_json(ST.wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:false});ST.hdr=0;var best=-1;
+  for(var r=0;r<Math.min(ST.aoa.length,10);r++){var mm=detect((ST.aoa[r]||[]).map(String)),c=0;for(var k in mm)if(mm[k]>=0)c++;if(c>best){best=c;ST.hdr=r}}
+  ST.map=detect((ST.aoa[ST.hdr]||[]).map(String));SEL={codes:{},cms:{},custs:{}};renderMap();recalc()}
+function renderMap(){var heads=ST.aoa[ST.hdr]||[];$('map').innerHTML=ORDER.map(function(f){return '<label>'+esc(t('colname')[f])+'<select data-f="'+f+'"><option value="-1">'+esc(t('opt'))+'</option>'+heads.map(function(h,i){return '<option value="'+i+'"'+(ST.map[f]===i?' selected':'')+'>'+esc(h==null?'#'+(i+1):h)+'</option>'}).join('')+'</select></label>'}).join('')}
+function recalc(){var miss=NEED.filter(function(f){return !(ST.map[f]>=0)}),e=$('dInfo');if(!ST.wb){e.textContent=t('pickF');return}
+  e.innerHTML=esc(ST.name)+' · '+Math.max(0,ST.aoa.length-ST.hdr-1)+' '+esc(t('rows'))+(miss.length?' · <span class="tag t-bad">'+esc(t('need')+miss.map(function(f){return t('colname')[f]}).join(', '))+'</span>':'');
+  $('cSet').hidden=!!miss.length;if(miss.length){M=null;draw();return}
+  var m=ST.map,g=function(r,f){return m[f]>=0&&r[m[f]]!=null?String(r[m[f]]).trim():''},rows=[];
+  ST.aoa.slice(ST.hdr+1).forEach(function(r){if(r[m.style]==null)return;rows.push({customer:g(r,'customer'),unit:g(r,'unit'),line:g(r,'line'),date:dk(r[m.date]),qty:num(r[m.qty]),style:r[m.style],sam:num(r[m.sam]),code:g(r,'code'),cm:g(r,'cm'),machine:g(r,'machine'),op:g(r,'sam')})});
+  M=build(rows);var ds=M.plan.map(function(p){return p.date}).sort();if(ds.length){$('iFrom').value=ds[0];$('iTo').value=ds[ds.length-1]}draw()}
+function params(){var cm={},cu={};for(var k in SEL.cms)if(SEL.cms[k])cm[k]=1;for(var k2 in SEL.custs)if(SEL.custs[k2])cu[k2]=1;
+  return {wh:+$('iWh').value||8,eff:+$('iEff').value||85,off:+$('iOff').value||0,opr:+$('iOpr').value||1,from:$('iFrom').value,to:$('iTo').value,cms:cm,custs:cu}}
+function selCodes(){return Object.keys(SEL.codes).filter(function(c){return SEL.codes[c]}).sort()}
+function chips(id,list,key,label,q){q=skey(q);$(id).innerHTML=list.filter(function(x){return !q||skey(label(x)).indexOf(q)>=0}).map(function(x){return '<span class="chip'+(SEL[key][x]?' on':'')+'" data-k="'+key+'" data-v="'+esc(x)+'">'+esc(label(x))+'</span>'}).join('')}
+/* ---------- views ---------- */
+function f1(n){return (Math.round(n*10)/10).toLocaleString('en-US')}
+function tbl(heads,rows,numFrom,hl){var h='<div class="scroll"><table><thead><tr>'+heads.map(function(x,i){return '<th'+(i>=numFrom?' class="n"':'')+'>'+esc(x)+'</th>'}).join('')+'</tr></thead><tbody>';
+  rows.slice(0,1000).forEach(function(r,ri){h+='<tr'+(hl===ri?' class="pk"':'')+'>'+r.map(function(c,i){return '<td'+(i>=numFrom?' class="n"':'')+'>'+esc(c)+'</td>'}).join('')+'</tr>'});
+  h+='</tbody></table></div>';if(rows.length>1000)h+='<div class="small muted">'+esc(t('cap'))+'</div>';return h}
+function chart(ds,vals){var W=Math.max(600,ds.length*14+60),H=160,mx=Math.max.apply(null,vals.concat([1])),bw=Math.max(4,(W-60)/ds.length-2),s='<svg width="'+W+'" height="'+(H+30)+'">';
+  vals.forEach(function(v,i){var h=v/mx*H,x=50+i*((W-60)/ds.length);s+='<rect x="'+x+'" y="'+(H-h+10)+'" width="'+bw+'" height="'+h+'" fill="var(--accent)"><title>'+esc(ds[i]+': '+f1(v))+'</title></rect>'});
+  return '<div class="scroll">'+s+'<text x="4" y="16">'+f1(mx)+'</text><text x="50" y="'+(H+26)+'">'+esc(ds[0]||'')+'</text><text x="'+(W-90)+'" y="'+(H+26)+'">'+esc(ds[ds.length-1]||'')+'</text></svg></div>'}
+function sum(a,b){var o={};[a,b].forEach(function(x){for(var u in x){o[u]=o[u]||{};for(var d in x[u])o[u][d]=(o[u][d]||0)+x[u][d]}});return o}
+function calcFor(p){var codes=CUR==='*'?selCodes():[CUR];var res=codes.map(function(c){return demand(M,c,p)});
+  var daily={},detail={},skip=0;res.forEach(function(r){daily=sum(daily,r.daily);skip+=r.skipped;for(var u in r.detail){detail[u]=detail[u]||{};for(var s in r.detail[u])detail[u][s]=detail[u][s]||{sam:0,days:{}};
+    for(var s2 in r.detail[u]){var x=r.detail[u][s2];detail[u][s2].sam+=x.sam;for(var d in x.days)detail[u][s2].days[d]=Math.max(detail[u][s2].days[d]||0,x.days[d])}}});
+  return {daily:daily,detail:detail,skip:skip,units:Object.keys(daily).sort()}}
+function matrix(daily,cols){var us=Object.keys(daily).sort(),head=[t('unit')].concat(cols.labels),rows=us.map(function(u){return [u].concat(cols.keys.map(function(k){var v=daily[u][k]||0;return v?f1(v):''}))}),tr=[t('total')];
+  cols.keys.forEach(function(k){var x=0;us.forEach(function(u){x+=daily[u][k]||0});tr.push(x?f1(x):'')});
+  return {head:head,rows:rows.concat([tr]),raw:us.map(function(u){return [u].concat(cols.keys.map(function(k){return daily[u][k]||0}))})}}
+function vMain(){if(!M)return '<div class="empty">'+esc(t('pickF'))+'</div>';if(!selCodes().length)return '<div class="empty">'+esc(t('pickM'))+'</div>';
+  var p=params(),R=calcFor(p),ds=dates(R.daily),h='';if(!ds.length){return '<div class="empty">'+esc(t('pickM'))+'</div>'}
+  if(TAB==='detail'){var rows=[],head=[t('unit'),t('style'),t('sam')].concat(ds,[t('total')]);Object.keys(R.detail).sort().forEach(function(u){Object.keys(R.detail[u]).sort().forEach(function(s){var x=R.detail[u][s],tot=0,r=[u,s,Math.round(x.sam*100)/100];ds.forEach(function(d){var q=x.days[d]||0;tot+=q;r.push(q||'')});r.push(tot);rows.push(r)})});
+    EXP={name:CUR,sec:'detail',aoa:[head].concat(rows),detailRows:rows.length};return '<div class="card">'+tbl(head,rows,2)+'</div>'}
+  var cols,label;if(TAB==='day'){cols={keys:ds,labels:ds};label=t('date')}else if(TAB==='week'){var wk=groupAvg(R.daily,weekStart),ks=keys(wk);cols={keys:ks,labels:ks.map(function(k){return k+' - '+weekFinish(k)})};R.daily=wk}else{var mo=groupAvg(R.daily,function(d){return d.slice(0,7)});cols={keys:keys(mo)};cols.labels=cols.keys;R.daily=mo}
+  var mx=matrix(R.daily,cols),tots=cols.keys.map(function(k){var s=0;Object.keys(R.daily).forEach(function(u){s+=R.daily[u][k]||0});return s}),pk=tots.indexOf(Math.max.apply(null,tots)),all=0;tots.forEach(function(x){all+=x});
+  EXP={name:CUR,sec:TAB,aoa:[mx.head].concat(mx.raw.map(function(r){return r.map(function(v,i){return i?Math.round(v*100)/100:v})})),ncols:cols.keys.length};
+  if(TAB==='day')h+='<div class="kpis"><div class="kpi"><span class="muted small">'+esc(t('kPeak'))+'</span><b>'+esc(cols.keys[pk])+'</b></div><div class="kpi"><span class="muted small">'+esc(t('kPeakN'))+'</span><b>'+f1(tots[pk])+'</b></div><div class="kpi"><span class="muted small">'+esc(t('kAvg'))+'</span><b>'+f1(all/cols.keys.length)+'</b></div><div class="kpi"><span class="muted small">'+esc(t('kDays'))+'</span><b>'+cols.keys.length+'</b></div>'+(R.skip?'<div class="kpi"><span class="muted small">'+esc(t('kSkip'))+'</span><b>'+R.skip+'</b></div>':'')+'</div>';
+  return h+'<div class="card">'+chart(cols.labels,tots)+'<div class="small muted">'+esc(t('note'))+'</div></div><div class="card">'+tbl(mx.head,mx.rows,1,-1)+'</div>'}
+function draw(){var names={detail:'tabDetail',day:'tabDay',week:'tabWeek',month:'tabMonth'};$('tabs').innerHTML=Object.keys(names).map(function(k){return '<button data-tab="'+k+'"'+(k===TAB?' class="on"':'')+'>'+esc(t(names[k]))+'</button>'}).join('');
+  if(M){var sc=selCodes(),cl=Object.keys(M.codes).sort(),cmSel=Object.keys(SEL.cms).filter(function(k){return SEL.cms[k]});
+    var vis=cl.filter(function(c){return !cmSel.length||cmSel.some(function(m){return M.link[c+'|'+m]})}),visCm=M.cms.filter(function(m){return !sc.length||sc.some(function(c){return M.link[c+'|'+m]})});
+    chips('chCodes',vis,'codes',function(c){return M.codes[c].name?c+' · '+M.codes[c].name:c},$('qCodes').value);chips('chCm',visCm,'cms',function(x){return x||'(-)'},$('qCm').value);chips('chCust',M.custs,'custs',function(x){return x||'(-)'},$('qCust').value);
+    if(CUR!=='*'&&sc.indexOf(CUR)<0)CUR='*';$('mSel').innerHTML=sc.length>1||sc.length?'<button data-m="*"'+(CUR==='*'?' class="primary"':'')+'>'+esc(t('allSel'))+'</button>'+sc.map(function(c){return '<button data-m="'+esc(c)+'"'+(CUR===c?' class="primary"':'')+'>'+esc(c)+'</button>'}).join(''):''}
+  $('view').innerHTML=vMain();$('bExport').disabled=!M||!selCodes().length}
+/* ---------- export: one sheet per selected machine, all 4 sections, totals as formulas ---------- */
+function exportXlsx(){if(!M||!selCodes().length)return;var p=params(),wb=XLSX.utils.book_new();
+  selCodes().forEach(function(code){var R=demand(M,code,p),ds=dates(R.daily);if(!ds.length)return;var a=[],L=function(i){var s='';i++;while(i){var r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
+    function section(title,heads,body,totalFormula){a.push([title]);a.push(heads);var first=a.length+1;body.forEach(function(r){a.push(r)});
+      if(totalFormula){var tr=[t('total')];for(var c=1;c<heads.length;c++)tr.push({t:'n',f:'SUM('+L(c)+first+':'+L(c)+(first+body.length-1)+')'});a.push(tr)}a.push([])}
+    var det=[];Object.keys(R.detail).sort().forEach(function(u){Object.keys(R.detail[u]).sort().forEach(function(s){var x=R.detail[u][s];det.push([u,s,Math.round(x.sam*100)/100].concat(ds.map(function(d){return x.days[d]||0})))})});
+    section('Detail plan (qty)',[t('unit'),t('style'),t('sam')].concat(ds),det,false);
+    var us=Object.keys(R.daily).sort();section('Machine demand daily',[t('unit')].concat(ds),us.map(function(u){return [u].concat(ds.map(function(d){return Math.round((R.daily[u][d]||0)*100)/100}))}),true);
+    var wk=groupAvg(R.daily,weekStart),wks=keys(wk);section('Weekly average (Mon-Sat)',[t('unit')].concat(wks.map(function(k){return k+' - '+weekFinish(k)})),Object.keys(wk).sort().map(function(u){return [u].concat(wks.map(function(k){return Math.round((wk[u][k]||0)*100)/100}))}),true);
+    var mo=groupAvg(R.daily,function(d){return d.slice(0,7)}),mos=keys(mo);section('Monthly average',[t('unit')].concat(mos),Object.keys(mo).sort().map(function(u){return [u].concat(mos.map(function(k){return Math.round((mo[u][k]||0)*100)/100}))}),true);
+    var ws=XLSX.utils.aoa_to_sheet(a);XLSX.utils.book_append_sheet(wb,ws,('MP - '+code).replace(/[\[\]:*?\/\\]/g,'_').slice(0,31))});
+  if(!wb.SheetNames.length){toast(t('pickM'));return}XLSX.writeFile(wb,'MachinePlan.xlsx')}
+/* ---------- events ---------- */
+$('fData').onchange=function(){if(this.files[0])readFile(this.files[0])};$('shData').onchange=function(){loadSheet(this.value)};
+document.addEventListener('change',function(e){var f=e.target.dataset&&e.target.dataset.f;if(f){ST.map[f]=+e.target.value;recalc()}});
+['iWh','iEff','iOff','iOpr','iFrom','iTo','qCodes','qCm','qCust'].forEach(function(i){$(i).oninput=draw});
+document.addEventListener('click',function(e){var c=e.target.closest('.chip');if(c){SEL[c.dataset.k][c.dataset.v]=!SEL[c.dataset.k][c.dataset.v];draw();return}var b=e.target.closest('[data-m]');if(b){CUR=b.dataset.m;draw()}});
+$('bAll').onclick=function(){if(M){Object.keys(M.codes).forEach(function(c){SEL.codes[c]=true});draw()}};$('bNone').onclick=function(){SEL.codes={};draw()};
+$('tabs').onclick=function(e){if(e.target.dataset.tab){TAB=e.target.dataset.tab;draw()}};$('bExport').onclick=exportXlsx;
+document.querySelectorAll('#lang button').forEach(function(b){b.onclick=function(){LANG=b.dataset.lang;try{localStorage.setItem('ie_site_lang',LANG)}catch(e){}applyLang()}});
+function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.getAttribute('data-t'))});document.querySelectorAll('#lang button').forEach(function(b){b.classList.toggle('on',b.dataset.lang===LANG)});if(ST.wb){renderMap();recalc()}else{$('dInfo').textContent=t('pickF');draw()}}
+window.MD={build:build,demand:demand,dk:dk,weekStart:weekStart,weekFinish:weekFinish,groupAvg:groupAvg,dates:dates};
+applyLang();
+</script>
+</body>
+</html>

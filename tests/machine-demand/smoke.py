@@ -1,0 +1,60 @@
+"""Turnkey smoke test for machine-demand/MachineDemand.html (synthetic CSV, hand-calculated). CHROMIUM=<path> optional."""
+import os, sys, tempfile
+from playwright.sync_api import sync_playwright
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+d = tempfile.mkdtemp(); f = os.path.join(d, 'dc.csv')
+hdr = "Unit,Line,Customer,Plan_Date,Plan_Qty,StyleNo,OperationNo,OperationName,BaseSAM,MachineCode,CM,Machine,DataSource\n"
+ops1 = [(1, 10, 'A', 'X'), (2, 5, 'A', 'X'), (3, 20, 'B', 'Y')]
+rows = []
+for (u, l, c, dt, q, st, ops) in [('U1', 'L1', 'C1', '2026-12-07', 480, 'S1', ops1), ('U1', 'L1', 'C1', '2026-12-08', 240, 'S1', ops1),
+                                  ('U2', 'L2', 'C2', '2026-12-07', 96, 'S2', [(1, 4, 'A', 'X')])]:
+    for (o, sam, code, cm) in ops:   # ops repeated per plan row, like the Power Query join
+        rows.append('%s,%s,%s,%s,%s,%s,%s,op,%s,%s,%s,Mach %s,DB3' % (u, l, c, dt, q, st, o, sam, code, cm, code))
+open(f, 'w').write(hdr + '\n'.join(rows) + '\n')
+fails = []
+def check(c, m):
+    if not c: fails.append(m)
+def near(a, b): return abs(a - b) < 1e-6
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); errs = []; reqs = []
+    pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('request', lambda r: reqs.append(r.url) if not r.url.startswith('file:') else None)
+    pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    pg.set_input_files('#fData', f); pg.wait_for_timeout(400)
+    pg.fill('#iWh', '8'); pg.fill('#iEff', '85'); pg.fill('#iOff', '5'); pg.fill('#iOpr', '1')
+    pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200)
+    v = pg.evaluate("""(()=>{return document.querySelector('#view').innerText})()""")
+    check('18.8' in v and '9.4' in v, 'daily table values: %r' % v[:300])   # 18.75 -> 18.8, 9.375 -> 9.4 (1 decimal)
+    # pure function check with exact numbers
+    pg.click('[data-tab=week]'); pg.wait_for_timeout(100)
+    check('14.1' in pg.inner_text('#view'), 'weekly avg 14.0625 -> 14.1')
+    pg.click('[data-tab=detail]'); check('480' in pg.inner_text('#view') and 'S2' in pg.inner_text('#view'), 'detail plan')
+    pg.click('[data-tab=day]')
+    check(pg.locator('#chCm .chip[data-v=Y]').count() == 0 and pg.locator('#chCm .chip[data-v=X]').count() == 1, 'cascade: only CM X linked to machine A')
+    pg.click('#chCust .chip[data-v=C2]'); pg.wait_for_timeout(100)
+    txt = pg.inner_text('#view'); check('U2' in txt and 'U1' not in txt, 'customer filter: %r' % txt[:200])
+    pg.click('#chCust .chip[data-v=C2]')
+    with pg.expect_download() as dl: pg.click('#bExport')
+    check(dl.value.suggested_filename == 'MachinePlan.xlsx', 'export name')
+    check(not reqs, 'network: %s' % reqs); check(not errs, 'page errors: %s' % errs)
+    b.close()
+# pure-calculation check in node-less way: re-run in a page with exact values
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    r = pg.evaluate("""(()=>{const M=MD.build([
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-07',qty:480,style:'S1',sam:10,code:'A',cm:'X',machine:'a',op:'1'},
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-07',qty:480,style:'S1',sam:5,code:'A',cm:'X',machine:'a',op:'2'},
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-08',qty:240,style:'S1',sam:10,code:'A',cm:'X',machine:'a',op:'1'},
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-08',qty:240,style:'S1',sam:5,code:'A',cm:'X',machine:'a',op:'2'},
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-07',qty:480,style:'S1',sam:20,code:'B',cm:'Y',machine:'b',op:'3'},
+      {customer:'C2',unit:'U2',line:'L2',date:'2026-12-07',qty:96,style:'S2',sam:4,code:'A',cm:'X',machine:'a',op:'1'}]);
+      const p={wh:8,eff:85,off:5,opr:1,from:'',to:'',cms:{},custs:{}};const a=MD.demand(M,'A',p),bb=MD.demand(M,'B',p);
+      const wk=MD.groupAvg(a.daily,MD.weekStart);
+      return {a1:a.daily.U1['2026-12-07'],a2:a.daily.U1['2026-12-08'],u2:a.daily.U2['2026-12-07'],b:bb.daily.U1['2026-12-07'],wk:wk.U1['2026-12-07'],fin:MD.weekFinish('2026-12-09'),
+              cmY:Object.keys(MD.demand(M,'A',Object.assign({},p,{cms:{Y:1}})).daily).length, dt:[MD.dk(46363.5),MD.dk('07/12/2026'),MD.dk(new Date(2026,11,6,23,59,30))]}})()""")
+    check(near(r['a1'], 18.75) and near(r['a2'], 9.375) and near(r['u2'], 1.0) and near(r['b'], 25.0), 'demand values %s' % r)
+    check(near(r['wk'], 14.0625) and r['fin'] == '2026-12-12' and r['cmY'] == 0, 'week avg / finish / CM filter %s' % r)
+    check(r['dt'][1] == '2026-12-07' and r['dt'][2] == '2026-12-07', 'dates %s' % r['dt'])
+    b.close()
+print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
