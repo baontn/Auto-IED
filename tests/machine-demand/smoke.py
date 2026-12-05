@@ -113,7 +113,11 @@ with sync_playwright() as p:
       return {a:a.daily.U['2026-12-07'],bsam:a.detail.U.S2.sam,src:a.detail.U.S2.src,b:b.daily.U['2026-12-07']}})()""")
     # A: S2 SAM 15 x 0.8 = 12 -> 480*12/(480*0.9)=13.3333 ; S3 15 -> 480*15/(480*0.9)=16.6667 ; sum 30 ; B default 480*15/(480*0.8)=18.75
     check(abs(r['a'] - 30.0) < 1e-6 and abs(r['bsam'] - 12) < 1e-9 and r['src'] == 'Costing' and abs(r['b'] - 18.75) < 1e-6, 'DB2 -20%% and per-machine conditions %s' % r)
+    r10 = pg.evaluate("""(()=>{const M=MD.build([{customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:480,style:'S2',sam:15,code:'A',cm:'X',machine:'a',op:'1',src:'DB2'}]);
+      return MD.demand(M,'A',{wh:8,eff:85,off:5,opr:1,ded:10,cms:{},custs:{},units:{},from:'',to:''}).detail.U.S2.sam})()""")
+    check(abs(r10 - 13.5) < 1e-9, 'DB2 deduction adjustable (10 %% -> 13.5): %s' % r10)
     pg.set_input_files('#fData', f); pg.click('#bLoad'); pg.wait_for_timeout(300)
+    check(pg.input_value('#iDed') == '20', 'deduction field default 20')
     pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200)
     check(pg.is_visible('#cPm') and pg.locator('#pm input[data-pm=A]').count() == 4, 'per machine condition fields')
     before = pg.inner_text('#view'); pg.fill('#pm input[data-pm=A][data-f=opr]', '2'); pg.wait_for_timeout(200)
