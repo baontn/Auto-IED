@@ -2,6 +2,9 @@
 
 Dates are the build dates in the working sessions (Nov 2026). "LC" = Layout Check, "IBM" = IE Báo cáo máy (IE_BaoCaoMay.html).
 
+## Data Conso (Power Query)
+- **V1.0.0** `data-conso/`: VBA `GetDataConso` rewritten as 13 Power Query queries (`pq/*.pq`) and a generator `tools/build_data_conso_xlsx.py` that embeds them in a workbook (sheets Read Me, Sheet2 lookup table, Data Conso, Missing Styles; privacy levels ignored; no credentials). Cascade DB3 -> DB1 -> DB2 with case-insensitive style keys, one query per database. Test `tests/data-conso/check_build.py` (structure only).
+
 ## SQL Data
 - **V1.0.0** New offline tool `sql-data/SqlData.html` (single file + `xlsx.full.min.js`, no network, no database connection). Reads CSV / Excel exported from SQL Server (templates `sql-data/sql/sam_export.sql`, `plan_export.sql`, run in SSMS or Excel Data > From SQL Server): columns found by name, can be remapped. Tabs: SAM by style (latest IED date, total SAM, operations, machines; option machine operations only 31-97, 100, 103, 116), Plan, By line, Plan vs SAM (planned styles without SAM, base style match). Excel export, VI / EN. Test: `python3 tests/sql-data/smoke.py` (turnkey).
 
