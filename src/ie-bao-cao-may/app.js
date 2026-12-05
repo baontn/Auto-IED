@@ -245,7 +245,7 @@ $('go').onclick = function () {
   function feed(w) {
     if (cancel || next >= FILES.length) { w.terminate(); if (--active === 0) finish(); return; }
     var i = next++, f = FILES[i], p = PREV[f.webkitRelativePath || f.name];
-    f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: p && p.status !== 'Failed' ? p.hash : '' }, [buf]); })
+    f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) ? p.hash : '' }, [buf]); })
       .catch(function (err) { var x = rec(i); x.status = 'Failed'; x.notes = [['readErr', err.message]]; x.units = []; recs[i] = x; done++; tick(); feed(w); });
   }
   for (var k = 0; k < n; k++) feed(make());
@@ -463,6 +463,7 @@ function saveDatabase() {
   if (lcItems.length && !user) { $('uName').focus(); alert(t('lcNeedName')); return; }
   XLSX.writeFile(wb, name);
   var apprNow = RV.items.filter(function (it) { var o = it.opts[it.sel]; return it.apply && o.type !== 'keep' && !o.blocked; });
+  if (!LCDIR && apprNow.length) chgSave(apprNow, user).catch(function (e) { console.warn('chgSave', e); });   // weekly change log (with the data folder it is written below, one file after the other)
   if (apprNow.length) addDbOverlay(apprNow, user);                           // the shortage report counts the approved changes at once (labelled: not yet in the MC Report)
   SAVED = [name, ex.nApproved, ex.db.length - 1, '']; renderSave();
   confirmKeeps().then(function (r) { if (r && SAVED) SAVED.k = t('keepSaved', [r.n]) + (r.where === 'local' ? t('keepLocal') : ''); renderAll(); });
@@ -475,6 +476,7 @@ function saveDatabase() {
       SAVED[3] = t('stateSaved');
     } catch (e) { SAVED[3] = t('lcErr', [e.message]); }
     renderSave();
+    try { if (apprNow.length) await chgSave(apprNow, user); } catch (e) { console.warn('chgSave', e); }
     if (!lcItems.length) return;
     try {
       var vd = await LCDIR.getDirectoryHandle('approvals', { create: true }), ad = await LCDIR.getDirectoryHandle('activity', { create: true });

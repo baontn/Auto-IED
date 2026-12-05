@@ -1,16 +1,20 @@
 // ===================== MAIN TABS (IE Báo cáo máy) =====================
 var TAB = 'data';
 try { TAB = localStorage.getItem('mdb_tab') || 'data'; } catch (e) { }
+var PPC_TABS = ['data', 'plan', 'like', 'ops'];          // PPC (v7.40): connect the files, then read Plan / Similar layouts / Operation match only
 function setTab(tb) {
+  if (ROLE === 'ppc' && PPC_TABS.indexOf(tb) < 0) tb = 'data';
   TAB = tb; try { localStorage.setItem('mdb_tab', tb); } catch (e) { }
   [].forEach.call(document.querySelectorAll('[data-pane]'), function (p) { p.hidden = p.dataset.pane !== tb; });
   [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.classList.toggle('on', b.dataset.tab === tb); });
-  $('savebar').hidden = !(tb === 'db' && RV && ROLE !== 'tech' && ROLE !== 'sup');
+  $('savebar').hidden = !(tb === 'db' && RV && ROLE !== 'tech' && ROLE !== 'sup' && ROLE !== 'ppc');
   if (tb === 'resid' && window.rsOpen) rsOpen();
+  if (tb === 'db' && window.chgRefresh) chgRefresh().catch(function (e) { $('chgC').textContent = e.message; });
   if (tb === 'plan' && window.gtOpen) gtOpen().catch(function (e) { $('gtC').textContent = e.message; });
+  if (tb === 'ops' && window.opxOpen) { try { opxOpen(); } catch (e) { $('opxC').textContent = e.message; } }
   if (tb === 'like' && window.lkOpen) lkOpen().catch(function (e) { $('lkC').textContent = e.message; });
   if (tb === 'prep') { ensurePrep(); if (window.refreshPrepData) refreshPrepData(); }
-  if (tb === 'activity') { applyPh(); actLoad(); }
+  if (tb === 'activity') { applyPh(); actLoad(); if (window.pbiRender) pbiRender(); }
   if (tb === 'notice') { $('noticeEmpty').hidden = !!LCDIR; if (LCDIR) renderNotices(); }
   paintTabs();
 }
@@ -29,6 +33,7 @@ function paintTabs() {
   var nS = window.rsShortCount && RS.root ? rsShortCount() : 0; lbl('resid', nS ? '<span class="cnt">' + nS + '</span>' : '');
   lbl('plan', '');
   lbl('like', '');
+  lbl('ops', '');
   lbl('activity', '');
   var nN = (PS.notices || []).filter(function (n) { return !(PS.noticeRes || []).some(function (r) { return r.id === n.id; }); }).length;
   lbl('notice', nN ? '<span class="cnt">' + nN + '</span>' : '');
@@ -37,7 +42,16 @@ $('mainTabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); i
 window.setTabMain = setTab; window.paintTabs = paintTabs;
 // role switch: IE Tech sees only "Duyệt chuẩn bị"
 var _setRole = setRole;
-setRole = function (r) { _setRole(r); $('mainTabs').hidden = r === 'tech' || r === 'sup'; if (r !== 'tech' && r !== 'sup') setTab(TAB); };
+setRole = function (r) {
+  _setRole(r); $('mainTabs').hidden = r === 'tech' || r === 'sup';
+  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.hidden = r === 'ppc' && PPC_TABS.indexOf(b.dataset.tab) < 0; });
+  $('ppcBar').hidden = r !== 'ppc';
+  if (r !== 'tech' && r !== 'sup') setTab(TAB);
+};
+$('ppcScan').onclick = function () {          // PPC: read the layouts (needed for Similar layouts / Operation match); nothing is saved or written
+  var g = $('go'); if (g.disabled) { $('ppcMsg').textContent = t('ppcNeed'); return; }
+  $('ppcMsg').textContent = ''; g.click();
+};
 setRole(ROLE);
 
 // one button in the header: read again every remembered file (MC Report, Master plan, layout folder, data folder) without choosing anything again
@@ -73,7 +87,7 @@ function busyWrap(name, key, delay) {
   };
 }
 [['reconnect', 'busyData'], ['useMcHandle', 'busyExcel'], ['useFileHandle', 'busyExcel'], ['useLayoutDir', 'busyScan'], ['buildLayIndex', 'busyScan'], ['prepExport', 'busyXl'], ['srcExportXlsx', 'busyXl'], ['rsExportTable', 'busyXl'], ['poolExportXlsx', 'busyXl'], ['lkExport', 'busyXl'], ['gtExport', 'busyXl'], ['lkOpen', 'busyData'],
- ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
+ ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['pbiExport', 'busyPbi'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
   .forEach(function (x) { busyWrap(x[0], x[1], true); });
 // handlers: the long ones get the indicator too
 [['pOpen', 'busyPrep', true], ['bFiles', 'busyExcel', false], ['bMc', 'busyExcel', false]].forEach(function (x) {
