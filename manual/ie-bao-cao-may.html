@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.41: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.42: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -173,6 +173,7 @@
 <h3>5.5 Sửa ngày kết thúc mã đang chạy</h3>
 <p>Ở dòng mã đang chạy của mỗi chuyền (mã chạy ở ngày đầu của bảng) có chữ “kết thúc dd/mm” và nút <span class="btn">✎</span>. Bấm ✎ sẽ hiện hộp chọn ngày có <b>lịch</b> (giống ô ngày vào chuyền của dòng chuẩn bị): chọn ngày rồi bấm <span class="btn">Lưu</span>; bấm <span class="btn">Theo kế hoạch</span> (hoặc chọn đúng ngày kế hoạch) để về lại kế hoạch. Mã đang chạy dừng sau ngày đó (nếu muộn hơn kế hoạch thì chạy tiếp với số máy cuối); mã kế tiếp vào chuyền ngày làm việc liền sau, chuẩn bị dời theo; áp dụng cho <b>mọi loại máy của chuyền</b>.</p>
 <p><b>Từ v7.24: mọi dòng mã đều có nút ✎ sửa ngày kết thúc</b> (không chỉ mã đang chạy). Với mã không phải mã đang chạy, ngày kết thúc là ngày ngay trước khi <b>mã sau</b> vào chuyền: chọn ngày thì mã sau vào chuyền ở ngày làm việc kế tiếp (giống đổi ngày vào chuyền của lần chuyển mã đó: sản xuất trên chuyền dời theo, áp dụng cho mọi nhóm máy). Dòng chuẩn bị của lần chuyển mã <b>chưa bị tính là đã duyệt</b>; nhật ký ghi “Đổi ngày kết thúc”. Bấm “Theo kế hoạch” để trả về ngày ban đầu.</p>
+<p><b>Từ v7.42: mã cuối cùng của chuyền</b> (không còn mã nào sau nó nên không có lần chuyển mã) cũng có “kết thúc dd/mm” và nút ✎. Ngày chọn là <b>ngày sản xuất cuối cùng</b> của mã đó: ngắn hơn kế hoạch thì các ngày sau bị cắt, dài hơn thì kéo dài với số lượng của ngày cuối. Lưu thành bản ghi ngày kết thúc của chuyền và mã đó; “Theo kế hoạch” trả về ngày ban đầu. Số máy thiếu, tab Machine Status và Giám sát đều tính theo ngày mới.</p>
 <h3>5.6 Hoàn tất duyệt</h3>
 <p>Khi duyệt xong phạm vi đang xem (PU, chuyền phụ trách, tất cả nhóm máy), bấm <span class="btn">✔ Hoàn tất duyệt</span>. Nếu còn dòng chưa duyệt, hệ thống cảnh báo số dòng và số chuyền; vẫn có thể hoàn tất (các dòng đó giữ số đề xuất). Có thể hoàn tất lại sau khi duyệt thêm.</p>
 <figure><a href="img/ibm-16-tech-done.png"><img src="img/ibm-16-tech-done.png" alt="Hoàn tất duyệt" loading="lazy"></a><figcaption>Sau “Hoàn tất duyệt”: dòng thông báo “đã hoàn tất lúc …” cạnh nút.</figcaption></figure>

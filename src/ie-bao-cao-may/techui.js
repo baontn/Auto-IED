@@ -188,6 +188,7 @@ function techRender() {
   };
   var endTag = function (l, s) {
     var r = runInfo[l];
+    if (r && r.tail && r.tail.style === s) return ' <span class="muted small">' + esc(t('eEnd', [d2(r.tail.eff)])) + '</span>' + (r.tail.edited ? ' <span class="tag t-info">' + esc(d2(r.tail.plan)) + '→' + esc(d2(r.tail.eff)) + '</span>' : '') + '<button class="qa" data-te="' + esc(l) + '" data-tes="' + esc(s) + '" title="' + esc(t('eBtn')) + '">✎</button>';      // last style of the line: no changeover follows, so its end date is a line-end record (v7.42)
     if (!r || r.style !== s || !r.eff) { var nx = nextOf(l, s); return nx ? ' <button class="qa" data-te2="' + esc(l + '|' + s + '|' + nx) + '" title="' + esc(t('eBtn2')) + '">✎</button>' : ''; }      // not the running style: the end date = the day before the next changeover
     return ' <span class="muted small">' + esc(t('eEnd', [d2(r.eff)])) + '</span>' + (r.edited ? ' <span class="tag t-info">' + esc(d2(r.plan)) + '→' + esc(d2(r.eff)) + '</span>' : '') +
       '<button class="qa" data-te="' + esc(l) + '" title="' + esc(t('eBtn')) + '">✎</button>';
@@ -244,7 +245,7 @@ function techRender() {
   var tw1 = $('tGrid').querySelector('.tw'); if (tw1) { tw1.scrollTop = sT; tw1.scrollLeft = sL; }
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
-  [].forEach.call($('tGrid').querySelectorAll('[data-te]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetEnd(b.dataset.te); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-te]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetEnd(b.dataset.te, b.dataset.tes || ''); }; });
   [].forEach.call($('tGrid').querySelectorAll('[data-te2]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var k = b.dataset.te2.split('|'); techSetEnd2(k[0], k[1], k[2]); }; });
   [].forEach.call($('tGrid').querySelectorAll('tr.prow'), function (tr) { tr.onclick = function () { openDrawer(tr.dataset.k); }; });
   var one = function (k) { return TS.rows.filter(function (x) { return x.key === k; })[0]; };
@@ -285,11 +286,11 @@ function renderMyNotices() {
 }
 // one decision record; fields not given are kept from the previous decision
 // IE Tech edits the end date of the style running on a line (empty = back to the plan)
-function techSetEnd(line) {
+function techSetEnd(line, S) {
   var me = $('tName').value.trim(); if (!TS.dir || !me) { alert(t('prNeedConn')); return; }
   var g = $('tGroup').value, G0 = latestGrid(g), L = G0 && G0.lines[line]; if (!L) return;
-  var days = G0.days, run = runningStyle(L.styles, days); if (!run) return;
-  var plan = runEnd(L.styles, run, days), e = latestEnds(TS.ends)[line + '|' + run], cur = e && e.endDate ? e.endDate : plan;
+  var days = G0.days, run = S || runningStyle(L.styles, days); if (!run) return;
+  var plan = S ? (lastStyle(L.styles, days) || {}).end : runEnd(L.styles, run, days), e = latestEnds(TS.ends)[line + '|' + run], cur = e && e.endDate ? e.endDate : plan;
   var fmt = function (iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; };
   var dlg = $('eDlg'), inp = $('eDate');
   $('eTitle').textContent = t('eDlgTitle', [run, line]); $('eHint').textContent = t('eDlgHint', [fmt(plan)]); inp.value = cur;
