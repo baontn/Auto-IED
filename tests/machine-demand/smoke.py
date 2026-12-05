@@ -99,4 +99,29 @@ with sync_playwright() as p:
     check(pg.input_value('#shOps') == 'Data Conso' and pg.input_value('#shPlan') == 'Plan', 'sheets picked: %s / %s' % (pg.input_value('#shOps'), pg.input_value('#shPlan')))
     check(pg.locator('#mapOps select').count() > 0 and pg.locator('#mapPlan select').count() > 0, 'column names shown for both sheets at once')
     pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200); check('18.8' in pg.inner_text('#view'), 'two-sheet demand: %r' % pg.inner_text('#view')[:200]); b.close()
+# v1.5: DB2 (Costing) SAM -20 %, conditions per machine type
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); errs2 = []; pg.on('pageerror', lambda e: errs2.append(str(e)))
+    pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    r = pg.evaluate("""(()=>{const rows=[
+      {customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:480,style:'S2',sam:15,code:'A',cm:'X',machine:'a',op:'1',src:'DB2'},
+      {customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:480,style:'S3',sam:15,code:'A',cm:'X',machine:'a',op:'1',src:'DB3'},
+      {customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:480,style:'S3',sam:15,code:'B',cm:'X',machine:'b',op:'2',src:'DB3'}];
+      const M=MD.build(rows),p={wh:8,eff:85,off:5,opr:1,cms:{},custs:{},units:{},from:'',to:'',by:{A:{eff:90,off:0}}};
+      const a=MD.demand(M,'A',p),b=MD.demand(M,'B',p);
+      return {a:a.daily.U['2026-12-07'],bsam:a.detail.U.S2.sam,src:a.detail.U.S2.src,b:b.daily.U['2026-12-07']}})()""")
+    # A: S2 SAM 15 x 0.8 = 12 -> 480*12/(480*0.9)=13.3333 ; S3 15 -> 480*15/(480*0.9)=16.6667 ; sum 30 ; B default 480*15/(480*0.8)=18.75
+    check(abs(r['a'] - 30.0) < 1e-6 and abs(r['bsam'] - 12) < 1e-9 and r['src'] == 'Costing' and abs(r['b'] - 18.75) < 1e-6, 'DB2 -20%% and per-machine conditions %s' % r)
+    pg.set_input_files('#fData', f); pg.click('#bLoad'); pg.wait_for_timeout(300)
+    pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200)
+    check(pg.is_visible('#cPm') and pg.locator('#pm input[data-pm=A]').count() == 4, 'per machine condition fields')
+    before = pg.inner_text('#view'); pg.fill('#pm input[data-pm=A][data-f=opr]', '2'); pg.wait_for_timeout(200)
+    check(pg.inner_text('#view') != before and pg.input_value('#iOpr') == '1', 'machine override changes the view, default untouched')
+    pg.click('#bPmReset'); pg.wait_for_timeout(200); check(pg.inner_text('#view') == before, 'reset to defaults')
+    pg.click('[data-tab=day]'); pg.click('#chCodes .chip[data-v=B]'); pg.wait_for_timeout(200)
+    cols = lambda: pg.evaluate("Object.fromEntries([...document.querySelectorAll('#view svg rect')].map(r=>[r.querySelector('title').textContent.split(' ')[0],r.getAttribute('fill')]))")
+    c_all = cols(); pg.click('#mSel [data-m=B]'); pg.wait_for_timeout(200); c_b = cols()
+    check(len(c_b) >= 1 and all(c_all.get(k) == v for k, v in c_b.items()) and len(set(c_all.values())) >= 2, 'unit colours stay the same across machines: %s vs %s' % (c_all, c_b))
+    check(not errs2, 'page errors: %s' % errs2); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
