@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.38: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.39: Hướng dẫn sử dụng</b><a href="ie-bao-cao-may.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="layout-check.html">Layout Check ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -269,6 +269,8 @@
 <li><b>Có thể khớp layout</b> (Potential Match): <b>14 ký tự đầu</b> của mã hàng giống nhau (ví dụ VSS26-00133-2301 và VSS26-00133-2302): khả năng cao giống nhau nhưng chưa xác nhận. Mã đã nằm chung một nhóm Khớp layout thì không hiện lại.</li>
 <li><b>Tương thích</b> (Compatible, từ v7.38; thay quy tắc “cùng khách hàng + trùng máy” của v7.30): <b>bảng công đoạn</b> của hai layout đạt <b>từ 70%</b> (đổi % ở ô “Tương thích: điểm công đoạn từ”). Không còn điều kiện cùng khách hàng. Mỗi nhóm có một mã gốc (ưu tiên mã đang trong kế hoạch) và tối đa 8 mã tương thích, kèm % điểm và khác biệt về máy (ví dụ “1SLC +1, 1SLM −1”). Cặp đã Khớp layout hoặc Có thể khớp layout không lặp lại. Mã chưa có bảng công đoạn (cần quét lại layout) không xét được. Cách tính điểm: xem mục “So sánh công đoạn”.</li></ul></ul>
 <figure><a href="img/ibm-33-similar.png"><img src="img/ibm-33-similar.png" alt="Layout giống nhau" loading="lazy"></a><figcaption>Tab Layout giống nhau: nhóm Khớp layout, Có thể khớp layout và Máy tương thích, chuyền và ngày đầu trong kế hoạch, file layout, nguồn, xác nhận của IE Tech.</figcaption></figure>
+<h3 id="powerbi">Xuất dữ liệu cho Power BI (tab “Nhật ký”, từ v7.39)</h3>
+<p>Thẻ đầu tab <b>Nhật ký</b> có nút <b>Xuất cho Power BI</b>: ghi 7 bảng CSV (Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents) vào thư mục <code>data\powerbi</code>. Tên cột cố định nên một báo cáo Power BI dùng được hàng tuần: bấm xuất, rồi <b>Refresh</b> trong Power BI. Các query Power Query (<code>.pq</code>), tham số <code>DataFolder</code> và các measure DAX nằm trong thư mục <code>ie-bao-cao-may/PowerBI</code> (file <code>HUONG_DAN.md</code>). Không có dữ liệu nào gửi ra ngoài; làm mới tự động trên Power BI Service cần gateway và đưa dữ liệu lên đám mây, hãy hỏi IT trước.</p>
 <h3 id="opmatch">So sánh công đoạn (tab “So sánh công đoạn”, từ v7.38)</h3>
 <p>Dùng để kiểm tra điểm tương đồng giữa các layout trước khi dựa vào Kế hoạch. Khi quét layout, chương trình đọc thêm <b>bảng công đoạn nằm cùng sheet với bảng máy</b> (sheet Prep, sheet Ass hoặc sheet layout chuẩn: cột Description, M/c Type, SAM/SMV, Remarks, và Needle nếu có) và lưu vào <code>machinedb\scanstate.json</code>. File đã quét từ bản cũ được đọc lại một lần. Điểm (0–100%) gồm 5 phần, trọng số mặc định 35 / 30 / 15 / 10 / 10:</p>
 <ul><li><b>Hành động</b>: loại công đoạn (nối, may diễu, tra chun, viền, đính bọ, dán, ép nhiệt, móc, thêu…) và bộ phận (bát áo, cổ, gầm nách, cạnh sườn…), lấy từ mô tả tiếng Anh;</li>

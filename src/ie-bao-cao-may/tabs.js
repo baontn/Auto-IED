@@ -12,7 +12,7 @@ function setTab(tb) {
   if (tb === 'ops' && window.opxOpen) { try { opxOpen(); } catch (e) { $('opxC').textContent = e.message; } }
   if (tb === 'like' && window.lkOpen) lkOpen().catch(function (e) { $('lkC').textContent = e.message; });
   if (tb === 'prep') { ensurePrep(); if (window.refreshPrepData) refreshPrepData(); }
-  if (tb === 'activity') { applyPh(); actLoad(); }
+  if (tb === 'activity') { applyPh(); actLoad(); if (window.pbiRender) pbiRender(); }
   if (tb === 'notice') { $('noticeEmpty').hidden = !!LCDIR; if (LCDIR) renderNotices(); }
   paintTabs();
 }
@@ -76,7 +76,7 @@ function busyWrap(name, key, delay) {
   };
 }
 [['reconnect', 'busyData'], ['useMcHandle', 'busyExcel'], ['useFileHandle', 'busyExcel'], ['useLayoutDir', 'busyScan'], ['buildLayIndex', 'busyScan'], ['prepExport', 'busyXl'], ['srcExportXlsx', 'busyXl'], ['rsExportTable', 'busyXl'], ['poolExportXlsx', 'busyXl'], ['lkExport', 'busyXl'], ['gtExport', 'busyXl'], ['lkOpen', 'busyData'],
- ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
+ ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['pbiExport', 'busyPbi'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
   .forEach(function (x) { busyWrap(x[0], x[1], true); });
 // handlers: the long ones get the indicator too
 [['pOpen', 'busyPrep', true], ['bFiles', 'busyExcel', false], ['bMc', 'busyExcel', false]].forEach(function (x) {

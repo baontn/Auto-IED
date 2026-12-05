@@ -516,7 +516,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.38</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.39</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -726,6 +726,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <section data-pane="like" hidden><div id="lkC"></div></section>
 <section data-pane="ops" hidden><div id="opxC"></div></section>
 <section data-pane="activity" hidden>
+  <div class="card" id="pbiCard"><div id="pbiC"></div></div>
   <div class="card" id="actEmpty"><div class="empty" data-t="nNeedLc"></div></div>
   <div class="card" id="actCard" hidden>
     <h3><span data-t="tabAct"></span> <span class="tag t-info" id="actCount"></span></h3>
@@ -752,6 +753,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <script>// ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    pbiTitle: 'Xuất dữ liệu cho Power BI', pbiNote: 'Ghi các bảng phẳng (CSV, UTF-8) vào thư mục data\\powerbi: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. Tên cột cố định nên một báo cáo Power BI dùng được hàng tuần. Không gửi dữ liệu ra ngoài. Hướng dẫn: thư mục PowerBI trong kho mã.', pbiBtn: '⬇ Xuất cho Power BI', pbiDone: 'Đã ghi:', pbiNeedDir: 'Chưa chọn thư mục data.', busyPbi: 'Đang xuất dữ liệu cho Power BI…',
     opxInPlanTag: 'Trong kế hoạch', tabOps: 'So sánh công đoạn', gtREPEAT: 'Lặp lại', lkNoOps: 'Kết quả quét chưa có bảng công đoạn. Bấm Quét layout lại (bản v7.38 trở lên) để đọc bảng công đoạn trong cùng sheet với bảng máy.', opxTitle: 'So sánh công đoạn giữa các layout', opxNote: 'So sánh bảng công đoạn của các layout đã quét: hành động (nối, may diễu, tra chun, đính bọ, dán, ép nhiệt…), loại máy, thông số ghi trong cột ghi chú (sông kim, độ rộng chun / viền, nhiệt độ, tời điện tử…), số công đoạn và thứ tự. Chọn một mã để xem các mã gần nhất và điểm khác nhau; không chọn thì hiện mã gần nhất của từng mã trong kế hoạch. Điểm từ ngưỡng trở lên là Tương thích (Dễ đổi trong tab Kế hoạch). Trọng số và ngưỡng chỉnh được để khớp dữ liệu thật.', opxCount: '{0} mã có bảng công đoạn (từ {1} file layout đọc được)', opxPick: 'Gõ hoặc chọn mã hàng…', opxThr: 'Ngưỡng Tương thích', opxGate: 'Hệ số loại sản phẩm (cùng loại 1, cùng nhóm 0,9, khác nhóm 0,6)', opxW: 'Trọng số', opxWReset: 'Mặc định', opxAct: 'Hành động', opxMach: 'Loại máy', opxSpec: 'Thông số', opxSize: 'Quy mô', opxOrder: 'Thứ tự', opxStyle: 'Mã hàng', opxProduct: 'Sản phẩm', opxScore: 'Điểm', opxRaw: 'Trước hệ số', opxGateCol: 'Hệ số', opxDiffMach: 'Máy khác biệt (mã kia − mã này)', opxDiffSpec: 'Thông số chỉ có ở một bên (− mã này, + mã kia)', opxBest: 'Mã gần nhất', opxOf: '{0} công đoạn · SAM {1} · {2}', opxOverview: '{0} mã trong kế hoạch có bảng công đoạn; {1} mã có mã tương thích (từ {2}%). Bấm một dòng để xem chi tiết.',
     dlogTitle: 'Nhật ký thay đổi MACHINE DATABASE theo tuần', dlogNote: 'Mỗi lần lưu cơ sở dữ liệu máy ghi lại các mã đã duyệt. Bảng đếm số mã (không trùng) có thay đổi theo tuần (thứ Hai – Chủ nhật) và theo PU; bấm một tuần để xem chi tiết.', dlogNone: 'Chưa có thay đổi nào được lưu.', dlogNew: 'mới', dlogUpd: 'cập nhật', dlogWeek: 'Tuần (thứ Hai)', dlogDetail: 'Tuần {0}: {1} mã', dlogStyle: 'Mã hàng', dlogLine: 'Chuyền', dlogKind: 'Loại', dlogSrc: 'Nguồn', dlogFile: 'File layout', dlogBefore: 'Máy trước', dlogAfter: 'Máy sau', dlogCodes: 'Loại máy đổi',
     idleFillOn: 'Ước tính cho ngày chưa xếp mã (Advance B)', idleCap: 'tối đa', idleLegend: '{0} khoảng trống giữa hai mã. Ngày làm việc; — chưa xếp mã (Not Set up), số đỏ = ước tính: mã sau bắt đầu sớm hơn (mã sau chưa có dữ liệu thì kéo mã trước; cuối kế hoạch kéo dài mã cuối, tối đa cùng số ngày), · đầu kế hoạch (bỏ qua).',
@@ -972,6 +974,7 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    pbiTitle: 'Export data for Power BI', pbiNote: 'Writes flat tables (CSV, UTF-8) into the data\\powerbi folder: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. The column names are fixed, so one Power BI report works week after week. Nothing leaves the PC. Guide: the PowerBI folder of the repository.', pbiBtn: '⬇ Export for Power BI', pbiDone: 'Written:', pbiNeedDir: 'The data folder is not selected.', busyPbi: 'Exporting data for Power BI…',
     opxInPlanTag: 'In plan', tabOps: 'Operation match', gtREPEAT: 'Repeat', lkNoOps: 'The scan has no operation tables yet. Press Scan layouts again (v7.38 or later) to read the operation table in the same sheet as the machine table.', opxTitle: 'Operation match between layouts', opxNote: 'Compares the operation tables of the scanned layouts: actions (join, topstitch, attach elastic, bartack, bond, heat press ...), machine types, specs noted in the remark column (needle gap, elastic / binding width, temperature, electronic winch ...), number of operations and their order. Pick a style to see the nearest styles and what differs; without a style it shows the nearest style of each plan style. A score at or above the threshold is Compatible (Easy in the Plan tab). The weights and the threshold can be changed to fit the real data.', opxCount: '{0} styles with an operation table (from {1} layout files read)', opxPick: 'Type or pick a style...', opxThr: 'Compatible threshold', opxGate: 'Product factor (same product 1, same group 0.9, other group 0.6)', opxW: 'Weights', opxWReset: 'Default', opxAct: 'Actions', opxMach: 'Machines', opxSpec: 'Specs', opxSize: 'Size', opxOrder: 'Order', opxStyle: 'Style', opxProduct: 'Product', opxScore: 'Score', opxRaw: 'Before factor', opxGateCol: 'Factor', opxDiffMach: 'Machine difference (other − this)', opxDiffSpec: 'Specs on one side only (− this, + other)', opxBest: 'Nearest style', opxOf: '{0} operations · SAM {1} · {2}', opxOverview: '{0} plan styles with an operation table; {1} have a compatible style (from {2}%). Click a row for the detail.',
     dlogTitle: 'MACHINE DATABASE change log by week', dlogNote: 'Every database save records the approved styles. The table counts distinct styles changed per week (Monday – Sunday) and PU; click a week for the detail.', dlogNone: 'No saved change yet.', dlogNew: 'new', dlogUpd: 'updated', dlogWeek: 'Week (Monday)', dlogDetail: 'Week {0}: {1} styles', dlogStyle: 'Style', dlogLine: 'Line', dlogKind: 'Type', dlogSrc: 'Source', dlogFile: 'Layout file', dlogBefore: 'Machines before', dlogAfter: 'Machines after', dlogCodes: 'Codes changed',
     idleFillOn: 'Estimate the empty days (Advance B)', idleCap: 'up to', idleLegend: '{0} gaps between two styles. Working days; — empty (Not Set up), red number = estimated: the next style starts earlier (next style without data: the previous style is dragged; after the last style the last style is dragged, up to the same number of days), · before the first style (ignored).',
@@ -4999,6 +5002,64 @@ async function chgExport() {
 }
 window.chgRefresh = chgRefresh;
 </script>
+<script>// ===================== EXPORT FOR POWER BI (v7.39, requested by the user) =====================
+// Writes flat UTF-8 CSV files (with BOM, comma separated, ISO dates, fixed column names) into data\powerbi\ so ONE Power BI report keeps working week after week.
+// Tables: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. Nothing leaves the PC; the PowerBI\*.pq files read these CSV files.
+var PBI = { last: null, busy: false };
+function pbiCsv(cols, rows) {
+  var q = function (v) { if (v === null || v === undefined) return ''; v = String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return '﻿' + [cols.join(',')].concat(rows.map(function (r) { return cols.map(function (c) { return q(r[c]); }).join(','); })).join('\r\n') + '\r\n';
+}
+// scalar fields of a record (arrays of scalars joined by ';'), used for the tables whose shape is open (variations, reviews, actions)
+function pbiFlat(o) {
+  var r = {}; Object.keys(o || {}).forEach(function (k) { var v = o[k]; if (v === null || v === undefined) return;
+    if (Array.isArray(v)) { if (v.every(function (x) { return typeof x !== 'object'; })) r[k] = v.join(';'); } else if (typeof v !== 'object') r[k] = v; });
+  return r;
+}
+function pbiCols(rows, first) { var m = {}, out = (first || []).slice(); out.forEach(function (c) { m[c] = 1; }); rows.forEach(function (r) { Object.keys(r).forEach(function (k) { if (!m[k]) { m[k] = 1; out.push(k); } }); }); return out; }
+function pbiDay(s) { var d = new Date(s); return isNaN(d) ? '' : chgIso(d); }
+async function pbiRead(path) {
+  var d = LCDIR; try { path.split('/').forEach(function () { }); for (var i = 0; i < path.split('/').length; i++) d = await d.getDirectoryHandle(path.split('/')[i]); return await readJsonFiles(d); } catch (e) { return []; }
+}
+async function pbiTables() {
+  var T = {}, val = await pbiRead('validations'), vr = await pbiRead('variations'), rv = await pbiRead('prep/reviews'), ac = await pbiRead('prep/actions');
+  var puName = function (l) { return puOf(REF.pu || {}, l) || '?'; };
+  var vals = val.filter(function (v) { return v && v.style; });
+  T.Checks = { cols: ['valId', 'style', 'status', 'pu', 'user', 'role', 'savedAt', 'savedDate', 'layoutType', 'layoutFiles', 'selfCheck', 'groupDiffCount', 'comment'], rows: vals.map(function (v) {
+    var f = pbiFlat(v); f.savedDate = pbiDay(v.savedAt); return f; }) };
+  var det = []; vals.forEach(function (v) { (v.details || []).forEach(function (d) { det.push({ valId: v.valId, style: v.style, status: v.status, pu: v.pu, machine: d.machine, group: d.group, db: d.db, lay: d.lay, diff: d.diff, result: d.result }); }); });
+  T.CheckDetails = { cols: ['valId', 'style', 'status', 'pu', 'machine', 'group', 'db', 'lay', 'diff', 'result'], rows: det };
+  var vrr = vr.map(pbiFlat); vrr.forEach(function (r) { r.savedDate = pbiDay(r.at || r.savedAt); }); T.Variations = { cols: pbiCols(vrr, ['style', 'action', 'pu', 'by', 'at', 'savedDate']), rows: vrr };
+  await chgLoad(); var ch = []; CHG.saves.forEach(function (s) { (s.items || []).forEach(function (it) { ch.push({ week: chgMonday(s.at), savedAt: s.at, savedDate: pbiDay(s.at), by: s.by, style: it.style, pu: it.pu, line: it.line, kind: it.kind, source: it.source, file: it.file, before: it.before, after: it.after, codes: it.codes }); }); });
+  T.DbChanges = { cols: ['week', 'savedAt', 'savedDate', 'by', 'style', 'pu', 'line', 'kind', 'source', 'file', 'before', 'after', 'codes'], rows: ch };
+  var rr = rv.map(function (r) { var f = pbiFlat(r), p = String(r.key || '').split('|'); f.line = p[0] || ''; f.fromStyle = p[1] || ''; f.toStyle = p[2] || ''; f.group = f.group || p[3] || ''; f.pu = puName(f.line); return f; });
+  T.Reviews = { cols: pbiCols(rr, ['key', 'line', 'pu', 'fromStyle', 'toStyle', 'group', 'decision', 'qty', 'prepDays', 'loadDate', 'reason', 'by', 'at']), rows: rr };
+  var last = {}; ac.forEach(function (a) { if (a && a.id && (!last[a.id] || String(a.at) > String(last[a.id].at))) last[a.id] = a; });
+  var aa = Object.keys(last).map(function (k) { return pbiFlat(last[k]); }); T.Actions = { cols: pbiCols(aa, ['id', 'group', 'type', 'qty', 'from', 'to', 'pu', 'line', 'style', 'n', 'status', 'note', 'by', 'at']), rows: aa };
+  var ev = [], base = gtBase();
+  if (base && base.dates && base.dates.length) { var W = base.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; });
+    var X = planRuns(base, W[0], W[W.length - 1], gtClassifier(), puName);
+    X.events.forEach(function (e) { ev.push({ date: gtIso(e.day), pu: e.pu, line: e.line, style: e.style, previousStyle: e.prev || '', status: e.status, statusName: { NC: 'Not change', REPEAT: 'Repeat', EASY: 'Easy', NEW: 'New' }[e.status] || e.status }); }); }
+  T.PlanEvents = { cols: ['date', 'pu', 'line', 'style', 'previousStyle', 'status', 'statusName'], rows: ev };
+  return T;
+}
+async function pbiExport() {
+  if (!LCDIR) { $('pbiNote').textContent = t('pbiNeedDir'); return; }
+  var T = await pbiTables(), d = await LCDIR.getDirectoryHandle('powerbi', { create: true }), sum = [];
+  var names = Object.keys(T);
+  for (var i = 0; i < names.length; i++) {          // one file after the other (shared path cursor in the test mock)
+    var n = names[i], fh = await d.getFileHandle(n + '.csv', { create: true }), w = await fh.createWritable(); await w.write(pbiCsv(T[n].cols, T[n].rows)); await w.close(); sum.push(n + ' ' + T[n].rows.length);
+  }
+  PBI.last = { at: new Date().toISOString(), sum: sum }; pbiRender();
+}
+function pbiRender() {
+  var h = $('pbiC'); if (!h) return;
+  h.innerHTML = '<h3>' + esc(t('pbiTitle')) + '</h3><div class="muted small">' + esc(t('pbiNote')) + '</div><div class="row" style="margin:8px 0"><button class="pri" id="pbiGo">' + esc(t('pbiBtn')) + '</button><span class="muted" id="pbiNote">' +
+    (PBI.last ? esc(t('pbiDone') + ' ' + PBI.last.sum.join(' · ')) : '') + '</span></div>';
+  $('pbiGo').onclick = function () { window.pbiExport().catch(function (e) { $('pbiNote').textContent = e.message; }); };
+}
+window.pbiTables = pbiTables;
+</script>
 <script>// ===================== CLOSE REPORT + ACTIVITY (IE Báo cáo máy) =====================
 function stamp16(iso) { return String(iso || '').slice(5, 16).replace('T', ' '); }
 function safeName(s) { return String(s || '').replace(/[^\w\-]+/g, '_'); }
@@ -5239,7 +5300,7 @@ function setTab(tb) {
   if (tb === 'ops' && window.opxOpen) { try { opxOpen(); } catch (e) { $('opxC').textContent = e.message; } }
   if (tb === 'like' && window.lkOpen) lkOpen().catch(function (e) { $('lkC').textContent = e.message; });
   if (tb === 'prep') { ensurePrep(); if (window.refreshPrepData) refreshPrepData(); }
-  if (tb === 'activity') { applyPh(); actLoad(); }
+  if (tb === 'activity') { applyPh(); actLoad(); if (window.pbiRender) pbiRender(); }
   if (tb === 'notice') { $('noticeEmpty').hidden = !!LCDIR; if (LCDIR) renderNotices(); }
   paintTabs();
 }
@@ -5303,7 +5364,7 @@ function busyWrap(name, key, delay) {
   };
 }
 [['reconnect', 'busyData'], ['useMcHandle', 'busyExcel'], ['useFileHandle', 'busyExcel'], ['useLayoutDir', 'busyScan'], ['buildLayIndex', 'busyScan'], ['prepExport', 'busyXl'], ['srcExportXlsx', 'busyXl'], ['rsExportTable', 'busyXl'], ['poolExportXlsx', 'busyXl'], ['lkExport', 'busyXl'], ['gtExport', 'busyXl'], ['lkOpen', 'busyData'],
- ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
+ ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['pbiExport', 'busyPbi'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
   .forEach(function (x) { busyWrap(x[0], x[1], true); });
 // handlers: the long ones get the indicator too
 [['pOpen', 'busyPrep', true], ['bFiles', 'busyExcel', false], ['bMc', 'busyExcel', false]].forEach(function (x) {
