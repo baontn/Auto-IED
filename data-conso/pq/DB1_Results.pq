@@ -14,7 +14,7 @@ let
                                       ROW_NUMBER() OVER (PARTITION BY e.StyleNo ORDER BY e.StyleNo, e.EffDate DESC) AS rs
                                FROM tb_stylegxMain e) t
                            ON e1.cnid = t.sid AND t.rs = 1
-                    WHERE t.StyleNo IN (" & InList(Styles) & ")",
+                    WHERE e1.GxType <> 'S' AND t.StyleNo IN (" & InList(Styles) & ")",
                 CreateNavigationProperties = false])
         in
             ShapeOps(Raw, "DB1")

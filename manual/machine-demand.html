@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Machine Demand: Hướng dẫn</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Machine Demand V1.0.0: Hướng dẫn sử dụng</b><a href="machine-demand.en.html" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>Machine Demand</h1><p class="lead">Tính số máy cần theo kế hoạch từ file Data Conso (thay macro VBA CalculateMachinePlan). Chạy trên Chrome hoặc Edge, không gửi dữ liệu đi.</p></section>
+<section id="use"><h2>1. Cách dùng</h2><ol>
+<li>Mở DataConso_PowerQuery.xlsx sau khi Dữ liệu, Làm mới tất cả, rồi chọn file này trong tool (sheet Data Conso). Có thể dùng CSV cùng cột.</li>
+<li>Nhập giờ làm việc, hiệu suất %, thời gian nghỉ máy %, số người/máy, khoảng ngày.</li>
+<li>Chọn một hoặc nhiều loại máy. CM và Khách hàng: không chọn = lấy tất cả; danh sách máy và CM lọc lẫn nhau.</li>
+<li>Xem các tab: Kế hoạch chi tiết, Máy theo ngày, Trung bình tuần (T2-T7), Trung bình tháng. Nút trên bảng chọn từng loại máy hoặc tổng các máy đã chọn.</li>
+<li>Xuất Excel: mỗi loại máy một sheet "MP - mã máy" gồm 4 bảng, dòng tổng dùng công thức SUM.</li></ol></section>
+<section id="calc"><h2>2. Cách tính</h2>
+<p>Số máy = Số lượng x (SAM / số người) / (giờ x 60) / (hiệu suất - nghỉ máy). SAM của một mã hàng = tổng BaseSAM các công đoạn có mã máy đã chọn (và CM đã chọn). Mã hàng không có SAM của máy đó bị bỏ qua. Trung bình tuần và tháng = trung bình các ngày có kế hoạch.</p></section>
+</main></div></body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Machine Demand: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Machine Demand V1.0.0: User guide</b><a href="machine-demand.html" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>Machine Demand</h1><p class="lead">Calculates the machines needed by the plan from the Data Conso file (replaces the VBA macro CalculateMachinePlan). Runs in Chrome or Edge and sends no data anywhere.</p></section>
+<section id="use"><h2>1. How to use</h2><ol>
+<li>Refresh DataConso_PowerQuery.xlsx (Data, Refresh All) and pick the file in the tool (sheet Data Conso). A CSV with the same columns also works.</li>
+<li>Enter working hours, efficiency %, machine off-time %, operators per machine and the date range.</li>
+<li>Pick one or more machine types. CM and Customer: none selected = all; the machine and CM lists filter each other.</li>
+<li>Use the tabs: Detail plan, Machines by day, Weekly average (Mon-Sat), Monthly average. The buttons above the table show one machine type or the sum of the selected ones.</li>
+<li>Export Excel: one sheet "MP - code" per machine type with the 4 tables; total rows use SUM formulas.</li></ol></section>
+<section id="calc"><h2>2. Calculation</h2>
+<p>Machines = Quantity x (SAM / operators) / (hours x 60) / (efficiency - off-time). The SAM of a style = sum of BaseSAM of its operations with the chosen machine code (and chosen CM). Styles without SAM for that machine are skipped. Weekly and monthly values = mean of the days that have a plan.</p></section>
+</main></div></body></html>

@@ -14,7 +14,7 @@ let
                     LEFT JOIN [192.168.36.79].[CMP].dbo.STMS_Info t2 ON t1.StyleNo = t2.StyleNo AND t1.maxieddate = t2.IEDDate
                     LEFT JOIN [192.168.36.79].[CMP].dbo.STMS_Item t3 ON t2.id = t3.InfoID
                     LEFT JOIN [192.168.36.79].[MasterData].dbo.MD_OperationType t4 ON t3.OperationType = t4.gxtype
-                    WHERE t1.StyleNo IN (" & InList(Styles) & ")",
+                    WHERE t4.CM <> 'S' AND t1.StyleNo IN (" & InList(Styles) & ")",
                 CreateNavigationProperties = false]),
             Proc = Table.AddColumn(Raw, "ProcessedMachine", each
                       if [Machine] = null then "" else
