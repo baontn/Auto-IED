@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL Data: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SQL Data V1.0.0: User guide</b><a href="sql-data.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>SQL Data</h1>
+<p class="lead">Reads SAM and plan data exported from the SQL system. Runs in Chrome or Edge, has no direct SQL connection and sends no data anywhere.</p></section>
+<section id="shots"><p><img src="img/sd-check.png" alt="Plan vs SAM" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Plan vs SAM (synthetic demo data)</small></p></section>
+<section id="use"><h2>1. How to use</h2>
+<ol>
+<li>Run <code>sql-data/sql/sam_export.sql</code> in SSMS (or Excel: Data, From SQL Server) and save the result as CSV (UTF-8) or Excel. Edit the server and database names first. The query only reads.</li>
+<li>Plan: use <code>plan_export.sql</code> (edit the plan table name) or open TransformedMasterPlan.xlsx directly (sheet MasterPlan-Full).</li>
+<li>Open each file in box 1 and box 2. Columns are recognised by name; if one is wrong, pick it again in the boxes below.</li>
+</ol></section>
+<section id="tabs"><h2>2. Tabs</h2>
+<ul>
+<li><b>SAM by style</b>: latest IED date per style, total SAM, operations, machines. Click a row for its operations. "Machine operations only" counts operations 31-97, 100, 103, 116.</li>
+<li><b>Plan</b>: first and last day, days, lines and whether SAM exists (exact name, else the name up to the last bracket). NOT SET UP rows are ignored.</li>
+<li><b>By line</b>: style sequence of each line.</li>
+<li><b>Plan vs SAM</b>: planned styles with their SAM; filter the styles without SAM.</li>
+</ul><p>Export Excel writes the table on screen.</p></section>
+<section id="notes"><h2>3. Notes</h2>
+<ul><li>Nothing is stored; reload the page and open the files again.</li>
+<li>Reading directly from SQL (no file) needs a bridge program on a server; it breaks the toolset rule of no network calls, so it is not built.</li></ul></section>
+</main></div></body></html>

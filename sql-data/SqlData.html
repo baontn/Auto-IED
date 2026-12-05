@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Data</title>
+<!-- SheetJS: local copy (xlsx.full.min.js next to this file). No network access, no database connection. -->
+<script src="xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;
+--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;
+--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+input,select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}
+.t-bad{background:var(--badbg);color:var(--bad)}.t-info{background:var(--infobg);color:var(--info)}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;font-size:12px}
+td.n,th.n{text-align:right}
+tr.sel td{background:var(--sel)}tr.clk{cursor:pointer}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0 8px 0 0}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border:none}.tabs button.on{background:var(--sel);color:var(--accent);font-weight:600}
+main{padding:14px 16px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:24px;line-height:1.2}.kpi.bad b{color:var(--bad)}.kpi.ok b{color:var(--ok)}
+.scroll{overflow:auto;max-height:62vh}
+.map{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.map label{font-size:12px;color:var(--muted)}.map select{display:block;min-width:130px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+#toast{position:fixed;right:14px;bottom:14px;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:9}
+header .sub{font-size:12px;color:var(--muted)}
+.lang{display:flex;gap:4px}.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.homebtn{color:var(--accent);text-decoration:none;font-size:13px;white-space:nowrap}.homebtn:hover{text-decoration:underline}
+.mtabs{display:flex;gap:4px;padding:6px 16px 0;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mtabs button{border:none;border-radius:8px 8px 0 0;padding:8px 14px;background:transparent;color:var(--muted);font-weight:600}
+.mtabs button.on{background:var(--sel);color:var(--accent)}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-tx);align-items:center;justify-content:center;font-size:12px;margin-right:8px}
+.pick{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;font-weight:600}.pick:hover{border-color:var(--accent)}.pick input{display:none}
+.card{border-radius:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.0.0</span><span class="sub" data-t="sub"></span>
+  <span style="margin-left:auto" class="row"><button id="bExport" class="primary" data-t="export"></button><a class="homebtn" href="../index.html" data-t="home"></a>
+  <span class="lang" id="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span></span>
+</header>
+<nav class="mtabs" id="tabs"></nav>
+<main>
+  <div class="grid2">
+    <div class="card"><h2><span class="num">1</span><span data-t="s1"></span></h2>
+      <div class="row"><label class="pick"><span data-t="pick"></span><input type="file" id="fSam" accept=".xlsx,.xlsm,.xls,.csv"></label><select id="shSam" hidden></select><span id="samInfo" class="muted small"></span></div>
+      <div class="small muted" data-t="s1h">File xuất từ SQL: mã hàng, ngày IED, số công đoạn, SAM, máy (xem sql/sam_export.sql).</div>
+      <div class="map" id="mapSam"></div></div>
+    <div class="card"><h2><span class="num">2</span><span data-t="s2"></span></h2>
+      <div class="row"><label class="pick"><span data-t="pick"></span><input type="file" id="fPlan" accept=".xlsx,.xlsm,.xls,.csv"></label><select id="shPlan" hidden></select><span id="planInfo" class="muted small"></span></div>
+      <div class="small muted" data-t="s2h">File xuất từ SQL hoặc TransformedMasterPlan: chuyền, mã hàng, ngày (xem sql/plan_export.sql).</div>
+      <div class="map" id="mapPlan"></div></div>
+  </div>
+  <div class="card" id="cSet">
+    <div class="row">
+      <label><input type="checkbox" id="cOps"> <span data-t="opsOnly">Chỉ công đoạn máy (31-97, 100, 103, 116)</span></label>
+      <label><span data-t="search">Tìm mã hàng</span> <input id="iQ" placeholder="..." style="width:180px"></label>
+      <label id="lbFilt"><span data-t="filt">Lọc</span> <select id="sFilt"></select></label>
+    </div>
+  </div>
+  <div id="view"></div>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+var I18N={vi:{pick:'Chọn file...',home:'Trang chủ',sub:'Đọc file xuất từ hệ thống SQL: SAM theo mã hàng và kế hoạch. Không kết nối trực tiếp tới SQL.',title:'Dữ liệu từ hệ thống SQL',export:'Xuất Excel',s1:'Dữ liệu SAM (STMS)',s2:'Dữ liệu kế hoạch',
+s1h:'File xuất từ SQL: mã hàng, ngày IED, số công đoạn, SAM, máy (xem sql/sam_export.sql).',s2h:'File xuất từ SQL hoặc TransformedMasterPlan: chuyền, mã hàng, ngày (xem sql/plan_export.sql).',
+opsOnly:'Chỉ công đoạn máy (31-97, 100, 103, 116)',search:'Tìm mã hàng',filt:'Lọc',tabSam:'SAM theo mã hàng',tabPlan:'Kế hoạch',tabLine:'Theo chuyền',tabCheck:'Kế hoạch và SAM',
+style:'Mã hàng',ied:'Ngày IED',nops:'Số công đoạn',tsam:'Tổng SAM',mach:'Máy',op:'Công đoạn',opn:'Tên công đoạn',sam:'SAM',line:'Chuyền',first:'Ngày đầu',last:'Ngày cuối',days:'Số ngày',lines:'Chuyền chạy',hasSam:'Có SAM',
+yes:'Có',no:'Chưa có',all:'Tất cả',onlyNo:'Chỉ mã chưa có SAM',onlyYes:'Chỉ mã có SAM',kStyles:'Mã hàng trong kế hoạch',kYes:'Có SAM',kNo:'Chưa có SAM',kSamStyles:'Mã hàng có SAM',kLines:'Số chuyền',
+pickF:'Chưa chọn file.',loaded:'dòng đọc được',need:'Chưa nhận ra cột bắt buộc: ',none:'Chưa có dữ liệu.',cap:'Chỉ hiển thị 1000 dòng đầu, xuất Excel để lấy đủ.',detail:'Công đoạn của',seq:'Trình tự mã hàng',
+col:{style:'Mã hàng',ied:'Ngày IED',op:'Số công đoạn',opn:'Tên công đoạn',sam:'SAM',mach:'Máy',line:'Chuyền',date:'Ngày'},opt:'(không có)',sheet:'Sheet'},
+en:{pick:'Choose file...',home:'Home',sub:'Reads files exported from the SQL system: SAM per style and plan. No direct SQL connection.',title:'Data from the SQL system',export:'Export Excel',s1:'SAM data (STMS)',s2:'Plan data',
+s1h:'File exported from SQL: style, IED date, operation no., SAM, machine (see sql/sam_export.sql).',s2h:'File exported from SQL or TransformedMasterPlan: line, style, date (see sql/plan_export.sql).',
+opsOnly:'Machine operations only (31-97, 100, 103, 116)',search:'Search style',filt:'Filter',tabSam:'SAM by style',tabPlan:'Plan',tabLine:'By line',tabCheck:'Plan vs SAM',
+style:'Style',ied:'IED date',nops:'Operations',tsam:'Total SAM',mach:'Machines',op:'Operation',opn:'Operation name',sam:'SAM',line:'Line',first:'First day',last:'Last day',days:'Days',lines:'Lines',hasSam:'Has SAM',
+yes:'Yes',no:'Missing',all:'All',onlyNo:'Only styles without SAM',onlyYes:'Only styles with SAM',kStyles:'Styles in plan',kYes:'With SAM',kNo:'Without SAM',kSamStyles:'Styles with SAM',kLines:'Lines',
+pickF:'No file selected.',loaded:'rows read',need:'Required column not recognised: ',none:'No data yet.',cap:'Showing the first 1000 rows only, export to Excel for all.',detail:'Operations of',seq:'Style sequence',
+col:{style:'Style',ied:'IED date',op:'Operation no.',opn:'Operation name',sam:'SAM',mach:'Machine',line:'Line',date:'Date'},opt:'(none)',sheet:'Sheet'}};
+var LANG=(function(){try{return localStorage.getItem('ie_site_lang')||'vi'}catch(e){return 'vi'}})();
+function t(k){var d=I18N[LANG];return d[k]!=null?d[k]:k}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function $(i){return document.getElementById(i)}
+function toast(m){var e=$('toast');e.textContent=m;e.style.display='block';setTimeout(function(){e.style.display='none'},2500)}
+/* ---------- column detection ---------- */
+var ALIAS={
+ sam:{style:['styleno','style','stylenumber','mahang','mh'],ied:['ieddate','ied','date','ngayied'],op:['operationno','opno','opn','op','operation','congdoan','opnumber'],
+      opn:['operationname','opname','description','operationdescription','tencongdoan'],sam:['basesam','sam','samsec','samvalue'],mach:['machine','machinecode','mc','machinetype','may']},
+ plan:{line:['line','linename','chuyen','linecode','lineno'],style:['styleno','style','stylenumber','mahang'],date:['date','plandate','day','ngay','productiondate']}};
+var NEED={sam:['style','sam'],plan:['line','style','date']};
+var ORDER={sam:['style','ied','op','opn','sam','mach'],plan:['line','style','date']};
+function nk(s){return String(s==null?'':s).toLowerCase().replace(/đ/g,'d').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'')}
+function detect(kind,heads){var m={};ORDER[kind].forEach(function(f){var al=ALIAS[kind][f];m[f]=-1;
+  for(var a=0;a<al.length&&m[f]<0;a++)for(var i=0;i<heads.length;i++)if(nk(heads[i])===al[a]&&!used(m,i)){m[f]=i;break}});return m}
+function used(m,i){for(var k in m)if(m[k]===i)return true;return false}
+/* ---------- dates: SheetJS gives 23:59:30 of the previous day in UTC+7, add 12 h ---------- */
+function dk(v){if(v==null||v==='')return '';var d;
+  if(v instanceof Date){d=new Date(v.getTime()+12*3600e3)}
+  else if(typeof v==='number'&&v>20000&&v<80000){d=new Date(Math.round((v-25569)*86400e3)+12*3600e3-0);return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())}
+  else{var s=String(v).trim(),m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return m[1]+'-'+p2(m[2])+'-'+p2(m[3]);
+    m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);if(m)return m[3]+'-'+p2(m[2])+'-'+p2(m[1]);return s}
+  return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+function p2(n){n=+n;return n<10?'0'+n:''+n}
+function num(v){if(typeof v==='number')return v;var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:0}
+function skey(s){return String(s==null?'':s).replace(/\s+/g,'').toUpperCase()}
+function baseKey(s){var k=skey(s),i=k.lastIndexOf(')');return i>0?k.slice(0,i+1):k}
+/* ---------- state + loading ---------- */
+var ST={sam:{wb:null,sheet:'',aoa:[],map:{},name:''},plan:{wb:null,sheet:'',aoa:[],map:{},name:''}},TAB='sam',SELSTYLE='';
+function readFile(kind,file){
+  var isCsv=/\.csv$/i.test(file.name),fr=new FileReader();
+  fr.onload=function(){try{var wb=isCsv?XLSX.read(new TextDecoder('utf-8').decode(new Uint8Array(fr.result)),{type:'string',cellDates:true}):XLSX.read(fr.result,{type:'array',cellDates:true});
+    var s=ST[kind];s.wb=wb;s.name=file.name;var sel=$(kind==='sam'?'shSam':'shPlan');
+    sel.innerHTML=wb.SheetNames.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');sel.hidden=wb.SheetNames.length<2;
+    var pref=kind==='plan'?'MasterPlan-Full':'';if(pref&&wb.SheetNames.indexOf(pref)>=0)sel.value=pref;
+    loadSheet(kind,sel.value||wb.SheetNames[0])}catch(e){toast(e.message)}};
+  fr.readAsArrayBuffer(file)}
+function loadSheet(kind,name){var s=ST[kind];s.sheet=name;s.aoa=XLSX.utils.sheet_to_json(s.wb.Sheets[name],{header:1,raw:true,defval:null,blankrows:false});
+  var h=0,best=-1;for(var r=0;r<Math.min(s.aoa.length,15);r++){var mm=detect(kind,(s.aoa[r]||[]).map(String)),c=0;for(var k in mm)if(mm[k]>=0)c++;if(c>best){best=c;h=r}}
+  s.hdr=h;s.map=detect(kind,(s.aoa[h]||[]).map(String));renderMap(kind);recalc()}
+function renderMap(kind){var s=ST[kind],heads=s.aoa[s.hdr]||[],box=$(kind==='sam'?'mapSam':'mapPlan');
+  box.innerHTML=ORDER[kind].map(function(f){return '<label>'+esc(t('col')[f])+'<select data-k="'+kind+'" data-f="'+f+'"><option value="-1">'+esc(t('opt'))+'</option>'+
+   heads.map(function(h,i){return '<option value="'+i+'"'+(s.map[f]===i?' selected':'')+'>'+esc(h==null?'#'+(i+1):h)+'</option>'}).join('')+'</select></label>'}).join('')}
+/* ---------- calculations ---------- */
+var SAMX=null,PLANX=null;
+function recalc(){SAMX=calcSam();PLANX=calcPlan();info();draw()}
+function missing(kind){var s=ST[kind];return NEED[kind].filter(function(f){return !(s.map[f]>=0)})}
+function info(){['sam','plan'].forEach(function(k){var s=ST[k],e=$(k==='sam'?'samInfo':'planInfo');if(!s.wb){e.textContent=t('pickF');return}
+  var ms=missing(k);e.innerHTML=esc(s.name)+' · '+Math.max(0,s.aoa.length-s.hdr-1)+' '+esc(t('loaded'))+(ms.length?' · <span class="tag t-bad">'+esc(t('need')+ms.map(function(f){return t('col')[f]}).join(', '))+'</span>':'')})}
+function isMachOp(n){return (n>=31&&n<=97)||n===100||n===103||n===116}
+function calcSam(){var s=ST.sam;if(!s.wb||missing('sam').length)return null;var m=s.map,rows=s.aoa.slice(s.hdr+1),by={},onlyM=$('cOps').checked;
+  rows.forEach(function(r){var st=r[m.style];if(st==null||String(st).trim()==='')return;var k=skey(st),o=by[k]||(by[k]={style:String(st).trim(),rows:[],ied:''});
+    var d=m.ied>=0?dk(r[m.ied]):'';if(d>o.ied)o.ied=d;o.rows.push({d:d,op:m.op>=0?num(r[m.op]):0,opn:m.opn>=0?r[m.opn]:'',sam:num(r[m.sam]),mach:m.mach>=0?String(r[m.mach]==null?'':r[m.mach]).trim():''})});
+  var list=[];for(var k in by){var o=by[k],rs=o.rows.filter(function(x){return x.d===o.ied});if(onlyM)rs=rs.filter(function(x){return isMachOp(x.op)});
+    var mc={},tot=0;rs.forEach(function(x){tot+=x.sam;if(x.mach)mc[x.mach]=(mc[x.mach]||0)+1});
+    list.push({key:k,style:o.style,ied:o.ied,rows:rs,nops:rs.length,sam:tot,mach:Object.keys(mc).sort().map(function(q){return q+' x'+mc[q]}).join(', ')})}
+  list.sort(function(a,b){return a.style<b.style?-1:1});var idx={};list.forEach(function(x){idx[x.key]=x;if(!idx['b:'+baseKey(x.style)])idx['b:'+baseKey(x.style)]=x});return {list:list,idx:idx}}
+function calcPlan(){var s=ST.plan;if(!s.wb||missing('plan').length)return null;var m=s.map,rows=s.aoa.slice(s.hdr+1),sty={},ln={};
+  rows.forEach(function(r){var st=r[m.style],l=r[m.line],d=dk(r[m.date]);if(st==null||l==null||!d)return;st=String(st).trim();l=String(l).trim();if(!st||/^NOT SET/i.test(st))return;
+    var k=skey(st),a=sty[k]||(sty[k]={key:k,style:st,first:d,last:d,days:{},lines:{}});if(d<a.first)a.first=d;if(d>a.last)a.last=d;a.days[d]=1;a.lines[l]=1;
+    var b=ln[l]||(ln[l]={line:l,runs:{}});(b.runs[k]||(b.runs[k]={style:st,first:d,last:d,days:{}}));var u=b.runs[k];if(d<u.first)u.first=d;if(d>u.last)u.last=d;u.days[d]=1});
+  var sl=Object.keys(sty).map(function(k){var a=sty[k];a.nd=Object.keys(a.days).length;a.ls=Object.keys(a.lines).sort();return a}).sort(function(a,b){return a.first<b.first?-1:a.first>b.first?1:a.style<b.style?-1:1});
+  var ll=Object.keys(ln).sort().map(function(l){var b=ln[l];b.seq=Object.keys(b.runs).map(function(k){return b.runs[k]}).sort(function(a,b2){return a.first<b2.first?-1:1});return b});
+  return {styles:sl,lines:ll}}
+function samOf(style){if(!SAMX)return null;return SAMX.idx[skey(style)]||SAMX.idx['b:'+baseKey(style)]||null}
+/* ---------- views ---------- */
+function tbl(heads,rows,numCols,cls){var h='<div class="scroll"><table><thead><tr>'+heads.map(function(x,i){return '<th'+(numCols.indexOf(i)>=0?' class="n"':'')+'>'+esc(x)+'</th>'}).join('')+'</tr></thead><tbody>';
+  rows.slice(0,1000).forEach(function(r){h+='<tr'+(r._a?' class="clk'+(r._s?' sel':'')+'" data-s="'+esc(r._a)+'"':'')+'>'+r.c.map(function(c,i){return '<td'+(numCols.indexOf(i)>=0?' class="n"':'')+'>'+c+'</td>'}).join('')+'</tr>'});
+  h+='</tbody></table></div>';if(rows.length>1000)h+='<div class="small muted">'+esc(t('cap'))+'</div>';return h}
+function f2(n){return (Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2})}
+function match(q,s){return !q||skey(s).indexOf(skey(q))>=0}
+var EXP={name:'export',head:[],rows:[]};
+function vSam(){if(!SAMX)return '<div class="empty">'+esc(t('none'))+'</div>';var q=$('iQ').value,rows=SAMX.list.filter(function(x){return match(q,x.style)});
+  EXP={name:'SAM',head:[t('style'),t('ied'),t('nops'),t('tsam'),t('mach')],rows:rows.map(function(x){return [x.style,x.ied,x.nops,Math.round(x.sam*100)/100,x.mach]})};
+  var h='<div class="card"><h2>'+esc(t('tabSam'))+' ('+rows.length+')</h2>'+tbl(EXP.head,rows.map(function(x){return {_a:x.key,_s:x.key===SELSTYLE,c:[esc(x.style),esc(x.ied),x.nops,f2(x.sam),esc(x.mach)]}}),[2,3])+'</div>';
+  var o=SAMX.idx[SELSTYLE];if(o){h+='<div class="card"><h2>'+esc(t('detail'))+' '+esc(o.style)+'</h2>'+tbl([t('op'),t('opn'),t('sam'),t('mach')],o.rows.slice().sort(function(a,b){return a.op-b.op}).map(function(x){return {c:[x.op,esc(x.opn),f2(x.sam),esc(x.mach)]}}),[0,2])+'</div>'}return h}
+function planFilt(){var q=$('iQ').value,f=$('sFilt').value;return PLANX.styles.filter(function(a){if(!match(q,a.style))return false;var has=!!samOf(a.style);return f==='no'?!has:f==='yes'?has:true})}
+function vPlan(){if(!PLANX)return '<div class="empty">'+esc(t('none'))+'</div>';var rows=planFilt();
+  EXP={name:'PLAN',head:[t('style'),t('first'),t('last'),t('days'),t('lines'),t('hasSam')],rows:rows.map(function(a){return [a.style,a.first,a.last,a.nd,a.ls.join(', '),samOf(a.style)?t('yes'):t('no')]})};
+  return kpiPlan()+'<div class="card"><h2>'+esc(t('tabPlan'))+' ('+rows.length+')</h2>'+tbl(EXP.head,rows.map(function(a){var h=samOf(a.style);return {c:[esc(a.style),a.first,a.last,a.nd,esc(a.ls.join(', ')),SAMX?'<span class="tag '+(h?'t-ok':'t-bad')+'">'+esc(h?t('yes'):t('no'))+'</span>':'']}}),[3])+'</div>'}
+function kpiPlan(){var all=PLANX.styles,y=SAMX?all.filter(function(a){return samOf(a.style)}).length:0;
+  return '<div class="kpis"><div class="kpi"><span class="muted small">'+esc(t('kStyles'))+'</span><b>'+all.length+'</b></div><div class="kpi"><span class="muted small">'+esc(t('kLines'))+'</span><b>'+PLANX.lines.length+'</b></div>'+
+  (SAMX?'<div class="kpi ok"><span class="muted small">'+esc(t('kYes'))+'</span><b>'+y+'</b></div><div class="kpi bad"><span class="muted small">'+esc(t('kNo'))+'</span><b>'+(all.length-y)+'</b></div>':'')+'</div>'}
+function vLine(){if(!PLANX)return '<div class="empty">'+esc(t('none'))+'</div>';var q=$('iQ').value,rows=PLANX.lines.filter(function(l){return !q||match(q,l.line)||l.seq.some(function(r){return match(q,r.style)})});
+  EXP={name:'LINES',head:[t('line'),t('style'),t('first'),t('last'),t('days'),t('hasSam')],rows:[]};var body=[];
+  rows.forEach(function(l){l.seq.forEach(function(r){var has=samOf(r.style)?t('yes'):t('no'),nd=Object.keys(r.days).length;EXP.rows.push([l.line,r.style,r.first,r.last,nd,SAMX?has:'']);
+    body.push({c:[esc(l.line),esc(r.style),r.first,r.last,nd,SAMX?'<span class="tag '+(has===t('yes')?'t-ok':'t-bad')+'">'+esc(has)+'</span>':'']})})});
+  return '<div class="card"><h2>'+esc(t('tabLine'))+' ('+rows.length+')</h2>'+tbl(EXP.head,body,[4])+'</div>'}
+function vCheck(){if(!PLANX||!SAMX)return '<div class="empty">'+esc(t('none'))+'</div>';var rows=planFilt();
+  EXP={name:'PLAN vs SAM',head:[t('style'),t('first'),t('lines'),t('ied'),t('nops'),t('tsam')],rows:rows.map(function(a){var o=samOf(a.style);return [a.style,a.first,a.ls.join(', '),o?o.ied:'',o?o.nops:'',o?Math.round(o.sam*100)/100:'']})};
+  return kpiPlan()+'<div class="card"><h2>'+esc(t('tabCheck'))+' ('+rows.length+')</h2>'+tbl(EXP.head,rows.map(function(a){var o=samOf(a.style);return {c:[esc(a.style),a.first,esc(a.ls.join(', ')),o?esc(o.ied):'<span class="tag t-bad">'+esc(t('no'))+'</span>',o?o.nops:'',o?f2(o.sam):'']}}),[4,5])+'</div>'}
+var VIEWS={sam:vSam,plan:vPlan,line:vLine,check:vCheck};
+function draw(){var names={sam:'tabSam',plan:'tabPlan',line:'tabLine',check:'tabCheck'};
+  $('tabs').innerHTML=Object.keys(names).map(function(k){return '<button data-tab="'+k+'"'+(k===TAB?' class="on"':'')+'>'+esc(t(names[k]))+'</button>'}).join('');
+  $('lbFilt').style.display=(TAB==='plan'||TAB==='check')?'':'none';
+  $('view').innerHTML=VIEWS[TAB]();$('bExport').disabled=!EXP.rows.length}
+function setFilt(){var cur=$('sFilt').value||'all';$('sFilt').innerHTML='<option value="all">'+esc(t('all'))+'</option><option value="no">'+esc(t('onlyNo'))+'</option><option value="yes">'+esc(t('onlyYes'))+'</option>';$('sFilt').value=cur}
+function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.getAttribute('data-t'))});
+  document.querySelectorAll('#lang button').forEach(function(b){b.classList.toggle('on',b.dataset.lang===LANG)});setFilt();renderMap('sam');renderMap('plan');info();draw()}
+/* ---------- events ---------- */
+$('fSam').onchange=function(){if(this.files[0])readFile('sam',this.files[0])};
+$('fPlan').onchange=function(){if(this.files[0])readFile('plan',this.files[0])};
+$('shSam').onchange=function(){loadSheet('sam',this.value)};$('shPlan').onchange=function(){loadSheet('plan',this.value)};
+document.addEventListener('change',function(e){var d=e.target.dataset;if(d&&d.f){ST[d.k].map[d.f]=+e.target.value;recalc()}});
+$('cOps').onchange=recalc;$('sFilt').onchange=draw;
+var qt;$('iQ').oninput=function(){clearTimeout(qt);qt=setTimeout(draw,250)};
+$('tabs').onclick=function(e){var k=e.target.dataset.tab;if(k){TAB=k;draw()}};
+$('view').onclick=function(e){var r=e.target.closest('tr[data-s]');if(r){SELSTYLE=SELSTYLE===r.dataset.s?'':r.dataset.s;draw()}};
+document.querySelectorAll('#lang button').forEach(function(b){b.onclick=function(){LANG=b.dataset.lang;try{localStorage.setItem('ie_site_lang',LANG)}catch(e){}applyLang()}});
+$('bExport').onclick=function(){if(!EXP.rows.length)return;var ws=XLSX.utils.aoa_to_sheet([EXP.head].concat(EXP.rows)),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,EXP.name.slice(0,31));XLSX.writeFile(wb,'SqlData_'+EXP.name.replace(/\W+/g,'_')+'.xlsx')};
+window.SD={ST:ST,calcSam:calcSam,calcPlan:calcPlan,dk:dk,detect:detect,recalc:recalc,loadSheet:loadSheet};
+applyLang();
+</script>
+</body>
+</html>
