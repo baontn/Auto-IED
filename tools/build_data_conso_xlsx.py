@@ -100,11 +100,33 @@ README = [
  ['No passwords are stored in this file. / File không chứa mật khẩu.'],
 ]
 
-def build():
-    sheets = [('Read Me', README, [140], None),
+def compact():
+    """Fallback without the embedded DataMashup: 3 paste-in queries (Blank Query > Advanced Editor)."""
+    d = os.path.join(ROOT, 'data-conso', 'pq_compact'); os.makedirs(d, exist_ok=True)
+    helpers = ['Settings', 'StyleKey', 'InList', 'EmptyOps', 'ShapeOps', 'StyleList', 'MachineCodeLookup', 'DB3_Results', 'DB1_Results', 'DB2_Results']
+    lets = ',\n'.join('    %s =\n%s' % (n, '\n'.join('    ' + l for l in body(n).split('\n'))) for n in helpers)
+    write = lambda f, t: open(os.path.join(d, f), 'w', encoding='utf-8').write(t)
+    write('1_PlanDaily.pq', '// Query name: PlanDaily  (needs Settings values inline)\n' + body('PlanDaily').replace('S = Settings,', 'S = %s,' % ' '.join(body('Settings').split())))
+    write('2_DataConso.pq', '// Query name: DataConso  (self-contained except PlanDaily). Load To: Table, existing worksheet "Data Conso" A1\nlet\n%s,\n    Result =\n%s\nin\n    Result\n' % (lets, '\n'.join('    ' + l for l in body('DataConso').split('\n'))))
+    write('3_MissingStyles.pq', '// Query name: MissingStyles  (needs the queries PlanDaily and DataConso). Load To: Table, worksheet "Missing Styles" A1\nlet\n    Found = List.Buffer(List.Transform(DataConso[StyleNo], each if _ = null then "" else Text.Upper(Text.Trim(_)))),\n    Styles = Table.Distinct(Table.RenameColumns(Table.SelectColumns(PlanDaily, {"Style_Code"}), {{"Style_Code", "StyleNo"}})),\n    Miss = Table.SelectRows(Styles, each not List.Contains(Found, Text.Upper(Text.Trim(_[StyleNo])))),\n    Add = Table.AddColumn(Miss, "Status", each "Not found in any database (DB3, DB1, DB2)", type text),\n    Result = if Table.IsEmpty(Add) then #table(type table [StyleNo = text, Status = text], {{"All styles found", ""}}) else Add\nin\n    Result\n')
+    print('wrote', d)
+
+README_PLAIN = [
+ ['DataConso_Shell: add the 3 queries by paste / Thêm 3 truy vấn bằng cách dán'],
+ ['1. Data > Get Data > From Other Sources > Blank Query. Open Advanced Editor, paste the content of 1_PlanDaily.pq, Done, rename the query to PlanDaily. Load To: Only Create Connection.'],
+ ['2. Same with 2_DataConso.pq, name DataConso. Load To: Table, Existing worksheet, sheet "Data Conso" cell A1.'],
+ ['3. Same with 3_MissingStyles.pq, name MissingStyles. Load To: Table, Existing worksheet, sheet "Missing Styles" cell A1.'],
+ ['4. Sheet "Sheet2": paste the machine lookup into Sheet2Table (A = MachineCode, B = MachineName).'],
+ ['5. File > Options > Query Options > Current Workbook > Privacy: tick "Ignore the Privacy Levels...". Then Data > Refresh All, enter the SQL login of each server once, click Run if Excel asks to approve a native query.'],
+ ['Vietnamese: dán lần lượt 3 file .pq trong thư mục pq_compact vào Advanced Editor theo thứ tự trên; mỗi query đặt đúng tên và chọn Load To như ghi.'],
+ ['No passwords are stored. / Không lưu mật khẩu.'],
+]
+
+def build(plain=False, OUT=OUT):
+    sheets = [('Read Me', README_PLAIN if plain else README, [140], None),
               ('Sheet2', [['MachineCode', 'MachineName'], ['', '']], [18, 40], ('Sheet2Table', ['MachineCode', 'MachineName'], None))]
     for q, (sn, cols_) in LOADED.items():
-        sheets.append((sn, [cols_, [''] * len(cols_)], [16] * len(cols_), (q, cols_, q)))
+        sheets.append((sn, [[]], [16] * len(cols_), None) if plain else (sn, [cols_, [''] * len(cols_)], [16] * len(cols_), (q, cols_, q)))
     conns = [(i + 1, n) for i, n in enumerate(QUERIES)]
     cid = dict((n, i) for i, n in conns)
 
@@ -140,23 +162,30 @@ def build():
     for i, n in conns:
         only = '' if n in LOADED else ' onlyUseConnection="1"'
         cx.append('<connection id="%d" keepAlive="1" name="Query - %s" description="Connection to the \'%s\' query in the workbook." type="5" refreshedVersion="6" background="1"%s saveData="1"><dbPr connection="Provider=Microsoft.Mashup.OleDb.1;Data Source=$Workbook$;Location=%s;Extended Properties=&quot;&quot;" command="SELECT * FROM [%s]"/></connection>' % (i, n, n, only, n, n))
-    files['xl/connections.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><connections xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">%s</connections>' % ''.join(cx)
+    if not plain:
+      files['xl/connections.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><connections xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">%s</connections>' % ''.join(cx)
     files['xl/workbook.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook %s><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>%s</sheets></workbook>' % (NS, ''.join(wb_sheets))
+    if plain:
+        wb_rels = [r for r in wb_rels if 'rIdC' not in r and 'rIdX' not in r]; ct = [c for c in ct if 'connections' not in c and 'itemProps' not in c]
     files['xl/_rels/workbook.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">%s</Relationships>' % ''.join(wb_rels)
     files['xl/styles.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>'
     files['_rels/.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
     files['[Content_Types].xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">%s</Types>' % ''.join(ct)
     guid = '{%s}' % str(uuid.uuid4()).upper()
-    files['customXml/itemProps1.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><ds:datastoreItem ds:itemID="%s" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"><ds:schemaRefs><ds:schemaRef ds:uri="http://schemas.microsoft.com/DataMashup"/></ds:schemaRefs></ds:datastoreItem>' % guid
-    files['customXml/_rels/item1.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" Target="itemProps1.xml"/></Relationships>'
-    dm = '<DataMashup xmlns="http://schemas.microsoft.com/DataMashup">%s</DataMashup>' % base64.b64encode(datamashup_bytes()).decode()
+    if not plain:
+      files['customXml/itemProps1.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><ds:datastoreItem ds:itemID="%s" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"><ds:schemaRefs><ds:schemaRef ds:uri="http://schemas.microsoft.com/DataMashup"/></ds:schemaRefs></ds:datastoreItem>' % guid
+    if not plain:
+      files['customXml/_rels/item1.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" Target="itemProps1.xml"/></Relationships>'
+    dm = None if plain else '<DataMashup xmlns="http://schemas.microsoft.com/DataMashup">%s</DataMashup>' % base64.b64encode(datamashup_bytes()).decode()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('[Content_Types].xml', files.pop('[Content_Types].xml'))
         for k, v in files.items():
             z.writestr(k, v)
-        z.writestr('customXml/item1.xml', b'\xff\xfe' + dm.encode('utf-16-le'))
+        if dm: z.writestr('customXml/item1.xml', b'\xff\xfe' + dm.encode('utf-16-le'))
     print('wrote', OUT)
 
 if __name__ == '__main__':
     build()
+    build(True, os.path.join(ROOT, 'data-conso', 'DataConso_Shell.xlsx'))
+    compact()
