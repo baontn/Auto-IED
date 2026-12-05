@@ -127,5 +127,22 @@ with sync_playwright() as p:
     cols = lambda: pg.evaluate("Object.fromEntries([...document.querySelectorAll('#view svg rect')].map(r=>[r.querySelector('title').textContent.split(' ')[0],r.getAttribute('fill')]))")
     c_all = cols(); pg.click('#mSel [data-m=B]'); pg.wait_for_timeout(200); c_b = cols()
     check(len(c_b) >= 1 and all(c_all.get(k) == v for k, v in c_b.items()) and len(set(c_all.values())) >= 2, 'unit colours stay the same across machines: %s vs %s' % (c_all, c_b))
+    # combined machines: A + B (off-time 0: U1 07/12 = 15/.85 + 20/.85 = 41.1765)
+    pg.wait_for_timeout(150)
+    check(pg.is_visible('#cmbBox') and pg.is_disabled('#bCmb'), 'combine box visible, disabled until 2 picked')
+    pg.click('#cmbChips .chip[data-cb=A]'); pg.click('#cmbChips .chip[data-cb=B]'); pg.click('#bCmb'); pg.wait_for_timeout(250)
+    vt = pg.inner_text('#view'); check('41.2' in vt, 'combined demand A+B shows 41.2: %r' % vt[:240])
+    check(pg.locator('#mSel [data-m^="cb:"]').count() == 1, 'combo button')
+    with pg.expect_download() as dl2: pg.click('#bExport')
+    xp2 = os.path.join(d, 'cb.xlsx'); dl2.value.save_as(xp2)
+    import openpyxl, shutil, subprocess
+    wbk = openpyxl.load_workbook(xp2); cbn = [n for n in wbk.sheetnames if n.startswith('CB - ')]
+    check(len(cbn) == 1 and any("'MP - A'!" in str(c.value) for r in wbk[cbn[0]].iter_rows() for c in r), 'combined sheet with cross-sheet formulas: %s' % wbk.sheetnames)
+    lo = shutil.which('soffice') or shutil.which('libreoffice')
+    if lo:
+        od = os.path.join(d, 'lo2'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od, xp2], capture_output=True, timeout=120)
+        wv = openpyxl.load_workbook(os.path.join(od, 'cb.xlsx'), data_only=True)[cbn[0]]; vv = [c.value for r in wv.iter_rows() for c in r if isinstance(c.value, (int, float))]
+        check(any(abs(v - 41.1764705882353) < 1e-6 for v in vv), 'combined formulas recalculate to 41.1765: %s' % vv[:20])
+    pg.click('#mSel [data-cx]'); pg.wait_for_timeout(150); check(pg.locator('#mSel [data-m^="cb:"]').count() == 0, 'combo deleted')
     check(not errs2, 'page errors: %s' % errs2); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
