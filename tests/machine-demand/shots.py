@@ -21,12 +21,25 @@ dc = os.path.join(d, 'DataConso_demo.csv'); open(dc, 'w').write('\n'.join(rows) 
 sam = os.path.join(d, 'sam_demo.csv'); open(sam, 'w').write("StyleNo,IEDDate,OperationNo,OperationName,BaseSAM,Machine\n" + '\n'.join(
     '%s,2026-11-01,%d,Op %d,%s,%s' % (s, o, o, sm, m[1]) for s in styles for (o, sm, m) in ops[s]) + '\n')
 pl = os.path.join(d, 'plan_demo.csv'); open(pl, 'w').write("Line,Style No,Date\n" + '\n'.join('%s,%s,%s' % (l, st, start + datetime.timedelta(days=k)) for cu, u, l, st in plan + [('x', 'PU4', 'D1', 'DEMO-NOSAM')] for k in range(10)) + '\n')
+import openpyxl
+wb = openpyxl.Workbook(); wb.active.title = 'Read Me'; wb.active.append(['Demo workbook (synthetic)'])
+o = wb.create_sheet('Data Conso'); o.append(['StyleNo', 'OperationNo', 'OperationName', 'BaseSAM', 'MachineCode', 'CM', 'Machine', 'DataSource'])
+for st in styles:
+    for (op, sm, (code, name, cm)) in ops[st]: o.append([st, str(op), 'Op %d' % op, sm, code, cm, name, 'DB3'])
+pw = wb.create_sheet('Plan'); pw.append(['Unit', 'Line', 'cust_name_short', 'Plan_Date', 'Style_Code', 'Plan_Qty'])
+for k in range(24):
+    dt = start + datetime.timedelta(days=k)
+    if dt.weekday() == 6: continue
+    for cu, u, l, st in plan: pw.append([u, l, cu, datetime.datetime(dt.year, dt.month, dt.day), st, random.choice([300, 360, 420, 480, 540])])
+two = os.path.join(d, 'DataConso_demo.xlsx'); wb.save(two)
 with sync_playwright() as p:
     kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
     b = p.chromium.launch(**kw)
+    pg = b.new_page(viewport={'width': 1360, 'height': 640}); pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    pg.set_input_files('#fData', two); pg.wait_for_selector('#bLoad'); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(out, 'md-load.png'))
     for scheme in ('light', 'dark'):
         pg = b.new_page(viewport={'width': 1360, 'height': 900}, color_scheme=scheme)
-        pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg.set_input_files('#fData', dc); pg.wait_for_timeout(500)
+        pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg.set_input_files('#fData', dc); pg.click('#bLoad'); pg.wait_for_timeout(500)
         pg.fill('#iOff', '5'); pg.click('#chCodes .chip[data-v="1NLS"]'); pg.click('#chCodes .chip[data-v="3OL"]'); pg.wait_for_timeout(300)
         pg.screenshot(path=os.path.join(out, 'md-day-%s.png' % scheme))
         if scheme == 'light':
