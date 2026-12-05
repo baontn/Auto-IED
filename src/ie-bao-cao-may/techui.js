@@ -528,7 +528,7 @@ function tSimRows() {
     (r.from ? r.from.split(' + ') : []).concat([r.to]).forEach(function (s) { var k = baseKey(s); if (!k) return; var o = plan[k] = plan[k] || { name: s, lines: [], first: null }; if (o.lines.indexOf(r.line) < 0) o.lines.push(r.line); var ms = Date.parse(r.load + 'T00:00:00Z'); if (!isNaN(ms) && (o.first == null || ms < o.first)) o.first = ms; });
   });
   var prof = {}; (TS.props || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (p) { Object.keys(p.profiles || {}).forEach(function (k) { prof[k] = p.profiles[k]; }); });       // machine profiles the Consolidator sent with the proposals
-  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, { profiles: prof, pct: 70 }); TS.simSig = sig; return TS.simRows;
+  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, { pct: LK.pct }); TS.simSig = sig; return TS.simRows;
 }
 function renderSimilar() {
   var x = TS.cur, host = $('dSim'); if (!x || $('tDrawer').hidden || !host) return;
