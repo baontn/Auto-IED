@@ -159,20 +159,12 @@ Private Function Q_DataConso() As String
     s = s & "        Result," & vbLf
     s = s & "    Result =" & vbLf
     s = s & "    let" & vbLf
-    s = s & "        Ops     = Table.AddColumn(Table.Combine({DB3_Results, DB1_Results, DB2_Results}), ""K"", each StyleKey([StyleNo]), type text)," & vbLf
-    s = s & "        Plan    = Table.AddColumn(PlanDaily, ""PK"", each StyleKey([Style_Code]), type text)," & vbLf
-    s = s & "        Join    = Table.NestedJoin(Ops, {""K""}, Plan, {""PK""}, ""P"", JoinKind.LeftOuter)," & vbLf
-    s = s & "        Exp     = Table.ExpandTableColumn(Join, ""P"", {""Unit"", ""Line"", ""cust_name_short"", ""Plan_Date"", ""Plan_Qty""}," & vbLf
-    s = s & "                                          {""Unit"", ""Line"", ""Customer"", ""Plan_Date"", ""Plan_Qty""})," & vbLf
-    s = s & "        OpSort  = Table.AddColumn(Exp, ""OpSort"", each try Number.FromText([OperationNo]) otherwise 0, type number)," & vbLf
-    s = s & "        Sorted  = Table.Sort(OpSort, {{""Unit"", Order.Ascending}, {""Line"", Order.Ascending}, {""Plan_Date"", Order.Ascending}," & vbLf
-    s = s & "                                      {""StyleNo"", Order.Ascending}, {""OpSort"", Order.Ascending}})," & vbLf
-    s = s & "        Cols    = Table.SelectColumns(Sorted, {""Unit"", ""Line"", ""Customer"", ""Plan_Date"", ""Plan_Qty"", ""StyleNo"", ""OperationNo""," & vbLf
-    s = s & "                                               ""OperationName"", ""BaseSAM"", ""MachineCode"", ""CM"", ""Machine"", ""DataSource""})," & vbLf
-    s = s & "        Typed   = Table.TransformColumnTypes(Cols, {{""Unit"", type text}, {""Line"", type text}, {""Customer"", type text}," & vbLf
-    s = s & "                    {""Plan_Date"", type date}, {""Plan_Qty"", type number}})" & vbLf
+    s = s & "        Ops    = Table.Combine({DB3_Results, DB1_Results, DB2_Results})," & vbLf
+    s = s & "        OpSort = Table.AddColumn(Ops, ""OpSort"", each try Number.FromText([OperationNo]) otherwise 0, type number)," & vbLf
+    s = s & "        Sorted = Table.Sort(OpSort, {{""StyleNo"", Order.Ascending}, {""OpSort"", Order.Ascending}})," & vbLf
+    s = s & "        Result = Table.RemoveColumns(Sorted, {""OpSort""})" & vbLf
     s = s & "    in" & vbLf
-    s = s & "        Typed" & vbLf
+    s = s & "        Result" & vbLf
     s = s & "in" & vbLf
     s = s & "    Result" & vbLf
     Q_DataConso = s
@@ -254,6 +246,7 @@ Private Sub LoadToSheet(ByVal qName As String, ByVal sheetName As String)
 End Sub
 
 Public Sub Step2_LoadResults()
+    LoadToSheet "PlanDaily", "Plan"
     LoadToSheet "DataConso", "Data Conso"
     LoadToSheet "MissingStyles", "Missing Styles"
     MsgBox "Done. Next time use Data > Refresh All.", vbInformation

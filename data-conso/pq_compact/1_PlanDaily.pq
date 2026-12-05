@@ -1,4 +1,4 @@
-// Query name: PlanDaily  (needs Settings values inline)
+// Query name: PlanDaily  (needs Settings values inline). Load To: Table, existing worksheet "Plan" A1
 let
     S = [ PlanServer = "192.168.46.243", PlanDb = "CAPS_CMVN", MainServer = "192.168.48.34", Db3 = "ETSDB_CAVLM", Db1 = "CrystalMartinReport", DaysBack = 5, MonthsAhead = 4 ],
     Src = Sql.Database(S[PlanServer], S[PlanDb], [

@@ -61,6 +61,7 @@ Private Sub LoadToSheet(ByVal qName As String, ByVal sheetName As String)
 End Sub
 
 Public Sub Step2_LoadResults()
+    LoadToSheet "PlanDaily", "Plan"
     LoadToSheet "DataConso", "Data Conso"
     LoadToSheet "MissingStyles", "Missing Styles"
     MsgBox "Done. Next time use Data > Refresh All.", vbInformation

@@ -1,5 +1,5 @@
 """Turnkey smoke test for machine-demand/MachineDemand.html (synthetic CSV, hand-calculated). CHROMIUM=<path> optional."""
-import os, sys, tempfile
+import os, sys, tempfile, datetime
 from playwright.sync_api import sync_playwright
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 d = tempfile.mkdtemp(); f = os.path.join(d, 'dc.csv')
@@ -57,4 +57,17 @@ with sync_playwright() as p:
     check(near(r['wk'], 14.0625) and r['fin'] == '2026-12-12' and r['cmY'] == 0, 'week avg / finish / CM filter %s' % r)
     check(r['dt'][1] == '2026-12-07' and r['dt'][2] == '2026-12-07', 'dates %s' % r['dt'])
     b.close()
+# two-sheet format (new Data Conso = operations only + sheet Plan)
+import openpyxl
+wb = openpyxl.Workbook(); wb.active.title = 'Read Me'
+o = wb.create_sheet('Data Conso'); o.append(['StyleNo', 'OperationNo', 'OperationName', 'BaseSAM', 'MachineCode', 'CM', 'Machine', 'DataSource'])
+o.append(['S1', '31', 'a', 10, 'A', 'X', 'm', 'DB3']); o.append(['S1', '32', 'b', 5, 'A', 'X', 'm', 'DB3'])
+pl = wb.create_sheet('Plan'); pl.append(['Unit', 'Line', 'cust_name_short', 'Plan_Date', 'Style_Code', 'Plan_Qty'])
+pl.append(['U1', 'L1', 'C1', datetime.datetime(2026, 12, 7), 'S1', 480]); x2 = os.path.join(d, 'two.xlsx'); wb.save(x2)
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    pg.set_input_files('#fData', x2); pg.wait_for_timeout(500); pg.fill('#iOff', '5')
+    check('Plan' in pg.inner_text('#dInfo'), 'two-sheet info: %r' % pg.inner_text('#dInfo'))
+    pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200); check('18.8' in pg.inner_text('#view'), 'two-sheet demand: %r' % pg.inner_text('#view')[:200]); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))

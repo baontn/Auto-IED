@@ -13,8 +13,8 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'data-conso', 'Da
 # name -> load target (None = connection only)
 QUERIES = ['Settings', 'StyleKey', 'InList', 'EmptyOps', 'ShapeOps', 'PlanDaily', 'StyleList', 'MachineCodeLookup',
            'DB3_Results', 'DB1_Results', 'DB2_Results', 'DataConso', 'MissingStyles']
-LOADED = {'DataConso': ('Data Conso', ['Unit', 'Line', 'Customer', 'Plan_Date', 'Plan_Qty', 'StyleNo', 'OperationNo',
-                                       'OperationName', 'BaseSAM', 'MachineCode', 'CM', 'Machine', 'DataSource']),
+LOADED = {'DataConso': ('Data Conso', ['StyleNo', 'OperationNo', 'OperationName', 'BaseSAM', 'MachineCode', 'CM', 'Machine', 'DataSource']),
+          'PlanDaily': ('Plan', ['Unit', 'Line', 'cust_name_short', 'Plan_Date', 'Style_Code', 'Plan_Qty']),
           'MissingStyles': ('Missing Styles', ['StyleNo', 'Status'])}
 
 def body(name):
@@ -106,14 +106,14 @@ def compact():
     helpers = ['Settings', 'StyleKey', 'InList', 'EmptyOps', 'ShapeOps', 'StyleList', 'MachineCodeLookup', 'DB3_Results', 'DB1_Results', 'DB2_Results']
     lets = ',\n'.join('    %s =\n%s' % (n, '\n'.join('    ' + l for l in body(n).split('\n'))) for n in helpers)
     write = lambda f, t: open(os.path.join(d, f), 'w', encoding='utf-8').write(t)
-    write('1_PlanDaily.pq', '// Query name: PlanDaily  (needs Settings values inline)\n' + body('PlanDaily').replace('S = Settings,', 'S = %s,' % ' '.join(body('Settings').split())))
-    write('2_DataConso.pq', '// Query name: DataConso  (self-contained except PlanDaily). Load To: Table, existing worksheet "Data Conso" A1\nlet\n%s,\n    Result =\n%s\nin\n    Result\n' % (lets, '\n'.join('    ' + l for l in body('DataConso').split('\n'))))
+    write('1_PlanDaily.pq', '// Query name: PlanDaily  (needs Settings values inline). Load To: Table, existing worksheet "Plan" A1\n' + body('PlanDaily').replace('S = Settings,', 'S = %s,' % ' '.join(body('Settings').split())))
+    write('2_DataConso.pq', '// Query name: DataConso  (self-contained). Load To: Table, existing worksheet "Data Conso" A1\nlet\n%s,\n    Result =\n%s\nin\n    Result\n' % (lets, '\n'.join('    ' + l for l in body('DataConso').split('\n'))))
     write('3_MissingStyles.pq', '// Query name: MissingStyles  (needs the queries PlanDaily and DataConso). Load To: Table, worksheet "Missing Styles" A1\nlet\n    Found = List.Buffer(List.Transform(DataConso[StyleNo], each if _ = null then "" else Text.Upper(Text.Trim(_)))),\n    Styles = Table.Distinct(Table.RenameColumns(Table.SelectColumns(PlanDaily, {"Style_Code"}), {{"Style_Code", "StyleNo"}})),\n    Miss = Table.SelectRows(Styles, each not List.Contains(Found, Text.Upper(Text.Trim(_[StyleNo])))),\n    Add = Table.AddColumn(Miss, "Status", each "Not found in any database (DB3, DB1, DB2)", type text),\n    Result = if Table.IsEmpty(Add) then #table(type table [StyleNo = text, Status = text], {{"All styles found", ""}}) else Add\nin\n    Result\n')
     print('wrote', d)
 
 README_PLAIN = [
  ['DataConso_Shell: add the 3 queries by paste / Thêm 3 truy vấn bằng cách dán'],
- ['1. Data > Get Data > From Other Sources > Blank Query. Open Advanced Editor, paste the content of 1_PlanDaily.pq, Done, rename the query to PlanDaily. Load To: Only Create Connection.'],
+ ['1. Data > Get Data > From Other Sources > Blank Query. Open Advanced Editor, paste the content of 1_PlanDaily.pq, Done, rename the query to PlanDaily. Load To: Table, Existing worksheet, sheet "Plan" cell A1 (create the sheet first).'],
  ['2. Same with 2_DataConso.pq, name DataConso. Load To: Table, Existing worksheet, sheet "Data Conso" cell A1.'],
  ['3. Same with 3_MissingStyles.pq, name MissingStyles. Load To: Table, Existing worksheet, sheet "Missing Styles" cell A1.'],
  ['4. Sheet "Sheet2": paste the machine lookup into Sheet2Table (A = MachineCode, B = MachineName).'],

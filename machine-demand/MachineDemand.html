@@ -84,14 +84,14 @@ header .sub{font-size:12px;color:var(--muted)}
 var I18N={vi:{pick:'Chọn file...',home:'Trang chủ',sub:'Số máy cần theo kế hoạch từ file Data Conso: loại máy, CM, khách hàng, theo ngày / tuần / tháng.',title:'Non C&M Calculation',export:'Xuất Excel',s1:'Dữ liệu Data Conso',s1h:'Mở DataConso_PowerQuery.xlsx (sheet Data Conso) sau khi Làm mới tất cả, hoặc CSV cùng cột. Chỉ đọc, không lưu, không gửi đi.',
 wh:'Giờ làm việc',eff:'Hiệu suất %',off:'Thời gian nghỉ máy %',opr:'Số người/máy',from:'Từ ngày',to:'Đến ngày',codes:'Loại máy',all:'Tất cả',none:'Bỏ chọn',cm:'CM',cust:'Khách hàng',
 hint:'Không chọn CM hoặc Khách hàng = lấy tất cả. Chọn máy ở bên này sẽ lọc danh sách CM và ngược lại.',tabDetail:'Kế hoạch chi tiết',tabDay:'Máy theo ngày',tabWeek:'Trung bình tuần',tabMonth:'Trung bình tháng',
-date:'Ngày',week:'Tuần (T2-T7)',month:'Tháng',total:'Tổng',unit:'Unit',style:'Mã hàng',sam:'SAM',allSel:'Tất cả máy đã chọn',pickM:'Chọn ít nhất một loại máy.',pickF:'Chưa chọn file.',rows:'dòng',reading:'Đang đọc',readErr:'Không đọc được file (file quá lớn hoặc hỏng). Thử lọc bớt dữ liệu hoặc dùng bản CSV',empty:'Sheet chỉ có dòng tiêu đề, không có dữ liệu. Truy vấn Data Conso chưa trả về dòng nào: kiểm tra Missing Styles và các bước DB3, DB1, DB2 trong Power Query.',need:'Chưa nhận ra cột: ',
+date:'Ngày',week:'Tuần (T2-T7)',month:'Tháng',total:'Tổng',unit:'Unit',style:'Mã hàng',sam:'SAM',allSel:'Tất cả máy đã chọn',pickM:'Chọn ít nhất một loại máy.',pickF:'Chưa chọn file.',rows:'dòng',planSheet:'Kế hoạch lấy từ sheet',reading:'Đang đọc',readErr:'Không đọc được file (file quá lớn hoặc hỏng). Thử lọc bớt dữ liệu hoặc dùng bản CSV',empty:'Sheet chỉ có dòng tiêu đề, không có dữ liệu. Truy vấn Data Conso chưa trả về dòng nào: kiểm tra Missing Styles và các bước DB3, DB1, DB2 trong Power Query.',need:'Chưa nhận ra cột: ',
 colname:{customer:'Khách hàng',unit:'Unit',line:'Chuyền',date:'Ngày kế hoạch',qty:'Số lượng',style:'Mã hàng',sam:'SAM',code:'Mã máy',cm:'CM',machine:'Tên máy'},opt:'(không có)',
 kPeak:'Ngày cao nhất',kPeakN:'Máy ngày cao nhất',kAvg:'Máy trung bình/ngày',kDays:'Số ngày',kSkip:'Mã hàng không có SAM của máy này (bỏ qua)',cap:'Chỉ hiển thị 1000 dòng đầu, xuất Excel để lấy đủ.',
 note:'Số máy = Số lượng x (SAM / số người) / (giờ x 60) / (hiệu suất - nghỉ máy). Tuần T2-T7; trung bình = trung bình các ngày có kế hoạch.'},
 en:{pick:'Choose file...',home:'Home',sub:'Machines needed by the plan from the Data Conso file: machine type, CM, customer, by day / week / month.',title:'Non C&M Calculation',export:'Export Excel',s1:'Data Conso data',s1h:'Open DataConso_PowerQuery.xlsx (sheet Data Conso) after Refresh All, or a CSV with the same columns. Read only, nothing stored or sent.',
 wh:'Working hours',eff:'Efficiency %',off:'Machine off-time %',opr:'Operators per machine',from:'From',to:'To',codes:'Machine types',all:'All',none:'None',cm:'CM',cust:'Customer',
 hint:'No CM or Customer selected = take all. Selecting machines filters the CM list and the other way round.',tabDetail:'Detail plan',tabDay:'Machines by day',tabWeek:'Weekly average',tabMonth:'Monthly average',
-date:'Date',week:'Week (Mon-Sat)',month:'Month',total:'Total',unit:'Unit',style:'Style',sam:'SAM',allSel:'All selected machines',pickM:'Select at least one machine type.',pickF:'No file selected.',rows:'rows',reading:'Reading',readErr:'Could not read the file (too large or damaged). Try a smaller extract or a CSV',empty:'The sheet has only the header row and no data. The Data Conso query returned no rows: check Missing Styles and the steps DB3, DB1, DB2 in Power Query.',need:'Column not recognised: ',
+date:'Date',week:'Week (Mon-Sat)',month:'Month',total:'Total',unit:'Unit',style:'Style',sam:'SAM',allSel:'All selected machines',pickM:'Select at least one machine type.',pickF:'No file selected.',rows:'rows',planSheet:'Plan read from sheet',reading:'Reading',readErr:'Could not read the file (too large or damaged). Try a smaller extract or a CSV',empty:'The sheet has only the header row and no data. The Data Conso query returned no rows: check Missing Styles and the steps DB3, DB1, DB2 in Power Query.',need:'Column not recognised: ',
 colname:{customer:'Customer',unit:'Unit',line:'Line',date:'Plan date',qty:'Quantity',style:'Style',sam:'SAM',code:'Machine code',cm:'CM',machine:'Machine name'},opt:'(none)',
 kPeak:'Peak day',kPeakN:'Machines on peak day',kAvg:'Average machines/day',kDays:'Days',kSkip:'Styles without SAM for this machine (skipped)',cap:'Showing the first 1000 rows only, export to Excel for all.',
 note:'Machines = Quantity x (SAM / operators) / (hours x 60) / (efficiency - off-time). Week = Mon-Sat; average = mean of the days that have a plan.'}};
@@ -116,7 +116,7 @@ function num(v){if(typeof v==='number')return v;var n=parseFloat(String(v==null?
 function skey(s){return String(s==null?'':s).trim().toUpperCase()}
 function nk(s){return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]/g,'')}
 var ALIAS={customer:['customer','cust','customername','custnameshort','custname'],unit:['unit','pu'],line:['line','linename'],date:['plandate','date'],qty:['planqty','qty','quantity','value'],style:['styleno','style','stylecode'],sam:['basesam','sam'],code:['machinecode'],cm:['cm','gxtype'],machine:['machine','machinename']};
-var NEED=['unit','date','qty','style','sam','code'];var ORDER=['customer','unit','line','date','qty','style','sam','code','cm','machine'];
+var NEED=['unit','date','qty','style','sam','code'],NEED_OPS=['style','sam','code'],NEED_PLAN=['unit','date','qty','style'];var ORDER=['customer','unit','line','date','qty','style','sam','code','cm','machine'];
 function detect(heads){var m={};ORDER.forEach(function(f){m[f]=-1;ALIAS[f].forEach(function(a){if(m[f]<0)for(var i=0;i<heads.length;i++)if(nk(heads[i])===a&&!used(m,i)){m[f]=i;break}})});return m}
 function used(m,i){for(var k in m)if(m[k]===i)return true;return false}
 /* ---------- calculation (pure, also window.MD) ---------- */
@@ -141,24 +141,32 @@ function groupAvg(daily,keyOf){var out={};for(var u in daily){out[u]={};var acc=
 function keys(m){var s={};for(var u in m)for(var k in m[u])s[k]=1;return Object.keys(s).sort()}
 /* ---------- state ---------- */
 var ST={wb:null,aoa:[],hdr:0,map:{},name:''},M=null,SEL={codes:{},cms:{},custs:{}},CUR='*',TAB='day',EXP={name:'x',aoa:[]};
-function sheetScore(ws){var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false,range:{s:{r:0,c:0},e:{r:9,c:40}}}),best=0;
-  rows.forEach(function(r){var mm=detect((r||[]).map(String)),c=0;NEED.forEach(function(f){if(mm[f]>=0)c++});if(c>best)best=c});return best}
+function sheetScore(ws,need){var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false,range:{s:{r:0,c:0},e:{r:9,c:40}}}),best=0;
+  rows.forEach(function(r){var mm=detect((r||[]).map(String)),c=0;need.forEach(function(f){if(mm[f]>=0)c++});if(c>best)best=c});return best}
 function readFile(file){var csv=/\.csv$/i.test(file.name),fr=new FileReader(),info=$('dInfo');
   info.textContent=t('reading')+' '+file.name+' ('+Math.round(file.size/1048576)+' MB)';
   fr.onerror=function(){info.innerHTML='<span class="tag t-bad">'+esc(t('readErr'))+'</span>'};
   fr.onload=function(){setTimeout(function(){try{ST.wb=csv?XLSX.read(new TextDecoder('utf-8').decode(new Uint8Array(fr.result)),{type:'string',cellDates:true}):XLSX.read(fr.result,{type:'array',cellDates:true});ST.name=file.name;
-    var names=ST.wb.SheetNames,sc=names.map(function(n){return sheetScore(ST.wb.Sheets[n])}),bi=0;names.forEach(function(n,i){if(sc[i]>sc[bi]||(sc[i]===sc[bi]&&n==='Data Conso'))bi=i});
-    var sel=$('shData');sel.innerHTML=names.map(function(n,i){return '<option>'+esc(n)+'</option>'}).join('');sel.hidden=names.length<2;sel.value=names[bi];loadSheet(names[bi])}
+    var names=ST.wb.SheetNames,all=names.map(function(n){return sheetScore(ST.wb.Sheets[n],NEED)}),op=names.map(function(n){return sheetScore(ST.wb.Sheets[n],NEED_OPS)}),pl=names.map(function(n){return sheetScore(ST.wb.Sheets[n],NEED_PLAN)}),bi=-1,pi=-1;
+    names.forEach(function(n,i){if(all[i]===NEED.length&&(bi<0||n==='Data Conso'))bi=i});                                   // one sheet with operations and plan
+    if(bi<0){names.forEach(function(n,i){if(op[i]===NEED_OPS.length&&(bi<0||n==='Data Conso'||n==='DataConso'))bi=i});             // operations sheet + separate plan sheet
+      names.forEach(function(n,i){if(i!==bi&&pl[i]===NEED_PLAN.length&&(pi<0||n==='Plan'))pi=i})}
+    if(bi<0){bi=0;names.forEach(function(n,i){if(all[i]>all[bi])bi=i})}
+    ST.planSheet=pi>=0?names[pi]:'';var sel=$('shData');sel.innerHTML=names.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');sel.hidden=names.length<2;sel.value=names[bi];loadSheet(names[bi])}
     catch(e){info.innerHTML='<span class="tag t-bad">'+esc(t('readErr'))+': '+esc(e&&e.message||e)+'</span>'}},30)};fr.readAsArrayBuffer(file)}
 function loadSheet(n){ST.aoa=XLSX.utils.sheet_to_json(ST.wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:false});ST.hdr=0;var best=-1;
   for(var r=0;r<Math.min(ST.aoa.length,10);r++){var mm=detect((ST.aoa[r]||[]).map(String)),c=0;for(var k in mm)if(mm[k]>=0)c++;if(c>best){best=c;ST.hdr=r}}
   ST.map=detect((ST.aoa[ST.hdr]||[]).map(String));SEL={codes:{},cms:{},custs:{}};renderMap();recalc()}
 function renderMap(){var heads=ST.aoa[ST.hdr]||[];$('map').innerHTML=ORDER.map(function(f){return '<label>'+esc(t('colname')[f])+'<select data-f="'+f+'"><option value="-1">'+esc(t('opt'))+'</option>'+heads.map(function(h,i){return '<option value="'+i+'"'+(ST.map[f]===i?' selected':'')+'>'+esc(h==null?'#'+(i+1):h)+'</option>'}).join('')+'</select></label>'}).join('')}
-function recalc(){var miss=NEED.filter(function(f){return !(ST.map[f]>=0)}),e=$('dInfo');if(!ST.wb){e.textContent=t('pickF');return}
-  e.innerHTML=esc(ST.name)+' · '+Math.max(0,ST.aoa.length-ST.hdr-1)+' '+esc(t('rows'))+(!miss.length&&ST.aoa.length-ST.hdr-1<=0?' · <span class="tag t-bad">'+esc(t('empty'))+'</span>':'')+(miss.length?' · <span class="tag t-bad">'+esc(t('need')+miss.map(function(f){return t('colname')[f]}).join(', '))+'</span>':'');
+function recalc(){var sep=!!ST.planSheet&&ST.map.unit<0&&ST.map.date<0&&ST.map.qty<0,need=sep?NEED_OPS:NEED,miss=need.filter(function(f){return !(ST.map[f]>=0)}),e=$('dInfo');if(!ST.wb){e.textContent=t('pickF');return}
+  e.innerHTML=esc(ST.name)+' · '+Math.max(0,ST.aoa.length-ST.hdr-1)+' '+esc(t('rows'))+(sep?' · '+esc(t('planSheet'))+': '+esc(ST.planSheet):'')+(!miss.length&&ST.aoa.length-ST.hdr-1<=0?' · <span class="tag t-bad">'+esc(t('empty'))+'</span>':'')+(miss.length?' · <span class="tag t-bad">'+esc(t('need')+miss.map(function(f){return t('colname')[f]}).join(', '))+'</span>':'');
   $('cSet').hidden=!!miss.length;if(miss.length){M=null;draw();return}
   var m=ST.map,g=function(r,f){return m[f]>=0&&r[m[f]]!=null?String(r[m[f]]).trim():''},rows=[];
-  ST.aoa.slice(ST.hdr+1).forEach(function(r){if(r[m.style]==null)return;rows.push({customer:g(r,'customer'),unit:g(r,'unit'),line:g(r,'line'),date:dk(r[m.date]),qty:num(r[m.qty]),style:r[m.style],sam:num(r[m.sam]),code:g(r,'code'),cm:g(r,'cm'),machine:g(r,'machine'),op:g(r,'sam')})});
+  ST.aoa.slice(ST.hdr+1).forEach(function(r){if(r[m.style]==null)return;rows.push({customer:g(r,'customer'),unit:g(r,'unit'),line:g(r,'line'),date:m.date>=0?dk(r[m.date]):'',qty:m.qty>=0?num(r[m.qty]):0,style:r[m.style],sam:num(r[m.sam]),code:g(r,'code'),cm:g(r,'cm'),machine:g(r,'machine'),op:g(r,'sam')})});
+  if(sep){var ws=ST.wb.Sheets[ST.planSheet],pa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false}),h=0,best=-1;
+    for(var i=0;i<Math.min(pa.length,10);i++){var mm=detect((pa[i]||[]).map(String)),c=0;NEED_PLAN.forEach(function(f){if(mm[f]>=0)c++});if(c>best){best=c;h=i}}
+    var pm=detect((pa[h]||[]).map(String)),pg=function(r,f){return pm[f]>=0&&r[pm[f]]!=null?String(r[pm[f]]).trim():''};
+    pa.slice(h+1).forEach(function(r){if(r[pm.style]==null)return;rows.push({customer:pg(r,'customer'),unit:pg(r,'unit'),line:pg(r,'line'),date:dk(r[pm.date]),qty:num(r[pm.qty]),style:r[pm.style],sam:0,code:'',cm:'',machine:'',op:''})})}
   M=build(rows);var ds=M.plan.map(function(p){return p.date}).sort();if(ds.length){$('iFrom').value=ds[0];$('iTo').value=ds[ds.length-1]}draw()}
 function params(){var cm={},cu={};for(var k in SEL.cms)if(SEL.cms[k])cm[k]=1;for(var k2 in SEL.custs)if(SEL.custs[k2])cu[k2]=1;
   return {wh:+$('iWh').value||8,eff:+$('iEff').value||85,off:+$('iOff').value||0,opr:+$('iOpr').value||1,from:$('iFrom').value,to:$('iTo').value,cms:cm,custs:cu}}
