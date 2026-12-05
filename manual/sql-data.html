@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL Data: Hướng dẫn</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SQL Data V1.0.0: Hướng dẫn sử dụng</b><a href="sql-data.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>SQL Data</h1>
+<p class="lead">Đọc dữ liệu SAM và kế hoạch đã xuất từ hệ thống SQL. Chạy trên Chrome hoặc Edge, không kết nối trực tiếp tới SQL và không gửi dữ liệu đi đâu.</p></section>
+<section id="use"><h2>1. Cách dùng</h2>
+<ol>
+<li>Chạy file <code>sql-data/sql/sam_export.sql</code> trong SSMS (hoặc Excel: Data, From SQL Server) rồi lưu kết quả ra CSV (UTF-8) hoặc Excel. Sửa tên server và database trong file trước khi chạy. Câu lệnh chỉ đọc.</li>
+<li>Kế hoạch: dùng <code>plan_export.sql</code> (sửa tên bảng kế hoạch) hoặc mở thẳng TransformedMasterPlan.xlsx (sheet MasterPlan-Full).</li>
+<li>Mở từng file ở ô 1 và ô 2. Tool tự nhận cột theo tên; nếu sai, chọn lại cột trong các ô bên dưới.</li>
+</ol></section>
+<section id="tabs"><h2>2. Các tab</h2>
+<ul>
+<li><b>SAM theo mã hàng</b>: mỗi mã hàng lấy ngày IED mới nhất, tổng SAM, số công đoạn, máy. Bấm một dòng để xem công đoạn. Ô "Chỉ công đoạn máy" chỉ tính công đoạn 31-97, 100, 103, 116.</li>
+<li><b>Kế hoạch</b>: mỗi mã hàng có ngày đầu, ngày cuối, số ngày, chuyền chạy và có SAM hay chưa (khớp đúng tên, nếu không thì khớp phần tên đến dấu ngoặc cuối). Dòng NOT SET UP bị bỏ qua.</li>
+<li><b>Theo chuyền</b>: trình tự mã hàng của từng chuyền.</li>
+<li><b>Kế hoạch và SAM</b>: mã hàng trong kế hoạch cùng SAM, lọc riêng các mã chưa có SAM.</li>
+</ul><p>Nút Xuất Excel ghi bảng đang xem.</p></section>
+<section id="notes"><h2>3. Lưu ý</h2>
+<ul><li>Dữ liệu không được lưu; tải lại trang thì mở lại file.</li>
+<li>Muốn đọc trực tiếp từ SQL (không qua file) cần một chương trình trung gian trên máy chủ, việc này trái quy tắc "không gọi mạng" của bộ công cụ nên chưa làm.</li></ul></section>
+</main></div></body></html>
