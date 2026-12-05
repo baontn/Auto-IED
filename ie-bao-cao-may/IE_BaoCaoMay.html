@@ -516,7 +516,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.40</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.41</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button><button data-role="ppc" data-t="rolePpc"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -757,6 +757,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <script>// ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    gtLegend: 'Chú thích màu',
     rolePpc: 'PPC', ppcTitle: 'PPC: quét layout', ppcHint: 'PPC chỉ xem Kế hoạch, Layout giống nhau và So khớp thao tác. Nạp MC Report, Master plan, thư mục layout (và thư mục data nếu muốn dùng kết quả quét đã lưu) ở trên rồi quét layout. Vai trò này không lưu gì vào MACHINE DATABASE hay thư mục data.', ppcScan: 'Quét layout', ppcNeed: 'Cần nạp MC Report, Master plan và thư mục layout trước.',
     pbiTitle: 'Xuất dữ liệu cho Power BI', pbiNote: 'Ghi các bảng phẳng (CSV, UTF-8) vào thư mục data\\powerbi: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. Tên cột cố định nên một báo cáo Power BI dùng được hàng tuần. Không gửi dữ liệu ra ngoài. Hướng dẫn: thư mục PowerBI trong kho mã.', pbiBtn: '⬇ Xuất cho Power BI', pbiDone: 'Đã ghi:', pbiNeedDir: 'Chưa chọn thư mục data.', busyPbi: 'Đang xuất dữ liệu cho Power BI…',
     opxInPlanTag: 'Trong kế hoạch', tabOps: 'So sánh công đoạn', gtREPEAT: 'Lặp lại', lkNoOps: 'Kết quả quét chưa có bảng công đoạn. Bấm Quét layout lại (bản v7.38 trở lên) để đọc bảng công đoạn trong cùng sheet với bảng máy.', opxTitle: 'So sánh công đoạn giữa các layout', opxNote: 'So sánh bảng công đoạn của các layout đã quét: hành động (nối, may diễu, tra chun, đính bọ, dán, ép nhiệt…), loại máy, thông số ghi trong cột ghi chú (sông kim, độ rộng chun / viền, nhiệt độ, tời điện tử…), số công đoạn và thứ tự. Chọn một mã để xem các mã gần nhất và điểm khác nhau; không chọn thì hiện mã gần nhất của từng mã trong kế hoạch. Điểm từ ngưỡng trở lên là Tương thích (Dễ đổi trong tab Kế hoạch). Trọng số và ngưỡng chỉnh được để khớp dữ liệu thật.', opxCount: '{0} mã có bảng công đoạn (từ {1} file layout đọc được)', opxPick: 'Gõ hoặc chọn mã hàng…', opxThr: 'Ngưỡng Tương thích', opxGate: 'Hệ số loại sản phẩm (cùng loại 1, cùng nhóm 0,9, khác nhóm 0,6)', opxW: 'Trọng số', opxWReset: 'Mặc định', opxAct: 'Hành động', opxMach: 'Loại máy', opxSpec: 'Thông số', opxSize: 'Quy mô', opxOrder: 'Thứ tự', opxStyle: 'Mã hàng', opxProduct: 'Sản phẩm', opxScore: 'Điểm', opxRaw: 'Trước hệ số', opxGateCol: 'Hệ số', opxDiffMach: 'Máy khác biệt (mã kia − mã này)', opxDiffSpec: 'Thông số chỉ có ở một bên (− mã này, + mã kia)', opxBest: 'Mã gần nhất', opxOf: '{0} công đoạn · SAM {1} · {2}', opxOverview: '{0} mã trong kế hoạch có bảng công đoạn; {1} mã có mã tương thích (từ {2}%). Bấm một dòng để xem chi tiết.',
@@ -979,6 +980,7 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    gtLegend: 'Colour legend',
     rolePpc: 'PPC', ppcTitle: 'PPC: scan layouts', ppcHint: 'PPC only sees Plan, Similar layouts and Operation match. Load the MC Report, the Master plan and the layout folder (and the data folder to use the saved scan) above, then scan the layouts. This role saves nothing to the MACHINE DATABASE or the data folder.', ppcScan: 'Scan layouts', ppcNeed: 'Load the MC Report, the Master plan and the layout folder first.',
     pbiTitle: 'Export data for Power BI', pbiNote: 'Writes flat tables (CSV, UTF-8) into the data\\powerbi folder: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. The column names are fixed, so one Power BI report works week after week. Nothing leaves the PC. Guide: the PowerBI folder of the repository.', pbiBtn: '⬇ Export for Power BI', pbiDone: 'Written:', pbiNeedDir: 'The data folder is not selected.', busyPbi: 'Exporting data for Power BI…',
     opxInPlanTag: 'In plan', tabOps: 'Operation match', gtREPEAT: 'Repeat', lkNoOps: 'The scan has no operation tables yet. Press Scan layouts again (v7.38 or later) to read the operation table in the same sheet as the machine table.', opxTitle: 'Operation match between layouts', opxNote: 'Compares the operation tables of the scanned layouts: actions (join, topstitch, attach elastic, bartack, bond, heat press ...), machine types, specs noted in the remark column (needle gap, elastic / binding width, temperature, electronic winch ...), number of operations and their order. Pick a style to see the nearest styles and what differs; without a style it shows the nearest style of each plan style. A score at or above the threshold is Compatible (Easy in the Plan tab). The weights and the threshold can be changed to fit the real data.', opxCount: '{0} styles with an operation table (from {1} layout files read)', opxPick: 'Type or pick a style...', opxThr: 'Compatible threshold', opxGate: 'Product factor (same product 1, same group 0.9, other group 0.6)', opxW: 'Weights', opxWReset: 'Default', opxAct: 'Actions', opxMach: 'Machines', opxSpec: 'Specs', opxSize: 'Size', opxOrder: 'Order', opxStyle: 'Style', opxProduct: 'Product', opxScore: 'Score', opxRaw: 'Before factor', opxGateCol: 'Factor', opxDiffMach: 'Machine difference (other − this)', opxDiffSpec: 'Specs on one side only (− this, + other)', opxBest: 'Nearest style', opxOf: '{0} operations · SAM {1} · {2}', opxOverview: '{0} plan styles with an operation table; {1} have a compatible style (from {2}%). Click a row for the detail.',
@@ -4776,8 +4778,8 @@ function gtRender() {
     if (pu !== lastPu) { body += '<div class="gt-pu">' + esc(puNameC(pu)) + '</div>'; lastPu = pu; }
     body += '<div class="gt-r"><div class="gt-l"><b>' + esc(l) + '</b></div><div class="gt-t" style="width:' + (n * cw) + 'px;background-size:' + cw + 'px 100%">' + vis.map(function (v) {
       if (v.i1 < v.i0) return '';
-      var cls = v.running ? 'RUN' : v.status, dim = GT.st && v.status !== GT.st ? ' dim' : '', tip = v.style + ' · ' + l + (v.startIn ? ' · ' + t('gtLoad', [gtIso(v.load)]) : '') + (v.prev ? ' · ' + t('gtPrev', [v.prev]) : '') + (v.status ? ' · ' + gtStName(v.status) : '');
-      return '<div class="gt-b gt-' + cls + dim + '" style="left:' + (v.i0 * cw) + 'px;width:' + ((v.i1 - v.i0 + 1) * cw - 2) + 'px" title="' + esc(tip) + '">' + (v.startIn ? '<span class="nm">' + esc(v.style) + '</span><span class="st">' + esc(v.running ? t('gtRun') : gtStName(v.status)) + '</span>' : '') + '</div>';
+      var run = v.running || !v.startIn, cls = run ? 'RUN' : v.status, dim = GT.st && v.status !== GT.st ? ' dim' : '', tip = v.style + ' · ' + l + (v.startIn ? ' · ' + t('gtLoad', [gtIso(v.load)]) : '') + (v.prev ? ' · ' + t('gtPrev', [v.prev]) : '') + (v.status ? ' · ' + gtStName(v.status) : '');
+      return '<div class="gt-b gt-' + cls + dim + '" style="left:' + (v.i0 * cw) + 'px;width:' + ((v.i1 - v.i0 + 1) * cw - 2) + 'px" title="' + esc(tip) + '">' + '<span class="nm">' + esc(v.style) + '</span><span class="st">' + esc(run ? t('gtRun') : gtStName(v.status)) + '</span></div>';
     }).join('') + ((X.empty[l] || []).map(function (e) { return '<div class="gt-b gt-EMPTY' + (GT.st && GT.st !== 'EMPTY' ? ' dim' : '') + '" style="left:' + (e.i0 * cw) + 'px;width:' + ((e.i1 - e.i0 + 1) * cw - 2) + 'px" title="' + esc(l + ' · ' + t('gtEMPTY') + ' · ' + gtIso(e.from) + (e.i1 > e.i0 ? ' → ' + gtIso(e.to) : '')) + '"><span class="nm">' + esc(t('gtEMPTY')) + '</span><span class="st">' + (e.i1 - e.i0 + 1) + ' ' + esc(t('gtDays')) + '</span></div>'; }).join('')) + '</div></div>';
   });
   var cell = function (v) { return '<div class="gt-c" style="width:' + cw + 'px">' + (v ? v : '') + '</div>'; }, sumRow = function (lbl, f, cls, get) { get = get || function (d) { return X.byDay[d]; }; return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(get(d) || {})); }).join('') + '</div>'; }, sumRowOld = function (lbl, f, cls) { return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(X.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, pu: {} })); }).join('') + '</div>'; };
@@ -4793,15 +4795,45 @@ function gtRender() {
   [].forEach.call(host.querySelectorAll('[data-gt-st]'), function (b) { b.onclick = function () { GT.st = b.dataset.gtSt; gtRender(); }; });
   g('.gtX').onclick = function () { gtExport().catch(function (e) { alert(t('xlErr', [e.message])); }); };
 }
-// Excel: EVENTS (one row per new style) + BY DAY with live COUNTIFS formulas over EVENTS
+// Excel colours = the colours of the board (light theme): [fill, font]
+var GT_XL = { NC: ['FFE7F6EC', 'FF15803D'], REPEAT: ['FFE6F0FF', 'FF0B5CAD'], EASY: ['FFFFE6C8', 'FFB45309'], NEW: ['FFFDE1EF', 'FFBE185D'], EMPTY: ['FFFDE8E8', 'FFC4202B'], RUN: ['FFF3F4F6', 'FF6B7280'] };
+function gtPaint(c, k) { var x = GT_XL[k]; if (!x) return; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: x[0] } }; c.font = { bold: true, color: { argb: x[1] } }; }
+// sheet PLAN = the board itself: one row per line (grouped by PU), one column per working day, coloured bars (merged cells) with "style · status"
+function gtPlanSheet(wb, X) {
+  var ws = wb.addWorksheet('PLAN'), n = X.days.length, thin = { style: 'thin', color: { argb: 'FFD1D5DB' } };
+  var h = ws.addRow(['PU', 'Line'].concat(X.days.map(function (d) { return new Date(d); }))); h.font = { bold: true }; h.alignment = { horizontal: 'center' };
+  for (var i = 0; i < n; i++) { var c = h.getCell(3 + i); c.numFmt = 'dd/mm'; if (new Date(X.days[i]).getUTCDay() === 1) c.border = { left: { style: 'medium', color: { argb: 'FF6B7280' } } }; }
+  ws.getColumn(1).width = 14; ws.getColumn(2).width = 8; for (var k = 0; k < n; k++) ws.getColumn(3 + k).width = 6.5;
+  var lines = Object.keys(X.lines).sort(function (a, b) { var pa = puOf(REF.pu || {}, a), pb = puOf(REF.pu || {}, b); return (pa === '?') - (pb === '?') || pa.localeCompare(pb) || a.localeCompare(b); });
+  lines.forEach(function (l) {
+    var r = ws.addRow([puNameC(puOf(REF.pu || {}, l)), l]), rn = r.number; r.height = 30; r.getCell(2).font = { bold: true };
+    var cell = [], k;                                  // per working day: which bar covers it (empty days are drawn over a run, as on the board)
+    (X.lines[l] || []).forEach(function (v, vi) { for (k = Math.max(v.i0, 0); k <= Math.min(v.i1, n - 1); k++) cell[k] = { id: 'r' + vi, key: v.running || !v.startIn ? 'RUN' : v.status, text: v.style + '\n' + (v.running || !v.startIn ? t('gtRun') : gtStName(v.status)) }; });
+    (X.empty[l] || []).forEach(function (e, ei) { for (k = e.i0; k <= Math.min(e.i1, n - 1); k++) cell[k] = { id: 'e' + ei, key: 'EMPTY', text: t('gtEMPTY') }; });
+    for (var i0 = 0; i0 < n;) {
+      var c0 = cell[i0]; if (!c0) { i0++; continue; }
+      var i1 = i0; while (i1 + 1 < n && cell[i1 + 1] && cell[i1 + 1].id === c0.id) i1++;
+      var a = 3 + i0, b = 3 + i1; if (b > a) ws.mergeCells(rn, a, rn, b);
+      for (var j = a; j <= b; j++) { var cj = r.getCell(j); gtPaint(cj, c0.key); cj.border = { top: thin, bottom: thin, left: j === a ? thin : undefined, right: j === b ? thin : undefined }; }
+      var cc = r.getCell(a); cc.value = c0.text; cc.alignment = { wrapText: true, vertical: 'middle', horizontal: 'left' };
+      i0 = i1 + 1;
+    }
+  });
+  ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 1 }];
+  // legend
+  ws.addRow([]); var lg = ws.addRow([t('gtLegend') || 'Legend']); lg.font = { bold: true };
+  ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'].forEach(function (s) { var rr = ws.addRow(['', gtStName(s)]); ws.mergeCells(rr.number, 2, rr.number, 4); gtPaint(rr.getCell(2), s); });
+  var rr = ws.addRow(['', t('gtRun')]); ws.mergeCells(rr.number, 2, rr.number, 4); gtPaint(rr.getCell(2), 'RUN');
+}
+// Excel: PLAN (coloured board) + EVENTS (one row per new style) + BY DAY with live COUNTIFS formulas over EVENTS
 async function gtExport() {
-  var D = gtData(); if (!D) return; var X = D.X, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('EVENTS');
+  var D = gtData(); if (!D) return; var X = D.X, wb = new ExcelJS.Workbook(); gtPlanSheet(wb, X); var ws = wb.addWorksheet('EVENTS');
   ws.addRow(['Date', 'PU', 'Line', 'Style', 'Previous style', 'Status']).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
-  X.events.slice().sort(function (a, b) { return a.day - b.day || a.pu.localeCompare(b.pu) || a.line.localeCompare(b.line); }).forEach(function (e) { ws.addRow([new Date(e.day), e.pu, e.line, e.style, e.prev || '', gtStName(e.status)]); });
+  X.events.slice().sort(function (a, b) { return a.day - b.day || a.pu.localeCompare(b.pu) || a.line.localeCompare(b.line); }).forEach(function (e) { var er = ws.addRow([new Date(e.day), e.pu, e.line, e.style, e.prev || '', gtStName(e.status)]); gtPaint(er.getCell(6), e.status); });
   ws.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 14, 8, 30, 30, 12].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
   var n = X.events.length + 1, sm = wb.addWorksheet('BY DAY'), st = ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'], pus = {};
   X.events.forEach(function (e) { pus[e.pu] = 1; }); var pl = Object.keys(pus).sort();
-  sm.addRow(['Date', 'PU', 'New styles (total)'].concat(st.map(gtStName))).font = { bold: true }; sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 16, 18, 12, 12, 12, 12, 12].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
+  var smh = sm.addRow(['Date', 'PU', 'New styles (total)'].concat(st.map(gtStName))); smh.font = { bold: true }; st.forEach(function (s, j) { gtPaint(smh.getCell(4 + j), s); }); sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 16, 18, 12, 12, 12, 12, 12].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
   var cnt = function (pu, d, s) { return X.events.filter(function (e) { return e.day === d && e.status === s && (pu === 'ALL' || e.pu === pu); }).length; }, r = 1;
   ['ALL'].concat(pl).forEach(function (pu) {
     X.days.forEach(function (d) {

@@ -50,8 +50,8 @@ function gtRender() {
     if (pu !== lastPu) { body += '<div class="gt-pu">' + esc(puNameC(pu)) + '</div>'; lastPu = pu; }
     body += '<div class="gt-r"><div class="gt-l"><b>' + esc(l) + '</b></div><div class="gt-t" style="width:' + (n * cw) + 'px;background-size:' + cw + 'px 100%">' + vis.map(function (v) {
       if (v.i1 < v.i0) return '';
-      var cls = v.running ? 'RUN' : v.status, dim = GT.st && v.status !== GT.st ? ' dim' : '', tip = v.style + ' · ' + l + (v.startIn ? ' · ' + t('gtLoad', [gtIso(v.load)]) : '') + (v.prev ? ' · ' + t('gtPrev', [v.prev]) : '') + (v.status ? ' · ' + gtStName(v.status) : '');
-      return '<div class="gt-b gt-' + cls + dim + '" style="left:' + (v.i0 * cw) + 'px;width:' + ((v.i1 - v.i0 + 1) * cw - 2) + 'px" title="' + esc(tip) + '">' + (v.startIn ? '<span class="nm">' + esc(v.style) + '</span><span class="st">' + esc(v.running ? t('gtRun') : gtStName(v.status)) + '</span>' : '') + '</div>';
+      var run = v.running || !v.startIn, cls = run ? 'RUN' : v.status, dim = GT.st && v.status !== GT.st ? ' dim' : '', tip = v.style + ' · ' + l + (v.startIn ? ' · ' + t('gtLoad', [gtIso(v.load)]) : '') + (v.prev ? ' · ' + t('gtPrev', [v.prev]) : '') + (v.status ? ' · ' + gtStName(v.status) : '');
+      return '<div class="gt-b gt-' + cls + dim + '" style="left:' + (v.i0 * cw) + 'px;width:' + ((v.i1 - v.i0 + 1) * cw - 2) + 'px" title="' + esc(tip) + '">' + '<span class="nm">' + esc(v.style) + '</span><span class="st">' + esc(run ? t('gtRun') : gtStName(v.status)) + '</span></div>';
     }).join('') + ((X.empty[l] || []).map(function (e) { return '<div class="gt-b gt-EMPTY' + (GT.st && GT.st !== 'EMPTY' ? ' dim' : '') + '" style="left:' + (e.i0 * cw) + 'px;width:' + ((e.i1 - e.i0 + 1) * cw - 2) + 'px" title="' + esc(l + ' · ' + t('gtEMPTY') + ' · ' + gtIso(e.from) + (e.i1 > e.i0 ? ' → ' + gtIso(e.to) : '')) + '"><span class="nm">' + esc(t('gtEMPTY')) + '</span><span class="st">' + (e.i1 - e.i0 + 1) + ' ' + esc(t('gtDays')) + '</span></div>'; }).join('')) + '</div></div>';
   });
   var cell = function (v) { return '<div class="gt-c" style="width:' + cw + 'px">' + (v ? v : '') + '</div>'; }, sumRow = function (lbl, f, cls, get) { get = get || function (d) { return X.byDay[d]; }; return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(get(d) || {})); }).join('') + '</div>'; }, sumRowOld = function (lbl, f, cls) { return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(X.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, pu: {} })); }).join('') + '</div>'; };
@@ -67,15 +67,45 @@ function gtRender() {
   [].forEach.call(host.querySelectorAll('[data-gt-st]'), function (b) { b.onclick = function () { GT.st = b.dataset.gtSt; gtRender(); }; });
   g('.gtX').onclick = function () { gtExport().catch(function (e) { alert(t('xlErr', [e.message])); }); };
 }
-// Excel: EVENTS (one row per new style) + BY DAY with live COUNTIFS formulas over EVENTS
+// Excel colours = the colours of the board (light theme): [fill, font]
+var GT_XL = { NC: ['FFE7F6EC', 'FF15803D'], REPEAT: ['FFE6F0FF', 'FF0B5CAD'], EASY: ['FFFFE6C8', 'FFB45309'], NEW: ['FFFDE1EF', 'FFBE185D'], EMPTY: ['FFFDE8E8', 'FFC4202B'], RUN: ['FFF3F4F6', 'FF6B7280'] };
+function gtPaint(c, k) { var x = GT_XL[k]; if (!x) return; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: x[0] } }; c.font = { bold: true, color: { argb: x[1] } }; }
+// sheet PLAN = the board itself: one row per line (grouped by PU), one column per working day, coloured bars (merged cells) with "style · status"
+function gtPlanSheet(wb, X) {
+  var ws = wb.addWorksheet('PLAN'), n = X.days.length, thin = { style: 'thin', color: { argb: 'FFD1D5DB' } };
+  var h = ws.addRow(['PU', 'Line'].concat(X.days.map(function (d) { return new Date(d); }))); h.font = { bold: true }; h.alignment = { horizontal: 'center' };
+  for (var i = 0; i < n; i++) { var c = h.getCell(3 + i); c.numFmt = 'dd/mm'; if (new Date(X.days[i]).getUTCDay() === 1) c.border = { left: { style: 'medium', color: { argb: 'FF6B7280' } } }; }
+  ws.getColumn(1).width = 14; ws.getColumn(2).width = 8; for (var k = 0; k < n; k++) ws.getColumn(3 + k).width = 6.5;
+  var lines = Object.keys(X.lines).sort(function (a, b) { var pa = puOf(REF.pu || {}, a), pb = puOf(REF.pu || {}, b); return (pa === '?') - (pb === '?') || pa.localeCompare(pb) || a.localeCompare(b); });
+  lines.forEach(function (l) {
+    var r = ws.addRow([puNameC(puOf(REF.pu || {}, l)), l]), rn = r.number; r.height = 30; r.getCell(2).font = { bold: true };
+    var cell = [], k;                                  // per working day: which bar covers it (empty days are drawn over a run, as on the board)
+    (X.lines[l] || []).forEach(function (v, vi) { for (k = Math.max(v.i0, 0); k <= Math.min(v.i1, n - 1); k++) cell[k] = { id: 'r' + vi, key: v.running || !v.startIn ? 'RUN' : v.status, text: v.style + '\n' + (v.running || !v.startIn ? t('gtRun') : gtStName(v.status)) }; });
+    (X.empty[l] || []).forEach(function (e, ei) { for (k = e.i0; k <= Math.min(e.i1, n - 1); k++) cell[k] = { id: 'e' + ei, key: 'EMPTY', text: t('gtEMPTY') }; });
+    for (var i0 = 0; i0 < n;) {
+      var c0 = cell[i0]; if (!c0) { i0++; continue; }
+      var i1 = i0; while (i1 + 1 < n && cell[i1 + 1] && cell[i1 + 1].id === c0.id) i1++;
+      var a = 3 + i0, b = 3 + i1; if (b > a) ws.mergeCells(rn, a, rn, b);
+      for (var j = a; j <= b; j++) { var cj = r.getCell(j); gtPaint(cj, c0.key); cj.border = { top: thin, bottom: thin, left: j === a ? thin : undefined, right: j === b ? thin : undefined }; }
+      var cc = r.getCell(a); cc.value = c0.text; cc.alignment = { wrapText: true, vertical: 'middle', horizontal: 'left' };
+      i0 = i1 + 1;
+    }
+  });
+  ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 1 }];
+  // legend
+  ws.addRow([]); var lg = ws.addRow([t('gtLegend') || 'Legend']); lg.font = { bold: true };
+  ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'].forEach(function (s) { var rr = ws.addRow(['', gtStName(s)]); ws.mergeCells(rr.number, 2, rr.number, 4); gtPaint(rr.getCell(2), s); });
+  var rr = ws.addRow(['', t('gtRun')]); ws.mergeCells(rr.number, 2, rr.number, 4); gtPaint(rr.getCell(2), 'RUN');
+}
+// Excel: PLAN (coloured board) + EVENTS (one row per new style) + BY DAY with live COUNTIFS formulas over EVENTS
 async function gtExport() {
-  var D = gtData(); if (!D) return; var X = D.X, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('EVENTS');
+  var D = gtData(); if (!D) return; var X = D.X, wb = new ExcelJS.Workbook(); gtPlanSheet(wb, X); var ws = wb.addWorksheet('EVENTS');
   ws.addRow(['Date', 'PU', 'Line', 'Style', 'Previous style', 'Status']).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
-  X.events.slice().sort(function (a, b) { return a.day - b.day || a.pu.localeCompare(b.pu) || a.line.localeCompare(b.line); }).forEach(function (e) { ws.addRow([new Date(e.day), e.pu, e.line, e.style, e.prev || '', gtStName(e.status)]); });
+  X.events.slice().sort(function (a, b) { return a.day - b.day || a.pu.localeCompare(b.pu) || a.line.localeCompare(b.line); }).forEach(function (e) { var er = ws.addRow([new Date(e.day), e.pu, e.line, e.style, e.prev || '', gtStName(e.status)]); gtPaint(er.getCell(6), e.status); });
   ws.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 14, 8, 30, 30, 12].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
   var n = X.events.length + 1, sm = wb.addWorksheet('BY DAY'), st = ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'], pus = {};
   X.events.forEach(function (e) { pus[e.pu] = 1; }); var pl = Object.keys(pus).sort();
-  sm.addRow(['Date', 'PU', 'New styles (total)'].concat(st.map(gtStName))).font = { bold: true }; sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 16, 18, 12, 12, 12, 12, 12].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
+  var smh = sm.addRow(['Date', 'PU', 'New styles (total)'].concat(st.map(gtStName))); smh.font = { bold: true }; st.forEach(function (s, j) { gtPaint(smh.getCell(4 + j), s); }); sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 16, 18, 12, 12, 12, 12, 12].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
   var cnt = function (pu, d, s) { return X.events.filter(function (e) { return e.day === d && e.status === s && (pu === 'ALL' || e.pu === pu); }).length; }, r = 1;
   ['ALL'].concat(pl).forEach(function (pu) {
     X.days.forEach(function (d) {

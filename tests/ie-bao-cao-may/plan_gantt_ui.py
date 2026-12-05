@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """IE Bao cao may v7.33: tab "Ke hoach" (Gantt-like plan board: style name only on its loading day, status Khong doi / De doi / Moi by layout, new styles per day) and the PU names of Linemapping.xlsx
 (PU2 Sport / PU2 Intimate) in every role (synthetic demo data).  Usage: python3 tests/ie-bao-cao-may/plan_gantt_ui.py [WORKDIR]"""
-import sys, os, pathlib, subprocess, tempfile, shutil, json
+import datetime, sys, os, pathlib, subprocess, tempfile, shutil, json
 HERE = pathlib.Path(__file__).resolve().parent; REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / 'tests' / 'sim'))
 import simlib; from simlib import *
@@ -59,7 +59,22 @@ with sync_playwright() as p:
     pg.click('#gtC [data-gt-st="REPEAT"]'); pg.wait_for_timeout(300); check('status filter dims the other bars', pg.evaluate("document.querySelectorAll('#gtC .gt-b.dim').length") >= 3); pg.click('#gtC [data-gt-st=""]')
     with pg.expect_download() as dl: pg.click('#gtC .gtX')
     xl = S / 'plan.xlsx'; dl.value.save_as(str(xl)); wbx = openpyxl.load_workbook(xl)
-    check('Excel: EVENTS and BY DAY (formulas)', wbx.sheetnames[:2] == ['EVENTS', 'BY DAY'] and sum(1 for r in wbx['BY DAY'].iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=')) >= 8)
+    check('Excel: PLAN (coloured board), EVENTS and BY DAY (formulas)', wbx.sheetnames[:3] == ['PLAN', 'EVENTS', 'BY DAY'] and sum(1 for r in wbx['BY DAY'].iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=')) >= 8)
+    # v7.40: colours kept in the export, names of the running styles shown
+    P = wbx['PLAN']; fills = {}
+    for row in P.iter_rows(min_row=2):
+        for c in row[2:]:
+            if c.value and c.fill and c.fill.fgColor and c.fill.fgColor.rgb: fills.setdefault(str(c.value).split('\n')[-1], set()).add(c.fill.fgColor.rgb)
+    exp = {'đang chạy': 'FFF3F4F6', 'Không đổi': 'FFE7F6EC', 'Lặp lại': 'FFE6F0FF', 'Mới': 'FFFDE1EF', 'Trống': 'FFFDE8E8'}
+    check('Excel PLAN: every status bar has the board colour', all(fills.get(k) == {v} for k, v in exp.items() if k in fills) and {'đang chạy', 'Mới', 'Không đổi'} <= set(fills), str(fills))
+    ev = wbx['EVENTS']; evc = {str(r[5].value): r[5].fill.fgColor.rgb for r in ev.iter_rows(min_row=2) if r[5].value}
+    check('Excel EVENTS: the Status column is coloured too', evc.get('Mới') == 'FFFDE1EF' and evc.get('Không đổi') == 'FFE7F6EC', str(evc))
+    pl_names = [str(c.value).split('\n')[0] for row in P.iter_rows(min_row=2) for c in row[2:] if c.value and '\n' in str(c.value) and str(c.value).endswith('đang chạy')]
+    check('Excel PLAN: the running styles are named', len(pl_names) >= 4, str(pl_names))
+    pg.fill('#gtC .gtFrom', (MON + datetime.timedelta(days=14)).isoformat()); pg.dispatch_event('#gtC .gtFrom', 'change'); pg.wait_for_timeout(600)
+    run = pg.evaluate("[...document.querySelectorAll('#gtC .gt-b.gt-RUN')].map(b=>(b.querySelector('.nm')||{}).textContent||'')")
+    check('the running style is named even when its loading day is before the first day shown', len(run) >= 4 and all(run), str(run))
+    pg.fill('#gtC .gtFrom', MON.isoformat()); pg.dispatch_event('#gtC .gtFrom', 'change'); pg.wait_for_timeout(500)
     rc = S / 'rc'; shutil.rmtree(rc, ignore_errors=True); rc.mkdir(); subprocess.run(['soffice', '--headless', '--convert-to', 'xlsx', '--outdir', str(rc), str(xl)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     v0 = openpyxl.load_workbook(xl, data_only=True)['BY DAY']; v1 = openpyxl.load_workbook(rc / 'plan.xlsx', data_only=True)['BY DAY']
     bad = [c.coordinate for r in wbx['BY DAY'].iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=') and (v0[c.coordinate].value or 0) != (v1[c.coordinate].value or 0)]; check('the formulas recalculate to the values written', not bad, str(bad))
