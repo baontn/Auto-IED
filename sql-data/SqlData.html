@@ -43,23 +43,32 @@ main{padding:14px 16px;max-width:1500px;margin:0 auto}
 .map{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.map label{font-size:12px;color:var(--muted)}.map select{display:block;min-width:130px}
 .empty{padding:30px;text-align:center;color:var(--muted)}
 #toast{position:fixed;right:14px;bottom:14px;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:9}
+header .sub{font-size:12px;color:var(--muted)}
+.lang{display:flex;gap:4px}.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.homebtn{color:var(--accent);text-decoration:none;font-size:13px;white-space:nowrap}.homebtn:hover{text-decoration:underline}
+.mtabs{display:flex;gap:4px;padding:6px 16px 0;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mtabs button{border:none;border-radius:8px 8px 0 0;padding:8px 14px;background:transparent;color:var(--muted);font-weight:600}
+.mtabs button.on{background:var(--sel);color:var(--accent)}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-tx);align-items:center;justify-content:center;font-size:12px;margin-right:8px}
+.pick{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;font-weight:600}.pick:hover{border-color:var(--accent)}.pick input{display:none}
+.card{border-radius:10px}
 </style>
 </head>
 <body>
 <header>
-  <h1 data-t="title">Dữ liệu từ hệ thống SQL</h1>
-  <span class="tag t-info" id="verTag">V1.0.0</span>
-  <div class="tabs" id="tabs"></div>
-  <span style="margin-left:auto" class="row"><button id="bLang">EN</button><button id="bExport" class="primary" data-t="export">Xuất Excel</button></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.0.0</span><span class="sub" data-t="sub"></span>
+  <span style="margin-left:auto" class="row"><button id="bExport" class="primary" data-t="export"></button><a class="homebtn" href="../index.html" data-t="home"></a>
+  <span class="lang" id="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span></span>
 </header>
+<nav class="mtabs" id="tabs"></nav>
 <main>
   <div class="grid2">
-    <div class="card"><h2 data-t="s1">1. Dữ liệu SAM (STMS)</h2>
-      <div class="row"><input type="file" id="fSam" accept=".xlsx,.xlsm,.xls,.csv"><select id="shSam" hidden></select><span id="samInfo" class="muted small"></span></div>
+    <div class="card"><h2><span class="num">1</span><span data-t="s1"></span></h2>
+      <div class="row"><label class="pick"><span data-t="pick"></span><input type="file" id="fSam" accept=".xlsx,.xlsm,.xls,.csv"></label><select id="shSam" hidden></select><span id="samInfo" class="muted small"></span></div>
       <div class="small muted" data-t="s1h">File xuất từ SQL: mã hàng, ngày IED, số công đoạn, SAM, máy (xem sql/sam_export.sql).</div>
       <div class="map" id="mapSam"></div></div>
-    <div class="card"><h2 data-t="s2">2. Dữ liệu kế hoạch</h2>
-      <div class="row"><input type="file" id="fPlan" accept=".xlsx,.xlsm,.xls,.csv"><select id="shPlan" hidden></select><span id="planInfo" class="muted small"></span></div>
+    <div class="card"><h2><span class="num">2</span><span data-t="s2"></span></h2>
+      <div class="row"><label class="pick"><span data-t="pick"></span><input type="file" id="fPlan" accept=".xlsx,.xlsm,.xls,.csv"></label><select id="shPlan" hidden></select><span id="planInfo" class="muted small"></span></div>
       <div class="small muted" data-t="s2h">File xuất từ SQL hoặc TransformedMasterPlan: chuyền, mã hàng, ngày (xem sql/plan_export.sql).</div>
       <div class="map" id="mapPlan"></div></div>
   </div>
@@ -75,14 +84,14 @@ main{padding:14px 16px;max-width:1500px;margin:0 auto}
 <div id="toast"></div>
 <script>
 'use strict';
-var I18N={vi:{title:'Dữ liệu từ hệ thống SQL',export:'Xuất Excel',s1:'1. Dữ liệu SAM (STMS)',s2:'2. Dữ liệu kế hoạch',
+var I18N={vi:{pick:'Chọn file...',home:'Trang chủ',sub:'Đọc file xuất từ hệ thống SQL: SAM theo mã hàng và kế hoạch. Không kết nối trực tiếp tới SQL.',title:'Dữ liệu từ hệ thống SQL',export:'Xuất Excel',s1:'Dữ liệu SAM (STMS)',s2:'Dữ liệu kế hoạch',
 s1h:'File xuất từ SQL: mã hàng, ngày IED, số công đoạn, SAM, máy (xem sql/sam_export.sql).',s2h:'File xuất từ SQL hoặc TransformedMasterPlan: chuyền, mã hàng, ngày (xem sql/plan_export.sql).',
 opsOnly:'Chỉ công đoạn máy (31-97, 100, 103, 116)',search:'Tìm mã hàng',filt:'Lọc',tabSam:'SAM theo mã hàng',tabPlan:'Kế hoạch',tabLine:'Theo chuyền',tabCheck:'Kế hoạch và SAM',
 style:'Mã hàng',ied:'Ngày IED',nops:'Số công đoạn',tsam:'Tổng SAM',mach:'Máy',op:'Công đoạn',opn:'Tên công đoạn',sam:'SAM',line:'Chuyền',first:'Ngày đầu',last:'Ngày cuối',days:'Số ngày',lines:'Chuyền chạy',hasSam:'Có SAM',
 yes:'Có',no:'Chưa có',all:'Tất cả',onlyNo:'Chỉ mã chưa có SAM',onlyYes:'Chỉ mã có SAM',kStyles:'Mã hàng trong kế hoạch',kYes:'Có SAM',kNo:'Chưa có SAM',kSamStyles:'Mã hàng có SAM',kLines:'Số chuyền',
 pickF:'Chưa chọn file.',loaded:'dòng đọc được',need:'Chưa nhận ra cột bắt buộc: ',none:'Chưa có dữ liệu.',cap:'Chỉ hiển thị 1000 dòng đầu, xuất Excel để lấy đủ.',detail:'Công đoạn của',seq:'Trình tự mã hàng',
 col:{style:'Mã hàng',ied:'Ngày IED',op:'Số công đoạn',opn:'Tên công đoạn',sam:'SAM',mach:'Máy',line:'Chuyền',date:'Ngày'},opt:'(không có)',sheet:'Sheet'},
-en:{title:'Data from the SQL system',export:'Export Excel',s1:'1. SAM data (STMS)',s2:'2. Plan data',
+en:{pick:'Choose file...',home:'Home',sub:'Reads files exported from the SQL system: SAM per style and plan. No direct SQL connection.',title:'Data from the SQL system',export:'Export Excel',s1:'SAM data (STMS)',s2:'Plan data',
 s1h:'File exported from SQL: style, IED date, operation no., SAM, machine (see sql/sam_export.sql).',s2h:'File exported from SQL or TransformedMasterPlan: line, style, date (see sql/plan_export.sql).',
 opsOnly:'Machine operations only (31-97, 100, 103, 116)',search:'Search style',filt:'Filter',tabSam:'SAM by style',tabPlan:'Plan',tabLine:'By line',tabCheck:'Plan vs SAM',
 style:'Style',ied:'IED date',nops:'Operations',tsam:'Total SAM',mach:'Machines',op:'Operation',opn:'Operation name',sam:'SAM',line:'Line',first:'First day',last:'Last day',days:'Days',lines:'Lines',hasSam:'Has SAM',
@@ -187,7 +196,7 @@ function draw(){var names={sam:'tabSam',plan:'tabPlan',line:'tabLine',check:'tab
   $('view').innerHTML=VIEWS[TAB]();$('bExport').disabled=!EXP.rows.length}
 function setFilt(){var cur=$('sFilt').value||'all';$('sFilt').innerHTML='<option value="all">'+esc(t('all'))+'</option><option value="no">'+esc(t('onlyNo'))+'</option><option value="yes">'+esc(t('onlyYes'))+'</option>';$('sFilt').value=cur}
 function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.getAttribute('data-t'))});
-  $('bLang').textContent=LANG==='vi'?'EN':'VI';setFilt();renderMap('sam');renderMap('plan');info();draw()}
+  document.querySelectorAll('#lang button').forEach(function(b){b.classList.toggle('on',b.dataset.lang===LANG)});setFilt();renderMap('sam');renderMap('plan');info();draw()}
 /* ---------- events ---------- */
 $('fSam').onchange=function(){if(this.files[0])readFile('sam',this.files[0])};
 $('fPlan').onchange=function(){if(this.files[0])readFile('plan',this.files[0])};
@@ -197,7 +206,7 @@ $('cOps').onchange=recalc;$('sFilt').onchange=draw;
 var qt;$('iQ').oninput=function(){clearTimeout(qt);qt=setTimeout(draw,250)};
 $('tabs').onclick=function(e){var k=e.target.dataset.tab;if(k){TAB=k;draw()}};
 $('view').onclick=function(e){var r=e.target.closest('tr[data-s]');if(r){SELSTYLE=SELSTYLE===r.dataset.s?'':r.dataset.s;draw()}};
-$('bLang').onclick=function(){LANG=LANG==='vi'?'en':'vi';try{localStorage.setItem('ie_site_lang',LANG)}catch(e){}applyLang()};
+document.querySelectorAll('#lang button').forEach(function(b){b.onclick=function(){LANG=b.dataset.lang;try{localStorage.setItem('ie_site_lang',LANG)}catch(e){}applyLang()}});
 $('bExport').onclick=function(){if(!EXP.rows.length)return;var ws=XLSX.utils.aoa_to_sheet([EXP.head].concat(EXP.rows)),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,EXP.name.slice(0,31));XLSX.writeFile(wb,'SqlData_'+EXP.name.replace(/\W+/g,'_')+'.xlsx')};
 window.SD={ST:ST,calcSam:calcSam,calcPlan:calcPlan,dk:dk,detect:detect,recalc:recalc,loadSheet:loadSheet};
 applyLang();

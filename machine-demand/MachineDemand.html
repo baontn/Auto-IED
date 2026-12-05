@@ -36,17 +36,27 @@ main{padding:14px 16px;max-width:1500px;margin:0 auto}
 svg text{fill:var(--muted);font-size:11px}
 #toast{position:fixed;right:14px;bottom:14px;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:9}
 .sec{margin:14px 0 6px;font-weight:600}
+header .sub{font-size:12px;color:var(--muted)}
+.lang{display:flex;gap:4px}.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.homebtn{color:var(--accent);text-decoration:none;font-size:13px;white-space:nowrap}.homebtn:hover{text-decoration:underline}
+.mtabs{display:flex;gap:4px;padding:6px 16px 0;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mtabs button{border:none;border-radius:8px 8px 0 0;padding:8px 14px;background:transparent;color:var(--muted);font-weight:600}
+.mtabs button.on{background:var(--sel);color:var(--accent)}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-tx);align-items:center;justify-content:center;font-size:12px;margin-right:8px}
+.pick{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;font-weight:600}.pick:hover{border-color:var(--accent)}.pick input{display:none}
+.card{border-radius:10px}
 </style>
 </head>
 <body>
 <header>
-  <h1 data-t="title">Tính số máy theo kế hoạch</h1><span class="tag t-info">V1.0.0</span>
-  <div class="tabs" id="tabs"></div>
-  <span style="margin-left:auto" class="row"><button id="bLang">EN</button><button id="bExport" class="primary" data-t="export">Xuất Excel</button></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.0.0</span><span class="sub" data-t="sub"></span>
+  <span style="margin-left:auto" class="row"><button id="bExport" class="primary" data-t="export"></button><a class="homebtn" href="../index.html" data-t="home"></a>
+  <span class="lang" id="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span></span>
 </header>
+<nav class="mtabs" id="tabs"></nav>
 <main>
-  <div class="card"><h2 data-t="s1">1. Dữ liệu Data Conso</h2>
-    <div class="row"><input type="file" id="fData" accept=".xlsx,.xlsm,.xls,.csv"><select id="shData" hidden></select><span id="dInfo" class="muted small"></span></div>
+  <div class="card"><h2><span class="num">1</span><span data-t="s1"></span></h2>
+    <div class="row"><label class="pick"><span data-t="pick"></span><input type="file" id="fData" accept=".xlsx,.xlsm,.xls,.csv"></label><select id="shData" hidden></select><span id="dInfo" class="muted small"></span></div>
     <div class="small muted" data-t="s1h">Mở DataConso_PowerQuery.xlsx (sheet Data Conso) sau khi Làm mới tất cả, hoặc CSV cùng cột. Chỉ đọc, không lưu, không gửi đi.</div>
     <div class="map" id="map"></div></div>
   <div class="card" id="cSet" hidden>
@@ -71,14 +81,14 @@ svg text{fill:var(--muted);font-size:11px}
 <div id="toast"></div>
 <script>
 'use strict';
-var I18N={vi:{title:'Tính số máy theo kế hoạch',export:'Xuất Excel',s1:'1. Dữ liệu Data Conso',s1h:'Mở DataConso_PowerQuery.xlsx (sheet Data Conso) sau khi Làm mới tất cả, hoặc CSV cùng cột. Chỉ đọc, không lưu, không gửi đi.',
+var I18N={vi:{pick:'Chọn file...',home:'Trang chủ',sub:'Số máy cần theo kế hoạch từ file Data Conso: loại máy, CM, khách hàng, theo ngày / tuần / tháng.',title:'Tính số máy theo kế hoạch',export:'Xuất Excel',s1:'Dữ liệu Data Conso',s1h:'Mở DataConso_PowerQuery.xlsx (sheet Data Conso) sau khi Làm mới tất cả, hoặc CSV cùng cột. Chỉ đọc, không lưu, không gửi đi.',
 wh:'Giờ làm việc',eff:'Hiệu suất %',off:'Thời gian nghỉ máy %',opr:'Số người/máy',from:'Từ ngày',to:'Đến ngày',codes:'Loại máy',all:'Tất cả',none:'Bỏ chọn',cm:'CM',cust:'Khách hàng',
 hint:'Không chọn CM hoặc Khách hàng = lấy tất cả. Chọn máy ở bên này sẽ lọc danh sách CM và ngược lại.',tabDetail:'Kế hoạch chi tiết',tabDay:'Máy theo ngày',tabWeek:'Trung bình tuần',tabMonth:'Trung bình tháng',
 date:'Ngày',week:'Tuần (T2-T7)',month:'Tháng',total:'Tổng',unit:'Unit',style:'Mã hàng',sam:'SAM',allSel:'Tất cả máy đã chọn',pickM:'Chọn ít nhất một loại máy.',pickF:'Chưa chọn file.',rows:'dòng',need:'Chưa nhận ra cột: ',
 colname:{customer:'Khách hàng',unit:'Unit',line:'Chuyền',date:'Ngày kế hoạch',qty:'Số lượng',style:'Mã hàng',sam:'SAM',code:'Mã máy',cm:'CM',machine:'Tên máy'},opt:'(không có)',
 kPeak:'Ngày cao nhất',kPeakN:'Máy ngày cao nhất',kAvg:'Máy trung bình/ngày',kDays:'Số ngày',kSkip:'Mã hàng không có SAM của máy này (bỏ qua)',cap:'Chỉ hiển thị 1000 dòng đầu, xuất Excel để lấy đủ.',
 note:'Số máy = Số lượng x (SAM / số người) / (giờ x 60) / (hiệu suất - nghỉ máy). Tuần T2-T7; trung bình = trung bình các ngày có kế hoạch.'},
-en:{title:'Machine demand from the plan',export:'Export Excel',s1:'1. Data Conso data',s1h:'Open DataConso_PowerQuery.xlsx (sheet Data Conso) after Refresh All, or a CSV with the same columns. Read only, nothing stored or sent.',
+en:{pick:'Choose file...',home:'Home',sub:'Machines needed by the plan from the Data Conso file: machine type, CM, customer, by day / week / month.',title:'Machine demand from the plan',export:'Export Excel',s1:'Data Conso data',s1h:'Open DataConso_PowerQuery.xlsx (sheet Data Conso) after Refresh All, or a CSV with the same columns. Read only, nothing stored or sent.',
 wh:'Working hours',eff:'Efficiency %',off:'Machine off-time %',opr:'Operators per machine',from:'From',to:'To',codes:'Machine types',all:'All',none:'None',cm:'CM',cust:'Customer',
 hint:'No CM or Customer selected = take all. Selecting machines filters the CM list and the other way round.',tabDetail:'Detail plan',tabDay:'Machines by day',tabWeek:'Weekly average',tabMonth:'Monthly average',
 date:'Date',week:'Week (Mon-Sat)',month:'Month',total:'Total',unit:'Unit',style:'Style',sam:'SAM',allSel:'All selected machines',pickM:'Select at least one machine type.',pickF:'No file selected.',rows:'rows',need:'Column not recognised: ',
@@ -199,8 +209,8 @@ document.addEventListener('change',function(e){var f=e.target.dataset&&e.target.
 document.addEventListener('click',function(e){var c=e.target.closest('.chip');if(c){SEL[c.dataset.k][c.dataset.v]=!SEL[c.dataset.k][c.dataset.v];draw();return}var b=e.target.closest('[data-m]');if(b){CUR=b.dataset.m;draw()}});
 $('bAll').onclick=function(){if(M){Object.keys(M.codes).forEach(function(c){SEL.codes[c]=true});draw()}};$('bNone').onclick=function(){SEL.codes={};draw()};
 $('tabs').onclick=function(e){if(e.target.dataset.tab){TAB=e.target.dataset.tab;draw()}};$('bExport').onclick=exportXlsx;
-$('bLang').onclick=function(){LANG=LANG==='vi'?'en':'vi';try{localStorage.setItem('ie_site_lang',LANG)}catch(e){}applyLang()};
-function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.getAttribute('data-t'))});$('bLang').textContent=LANG==='vi'?'EN':'VI';if(ST.wb){renderMap();recalc()}else{$('dInfo').textContent=t('pickF');draw()}}
+document.querySelectorAll('#lang button').forEach(function(b){b.onclick=function(){LANG=b.dataset.lang;try{localStorage.setItem('ie_site_lang',LANG)}catch(e){}applyLang()}});
+function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.getAttribute('data-t'))});document.querySelectorAll('#lang button').forEach(function(b){b.classList.toggle('on',b.dataset.lang===LANG)});if(ST.wb){renderMap();recalc()}else{$('dInfo').textContent=t('pickF');draw()}}
 window.MD={build:build,demand:demand,dk:dk,weekStart:weekStart,weekFinish:weekFinish,groupAvg:groupAvg,dates:dates};
 applyLang();
 </script>

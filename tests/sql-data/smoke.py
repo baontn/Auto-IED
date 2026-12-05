@@ -34,7 +34,7 @@ with sync_playwright() as p:
     pg.select_option('#sFilt', 'no'); rows = pg.locator('#view tbody tr').count()
     check(rows == 1 and 'CCC3' in pg.inner_text('#view tbody'), 'filter without SAM: %d' % rows)
     pg.click('[data-tab=line]'); check(pg.locator('#view tbody tr').count() == 3, 'line rows')
-    pg.click('#bLang'); check('Plan vs SAM' in pg.inner_text('#tabs'), 'EN switch')
+    pg.click('#lang button[data-lang=en]'); check('Plan vs SAM' in pg.inner_text('#tabs'), 'EN switch')
     check(not reqs, 'network requests: %s' % reqs); check(not errs, 'page errors: %s' % errs)
     b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(1 if fails else 0)
