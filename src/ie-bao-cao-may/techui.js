@@ -309,7 +309,7 @@ function techSetEnd(line, S) {
   dlg.hidden = false; inp.focus();
 }
 // end date of ANY style of a line (not only the running one): the next style loads on the next working day after it, i.e. the loading date of the changeover (all machine groups, production moves with it)
-function techSetEnd2(line, S, B) {
+function techSetEnd2(line, S, B, done) {
   var me = $('tName').value.trim(); if (!TS.dir || !me) { alert(t('prNeedConn')); return; }
   var g = $('tGroup').value, G0 = latestGrid(g); if (!G0 || !G0.lines[line]) return;
   var rows = TS.rows.filter(function (x) { return x.group === g; }), M = groupModel(G0, rows, latestEnds(TS.ends)), days = G0.days;
@@ -326,7 +326,7 @@ function techSetEnd2(line, S, B) {
     close();
     var x = rows.filter(function (r) { return r.line === line && r.to === B && String(r.from || '').split(' + ').indexOf(S) >= 0; })[0] || { key: [line, S, B, g].join('|'), load: pl, qtyB: null, prep: null, line: line, group: g, to: B };
     var p = x.review || {};
-    writeReview(x, { decision: p.decision || 'DATE', reason: p.reason || '', loadDateActual: load, loadDate: pl }).then(function () { techRender(); }).catch(function (er) { alert(er.message); });
+    writeReview(x, { decision: p.decision || 'DATE', reason: p.reason || '', loadDateActual: load, loadDate: pl }).then(function () { techRender(); if (done) done(); }).catch(function (er) { alert(er.message); });
   };
   var onKey = function (ev) { if (ev.key === 'Escape') close(); else if (ev.key === 'Enter') { ev.preventDefault(); save(inp.value); } };
   $('eSave').onclick = function () { save(inp.value); }; $('ePlan').onclick = function () { save(''); }; $('eCancel').onclick = close;
@@ -356,8 +356,16 @@ function openDrawer(key) {
   $('dInfo').textContent = t('dInfoTxt', [x.line, x.from || t('prEmpty'), x.to, d2(x.loadActual || x.load), x.group, x.qtyB, Math.round(x.ratio * 100), x.prep]);
   $('dQty').value = x.eff; $('dQty').dataset.touched = ''; $('dLay').value = x.review && x.review.qtyBActual != null ? x.review.qtyBActual : ''; $('dLay').placeholder = x.qtyB;
   $('dDate').value = x.loadActual || x.load; $('dDays').value = (x.days || []).length; pctDraw(x, (x.days || []).length, null); $('dLayView').innerHTML = ''; $('dLayMsg').textContent = ''; $('dLayQ').value = '';
+  var pv = String(x.from || '').split(' + ')[0]; $('dPrevRow').hidden = !pv; $('dPrevB').dataset.s = pv;
+  $('dPrevV').textContent = pv ? t('dPrevTxt', [pv, d2(prevDayOf(x.line, x.loadActual || x.load, x.group))]) : '';
   $('tDrawer').hidden = false; renderLaySug(); tSimLoad().then(renderSimilar).catch(function () { renderSimilar(); });
 }
+// the day before the changeover's loading day = end date of the previous style
+function prevDayOf(line, load, g) { var G0 = latestGrid(g), days = G0 ? G0.days : [], i = days.indexOf(load); return i > 0 ? days[i - 1] : ''; }
+$('dPrevB').onclick = function () {
+  var x = TS.cur, S = $('dPrevB').dataset.s; if (!x || !S) return; var key = x.key;
+  techSetEnd2(x.line, S, x.to, function () { var y = TS.rows.filter(function (r) { return r.key === key; })[0]; if (y) openDrawer(key); });
+};
 $('dClose').onclick = function () { $('tDrawer').hidden = true; };
 // prep follows the layout quantity until IE Tech types her own prep number
 $('dQty').oninput = function () { $('dQty').dataset.touched = '1'; };

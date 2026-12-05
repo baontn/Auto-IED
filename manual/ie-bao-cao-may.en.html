@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IE Báo cáo máy: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.42: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>IE Báo cáo máy v7.43: User guide</b><a href="ie-bao-cao-may.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="layout-check.en.html">Layout Check ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -173,6 +173,7 @@
 <h3>5.5 Change the end date of the running style</h3>
 <p>On the row of the running style of every line (the style running on the first day of the table) there is the text "ends dd/mm" and a <span class="btn">✎</span> button. Clicking ✎ opens a date box with a <b>calendar</b> (like the loading-date box of a prep row): choose the date and click <span class="btn">Save</span>; click <span class="btn">Per plan</span> (or pick exactly the plan date) to return to the plan. The running style stops after that date (if later than the plan it keeps running with the last machine count); the next style loads on the next working day and its prep moves; it applies to <b>every machine group of the line</b>.</p>
 <p><b>From v7.24 every style row has the ✎ end-date button</b> (not only the running style). For a style that is not the running one, the end date is the day just before the <b>next style</b> loads: choose a date and the next style loads on the next working day (the same as changing the loading date of that changeover: production on the line moves with it, all machine groups follow). The prep row of that changeover is <b>not counted as reviewed</b>; the Activity log records "End date changed". Click "Per plan" to go back.</p>
+<p><b>From v7.43:</b> the side panel of a prep row has a line "Previous style ends": the ✎ button edits the end date of the previous style (same dialog and same result as the ✎ button in the grid).</p>
 <p><b>From v7.42: the last style of a line</b> (nothing follows it, so there is no changeover) also shows "ends dd/mm" and the ✎ button. The date you choose is that style's <b>last production day</b>: earlier than planned cuts the later days, later extends it with the quantity of its last day. It is saved as an end-date record for that line and style; "Per plan" goes back. The shortage numbers, the Machine Status tab and the Supervisor all use the new date.</p>
 <h3>5.6 Finish the review</h3>
 <p>When you have reviewed the scope you are viewing (PU, your lines, all machine groups), click <span class="btn">✔ Finish review</span>. If rows are not reviewed yet, the system warns the number of rows and lines; you can still finish (those rows keep the proposed number). You can finish again after reviewing more.</p>
