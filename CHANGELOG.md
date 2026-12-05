@@ -2,6 +2,9 @@
 
 Dates are the build dates in the working sessions (Nov 2026). "LC" = Layout Check, "IBM" = IE Báo cáo máy (IE_BaoCaoMay.html).
 
+## Home page
+- SQL Data and Plan Compare cards removed from `index.html` (the tools and their manuals stay in the repo, only the links are gone).
+
 ## Non C&M Calculation (folder machine-demand)
 - **Look (Non C&M Calculation V1.0.0, SQL Data V1.0.0):** header, tab bar, VI / EN toggle, Home link, numbered steps and file buttons now follow IE Báo cáo máy / Layout Check; manual screenshots from synthetic data (`python3 tests/machine-demand/shots.py DIR`).
 - **V1.0.0** New offline tool `machine-demand/MachineDemand.html` shown as "Non C&M Calculation" (single file + `xlsx.full.min.js`, no network), port of the old VBA `CalculateMachinePlan`. Reads the Data Conso sheet (xlsx / CSV, columns found by name): demand = Qty x (SAM / operators) / (hours x 60) / (efficiency - off-time), SAM per style = sum of BaseSAM of the operations of the chosen machine code (CM filter applies to operations; styles with no SAM are skipped). Filters: machine types (multi), CM and Customer (empty = all, cascading with the machine list), date range. Views: detail plan (Unit x style x date), demand by day, weekly average (Mon-Sat), monthly average; Excel export one sheet "MP - code" with the 4 sections and SUM formulas. Dates are ISO text, so the VBA sort bug (01-Jun, 01-Jul) cannot occur. Data Conso queries (`data-conso/pq`) now exclude GxType / CM = 'S' as in the old project. Test: `python3 tests/machine-demand/smoke.py` (turnkey, hand-calculated).
