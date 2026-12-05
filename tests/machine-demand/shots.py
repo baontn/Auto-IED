@@ -44,6 +44,7 @@ with sync_playwright() as p:
         pg.screenshot(path=os.path.join(out, 'md-day-%s.png' % scheme))
         if scheme == 'light':
             pg.click('[data-tab=week]'); pg.wait_for_timeout(200); pg.screenshot(path=os.path.join(out, 'md-week.png'))
+            pg.click('[data-tab=detail]'); pg.wait_for_timeout(200); pg.hover('#view td.sk1[data-tip]'); pg.wait_for_timeout(200); pg.screenshot(path=os.path.join(out, 'md-detail.png'))
         pg2 = b.new_page(viewport={'width': 1360, 'height': 800}, color_scheme=scheme)
         pg2.goto('file://' + os.path.join(root, 'sql-data', 'SqlData.html')); pg2.set_input_files('#fSam', sam); pg2.set_input_files('#fPlan', pl); pg2.wait_for_timeout(500)
         pg2.click('[data-tab=check]'); pg2.wait_for_timeout(200); pg2.screenshot(path=os.path.join(out, 'sd-check-%s.png' % scheme))
