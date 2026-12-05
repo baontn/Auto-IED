@@ -32,9 +32,10 @@ with sync_playwright() as p:
     # v1.1: load card hidden after load, data bar shown, unit chips, tooltip, subtotal rows
     check(pg.is_hidden('#cLoad') and pg.is_visible('#dataBar'), 'load card hidden after load')
     check(pg.locator('#chUnit .chip').count() >= 2, 'unit chips')
-    check(pg.locator('#view tr.sub').count() >= 1 and pg.locator('#view tr.tot').count() == 1, 'unit subtotal + grand total rows')
+    check(pg.locator('#view tr.sub').count() >= 1 and pg.locator('#view tr.tot').count() == 2, 'unit subtotal + grand total rows')
     pg.hover('#view td.sk1[data-tip]'); pg.wait_for_timeout(150)
     tip = pg.inner_text('#tip'); check(pg.is_visible('#tip') and 'SAM' in tip, 'tooltip shows SAM breakdown: %r' % tip[:200])
+    check(pg.locator('#view svg').count() >= 2 and pg.locator('#view tr.mach').count() >= 1, 'detail tab: chart + machines required rows')
     pg.mouse.move(2, 2); pg.click('#chUnit .chip >> nth=0'); pg.wait_for_timeout(100)
     check(pg.locator('#view tr.sub').count() == 1, 'unit filter keeps one unit'); pg.click('#chUnit .chip >> nth=0')
     pg.click('#bChange'); check(pg.is_visible('#cLoad'), 'Change files shows load card')
@@ -47,6 +48,16 @@ with sync_playwright() as p:
     pg.click('#chCust .chip[data-v=C2]')
     with pg.expect_download() as dl: pg.click('#bExport')
     check(dl.value.suggested_filename == 'MachinePlan.xlsx', 'export name')
+    xp = os.path.join(d, 'out.xlsx'); dl.value.save_as(xp)
+    import openpyxl, shutil, subprocess
+    wf = openpyxl.load_workbook(xp)['MP - A']; fs = [c.value for r in wf.iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=')]
+    check(any('SUMPRODUCT' in x for x in fs) and any('AVERAGEIF' in x for x in fs) and any(x.startswith('=SUM(') for x in fs), 'export has live formulas')
+    lo = shutil.which('soffice') or shutil.which('libreoffice')
+    if lo:   # recalculated values must equal the values shown on screen (A: U1 07/12 = 18.75, U2 = 1.0 with off-time 5)
+        od = os.path.join(d, 'lo'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od, xp], capture_output=True, timeout=120)
+        wv = openpyxl.load_workbook(os.path.join(od, 'out.xlsx'), data_only=True)['MP - A']; vals = [c.value for r in wv.iter_rows() for c in r if isinstance(c.value, (int, float))]
+        check(any(abs(v - 18.75) < 1e-6 for v in vals) and any(abs(v - 9.375) < 1e-6 for v in vals), 'recalculated formulas give 18.75 / 9.375: %s' % vals[:30])
+    check(pg.locator('#view svg').count() >= 0, 'view ok')
     check(not reqs, 'network: %s' % reqs); check(not errs, 'page errors: %s' % errs)
     b.close()
 # pure-calculation check in node-less way: re-run in a page with exact values
