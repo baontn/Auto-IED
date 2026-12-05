@@ -4,9 +4,9 @@
 <header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Non C&amp;M Calculation V1.0.0: User guide</b><a href="machine-demand.html" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a></header>
 <div class="wrap"><main>
 <section id="intro"><h1>Non C&amp;M Calculation</h1><p class="lead">Calculates the machines needed by the plan from the Data Conso file (replaces the VBA macro CalculateMachinePlan). Runs in Chrome or Edge and sends no data anywhere.</p></section>
-<section id="shots"><p><img src="img/md-day.png" alt="Machines by day" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Machines by day (synthetic demo data)</small></p><p><img src="img/md-week.png" alt="Weekly average" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Weekly average (synthetic demo data)</small></p></section>
+<section id="shots"><p><img src="img/md-load.png" alt="Load data" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Pick the file, check sheets and columns, press Load data (synthetic demo data)</small></p><p><img src="img/md-day.png" alt="Machines by day" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Machines by day (synthetic demo data)</small></p><p><img src="img/md-week.png" alt="Weekly average" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Weekly average (synthetic demo data)</small></p></section>
 <section id="use"><h2>1. How to use</h2><ol>
-<li>Refresh DataConso_PowerQuery.xlsx (Data, Refresh All) and pick the file in the tool (sheet Data Conso). A CSV with the same columns also works.</li>
+<li>Refresh the Excel file (Data, Refresh All) and pick it in the tool. The tool preselects the sheet Data Conso (machines, SAM) and the sheet Plan, shows the column names of both sheets at once; check them if needed and press <b>Load data</b>.</li>
 <li>Enter working hours, efficiency %, machine off-time %, operators per machine and the date range.</li>
 <li>Pick one or more machine types. CM and Customer: none selected = all; the machine and CM lists filter each other.</li>
 <li>Use the tabs: Detail plan, Machines by day, Weekly average (Mon-Sat), Monthly average. The buttons above the table show one machine type or the sum of the selected ones.</li>
