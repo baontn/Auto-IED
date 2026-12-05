@@ -32,10 +32,13 @@ with sync_playwright() as p:
     # v1.1: load card hidden after load, data bar shown, unit chips, tooltip, subtotal rows
     check(pg.is_hidden('#cLoad') and pg.is_visible('#dataBar'), 'load card hidden after load')
     check(pg.locator('#chUnit .chip').count() >= 2, 'unit chips')
+    check('MK026' in pg.inner_text('#view'), 'DB3 -> MK026 label in detail table')
+    check(pg.evaluate("[MD.build&&1]")[0] == 1, 'MD present')
     check(pg.locator('#view tr.sub').count() >= 1 and pg.locator('#view tr.tot').count() == 2, 'unit subtotal + grand total rows')
     pg.hover('#view td.sk1[data-tip]'); pg.wait_for_timeout(150)
     tip = pg.inner_text('#tip'); check(pg.is_visible('#tip') and 'SAM' in tip, 'tooltip shows SAM breakdown: %r' % tip[:200])
     check(pg.locator('#view svg').count() >= 2 and pg.locator('#view tr.mach').count() >= 1, 'detail tab: chart + machines required rows')
+    check('MK026' in pg.inner_text('#tip'), 'tooltip shows source label')
     pg.mouse.move(2, 2); pg.click('#chUnit .chip >> nth=0'); pg.wait_for_timeout(100)
     check(pg.locator('#view tr.sub').count() == 1, 'unit filter keeps one unit'); pg.click('#chUnit .chip >> nth=0')
     pg.click('#bChange'); check(pg.is_visible('#cLoad'), 'Change files shows load card')
