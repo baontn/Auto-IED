@@ -40,5 +40,18 @@ with sync_playwright() as p:
     check('the Consolidator sees the moved loading date, and the row is still not reviewed', rows and rows[0]['la'] == exp and rows[0]['st'] == 'PENDING', str(rows))
     hp.click(f'#tGrid [data-te2="{btns[0]}"]'); hp.wait_for_timeout(500); hp.click('#ePlan'); hp.wait_for_timeout(1500)
     back = info(); check('"as in the plan" puts the next style back on its planned day', back['first'] == before['plan'], f"{back['first']} vs {before['plan']}")
+    # v7.42: the LAST style of a line (nothing follows it) can have its end date edited too
+    tes = hp.evaluate("[...document.querySelectorAll('#tGrid [data-tes]')].map(b=>b.dataset.te+'|'+b.dataset.tes)")
+    check('the last style of a line (no changeover after it) has an end-date button (data-tes)', len(tes) >= 1, str(tes[:3]))
+    tl, tS = tes[0].split('|')
+    last = lambda: hp.evaluate("""([l,S])=>{const G=latestGrid('BT1M');const M=groupModel(G,TS.rows.filter(x=>x.group==='BT1M'),latestEnds(TS.ends));const q=M.G.lines[l].styles[S]||{};const d=Object.keys(q).sort();return {last:d[d.length-1]||null,plan:Object.keys(G.lines[l].styles[S]).sort().pop(),days:G.days,n:d.length}}""", [tl, tS])
+    b0 = last(); di = b0['days'].index(b0['plan']); cut = b0['days'][di - 1]
+    hp.click(f'#tGrid [data-tes="{tS}"][data-te="{tl}"]'); hp.wait_for_timeout(500)
+    check('the dialog opens with the last production day of that style', hp.is_visible('#eDlg') and hp.input_value('#eDate') == b0['plan'], hp.input_value('#eDate'))
+    hp.fill('#eDate', cut); hp.click('#eSave'); hp.wait_for_timeout(1500); b1 = last()
+    check('the style now ends on the chosen day (the later production days are cut)', b1['last'] == cut and b1['n'] == b0['n'] - 1, f"{b0['last']} -> {b1['last']}")
+    check('the record is a line-end record for that line and style', hp.evaluate("TS.ends.some(e=>e.line==='%s'&&e.style==='%s'&&e.endDate==='%s')" % (tl, tS, cut)))
+    hp.click(f'#tGrid [data-tes="{tS}"][data-te="{tl}"]'); hp.wait_for_timeout(500); hp.click('#ePlan'); hp.wait_for_timeout(1500); b2 = last()
+    check('"as in the plan" gives the planned last day back', b2['last'] == b0['last'], f"{b2['last']} vs {b0['last']}")
     check('no page errors', not errs, str(errs)); br.close()
 print('RESULT', 'ALL PASS' if all(ok) else f'{ok.count(False)} FAILED'); sys.exit(0 if all(ok) else 1)

@@ -433,6 +433,18 @@ function runEnd(styles, S, days) {
   for (var j = first + 1; j < days.length && q[days[j]] != null; j++) last = j;
   return days[last];
 }
+// the LAST style of a line (nothing follows it, v7.42): its last production day, and the style itself
+function lastStyle(styles, days) {
+  var best = null, bi = -1; Object.keys(styles).forEach(function (S) { for (var i = days.length - 1; i >= 0; i--) if (styles[S][days[i]] != null) { if (i > bi) { bi = i; best = S; } break; } });
+  return best ? { style: best, end: days[bi] } : null;
+}
+// a style that has no following style ends on endMs: extended with its last quantity, or cut (like the running style)
+function adjustTailEnd(styles, S, endMs, days, msOf) {
+  var q = styles[S]; if (!q) return; var lastD = null; days.forEach(function (d) { if (q[d] != null) lastD = d; }); if (lastD == null) return; var lastMs = msOf(lastD);
+  if (endMs > lastMs) { var v = q[lastD]; days.forEach(function (d) { var m = msOf(d); if (m > lastMs && m <= endMs) q[d] = v; }); }
+  else if (endMs < lastMs) days.forEach(function (d) { var m = msOf(d); if (m > endMs && m <= lastMs) delete q[d]; });
+  if (!Object.keys(q).length) delete styles[S];
+}
 // the running style now ends on endMs: extended with its last quantity, or cut
 function adjustRunningEnd(styles, S, endMs, days, msOf) {
   var q = styles[S]; if (!q) return; var last = runEnd(styles, S, days); if (last == null) return; var lastMs = msOf(last);
@@ -531,6 +543,13 @@ function adjustLines(G0, rows, ends) {
     var pe = runEnd(G0.lines[l].styles, run, days), e = ends && ends[l + '|' + run];
     runInfo[l] = { style: run, plan: pe, eff: e && e.endDate ? e.endDate : pe, edited: !!(e && e.endDate && e.endDate !== pe) };
     if (e && e.endDate) adjustRunningEnd(G.lines[l].styles, run, isoMs(e.endDate), days, isoMs);
+    // v7.42: the last style of the line (not the running one) can have its end date edited too
+    var ls = lastStyle(G0.lines[l].styles, days);
+    if (ls && ls.style !== run) {
+      var te = ends && ends[l + '|' + ls.style];
+      runInfo[l].tail = { style: ls.style, plan: ls.end, eff: te && te.endDate ? te.endDate : ls.end, edited: !!(te && te.endDate && te.endDate !== ls.end) };
+      if (te && te.endDate) adjustTailEnd(G.lines[l].styles, ls.style, isoMs(te.endDate), days, isoMs);
+    }
   });
   return { G: G, runInfo: runInfo };
 }
