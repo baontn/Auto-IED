@@ -345,18 +345,8 @@ function buildPrep(mbl, groups, rules, share, puMap, fromKey, toKey) {
 // v7.17 (decided with the user): the loading date is per CHANGEOVER (line | previous style | next style), not per machine group. The latest date set by IE Tech in ANY group
 // (ZZM, ZZF ...) applies to every group of that changeover; setting the planned date again cancels it. Prep days stay per group.
 function chgKey(key) { var i = String(key).lastIndexOf('|'); return i < 0 ? String(key) : String(key).slice(0, i); }
-// v7.44: a record { decision:'RESET' } (IE Tech "discard my changes of this line") wipes the earlier records of its key and the loading date set earlier in any group of its changeover
-function liveReviews(list) {
-  var out = [];
-  (list || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) {
-    if (!r) return;
-    if (r.decision !== 'RESET') { out.push(r); return; }
-    var ck = chgKey(r.key); out = out.filter(function (q) { return q.key !== r.key; }).map(function (q) { return q.loadDateActual && chgKey(q.key) === ck ? Object.assign({}, q, { loadDateActual: null }) : q; });
-  });
-  return out;
-}
 function changeoverDates(reviews) {
-  var m = {}; liveReviews(reviews).forEach(function (r) {
+  var m = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) {
     if (!(r && r.key && r.loadDateActual)) return; var ck = chgKey(r.key), rec = { date: r.loadDateActual, at: r.at, planned: r.loadDate || null, own: r.key };
     m[ck] = rec; if (r.loadDate) m[ck + '@' + r.loadDate] = rec;                       // v7.27: a date belongs to ONE loading event (the planned date it was set on)
   });
@@ -401,7 +391,7 @@ function doneNewer(c, props) {
   var n = Object.keys(cur).length; return { stale: n > 0, n: n, at: newest };
 }
 function applyReviews(rows, reviews) {
-  var last = {}, chg = changeoverDates(reviews); liveReviews(reviews).forEach(function (r) { last[r.key] = r; });
+  var last = {}, chg = changeoverDates(reviews); (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
   var LB = loadsByKey(rows);
   rows.forEach(function (x) {
     var r = last[x.key], ch = chgFor(chg, x, new Date(x.load).toISOString().slice(0, 10), r); if (planMoved(r, LB)) { x.flagsPre = ['dateMoved']; } if (Object.keys(LB[x.key] || {}).length > 1) x.flagsPre = (x.flagsPre || []).concat('repeat'); x.review = r || null; x.flags = (x.flagsPre || []).slice(); delete x.flagsPre; x.dateAt = ch ? ch.at : null; x.pctRow = r && Array.isArray(r.prepPct) ? r.prepPct : null;
