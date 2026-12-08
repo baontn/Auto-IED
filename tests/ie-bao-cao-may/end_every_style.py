@@ -53,5 +53,14 @@ with sync_playwright() as p:
     check('the record is a line-end record for that line and style', hp.evaluate("TS.ends.some(e=>e.line==='%s'&&e.style==='%s'&&e.endDate==='%s')" % (tl, tS, cut)))
     hp.click(f'#tGrid [data-tes="{tS}"][data-te="{tl}"]'); hp.wait_for_timeout(500); hp.click('#ePlan'); hp.wait_for_timeout(1500); b2 = last()
     check('"as in the plan" gives the planned last day back', b2['last'] == b0['last'], f"{b2['last']} vs {b0['last']}")
+    # v7.43: the end date of the PREVIOUS style can be edited in the drawer of the next order's prep row
+    hp.evaluate("([l,B])=>{const x=TS.rows.filter(r=>r.group==='BT1M'&&r.line===l&&r.to===B)[0]; if(x) openDrawer(x.key)}", [line, B]); hp.wait_for_timeout(500)
+    check('the drawer shows the previous style and its end date + an edit button', hp.is_visible('#dPrevB') and A.split(' + ')[0] in hp.inner_text('#dPrevV'), hp.inner_text('#dPrevV'))
+    hp.click('#dPrevB'); hp.wait_for_timeout(500)
+    d0 = info(); dd = d0['days']; ne = dd[dd.index(d0['first']) ]
+    check('the end-date dialog opens from the drawer', hp.is_visible('#eDlg'))
+    hp.fill('#eDate', ne); hp.click('#eSave'); hp.wait_for_timeout(1500); d1 = info()
+    check('the next style loads the day after the chosen end date (set from the drawer)', d1['first'] == dd[dd.index(ne) + 1], f"{d0['first']} -> {d1['first']}")
+    check('the drawer is open again with the new date', hp.is_visible('#tDrawer') and hp.input_value('#dDate') == d1['first'], hp.input_value('#dDate'))
     check('no page errors', not errs, str(errs)); br.close()
 print('RESULT', 'ALL PASS' if all(ok) else f'{ok.count(False)} FAILED'); sys.exit(0 if all(ok) else 1)

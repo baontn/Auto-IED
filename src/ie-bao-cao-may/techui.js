@@ -138,7 +138,7 @@ function latestGrid(g) {
   if (!ps.length) return null;
   var G = ps[0].grid[g], sun = function (d) { return new Date(typeof d === 'number' ? d : d + 'T00:00:00Z').getUTCDay() === 0; };
   var LN = {}; Object.keys(G.lines || {}).forEach(function (l) { LN[l] = Object.assign({}, G.lines[l], tPuOver(l)); });
-  return Object.assign({}, G, { lines: LN, days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
+  return Object.assign({}, G, { group: g, lines: LN, days: (G.days || []).filter(function (d) { return !sun(d); }), basis: ps[0].dbBasis || null, fill: ps[0].fill || null });      // no Sundays (also in proposals sent before this version)
 }
 function noticeStatus(n) { var r = TS.res.concat(PS.noticeRes || []).filter(function (x) { return x.id === n.id; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).pop(); return r || null; }
 function puSort(p) { return !p || p === '?' ? 1 : 0; }
@@ -186,11 +186,12 @@ function techRender() {
     var st = (G.lines[l] || {}).styles || {}, f = function (k) { return Object.keys(st[k] || {}).sort()[0] || '9'; }, nm = Object.keys(st).filter(function (k) { return Object.keys(st[k]).length; }).sort(function (a, b) { return f(a).localeCompare(f(b)); }), i = nm.indexOf(s);
     return i >= 0 && i + 1 < nm.length ? nm[i + 1] : null;
   };
+  var qtyTag = function (l, s) { var q = runInfo[l] && runInfo[l].qty; return q ? ' <span class="muted small">' + esc(t('qMc', [q.eff])) + '</span>' + (q.edited ? ' <span class="tag t-info">' + q.plan + '→' + q.eff + '</span>' : '') + '<button class="qa" data-tq="' + esc(l) + '" title="' + esc(t('qBtn')) + '">✎</button>' : ''; };
   var endTag = function (l, s) {
     var r = runInfo[l];
     if (r && r.tail && r.tail.style === s) return ' <span class="muted small">' + esc(t('eEnd', [d2(r.tail.eff)])) + '</span>' + (r.tail.edited ? ' <span class="tag t-info">' + esc(d2(r.tail.plan)) + '→' + esc(d2(r.tail.eff)) + '</span>' : '') + '<button class="qa" data-te="' + esc(l) + '" data-tes="' + esc(s) + '" title="' + esc(t('eBtn')) + '">✎</button>';      // last style of the line: no changeover follows, so its end date is a line-end record (v7.42)
     if (!r || r.style !== s || !r.eff) { var nx = nextOf(l, s); return nx ? ' <button class="qa" data-te2="' + esc(l + '|' + s + '|' + nx) + '" title="' + esc(t('eBtn2')) + '">✎</button>' : ''; }      // not the running style: the end date = the day before the next changeover
-    return ' <span class="muted small">' + esc(t('eEnd', [d2(r.eff)])) + '</span>' + (r.edited ? ' <span class="tag t-info">' + esc(d2(r.plan)) + '→' + esc(d2(r.eff)) + '</span>' : '') +
+    return qtyTag(l, s) + ' <span class="muted small">' + esc(t('eEnd', [d2(r.eff)])) + '</span>' + (r.edited ? ' <span class="tag t-info">' + esc(d2(r.plan)) + '→' + esc(d2(r.eff)) + '</span>' : '') +
       '<button class="qa" data-te="' + esc(l) + '" title="' + esc(t('eBtn')) + '">✎</button>';
   };
   var stCls = { PENDING: 't-warn', KEPT: 't-ok', ADJUSTED: 't-info', REMOVED: 't-bad', AUTO_SKIP: 't-ok' };
@@ -214,7 +215,7 @@ function techRender() {
           ' <span class="tag ' + psCls(x) + '">' + esc(psLabel(x)) + (x.status === 'ADJUSTED' || (x.status === 'KEPT' && x.eff !== x.prep) ? ' ' + x.prep + '→' + x.eff : '') + '</span>' +
           (x.flags.indexOf('dateSet') >= 0 || x.flags.indexOf('endSet') >= 0 ? ' <span class="tag t-info">' + esc(d2(x.load)) + '→' + esc(d2(x.loadActual)) + '</span>' : '') + (x.overdue ? ' <span class="tag t-bad">' + esc(t('prOVERDUE')) + '</span>' : '') +
           (x.status === 'PENDING' && tSimMatch(x) ? ' <span class="tag t-ok" title="' + esc(tSimMatch(x).files.join(' · ')) + '">' + esc(t('lkSameTag')) + '</span><button class="qa" data-qs="' + esc(x.key) + '" title="' + esc(t('lkSameBtn')) + '">🔗 ' + esc(t('lkSameBtn')) + '</button>' : '') +
-          '<button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">✎</button><button class="qa" data-qk="' + esc(x.key) + '" title="' + esc(t('prKeep')) + '">✔</button><button class="qa" data-qr="' + esc(x.key) + '" title="' + esc(t('prRemove')) + '">✖</button></td>' +
+          '<button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">✎</button><button class="qa" data-qk="' + esc(x.key) + '" title="' + esc(t('prKeep')) + '">✔</button><button class="qa" data-qr="' + esc(x.key) + '" title="' + esc(t('prRemove')) + '">✖</button>' + (x.review && x.review.decision !== 'DATE' ? '<button class="qa" data-qu="' + esc(x.key) + '" title="' + esc(t('udBtn')) + '">↩</button>' : '') + '</td>' +
           days.map(function (d) { return (x.days || []).indexOf(d) < 0 ? '<td></td>' : (skip ? '<td class="sk">' + x.prep + '</td>' : '<td class="pr">' + prepQtyOn(x, d) + '</td>'); }).join('') + '</tr>';
         shown = true;
       });
@@ -246,6 +247,8 @@ function techRender() {
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
   [].forEach.call($('tGrid').querySelectorAll('[data-te]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetEnd(b.dataset.te, b.dataset.tes || ''); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-tq]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetQty(b.dataset.tq); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-qu]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techUndoDecision(b.dataset.qu); }; });
   [].forEach.call($('tGrid').querySelectorAll('[data-te2]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var k = b.dataset.te2.split('|'); techSetEnd2(k[0], k[1], k[2]); }; });
   [].forEach.call($('tGrid').querySelectorAll('tr.prow'), function (tr) { tr.onclick = function () { openDrawer(tr.dataset.k); }; });
   var one = function (k) { return TS.rows.filter(function (x) { return x.key === k; })[0]; };
@@ -308,8 +311,35 @@ function techSetEnd(line, S) {
   document.addEventListener('keydown', onKey, true);
   dlg.hidden = false; inp.focus();
 }
+// v7.44: machines of the RUNNING style on a line in the selected group: record { line, style, group, qty|null, planQty } in prep/lineends (null = as in the plan)
+function techSetQty(line) {
+  var me = $('tName').value.trim(); if (!TS.dir || !me) { alert(t('prNeedConn')); return; }
+  var g = $('tGroup').value, G0 = latestGrid(g), L = G0 && G0.lines[line]; if (!L) return;
+  var run = runningStyle(L.styles, G0.days); if (!run) return; var plan = firstQty(L.styles, run), q = latestEnds(TS.ends)[line + '|' + run + '|' + g], cur = q && q.qty != null ? q.qty : plan;
+  var dlg = $('qDlg'), inp = $('qNum');
+  $('qTitle').textContent = t('qDlgTitle', [run, line, g]); $('qHint').textContent = t('qDlgHint', [plan]); inp.value = cur;
+  var close = function () { dlg.hidden = true; $('qSave').onclick = $('qPlan').onclick = $('qCancel').onclick = null; dlg.onclick = null; document.removeEventListener('keydown', onKey, true); };
+  var save = function (v) {
+    var n = v === '' || v == null ? null : Math.max(0, Math.round(+v)); if (n != null && isNaN(n)) { alert(t('qBad')); return; }
+    if (n === plan) n = null;
+    close();
+    var rec = { line: line, style: run, group: g, qty: n, planQty: plan, by: me, at: new Date().toISOString() };
+    tWrite(TS.dir, 'prep/lineends', tStamp() + '_' + me.replace(/[^\w\-]+/g, '_') + '.json', rec).then(function () { (TS.ends = TS.ends || []).push(rec); techRender(); }).catch(function (er) { alert(er.message); });
+  };
+  var onKey = function (ev) { if (ev.key === 'Escape') close(); else if (ev.key === 'Enter') { ev.preventDefault(); save(inp.value); } };
+  $('qSave').onclick = function () { save(inp.value); }; $('qPlan').onclick = function () { save(null); }; $('qCancel').onclick = close;
+  dlg.onclick = function (ev) { if (ev.target === dlg) close(); };
+  document.addEventListener('keydown', onKey, true);
+  dlg.hidden = false; inp.focus();
+}
+// v7.44: undo the DECISION of one prep row (keep / adjust / remove / layout qty) -> back to pending; the loading date and prep days stay, the row is not removed
+function techUndoDecision(key) {
+  var x = TS.rows.filter(function (r) { return r.key === key; })[0]; if (!x || !x.review) return;
+  if (!confirm(t('udConfirm', [x.line, x.to]))) return;
+  writeReview(x, { decision: 'DATE', undo: true, qty: null, qtyBActual: null, reason: '' }).then(techRender).catch(function (er) { alert(er.message); });
+}
 // end date of ANY style of a line (not only the running one): the next style loads on the next working day after it, i.e. the loading date of the changeover (all machine groups, production moves with it)
-function techSetEnd2(line, S, B) {
+function techSetEnd2(line, S, B, done) {
   var me = $('tName').value.trim(); if (!TS.dir || !me) { alert(t('prNeedConn')); return; }
   var g = $('tGroup').value, G0 = latestGrid(g); if (!G0 || !G0.lines[line]) return;
   var rows = TS.rows.filter(function (x) { return x.group === g; }), M = groupModel(G0, rows, latestEnds(TS.ends)), days = G0.days;
@@ -326,7 +356,7 @@ function techSetEnd2(line, S, B) {
     close();
     var x = rows.filter(function (r) { return r.line === line && r.to === B && String(r.from || '').split(' + ').indexOf(S) >= 0; })[0] || { key: [line, S, B, g].join('|'), load: pl, qtyB: null, prep: null, line: line, group: g, to: B };
     var p = x.review || {};
-    writeReview(x, { decision: p.decision || 'DATE', reason: p.reason || '', loadDateActual: load, loadDate: pl }).then(function () { techRender(); }).catch(function (er) { alert(er.message); });
+    writeReview(x, { decision: p.decision || 'DATE', reason: p.reason || '', loadDateActual: load, loadDate: pl }).then(function () { techRender(); if (done) done(); }).catch(function (er) { alert(er.message); });
   };
   var onKey = function (ev) { if (ev.key === 'Escape') close(); else if (ev.key === 'Enter') { ev.preventDefault(); save(inp.value); } };
   $('eSave').onclick = function () { save(inp.value); }; $('ePlan').onclick = function () { save(''); }; $('eCancel').onclick = close;
@@ -356,8 +386,16 @@ function openDrawer(key) {
   $('dInfo').textContent = t('dInfoTxt', [x.line, x.from || t('prEmpty'), x.to, d2(x.loadActual || x.load), x.group, x.qtyB, Math.round(x.ratio * 100), x.prep]);
   $('dQty').value = x.eff; $('dQty').dataset.touched = ''; $('dLay').value = x.review && x.review.qtyBActual != null ? x.review.qtyBActual : ''; $('dLay').placeholder = x.qtyB;
   $('dDate').value = x.loadActual || x.load; $('dDays').value = (x.days || []).length; pctDraw(x, (x.days || []).length, null); $('dLayView').innerHTML = ''; $('dLayMsg').textContent = ''; $('dLayQ').value = '';
+  var pv = String(x.from || '').split(' + ')[0]; $('dPrevRow').hidden = !pv; $('dPrevB').dataset.s = pv;
+  $('dPrevV').textContent = pv ? t('dPrevTxt', [pv, d2(prevDayOf(x.line, x.loadActual || x.load, x.group))]) : '';
   $('tDrawer').hidden = false; renderLaySug(); tSimLoad().then(renderSimilar).catch(function () { renderSimilar(); });
 }
+// the day before the changeover's loading day = end date of the previous style
+function prevDayOf(line, load, g) { var G0 = latestGrid(g), days = G0 ? G0.days : [], i = days.indexOf(load); return i > 0 ? days[i - 1] : ''; }
+$('dPrevB').onclick = function () {
+  var x = TS.cur, S = $('dPrevB').dataset.s; if (!x || !S) return; var key = x.key;
+  techSetEnd2(x.line, S, x.to, function () { var y = TS.rows.filter(function (r) { return r.key === key; })[0]; if (y) openDrawer(key); });
+};
 $('dClose').onclick = function () { $('tDrawer').hidden = true; };
 // prep follows the layout quantity until IE Tech types her own prep number
 $('dQty').oninput = function () { $('dQty').dataset.touched = '1'; };

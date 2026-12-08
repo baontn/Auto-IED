@@ -41,4 +41,16 @@ ok('the grid knows the empty and the estimated days of a line', () => {
   const m = withFill(M(), idleInfo(M(), true, 14)), G = groupGrid(m, 'BT1M', [], { BT1M: 99 }, days[0], days[13], {}, null);
   assert.strictEqual(G.lines.K.idle[days[5]].est, true); assert.strictEqual(G.lines.J.idle[days[0]].kind, 'lead'); assert.ok(G.lines.K.est[days[5]]);
 });
+ok('v7.45: extra lines -B ... -Z (one style beside the main line) are not stretched and have no empty days; the main line is unchanged', () => {
+  const m0 = mk({ K: seq('K', [['A', 0, 3, { BT1M: 4 }], ['B', 7, 10, { BT1M: 7 }]]), 'K-C': seq('K-C', [['X', 5, 5, { BT1M: 3 }]]), 'K-b': seq('K-b', [['Y', 2, 2, { BT1M: 1 }]]), 'K9-A': seq('K9-A', [['Z', 2, 2, { BT1M: 1 }]]) });
+  const I = idleInfo(m0, true, 14); assert.ok(!I.list.some(r => /-[B-Z]$/i.test(r.line))); assert.ok(I.list.some(r => r.line === 'K'));
+  assert.ok(I.list.some(r => r.line === 'K9-A'));                     // -A is not an extra line
+  const m = withFill(m0, I); assert.deepEqual(Object.keys(m.lines['K-C']).map(Number), [days[5]]); assert.deepEqual(Object.keys(m.lines['K-b']).map(Number), [days[2]]);
+  assert.ok(ctx.extraLine('J01-C') && ctx.extraLine('j01-z') && ctx.extraLine('K09-B') && !ctx.extraLine('K09') && !ctx.extraLine('J01-A') && !ctx.extraLine('J01-CC'));
+});
+ok('v7.45: the plan board gives extra lines no red empty bars', () => {
+  const D = [1, 2, 3, 4].map(d => Date.UTC(2026, 11, d)), mb = { dates: D, lines: { K: {}, 'K-C': {} } };
+  D.forEach(d => { mb.lines.K[d] = { S1: { BT1M: 1 } }; }); mb.lines['K-C'][D[1]] = { X: { BT1M: 1 } };
+  const X = ctx.planRuns(mb, D[0], D[3], () => 'NEW', () => 'PU1'); assert.ok(!X.empty['K-C']); assert.ok(X.lines['K-C'].length === 1);
+});
 console.log(n + ' passed');

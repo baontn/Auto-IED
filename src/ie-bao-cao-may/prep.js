@@ -196,6 +196,8 @@ function opSimIndex(files, opts) {
 // files = scan result files {path, name, status, units[{styleText}], type, obd}; manual = prep/shared records {styles:[A,B], by, at}; plan = { baseKey: { name, lines[], first (ms) } }; opts.inPlan = keep only groups with a style in the plan
 // v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'REPEAT' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
 // A run = consecutive working days of one style on a line. Only a style that is NEW on its loading day gets a name and a status; the first style of a line is already running (no status, not counted).
+// v7.45: extra lines made by the Master Plan macro for styles that run beside the main style of a line (J01-C, J01-D ... also -B): never estimated / stretched, no empty days
+function extraLine(l) { return /-[B-Z]$/i.test(String(l == null ? '' : l).trim()); }
 function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
   var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [], empty: {}, byPu: {} };
   var at = function (ms) { for (var i = 0; i < days.length; i++) if (days[i] >= ms) return i; return days.length; }, upTo = function (ms) { var j = -1; for (var i = 0; i < days.length; i++) if (days[i] <= ms) j = i; return j; };
@@ -216,7 +218,7 @@ function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
     });
     // empty working days (v7.34): no entry for the line on a working day after its first entry (gap between styles or tail after the last one; the days before the first entry are not counted)
     var first = seq.length ? seq[0][0] : null, em = [];
-    if (first != null) days.forEach(function (d, i) {
+    if (first != null && !extraLine(line)) days.forEach(function (d, i) {
       if (d <= first || seq.some(function (x) { return x[0] === d; })) return;
       var last = em[em.length - 1]; if (last && last.i1 === i - 1) { last.i1 = i; last.to = d; } else em.push({ i0: i, i1: i, from: d, to: d });
       var p = puOfLine(line) || '?', b = out.byDay[d] = out.byDay[d] || { total: 0, NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }; b.EMPTY++; out.events.push({ line: line, pu: p, day: d, style: '', prev: '', status: 'EMPTY' });
@@ -416,7 +418,7 @@ function applyReviews(rows, reviews) {
 // ---- end date of the running style (set by IE Tech): record { line, style, endDate:'YYYY-MM-DD' | '', planEnd, by, at } ----
 function nextWorkDayMs(ms) { var d = ms + 864e5; while (new Date(d).getUTCDay() === 0) d += 864e5; return d; }
 function latestEnds(list) {
-  var m = {}; (list || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { if (r && r.line && r.style) m[r.line + '|' + r.style] = r; });
+  var m = {}; (list || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { if (r && r.line && r.style) m[r.line + '|' + r.style + (r.group && 'qty' in r ? '|' + r.group : '')] = r; });      // v7.44: a record with group + qty = machines of the running style in that group
   return m;
 }
 // the style running on the first scheduled day of the line
@@ -503,6 +505,9 @@ function applyLayoutQty(styles, x, days, keyOf) {
     S[k] = q;
   }
 }
+// v7.44: IE Tech sets the machines of the running style (every production day of it)
+function setStyleQty(styles, S, q) { var d = styles[S]; if (!d) return; Object.keys(d).forEach(function (k) { if (d[k]) d[k] = q; }); }
+function firstQty(styles, S) { var d = styles[S] || {}, k = Object.keys(d).filter(function (x) { return d[x]; }).sort()[0]; return k ? d[k] : null; }
 function groupGrid(mbl, group, prepRows, avail, fromKey, toKey, puMap, ends) {
   var days = mbl.dates.filter(function (d) { return d >= fromKey && d <= toKey && new Date(d).getUTCDay() !== 0; });   // working days only: Sundays are not shown or counted
   var lines = {}, prodTot = {}, prepTot = {};
@@ -513,6 +518,7 @@ function groupGrid(mbl, group, prepRows, avail, fromKey, toKey, puMap, ends) {
     ghostRows(styles, prepRows.filter(function (x) { return x.group === group && x.line === line; }), line, CHG_DATES).forEach(function (x) { shiftProduction(styles, x, Date.parse(x.load + 'T00:00:00Z'), Date.parse(x.loadActual + 'T00:00:00Z'), days, function (d) { return d; }); });
     prepRows.forEach(function (x) { if (x.group === group && x.line === line && x.loadActual) shiftProduction(styles, x, x.load, x.loadActual, days, function (d) { return d; }); });
     prepRows.forEach(function (x) { if (x.group === group && x.line === line && x.qtyAct != null) applyLayoutQty(styles, x, days, function (d) { return d; }); });
+    var q0 = run0 && ends[line + '|' + run0 + '|' + group]; if (q0 && q0.qty != null) setStyleQty(styles, run0, +q0.qty);
     var e0 = run0 && ends[line + '|' + run0]; if (e0 && e0.endDate) adjustRunningEnd(styles, run0, Date.parse(e0.endDate + 'T00:00:00Z'), days, function (d) { return d; });
     if (Object.keys(styles).length) lines[line] = { styles: styles, prep: [], idle: (mbl.idleBy || {})[line] || {}, est: (mbl.est || {})[line] || {} };
     Object.keys(styles).forEach(function (s) { Object.keys(styles[s]).forEach(function (d) { prodTot[d] = (prodTot[d] || 0) + styles[s][d]; }); });
@@ -542,6 +548,9 @@ function adjustLines(G0, rows, ends) {
     var run = runningStyle(G0.lines[l].styles, days); if (!run) return;
     var pe = runEnd(G0.lines[l].styles, run, days), e = ends && ends[l + '|' + run];
     runInfo[l] = { style: run, plan: pe, eff: e && e.endDate ? e.endDate : pe, edited: !!(e && e.endDate && e.endDate !== pe) };
+    var qe = ends && G0.group != null ? ends[l + '|' + run + '|' + G0.group] : null, pq = firstQty(G0.lines[l].styles, run);
+    if (pq != null) runInfo[l].qty = { plan: pq, eff: qe && qe.qty != null ? +qe.qty : pq, edited: !!(qe && qe.qty != null && +qe.qty !== pq) };
+    if (qe && qe.qty != null) setStyleQty(G.lines[l].styles, run, +qe.qty);
     if (e && e.endDate) adjustRunningEnd(G.lines[l].styles, run, isoMs(e.endDate), days, isoMs);
     // v7.42: the last style of the line (not the running one) can have its end date edited too
     var ls = lastStyle(G0.lines[l].styles, days);
@@ -669,6 +678,7 @@ function entryQty(e) { var n = 0; if (e) Object.keys(e).forEach(function (s) { O
 function idleInfo(mbl, on, cap) {
   var D = mbl.dates, out = { list: [], by: {}, on: !!on, cap: cap };
   Object.keys(mbl.lines).forEach(function (line) {
+    if (extraLine(line)) return;                                                // v7.45: extra lines (-B ... -Z) have no empty days and are never estimated
     var L = mbl.lines[line], own = D.filter(function (d) { return L[d]; }); if (!own.length) return;
     var firstOwn = own[0], lastOwn = own[own.length - 1], i = 0;
     while (i < D.length) {
