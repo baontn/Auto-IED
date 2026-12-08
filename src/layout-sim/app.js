@@ -239,19 +239,32 @@ function lineCalc() {
     (o.branch ? '<br>' + esc(t('lsBCalc', [o.branch.units, Math.round(o.branch.units * o.branch.unit), o.branch.width || lineAutoWidth(o.branch.tableW), o.branch.walk, Math.round(W + o.branch.walk + (o.branch.width || lineAutoWidth(o.branch.tableW)))])) : '');
   $('lsBrBox').style.display = $('lsBr').checked ? '' : 'none'; $('lsBWidth').placeholder = lineAutoWidth(num($('lsBTable').value, 30));
 }
-function openLineSetup() {
-  var L = ST.line, ct = centerTable();
+function openLineSetup(src) {
+  if (!src) PRF.mode = '';   // src = saved line parameters of the IE profile (profile mode)
+  var L = src || ST.line, ct = src ? null : centerTable();
   $('lsName').value = L.name || ''; $('lsUnits').value = L.units || LINE_DEF.units; $('lsUnit').value = L.unit || LINE_DEF.unit;
   $('lsTable').value = ct ? ct.W : (L.tableW != null ? L.tableW : LINE_DEF.tableW); $('lsStart').value = L.v === 2 && L.start != null ? L.start : LINE_DEF.start; $('lsGap').value = L.gap != null ? L.gap : LINE_DEF.gap; $('lsEnd').value = L.end != null ? L.end : LINE_DEF.end;
   $('lsWidth').value = L.units ? (L.mainWidth || (L.zones ? zoneById('main').W : L.width)) : '';
   $('lsFin').checked = L.finish !== false; $('lsFinL').value = L.finTL || LINE_DEF.finTL; $('lsFinW').value = L.finTW || LINE_DEF.finTW; $('lsBoxW').value = L.boxW || LINE_DEF.boxW; $('lsFinGap').value = L.finGap != null ? L.finGap : LINE_DEF.finGap; $('lsFinLen').value = L.finLen || ''; $('lsFinLen').placeholder = Math.round((ST.erg.standDepth || 80) + (L.finTW || LINE_DEF.finTW) + (L.finTL || LINE_DEF.finTL));
   $('lsHC').value = L.hc || ''; $('lsHC').placeholder = (ST.info || {}).optr || ST.items.filter(function (i) { return i.kind === 'mc' && !i.noOp; }).length || '';
-  var B = L.branch, cb = centerOf('branch');
+  var B = L.branch, cb = src ? null : centerOf('branch'), pf = prfCur();
+  $('lsSaveBox').style.display = pf ? '' : 'none';
+  if (pf) { $('lsSaveName').textContent = pf.name; $('lsSaveP').checked = !pf.lines[prfLineKey(L.name)]; }
+  $('lsProfNote').style.display = src ? '' : 'none';
   $('lsBr').checked = !!B; $('lsBUnits').value = B ? B.units : 6; $('lsBTable').value = cb ? cb.W : (B ? B.tableW : LINE_DEF.tableW); $('lsBPos').value = B ? B.pos : 'top';
   $('lsBWalk').value = B ? B.walk : 100; $('lsBWidth').value = B && B.width ? B.width : '';
   lineCalc(); $('dlgLine').showModal();
 }
-function applyLineSetup() { setupLine(lineVals()); $('dlgLine').close(); changed(); fitView(); if (TAB === '3d') view3dReset(false); }
+function applyLineSetup() {
+  var v = lineVals(), prof = PRF.mode === 'profile';
+  PRF.mode = '';
+  if (prfCur() && $('lsSaveP').checked) prfSaveLine(v);
+  $('dlgLine').close();
+  // profile mode only saves the parameters; the plan gets them only when it is still empty
+  if (prof && ST.items.some(function (i) { return i.kind === 'mc'; })) return;
+  setupLine(v); if (prfCur()) ST.info = Object.assign({}, ST.info, { ie: PRF.user });
+  changed(); fitView(); if (TAB === '3d') view3dReset(false);
+}
 
 function seqPrev() {
   var sq = seqParse($('seqTxt').value);
@@ -469,7 +482,7 @@ function startApp() {
   $('optWip').checked = OPT.wip; $('optWip').onchange = function () { OPT.wip = this.checked; render2d(); };
   $('optAisle').checked = OPT.aisles; $('optAisle').onchange = function () { OPT.aisles = this.checked; render2d(); };
   $('bErg').onclick = openErg;
-  $('bLineSetup').onclick = openLineSetup;
+  $('bLineSetup').onclick = function () { openLineSetup(); };
   ['lsUnits', 'lsUnit', 'lsTable', 'lsStart', 'lsGap', 'lsEnd', 'lsWidth'].forEach(function (id) { $(id).oninput = lineCalc; });
   $('lsOk').onclick = applyLineSetup;
   $('selTools').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -510,7 +523,7 @@ function startApp() {
   document.querySelectorAll('dialog [data-close]').forEach(function (b) { b.onclick = function () { b.closest('dialog').close(); }; });
   $('bSave').onclick = function () { saveProject(false); };
   $('lnStyle').onchange = function () { ST.info = Object.assign({}, ST.info, { style: this.value.trim() }); changed(); };
-  initProj();
+  initProj(); initProfile();
   $('bOpen').onclick = function () { $('fileOpen').value = ''; $('fileOpen').click(); }; $('fileOpen').onchange = function () { openFile(this.files[0]); };
   $('bNew').onclick = newProject;
   $('bPng').onclick = exportImage; $('bPrint').onclick = printPlan;

@@ -2,6 +2,13 @@
 var LANG = 'vi';
 var I18N = {
   vi: {
+    prfTitle: 'Đăng nhập IE', prfHelp: 'Thiết lập thông số chuyền một lần; lần sau chỉ cần đăng nhập và bấm "Dự án mới".', prfNamePh: 'Tên IE', prfLogin: 'Đăng nhập', prfLogout: 'Đăng xuất',
+    prfLineL: 'Chuyền', prfEdit: '⚙ Sửa thông số chuyền…', prfAdd: '➕ Thêm chuyền…', prfDel: '✕', prfLoginShort: 'Đăng nhập', prfChipTip: 'IE đang đăng nhập và thông số chuyền đã lưu',
+    prfNoName: 'Nhập tên IE.', prfFirst: 'Xin chào {0}. Lần đầu: nhập thông số chuyền rồi bấm Áp dụng để lưu (chỉ làm một lần).', prfHello: 'Xin chào {0}. Bấm "Dự án mới" để dựng chuyền theo thông số đã lưu.',
+    prfDefLine: 'Chuyền mặc định', prfSaved: 'Đã lưu thông số chuyền "{0}" cho {1}.', prfDelConfirm: 'Xóa thông số đã lưu của chuyền "{0}"?', prfApplied: 'Đã dựng chuyền "{0}" theo thông số đã lưu của {1}.',
+    prfSum: '{0} máy chuẩn × {1} cm (chuyền dài {2} cm), bàn giữa {3} cm, khu đầu vào {4} cm cách {5} cm', prfSumFin: 'có khu hoàn thiện', prfSumBr: 'chuyền nhánh {0} máy',
+    prfNoLine: '(chưa có)', prfNoLineHelp: 'Chưa lưu thông số chuyền: bấm "Thêm chuyền…".',
+    lsSaveP: 'Lưu làm thông số chuyền của IE', lsProfNote: 'Đang sửa thông số chuyền đã lưu của IE (dùng cho các dự án mới; mặt bằng đang mở không đổi nếu đã có máy).',
     startTitle: 'Bắt đầu', startCont: '▶ Tiếp tục dự án đang làm', startHelp: 'Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.',
     startLast: 'Dự án đang làm dở trong trình duyệt này: mã hàng {0} · chuyền {1} · {2} máy · sửa lần cuối {3}.', startNone: 'Chưa có dự án đang làm: tạo dự án mới, mở file dự án hoặc layout Excel.',
     lsFinGap: 'Khu hoàn thiện cách cuối chuyền (cm)', lsFinLen: 'Khu hoàn thiện dài (cm, để trống = vừa đủ)',
@@ -155,6 +162,13 @@ var I18N = {
     ocrIgnored: 'bỏ qua', ocrLegend: 'Viền xanh lá: đọc đúng mã · cam: đã sửa theo thư viện · đỏ: không có trong thư viện · xanh dương: số công đoạn · xám: bỏ qua. Đưa chuột vào ô để xem chữ đọc được.'
   },
   en: {
+    prfTitle: 'IE login', prfHelp: 'Set up the line parameters once; next time just log in and press "New project".', prfNamePh: 'IE name', prfLogin: 'Log in', prfLogout: 'Log out',
+    prfLineL: 'Line', prfEdit: '⚙ Edit line parameters…', prfAdd: '➕ Add line…', prfDel: '✕', prfLoginShort: 'Log in', prfChipTip: 'Logged-in IE and saved line parameters',
+    prfNoName: 'Enter the IE name.', prfFirst: 'Hello {0}. First time: enter the line parameters and press Apply to save them (only once).', prfHello: 'Hello {0}. Press "New project" to build the line from the saved parameters.',
+    prfDefLine: 'Default line', prfSaved: 'Line parameters "{0}" saved for {1}.', prfDelConfirm: 'Delete the saved parameters of line "{0}"?', prfApplied: 'Line "{0}" built from the saved parameters of {1}.',
+    prfSum: '{0} standard machines × {1} cm (line {2} cm), central table {3} cm, input area {4} cm, {5} cm away', prfSumFin: 'finishing area', prfSumBr: 'branch line {0} machines',
+    prfNoLine: '(none)', prfNoLineHelp: 'No line parameters saved yet: press "Add line…".',
+    lsSaveP: 'Save as the line parameters of IE', lsProfNote: 'Editing the saved line parameters of the IE (used for new projects; the open plan does not change if it already has machines).',
     startTitle: 'Start', startCont: '▶ Continue the current project', startHelp: 'Or pick a project of the project folder / the recent projects below.',
     startLast: 'Project left open in this browser: style {0} · line {1} · {2} machines · last change {3}.', startNone: 'No project in progress: create a new project, open a project file or a layout Excel file.',
     lsFinGap: 'Finishing area gap after the line (cm)', lsFinLen: 'Finishing area length (cm, empty = just fits)',
@@ -317,7 +331,7 @@ function applyI18n() {
   document.documentElement.lang = LANG;
   document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = t(e.dataset.t); });
   document.querySelectorAll('[data-tt]').forEach(function (e) { e.title = t(e.dataset.tt); });
-  var man = document.getElementById('bMan'); if (man) man.href = '../manual/layout-sim' + (LANG === 'en' ? '.en' : '') + '.html';
+  var man = document.getElementById('bMan'); if (man) man.href = (window.LS_STANDALONE ? 'LayoutSim-manual' : '../manual/layout-sim') + (LANG === 'en' ? '.en' : '') + '.html';   // standalone: manual file next to it
   document.querySelectorAll('[data-tp]').forEach(function (e) { e.placeholder = t(e.dataset.tp); });
   document.title = t('appTitle') + ' · Layout Sim';
 }

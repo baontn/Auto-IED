@@ -73,7 +73,8 @@ function loadProject(txt, handle, label) {
 function newProject() {
   if (ST.items.some(function (i) { return i.kind === 'mc'; }) && !confirm(t('projNewConfirm'))) return;
   ST.items = []; ST.seqText = ''; ST.info = {}; ST.ops = {}; ST.base = null; ST.opsOff = []; ST.meas = []; ST.line = { name: '', length: 2400, width: 600, fixed: false }; SEL = []; PROJ.handle = null;
-  LAST = null; commit(); UNDO = []; REDO = []; renderAll(); setTab('plan'); fitView(); openLineSetup();
+  var auto = prfApplyNew();   // logged-in IE with saved line parameters: the line is built at once
+  LAST = null; commit(); UNDO = []; REDO = []; renderAll(); setTab('plan'); fitView(); if (!auto) openLineSetup();
 }
 
 /* ---------- project folder ---------- */
@@ -111,7 +112,7 @@ function scanDir() {
       });
     };
     return step();
-  }).then(function () { out.sort(function (a, b) { return b.mtime - a.mtime; }); PROJ.dirFiles = out; renderProj(); })
+  }).then(function () { out.sort(function (a, b) { return b.mtime - a.mtime; }); PROJ.dirFiles = out; renderProj(); prfReadDir(); })
     .catch(function (e) { PROJ.dirFiles = []; renderProj(e.message); });
 }
 
