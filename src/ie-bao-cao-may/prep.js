@@ -196,6 +196,8 @@ function opSimIndex(files, opts) {
 // files = scan result files {path, name, status, units[{styleText}], type, obd}; manual = prep/shared records {styles:[A,B], by, at}; plan = { baseKey: { name, lines[], first (ms) } }; opts.inPlan = keep only groups with a style in the plan
 // v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'REPEAT' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
 // A run = consecutive working days of one style on a line. Only a style that is NEW on its loading day gets a name and a status; the first style of a line is already running (no status, not counted).
+// v7.45: extra lines made by the Master Plan macro for styles that run beside the main style of a line (J01-C, J01-D ... also -B): never estimated / stretched, no empty days
+function extraLine(l) { return /-[B-Z]$/i.test(String(l == null ? '' : l).trim()); }
 function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
   var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [], empty: {}, byPu: {} };
   var at = function (ms) { for (var i = 0; i < days.length; i++) if (days[i] >= ms) return i; return days.length; }, upTo = function (ms) { var j = -1; for (var i = 0; i < days.length; i++) if (days[i] <= ms) j = i; return j; };
@@ -216,7 +218,7 @@ function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
     });
     // empty working days (v7.34): no entry for the line on a working day after its first entry (gap between styles or tail after the last one; the days before the first entry are not counted)
     var first = seq.length ? seq[0][0] : null, em = [];
-    if (first != null) days.forEach(function (d, i) {
+    if (first != null && !extraLine(line)) days.forEach(function (d, i) {
       if (d <= first || seq.some(function (x) { return x[0] === d; })) return;
       var last = em[em.length - 1]; if (last && last.i1 === i - 1) { last.i1 = i; last.to = d; } else em.push({ i0: i, i1: i, from: d, to: d });
       var p = puOfLine(line) || '?', b = out.byDay[d] = out.byDay[d] || { total: 0, NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }; b.EMPTY++; out.events.push({ line: line, pu: p, day: d, style: '', prev: '', status: 'EMPTY' });
@@ -676,6 +678,7 @@ function entryQty(e) { var n = 0; if (e) Object.keys(e).forEach(function (s) { O
 function idleInfo(mbl, on, cap) {
   var D = mbl.dates, out = { list: [], by: {}, on: !!on, cap: cap };
   Object.keys(mbl.lines).forEach(function (line) {
+    if (extraLine(line)) return;                                                // v7.45: extra lines (-B ... -Z) have no empty days and are never estimated
     var L = mbl.lines[line], own = D.filter(function (d) { return L[d]; }); if (!own.length) return;
     var firstOwn = own[0], lastOwn = own[own.length - 1], i = 0;
     while (i < D.length) {
