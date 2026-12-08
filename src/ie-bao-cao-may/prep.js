@@ -1,7 +1,8 @@
 // ===================== MACHINE GROUP ANALYSIS + PREP (pure functions) =====================
 var PREP_DEFAULT = { ratios: { BT1M: 0.5 }, days: 3 };
 function baseKey(s) { return skey(s).replace(/\(.*$/, ''); }                // style without (size) and suffix
-function dk(d) { return d instanceof Date ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : null; }
+// Excel dates read by SheetJS can sit a few seconds before midnight of the day (e.g. 23:59:30 the day before in Vietnam time): round to the nearest day by adding 12 h before reading the local fields
+function dk(d) { if (!(d instanceof Date)) return null; var r = new Date(d.getTime() + 432e5); return Date.UTC(r.getFullYear(), r.getMonth(), r.getDate()); }
 function dFromKey(k) { var d = new Date(k); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
 // MACHINE BY LINE: Line | Date | GOP | Style No | MACHINE GROUP | Qty
 function loadMbl(aoa) {
@@ -88,7 +89,7 @@ function buildDemand(planAoa, db, groups) {
   planAoa.slice(1).forEach(function (r) {
     var style = String(r[si] == null ? '' : r[si]).trim(); if (!style || /^(not\s*set\s*up|n\/a|-)$/i.test(style)) return;
     var k = skey(style), e = db.byKey[k];
-    if (!e) { var m = missing[k] = missing[k] || { style: style, first: null, lines: {} }; var d = r[di]; if (d instanceof Date && (!m.first || d < m.first)) m.first = d; m.lines[String(r[li]).trim()] = 1;
+    if (!e) { var m = missing[k] = missing[k] || { style: style, first: null, lines: {} }; var d = r[di]; if (d instanceof Date && (!m.first || dk(d) < m.first.getTime())) m.first = new Date(dk(d)); m.lines[String(r[li]).trim()] = 1;
       aoa.push([r[li], r[di], r[gi], style, '', 0]); return; }                 // keeps the line's style sequence right (no machines known)
     var gs = cache[k] = cache[k] || toGroups(e.set, groups);
     Object.keys(gs).forEach(function (g) { if (gs[g]) aoa.push([r[li], r[di], r[gi], style, g.indexOf('? ') === 0 ? g.slice(2) : g, gs[g]]); });
@@ -131,10 +132,69 @@ function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
   });
   return out.sort(function (x, y) { return (x.bal == null) - (y.bal == null) || x.bal - y.bal || x.group.localeCompare(y.group); });
 }
+// ===================== OPERATION SIMILARITY (v7.38, requested by the user) =====================
+// Compatible = the operation tables of two layouts (actions, machines, specs from the remarks, size, order) score >= the threshold (default 70 %). The score is opSim() of the profiles that the scan saves per sheet (core.js opProfile).
+var OP_W0 = { action: 35, machine: 30, spec: 15, size: 10, order: 10 }, OP_MIN = 3;
+function opWeights() { var w = Object.assign({}, OP_W0); try { var j = JSON.parse(localStorage.getItem('mdb_opw') || 'null'); if (j) Object.keys(w).forEach(function (k) { if (j[k] >= 0) w[k] = +j[k]; }); } catch (e) { } return w; }
+function opCos(a, b) { var ks = {}, d = 0, na = 0, nb = 0; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { ks[k] = 1; }); Object.keys(ks).forEach(function (k) { var x = a[k] || 0, y = b[k] || 0; d += x * y; na += x * x; nb += y * y; }); return na && nb ? d / Math.sqrt(na * nb) : 0; }
+function opMin(a, b) { var ks = {}, m = 0, ta = 0, tb = 0; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { ks[k] = 1; }); Object.keys(ks).forEach(function (k) { m += Math.min(a[k] || 0, b[k] || 0); ta += a[k] || 0; tb += b[k] || 0; }); return Math.max(ta, tb) ? m / Math.max(ta, tb) : 0; }
+function opLcs(a, b) { var n = a.length, m = b.length; if (!n || !m) return 0; var prev = new Array(m + 1).fill(0), cur = new Array(m + 1), i, j; for (i = 1; i <= n; i++) { cur[0] = 0; for (j = 1; j <= m; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]); var t = prev; prev = cur; cur = t; } return prev[m] / Math.max(n, m); }
+// -> { score 0..1, parts { action, machine, spec (null when neither has spec tags), size, order }, cut: true when the score was bounded without the slow parts }; minScore lets the caller skip hopeless pairs
+function opSim(A, B, W, minScore) {
+  W = W || opWeights(); var P = { action: opCos(A.prof, B.prof), machine: opMin(A.mach, B.mach), size: Math.min(A.n, B.n) / Math.max(A.n, B.n), spec: null, order: null };
+  var sa = {}, both = 0; A.spec.forEach(function (k) { sa[k] = 1; }); B.spec.forEach(function (k) { if (sa[k]) both++; });
+  var un = A.spec.length + B.spec.length - both; P.spec = un ? both / un : null;
+  var wsum = W.action + W.machine + W.size + W.order + (P.spec == null ? 0 : W.spec); if (!wsum) return { score: 0, parts: P };
+  var cheap = W.action * P.action + W.machine * P.machine + W.size * P.size + (P.spec == null ? 0 : W.spec * P.spec);
+  if (minScore != null && (cheap + W.order) / wsum < minScore) return { score: (cheap + W.order * 0.5) / wsum, parts: P, cut: true };
+  P.order = opLcs(A.seq, B.seq);
+  return { score: (cheap + W.order * P.order) / wsum, parts: P };
+}
+var OP_PRODUCT = { 11: ['BRA', 'Upper'], 12: ['BRIEF', 'Bottom'], 13: ['SPORT BRA', 'Upper'], 14: ['BLOOMER / BOXER / BOY LEG', 'Bottom'], 15: ['BODICE / BUSTIER / CORSET', 'Upper'], 16: ['GARTER BELT', 'All'], 17: ['SKIRT W/SUSPENDER', 'Bottom'], 18: ['BRIEF W/SUSPENDER', 'Bottom'],
+  19: ['STRING / T-BACK / THONG', 'Bottom'], 20: ['CAMISOLE / VEST', 'Upper'], 21: ['GIRDLE / WAISPIE', 'Upper'], 22: ['SLEEPWEAR', 'Sleepwear'], 23: ['SWIMWEAR', 'All'], 24: ['CHEMISE / SLIP', 'All'], 25: ['BABYDOLL', 'Bottom'], 26: ['PANTY', 'Bottom'],
+  27: ['SPORT VEST', 'Upper'], 28: ['SPORT SHORTS', 'Bottom'], 29: ['SPORT TROUSERS', 'Bottom'], 30: ['T-SHIRT', 'Upper'], 31: ['APRON', 'Upper'], 32: ['COAT / KIMONO', 'Upper'], 33: ['ROMPER / TEDDY / ONE-PIECE', 'All'], 34: ['EYESHADE / EYEMASK', 'Upper'],
+  35: ['ACCESSORIES', 'Upper'], 36: ['PYJAMA TOP', 'Sleepwear'], 37: ['PYJAMA PANT', 'Sleepwear'], 38: ['BRA FOR SWIMWEAR', 'Upper'], 39: ['PANTY FOR SWIMWEAR', 'Bottom'], 40: ['SWIMSUIT', 'All'], 41: ['SW BANDEAU', 'Upper'], 42: ['SW HIPSTER', 'Bottom'],
+  43: ['SW HIGHWAIST BRIEF', 'Bottom'], 44: ['SW TIE TANGA', 'Bottom'] };
+// product code of a style name: customer(3)+year(2) - serial - product(2)+version(2)[special process]  e.g. DMO26-00105-1201 -> 12 BRIEF; special customer codes have none
+function styleProduct(name) {
+  var m = /^[A-Z0-9]{3}\d{2}-[A-Z0-9]+-(\d{2})(\d{2})([A-Z0-9]*)/.exec(skey(name)); if (!m) return null;
+  var p = OP_PRODUCT[+m[1]]; return p ? { code: +m[1], en: p[0], group: p[1], version: m[2], special: m[3] } : { code: +m[1], en: '', group: '', version: m[2], special: m[3] };
+}
+// the product-type gate of a pair: same product 1, same group 0.9, one of them "All" / unknown 0.9, different groups 0.6, no product code 1
+function opGate(a, b) {
+  var pa = styleProduct(a), pb = styleProduct(b); if (!pa || !pb || !pa.group || !pb.group) return 1; if (pa.code === pb.code) return 1;
+  if (pa.group === pb.group || pa.group === 'All' || pb.group === 'All') return 0.9; return 0.6;
+}
+// one operation profile per style from the scan files: every sheet (unit) of a file whose style text names the style is merged (Prep + Ass); between files the Bulk layout, higher OBD and the later one win
+function styleOps(files) {
+  var best = {};
+  (files || []).forEach(function (f, fi) {
+    if (f.status !== 'OK') return; var per = {};
+    (f.units || []).forEach(function (u) {
+      if (!u.op || !u.op.n) return; var names = {}; expandStyles(u.styleText).forEach(function (n) { names[baseKey(n)] = n; }); if (!Object.keys(names).length) expandStyles(f.name).forEach(function (n) { names[baseKey(n)] = n; });
+      Object.keys(names).forEach(function (k) {
+        var o = per[k] = per[k] || { key: k, name: names[k], op: null, qty: {}, file: f.name, rank: [f.type === 'Bulk' ? 1 : 0, f.obd || 0, fi] };
+        o.op = opMerge(o.op, u.op); (u.rows || []).forEach(function (r) { var mc = String(r[0] || '').toUpperCase(); o.qty[mc] = (o.qty[mc] || 0) + (+r[1] || 0); });
+      });
+    });
+    Object.keys(per).forEach(function (k) { var o = per[k], b = best[k]; if (!b || o.rank[0] > b.rank[0] || (o.rank[0] === b.rank[0] && (o.rank[1] > b.rank[1] || (o.rank[1] === b.rank[1] && o.rank[2] > b.rank[2])))) best[k] = o; });
+  });
+  return best;
+}
+// pair score by style names: fn(a, b) -> { score (gated), raw, gate, parts } or null (no operation table of one of them)
+function opSimIndex(files, opts) {
+  opts = opts || {}; var S = styleOps(files), W = opts.W || opWeights(), cache = {};
+  var fn = function (a, b) {
+    var ka = baseKey(a), kb = baseKey(b), x = S[ka], y = S[kb]; if (!x || !y || x.op.n < OP_MIN || y.op.n < OP_MIN) return null; if (ka === kb) return { score: 1, raw: 1, gate: 1, parts: {} };
+    var id = ka < kb ? ka + '|' + kb : kb + '|' + ka; if (cache[id]) return cache[id];
+    var r = opSim(x.op, y.op, W), g = opts.gate === false ? 1 : opGate(a, b); return (cache[id] = { score: r.score * g, raw: r.score, gate: g, parts: r.parts });
+  };
+  fn.styles = S; return fn;
+}
 // v7.29: board of styles with similar layouts (decided with the user). Levels: MATCH = the same layout file covers the styles (scan) or IE Tech confirmed "same layout" (prep/shared);
 // POTENTIAL = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 / VSS26-00133-2302) and the styles are not one Match group yet.
 // files = scan result files {path, name, status, units[{styleText}], type, obd}; manual = prep/shared records {styles:[A,B], by, at}; plan = { baseKey: { name, lines[], first (ms) } }; opts.inPlan = keep only groups with a style in the plan
-// v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
+// v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'REPEAT' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
 // A run = consecutive working days of one style on a line. Only a style that is NEW on its loading day gets a name and a status; the first style of a line is already running (no status, not counted).
 function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
   var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [], empty: {}, byPu: {} };
@@ -149,9 +209,9 @@ function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
       var v = { style: r.style, prev: prev, status: st, running: running, startIn: startIn, load: r.first, i0: at(Math.max(r.first, fromMs)), i1: upTo(Math.min(r.last, toMs)) };
       vis.push(v);
       if (startIn && !running) {
-        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }, p = puOfLine(line) || '?';
+        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }, p = puOfLine(line) || '?';
         b.total++; b[st]++; b.pu[p] = (b.pu[p] || 0) + 1; out.events.push({ line: line, pu: p, day: r.first, style: r.style, prev: prev, status: st });
-        var q = (out.byPu[p] = out.byPu[p] || {})[r.first] = (out.byPu[p][r.first] || { NC: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q[st]++;
+        var q = (out.byPu[p] = out.byPu[p] || {})[r.first] = (out.byPu[p][r.first] || { NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q[st]++;
       }
     });
     // empty working days (v7.34): no entry for the line on a working day after its first entry (gap between styles or tail after the last one; the days before the first entry are not counted)
@@ -159,8 +219,8 @@ function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
     if (first != null) days.forEach(function (d, i) {
       if (d <= first || seq.some(function (x) { return x[0] === d; })) return;
       var last = em[em.length - 1]; if (last && last.i1 === i - 1) { last.i1 = i; last.to = d; } else em.push({ i0: i, i1: i, from: d, to: d });
-      var p = puOfLine(line) || '?', b = out.byDay[d] = out.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }; b.EMPTY++; out.events.push({ line: line, pu: p, day: d, style: '', prev: '', status: 'EMPTY' });
-      var q = (out.byPu[p] = out.byPu[p] || {})[d] = (out.byPu[p][d] || { NC: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q.EMPTY++;
+      var p = puOfLine(line) || '?', b = out.byDay[d] = out.byDay[d] || { total: 0, NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }; b.EMPTY++; out.events.push({ line: line, pu: p, day: d, style: '', prev: '', status: 'EMPTY' });
+      var q = (out.byPu[p] = out.byPu[p] || {})[d] = (out.byPu[p][d] || { NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q.EMPTY++;
     });
     if (em.length) out.empty[line] = em;
     if (vis.length || em.length) out.lines[line] = vis;
@@ -194,7 +254,7 @@ function layoutLike(files, manual, plan, opts) {
       out.push({ level: level, gid: gid, key14: key14 || '', size: members.length, firstRow: i === 0 ? 1 : 0, style: s.name, inPlan: !!s.plan, lines: s.plan ? s.plan.lines.slice() : [], planFirst: s.plan ? s.plan.first : null,
         files: ff.map(function (x) { return x.name; }), types: ff.map(function (x) { return x.type; }).filter(Boolean).join(', '), obd: Math.max.apply(null, [0].concat(ff.map(function (x) { return x.obd || 0; }))),
         source: level === 'MATCH' ? [s.viaFile ? 'FILE' : '', s.viaIe ? 'IETECH' : ''].filter(Boolean).join('+') : '', confirm: cf ? cf.by + (cf.at ? ' · ' + String(cf.at).slice(0, 10) : '') : '', matchId: compId[s.key] || '', groupFirst: gf,
-        cust: styleCustomer(s.name), pct: extra[s.key] ? extra[s.key].pct : null, diff: extra[s.key] ? extra[s.key].diff : '', more: i === 0 ? (extra.__more || 0) : 0 });
+        cust: styleCustomer(s.name), prod: (styleProduct(s.name) || {}).en || '', pct: extra[s.key] ? extra[s.key].pct : null, diff: extra[s.key] ? extra[s.key].diff : '', more: i === 0 ? (extra.__more || 0) : 0 });
     });
   };
   var ci = 0; Object.keys(comps).forEach(function (r) { if (comps[r].length > 1) { ci++; comps[r].forEach(function (s) { compId[s.key] = 'M' + ci; }); } });
@@ -203,25 +263,28 @@ function layoutLike(files, manual, plan, opts) {
   Object.keys(by14).sort().forEach(function (k14) {
     var m = by14[k14]; if (m.length < 2) return; var ids = {}; m.forEach(function (s) { ids[compId[s.key] || s.key] = 1; });
     if (Object.keys(ids).length < 2) return;                                   // every member is already one Match group
-    push('POTENTIAL', k14, m);
+    // styles that are already one Match group are not a Potential pair: only one representative of each Match group (a style in the plan first) goes into the Potential group
+    var rep = {}, ms = [];
+    m.forEach(function (x) { var id = compId[x.key]; if (!id) { ms.push(x); return; } if (!rep[id]) { rep[id] = x; ms.push(x); } else if (!rep[id].plan && x.plan) { ms[ms.indexOf(rep[id])] = x; rep[id] = x; } });
+    push('POTENTIAL', k14, ms);
   });
-  // COMPATIBLE (v7.30, decided with the user): same customer and at least `pct` % (default 70) of the machines in common; star groups around an anchor (a style in the plan first), each style used once;
-  // pairs that are already one Match group or share the 14 characters are not repeated here. opts.profiles = { baseKey: { name, prof: { machineGroup: qty } } } (MACHINE DATABASE of IBM, or the profiles the Consolidator sent with the proposal)
-  if (opts.profiles) {
-    var PR = opts.profiles, thr = (opts.pct || 70) / 100, maxP = opts.maxPartners || 8, nodes = {}, used = {};
-    Object.keys(PR).forEach(function (k) { var p = PR[k], cu = styleCustomer(p.name); if (cu && p.prof && Object.keys(p.prof).length) nodes[k] = { key: k, name: (S[k] && S[k].name) || p.name, prof: p.prof, cust: cu, plan: S[k] ? S[k].plan : (plan || {})[k] || null }; });
+  // COMPATIBLE (v7.38, decided with the user; replaces the v7.30 rule "same customer + machines"): the operation tables of the two layouts score >= opts.pct % (default 70) in opSim(), product-type gate included.
+  // Star groups around an anchor (a style in the plan first, partners max 8, each style used once); pairs that are already one Match group or share the 14 characters are not repeated here.
+  var OPS = opts.ops === false ? {} : styleOps(files);
+  if (Object.keys(OPS).length) {
+    var thr = (opts.pct || 70) / 100, maxP = opts.maxPartners || 8, W = opts.W || opWeights(), used = {}, nodes = {};
+    Object.keys(OPS).forEach(function (k) { if (OPS[k].op.n >= OP_MIN) nodes[k] = { key: k, name: (S[k] && S[k].name) || OPS[k].name, op: OPS[k].op, qty: OPS[k].qty, plan: S[k] ? S[k].plan : (plan || {})[k] || null }; });
     var seeds = Object.keys(nodes).filter(function (k) { return !opts.inPlan || nodes[k].plan; }).sort(function (a, b) { var A = nodes[a].plan, B = nodes[b].plan; return (!A - !B) || ((A && B) ? (A.first == null) - (B.first == null) || A.first - B.first : 0) || a.localeCompare(b); });
-    var byCu = {}; Object.keys(nodes).forEach(function (k) { (byCu[nodes[k].cust] = byCu[nodes[k].cust] || []).push(k); });
     seeds.forEach(function (sk) {
       if (used[sk]) return; var sn = nodes[sk], cand = [];
-      (byCu[sn.cust] || []).forEach(function (k) {
+      Object.keys(nodes).forEach(function (k) {
         if (k === sk || used[k]) return; if (compId[sk] && compId[sk] === compId[k]) return; if (sk.length >= 14 && k.length >= 14 && sk.slice(0, 14) === k.slice(0, 14)) return;
-        var m = machineMatch(sn.prof, nodes[k].prof); if (m >= thr) cand.push([k, m]);
+        var g = opts.gate === false ? 1 : opGate(sn.name, nodes[k].name); if (g < thr) return; var r = opSim(sn.op, nodes[k].op, W, thr / g); if (r.cut) return; var sc = r.score * g; if (sc >= thr) cand.push([k, sc]);
       });
       if (!cand.length) return; cand.sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0]); });
       var chosen = cand.slice(0, maxP), extra = { __more: cand.length - chosen.length }; extra[sk] = { pct: 100, diff: '' };
       var members = [st(sn.name)]; used[sk] = 1;
-      chosen.forEach(function (c) { var s = st(nodes[c[0]].name); if (!s.plan && nodes[c[0]].plan) s.plan = nodes[c[0]].plan; members.push(s); used[c[0]] = 1; extra[c[0]] = { pct: Math.round(c[1] * 100), diff: machineDiff(sn.prof, nodes[c[0]].prof) }; });
+      chosen.forEach(function (c) { var s = st(nodes[c[0]].name); if (!s.plan && nodes[c[0]].plan) s.plan = nodes[c[0]].plan; members.push(s); used[c[0]] = 1; extra[c[0]] = { pct: Math.round(c[1] * 100), diff: machineDiff(sn.qty, nodes[c[0]].qty) }; });
       if (!members[0].plan && sn.plan) members[0].plan = sn.plan;
       push('COMPATIBLE', '', members, extra);
     });
@@ -370,6 +433,18 @@ function runEnd(styles, S, days) {
   for (var j = first + 1; j < days.length && q[days[j]] != null; j++) last = j;
   return days[last];
 }
+// the LAST style of a line (nothing follows it, v7.42): its last production day, and the style itself
+function lastStyle(styles, days) {
+  var best = null, bi = -1; Object.keys(styles).forEach(function (S) { for (var i = days.length - 1; i >= 0; i--) if (styles[S][days[i]] != null) { if (i > bi) { bi = i; best = S; } break; } });
+  return best ? { style: best, end: days[bi] } : null;
+}
+// a style that has no following style ends on endMs: extended with its last quantity, or cut (like the running style)
+function adjustTailEnd(styles, S, endMs, days, msOf) {
+  var q = styles[S]; if (!q) return; var lastD = null; days.forEach(function (d) { if (q[d] != null) lastD = d; }); if (lastD == null) return; var lastMs = msOf(lastD);
+  if (endMs > lastMs) { var v = q[lastD]; days.forEach(function (d) { var m = msOf(d); if (m > lastMs && m <= endMs) q[d] = v; }); }
+  else if (endMs < lastMs) days.forEach(function (d) { var m = msOf(d); if (m > endMs && m <= lastMs) delete q[d]; });
+  if (!Object.keys(q).length) delete styles[S];
+}
 // the running style now ends on endMs: extended with its last quantity, or cut
 function adjustRunningEnd(styles, S, endMs, days, msOf) {
   var q = styles[S]; if (!q) return; var last = runEnd(styles, S, days); if (last == null) return; var lastMs = msOf(last);
@@ -468,6 +543,13 @@ function adjustLines(G0, rows, ends) {
     var pe = runEnd(G0.lines[l].styles, run, days), e = ends && ends[l + '|' + run];
     runInfo[l] = { style: run, plan: pe, eff: e && e.endDate ? e.endDate : pe, edited: !!(e && e.endDate && e.endDate !== pe) };
     if (e && e.endDate) adjustRunningEnd(G.lines[l].styles, run, isoMs(e.endDate), days, isoMs);
+    // v7.42: the last style of the line (not the running one) can have its end date edited too
+    var ls = lastStyle(G0.lines[l].styles, days);
+    if (ls && ls.style !== run) {
+      var te = ends && ends[l + '|' + ls.style];
+      runInfo[l].tail = { style: ls.style, plan: ls.end, eff: te && te.endDate ? te.endDate : ls.end, edited: !!(te && te.endDate && te.endDate !== ls.end) };
+      if (te && te.endDate) adjustTailEnd(G.lines[l].styles, ls.style, isoMs(te.endDate), days, isoMs);
+    }
   });
   return { G: G, runInfo: runInfo };
 }

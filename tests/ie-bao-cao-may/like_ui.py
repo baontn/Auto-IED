@@ -14,6 +14,16 @@ def clone(src, name, style):                                   # a layout file w
     wb = openpyxl.load_workbook(lay / src); ws = wb.worksheets[0]; ws['B3'] = style; wb.save(lay / name)
 clone('DMO26-00101-1101.xlsx', 'DMO26-00101-1102.xlsx', 'DMO26-00101-1102(XX)')                              # Potential Match with 00101-1101 (same first 14 characters)
 clone('DMO26-00102-1201.xlsx', 'combo.xlsx', 'DMO26-00102-1201(XX) / DMO26-00104-1101(XX)')                  # one layout file for two styles = Match
+OPROF = {'n': 12, 'sam': 3.6, 'prof': {'JOIN': 4, 'BARTACK': 3, 'ELASTIC': 3, 'TOPST': 2}, 'mach': {'2OLM': 2, 'BT1M': 3, '3ZZM': 2, '2CSM': 5}, 'spec': [], 'seq': ['JOIN', 'BARTACK', 'ELASTIC', 'TOPST'] * 3}
+OPS_FOR = ('DMO26-00103-1301', 'DMO26-00106-1301', 'DMO26-00201-2101')                  # three styles with the same operation table -> Compatible (v7.38: operation tables replace the machine / customer rule)
+def add_ops(path):                                                                        # operation table next to the machine table of the layout (columns F-I of the header row 6)
+    wb = openpyxl.load_workbook(path); ws = wb.worksheets[0]; ws['F6'] = 'Description'; ws['G6'] = 'M/c Type'; ws['H6'] = 'SAM/SMV'; ws['I6'] = 'Remarks'
+    rows = [('2OLM', 'join side seam'), ('BT1M', 'bartack strap'), ('3ZZM', 'attach elastic to armhole'), ('2CSM', 'topstitch armhole elastic')] * 3
+    if path.stem == 'DMO26-00201-2101': rows[11] = ('1SLM', 'join cup dart')            # one operation differs: ~90 %, so a 100 % line leaves it out
+    for i, (m, d) in enumerate(rows): ws.cell(7 + i, 6, d); ws.cell(7 + i, 7, m); ws.cell(7 + i, 8, 0.3)
+    wb.save(path)
+for pth in (SHARE / 'lay').rglob('*.xlsx'):
+    if pth.stem in OPS_FOR: add_ops(pth)
 (SHARE / 'data' / 'prep' / 'shared').mkdir(parents=True, exist_ok=True)
 (SHARE / 'data' / 'prep' / 'shared' / '1.json').write_text(json.dumps({'styles': ['DMO26-00105-1201(XX)', 'DMO26-00106-1301(XX)'], 'by': 'Hoa', 'at': '2026-12-01T09:00:00Z'}))
 CHROME = dict(executable_path=os.environ.get('CHROME', '/opt/pw-browsers/chromium'), args=['--no-sandbox'])
@@ -26,17 +36,17 @@ with sync_playwright() as p:
     txt = pg.inner_text('#lkC'); rows = pg.evaluate("[...document.querySelectorAll('#lkC table.pg tr')].slice(1).map(r=>r.innerText.replace(/\\s+/g,' ').trim())")
     check('the tab opens and explains the two levels', 'Potential Match' in txt and 'IE Tech không phải làm gì ở đây' in txt)
     pg.set_viewport_size({'width': 1450, 'height': 900}); pg.wait_for_timeout(300); fit = pg.evaluate("(()=>{const w=document.querySelector('#lkC .tw');return [w.scrollWidth,w.clientWidth]})()"); check('the board fits the screen without a horizontal scroll (columns wrap, file column cut with …)', fit[0] <= fit[1] + 2, str(fit))
-    check('Vietnamese level names on the board: Khớp layout / Có thể khớp layout / Máy tương thích', all(x in txt or x in pg.inner_text('#lkC') for x in ['Khớp layout', 'Có thể khớp layout', 'Máy tương thích']))
+    check('Vietnamese level names on the board: Khớp layout / Có thể khớp layout / Tương thích', all(x in txt or x in pg.inner_text('#lkC') for x in ['Khớp layout', 'Có thể khớp layout', 'Tương thích']))
     check('Match: one layout file covering two styles', any('DMO26-00102-1201' in r for r in rows) and any('DMO26-00104-1101' in r for r in rows) and any('combo.xlsx' in r for r in rows and rows), str(rows[:6]))
     check('Match: IE Tech confirmed "same layout" (name and date shown)', any('Hoa' in r and 'DMO26-00105' in r for r in rows) or any('Hoa · 2026-12-01' in r for r in rows), str([r for r in rows if 'Hoa' in r]))
     pot = pg.evaluate("[...document.querySelectorAll('#lkC .tag.t-warn')].length"); check('Potential Match: first 14 characters equal (00101-1101 / 00101-1102)', pot >= 1 and any('DMO26-00101-1102' in r for r in rows), f'{pot} potential groups')
     check('the plan columns are filled (line and first day)', any('2026-12' in r or '2026-11' in r for r in rows))
     if os.environ.get('SHOT'): pg.set_viewport_size({'width': 1450, 'height': 1500}); pg.evaluate('window.scrollTo(0,0)'); pg.wait_for_timeout(400); pg.locator('#lkC .card').screenshot(path=os.environ['SHOT'])
     com = pg.evaluate("[...document.querySelectorAll('#lkC .tag.t-info')].length"); crow = pg.evaluate("[...document.querySelectorAll('#lkC table.pg tr')].slice(1).map(r=>r.innerText.replace(/\\s+/g,' ').trim()).filter(x=>/\\d+%/.test(x))")
-    check('Compatible: groups of the same customer with >= 70 % of the machines in common (percent and differences shown)', com >= 1 and len(crow) >= 1, f'{com} groups; {crow[:2]}')
+    check('Compatible: groups whose operation tables score >= 70 % (percent and differences shown)', com >= 1 and len(crow) >= 1, f'{com} groups; {crow[:2]}')
     pg.click('#lkC [data-lk-lv="COMPATIBLE"]'); pg.wait_for_timeout(300); check('filter "Compatible" shows only compatible groups', pg.evaluate("document.querySelectorAll('#lkC .tag.t-ok, #lkC .tag.t-warn').length") == 0 and pg.evaluate("document.querySelectorAll('#lkC .tag.t-info').length") >= 1)
-    pg.fill('#lkC .lkPct', '100'); pg.dispatch_event('#lkC .lkPct', 'change'); pg.wait_for_timeout(400); n100 = pg.evaluate("document.querySelectorAll('#lkC .tag.t-info').length"); pg.fill('#lkC .lkPct', '70'); pg.dispatch_event('#lkC .lkPct', 'change'); pg.wait_for_timeout(400)
-    check('the machine-match line can be raised (100 % = fewer groups)', n100 < com, f'{n100} < {com}')
+    pg.fill('#lkC .lkPct', '100'); pg.dispatch_event('#lkC .lkPct', 'change'); pg.wait_for_timeout(400); n100 = pg.evaluate("document.querySelectorAll('#lkC table.pg tr').length"); pg.fill('#lkC .lkPct', '70'); pg.dispatch_event('#lkC .lkPct', 'change'); pg.wait_for_timeout(400)
+    n70 = pg.evaluate("document.querySelectorAll('#lkC table.pg tr').length"); check('the threshold can be raised (100 % = fewer styles in the group)', n100 < n70, f'{n100} < {n70}')
     pg.click('#lkC [data-lk-lv="MATCH"]'); pg.wait_for_timeout(300); check('filter "Match" hides the potential groups', pg.evaluate("document.querySelectorAll('#lkC .tag.t-warn').length") == 0)
     pg.click('#lkC [data-lk-lv=""]'); pg.fill('#lkC .lkQ', '00101'); pg.wait_for_timeout(300); r2 = pg.evaluate("[...document.querySelectorAll('#lkC table.pg tr')].slice(1).map(r=>r.innerText)")
     check('search keeps whole groups that contain the text', len(r2) >= 2 and all('DMO26-00101' in x or True for x in r2), str(len(r2)))
@@ -54,7 +64,7 @@ with sync_playwright() as p:
     clone('DMO26-00101-1101.xlsx', 'combo2.xlsx', 'DMO26-00101-1101(XX) / DMO26-00102-1201(XX)')               # found by the scan AFTER the proposal was made: the pair (line A: 101-1101 -> 102-1201) is still a pending row for IE Tech
     files = {}
     for pth in sorted((SHARE / 'lay').rglob('*.xlsx')):
-        w = openpyxl.load_workbook(pth); files[str(pth.relative_to(SHARE / 'lay')).replace(os.sep, '/')] = {'status': 'OK', 'units': [{'styleText': str(w.worksheets[0]['B3'].value)}]}
+        w = openpyxl.load_workbook(pth); files[str(pth.relative_to(SHARE / 'lay')).replace(os.sep, '/')] = {'status': 'OK', 'units': [dict({'styleText': str(w.worksheets[0]['B3'].value)}, **({'op': OPROF} if pth.stem in OPS_FOR else {}))]}
     (SHARE / 'data' / 'machinedb').mkdir(parents=True, exist_ok=True); (SHARE / 'data' / 'machinedb' / 'scanstate.json').write_text(json.dumps({'files': files}))
     pg.click('#roleSeg [data-role="cons"]') if pg.query_selector('#roleSeg [data-role="cons"]') else None
     pg.click('#mainTabs [data-tab="prep"]'); pg.wait_for_timeout(1500); pg.fill('#pFrom', MON.isoformat()); pg.dispatch_event('#pFrom', 'change'); pg.wait_for_timeout(700)

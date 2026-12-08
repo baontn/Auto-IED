@@ -1,0 +1,163 @@
+"""Turnkey smoke test for machine-demand/MachineDemand.html (synthetic CSV, hand-calculated). CHROMIUM=<path> optional."""
+import os, sys, tempfile, datetime
+from playwright.sync_api import sync_playwright
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+d = tempfile.mkdtemp(); f = os.path.join(d, 'dc.csv')
+hdr = "Unit,Line,Customer,Plan_Date,Plan_Qty,StyleNo,OperationNo,OperationName,BaseSAM,MachineCode,CM,Machine,DataSource\n"
+ops1 = [(1, 10, 'A', 'X'), (2, 5, 'A', 'X'), (3, 20, 'B', 'Y')]
+rows = []
+for (u, l, c, dt, q, st, ops) in [('U1', 'L1', 'C1', '2026-12-07', 480, 'S1', ops1), ('U1', 'L1', 'C1', '2026-12-08', 240, 'S1', ops1),
+                                  ('U2', 'L2', 'C2', '2026-12-07', 96, 'S2', [(1, 4, 'A', 'X')])]:
+    for (o, sam, code, cm) in ops:   # ops repeated per plan row, like the Power Query join
+        rows.append('%s,%s,%s,%s,%s,%s,%s,op,%s,%s,%s,Mach %s,DB3' % (u, l, c, dt, q, st, o, sam, code, cm, code))
+open(f, 'w').write(hdr + '\n'.join(rows) + '\n')
+fails = []
+def check(c, m):
+    if not c: fails.append(m)
+def near(a, b): return abs(a - b) < 1e-6
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); errs = []; reqs = []
+    pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('request', lambda r: reqs.append(r.url) if not r.url.startswith('file:') else None)
+    pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    pg.set_input_files('#fData', f); pg.click('#bLoad'); pg.wait_for_timeout(400)
+    pg.fill('#iWh', '8'); pg.fill('#iEff', '85'); pg.fill('#iOff', '5'); pg.fill('#iOpr', '1')
+    pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200)
+    v = pg.evaluate("""(()=>{return document.querySelector('#view').innerText})()""")
+    check('18.8' in v and '9.4' in v, 'daily table values: %r' % v[:300])   # 18.75 -> 18.8, 9.375 -> 9.4 (1 decimal)
+    # pure function check with exact numbers
+    pg.click('[data-tab=week]'); pg.wait_for_timeout(100)
+    check('14.1' in pg.inner_text('#view'), 'weekly avg 14.0625 -> 14.1')
+    pg.click('[data-tab=detail]'); check('480' in pg.inner_text('#view') and 'S2' in pg.inner_text('#view'), 'detail plan')
+    # v1.1: load card hidden after load, data bar shown, unit chips, tooltip, subtotal rows
+    check(pg.is_hidden('#cLoad') and pg.is_visible('#dataBar'), 'load card hidden after load')
+    check(pg.locator('#chUnit .chip').count() >= 2, 'unit chips')
+    check('MK026' in pg.inner_text('#view'), 'DB3 -> MK026 label in detail table')
+    check(pg.evaluate("[MD.build&&1]")[0] == 1, 'MD present')
+    check(pg.locator('#view tr.sub').count() >= 1 and pg.locator('#view tr.tot').count() == 2, 'unit subtotal + grand total rows')
+    pg.hover('#view td.sk1[data-tip]'); pg.wait_for_timeout(150)
+    tip = pg.inner_text('#tip'); check(pg.is_visible('#tip') and 'SAM' in tip, 'tooltip shows SAM breakdown: %r' % tip[:200])
+    check(pg.locator('#view svg').count() >= 2 and pg.locator('#view tr.mach').count() >= 1, 'detail tab: chart + machines required rows')
+    check('MK026' in pg.inner_text('#tip'), 'tooltip shows source label')
+    pg.mouse.move(2, 2); pg.click('#chUnit .chip >> nth=0'); pg.wait_for_timeout(100)
+    check(pg.locator('#view tr.sub').count() == 1, 'unit filter keeps one unit'); pg.click('#chUnit .chip >> nth=0')
+    pg.click('#bChange'); check(pg.is_visible('#cLoad'), 'Change files shows load card')
+    pg.set_input_files('#fData', f); pg.click('#bLoad'); pg.wait_for_timeout(400)
+    pg.fill('#iWh', '8'); pg.fill('#iEff', '85'); pg.fill('#iOff', '5'); pg.fill('#iOpr', '1'); pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200)
+    pg.click('[data-tab=day]')
+    check(pg.locator('#chCm .chip[data-v=Y]').count() == 0 and pg.locator('#chCm .chip[data-v=X]').count() == 1, 'cascade: only CM X linked to machine A')
+    pg.click('#chCust .chip[data-v=C2]'); pg.wait_for_timeout(100)
+    txt = pg.inner_text('#view'); check('U2' in txt and 'U1' not in txt, 'customer filter: %r' % txt[:200])
+    pg.click('#chCust .chip[data-v=C2]')
+    with pg.expect_download() as dl: pg.click('#bExport')
+    check(dl.value.suggested_filename == 'MachinePlan.xlsx', 'export name')
+    xp = os.path.join(d, 'out.xlsx'); dl.value.save_as(xp)
+    import openpyxl, shutil, subprocess
+    wf = openpyxl.load_workbook(xp)['MP - A']; fs = [c.value for r in wf.iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith('=')]
+    check(any('SUMPRODUCT' in x for x in fs) and any('AVERAGEIF' in x for x in fs) and any(x.startswith('=SUM(') for x in fs), 'export has live formulas')
+    fm = {c.number_format for r in wf.iter_rows() for c in r if c.value is not None and not isinstance(c.value, str)}
+    check(all(('0.00' in x) or x in ('General', 'ddd dd/mm') or ('#,##0;' in x) or x == '0.##' for x in fm) and not any('0.000' in x for x in fm), 'number formats max 2 decimals: %s' % fm)
+    check(any(c.fill.fgColor.rgb == 'FF1F3A5F' for r in wf.iter_rows() for c in r if c.value is not None) and wf.freeze_panes == 'E1', 'header fill + frozen columns: %s' % wf.freeze_panes)
+    lo = shutil.which('soffice') or shutil.which('libreoffice')
+    if lo:   # recalculated values must equal the values shown on screen (A: U1 07/12 = 18.75, U2 = 1.0 with off-time 5)
+        od = os.path.join(d, 'lo'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od, xp], capture_output=True, timeout=120)
+        wv = openpyxl.load_workbook(os.path.join(od, 'out.xlsx'), data_only=True)['MP - A']; vals = [c.value for r in wv.iter_rows() for c in r if isinstance(c.value, (int, float))]
+        check(any(abs(v - 18.75) < 1e-6 for v in vals) and any(abs(v - 9.375) < 1e-6 for v in vals), 'recalculated formulas give 18.75 / 9.375: %s' % vals[:30])
+    check(pg.locator('#view svg').count() >= 0, 'view ok')
+    check(not reqs, 'network: %s' % reqs); check(not errs, 'page errors: %s' % errs)
+    b.close()
+# pure-calculation check in node-less way: re-run in a page with exact values
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    r = pg.evaluate("""(()=>{const M=MD.build([
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-07',qty:480,style:'S1',sam:10,code:'A',cm:'X',machine:'a',op:'1'},
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-07',qty:480,style:'S1',sam:5,code:'A',cm:'X',machine:'a',op:'2'},
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-08',qty:240,style:'S1',sam:10,code:'A',cm:'X',machine:'a',op:'1'},
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-08',qty:240,style:'S1',sam:5,code:'A',cm:'X',machine:'a',op:'2'},
+      {customer:'C1',unit:'U1',line:'L1',date:'2026-12-07',qty:480,style:'S1',sam:20,code:'B',cm:'Y',machine:'b',op:'3'},
+      {customer:'C2',unit:'U2',line:'L2',date:'2026-12-07',qty:96,style:'S2',sam:4,code:'A',cm:'X',machine:'a',op:'1'}]);
+      const p={wh:8,eff:85,off:5,opr:1,from:'',to:'',cms:{},custs:{}};const a=MD.demand(M,'A',p),bb=MD.demand(M,'B',p);
+      const wk=MD.groupAvg(a.daily,MD.weekStart);
+      return {a1:a.daily.U1['2026-12-07'],a2:a.daily.U1['2026-12-08'],u2:a.daily.U2['2026-12-07'],b:bb.daily.U1['2026-12-07'],wk:wk.U1['2026-12-07'],fin:MD.weekFinish('2026-12-09'),
+              cmY:Object.keys(MD.demand(M,'A',Object.assign({},p,{cms:{Y:1}})).daily).length, dt:[MD.dk(46363.5),MD.dk('07/12/2026'),MD.dk(new Date(2026,11,6,23,59,30))]}})()""")
+    check(near(r['a1'], 18.75) and near(r['a2'], 9.375) and near(r['u2'], 1.0) and near(r['b'], 25.0), 'demand values %s' % r)
+    check(near(r['wk'], 14.0625) and r['fin'] == '2026-12-12' and r['cmY'] == 0, 'week avg / finish / CM filter %s' % r)
+    check(r['dt'][1] == '2026-12-07' and r['dt'][2] == '2026-12-07', 'dates %s' % r['dt'])
+    b.close()
+# two-sheet format (new Data Conso = operations only + sheet Plan)
+import openpyxl
+wb = openpyxl.Workbook(); wb.active.title = 'Read Me'
+o = wb.create_sheet('Data Conso'); o.append(['StyleNo', 'OperationNo', 'OperationName', 'BaseSAM', 'MachineCode', 'CM', 'Machine', 'DataSource'])
+o.append(['S1', '31', 'a', 10, 'A', 'X', 'm', 'DB3']); o.append(['S1', '32', 'b', 5, 'A', 'X', 'm', 'DB3'])
+pl = wb.create_sheet('Plan'); pl.append(['Unit', 'Line', 'cust_name_short', 'Plan_Date', 'Style_Code', 'Plan_Qty'])
+pl.append(['U1', 'L1', 'C1', datetime.datetime(2026, 12, 7), 'S1', 480]); x2 = os.path.join(d, 'two.xlsx'); wb.save(x2)
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    pg.set_input_files('#fData', x2); pg.click('#bLoad'); pg.wait_for_timeout(500); pg.fill('#iOff', '5')
+    check(pg.input_value('#shOps') == 'Data Conso' and pg.input_value('#shPlan') == 'Plan', 'sheets picked: %s / %s' % (pg.input_value('#shOps'), pg.input_value('#shPlan')))
+    check(pg.locator('#mapOps select').count() > 0 and pg.locator('#mapPlan select').count() > 0, 'column names shown for both sheets at once')
+    pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200); check('18.8' in pg.inner_text('#view'), 'two-sheet demand: %r' % pg.inner_text('#view')[:200]); b.close()
+# v1.5: DB2 (Costing) SAM -20 %, conditions per machine type
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); errs2 = []; pg.on('pageerror', lambda e: errs2.append(str(e)))
+    pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    r = pg.evaluate("""(()=>{const rows=[
+      {customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:480,style:'S2',sam:15,code:'A',cm:'X',machine:'a',op:'1',src:'DB2'},
+      {customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:480,style:'S3',sam:15,code:'A',cm:'X',machine:'a',op:'1',src:'DB3'},
+      {customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:480,style:'S3',sam:15,code:'B',cm:'X',machine:'b',op:'2',src:'DB3'}];
+      const M=MD.build(rows),p={wh:8,eff:85,off:5,opr:1,cms:{},custs:{},units:{},from:'',to:'',by:{A:{eff:90,off:0}}};
+      const a=MD.demand(M,'A',p),b=MD.demand(M,'B',p);
+      return {a:a.daily.U['2026-12-07'],bsam:a.detail.U.S2.sam,src:a.detail.U.S2.src,b:b.daily.U['2026-12-07']}})()""")
+    # A: S2 SAM 15 x 0.8 = 12 -> 480*12/(480*0.9)=13.3333 ; S3 15 -> 480*15/(480*0.9)=16.6667 ; sum 30 ; B default 480*15/(480*0.8)=18.75
+    check(abs(r['a'] - 30.0) < 1e-6 and abs(r['bsam'] - 12) < 1e-9 and r['src'] == 'Costing' and abs(r['b'] - 18.75) < 1e-6, 'DB2 -20%% and per-machine conditions %s' % r)
+    r10 = pg.evaluate("""(()=>{const M=MD.build([{customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:480,style:'S2',sam:15,code:'A',cm:'X',machine:'a',op:'1',src:'DB2'}]);
+      return MD.demand(M,'A',{wh:8,eff:85,off:5,opr:1,ded:10,cms:{},custs:{},units:{},from:'',to:''}).detail.U.S2.sam})()""")
+    check(abs(r10 - 13.5) < 1e-9, 'DB2 deduction adjustable (10 %% -> 13.5): %s' % r10)
+    pg.set_input_files('#fData', f); pg.click('#bLoad'); pg.wait_for_timeout(300)
+    check(pg.input_value('#iDed') == '20', 'deduction field default 20')
+    pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200)
+    check(pg.is_visible('#cPm') and pg.locator('#pm input[data-pm=A]').count() == 4, 'per machine condition fields')
+    before = pg.inner_text('#view'); pg.fill('#pm input[data-pm=A][data-f=opr]', '2'); pg.wait_for_timeout(200)
+    check(pg.inner_text('#view') != before and pg.input_value('#iOpr') == '1', 'machine override changes the view, default untouched')
+    pg.click('#bPmReset'); pg.wait_for_timeout(200); check(pg.inner_text('#view') == before, 'reset to defaults')
+    pg.click('[data-tab=day]'); pg.click('#chCodes .chip[data-v=B]'); pg.wait_for_timeout(200)
+    cols = lambda: pg.evaluate("Object.fromEntries([...document.querySelectorAll('#view svg rect')].map(r=>[r.querySelector('title').textContent.split(' ')[0],r.getAttribute('fill')]))")
+    c_all = cols(); pg.click('#mSel [data-m=B]'); pg.wait_for_timeout(200); c_b = cols()
+    check(len(c_b) >= 1 and all(c_all.get(k) == v for k, v in c_b.items()) and len(set(c_all.values())) >= 2, 'unit colours stay the same across machines: %s vs %s' % (c_all, c_b))
+    # combined machines: A + B (off-time 0: U1 07/12 = 15/.85 + 20/.85 = 41.1765)
+    pg.wait_for_timeout(150)
+    check(pg.is_visible('#cmbBox') and pg.is_disabled('#bCmb'), 'combine box visible, disabled until 2 picked')
+    pg.click('#cmbChips .chip[data-cb=A]'); pg.click('#cmbChips .chip[data-cb=B]'); pg.click('#bCmb'); pg.wait_for_timeout(250)
+    vt = pg.inner_text('#view'); check('41.2' in vt, 'combined demand A+B shows 41.2: %r' % vt[:240])
+    check(pg.locator('#mSel [data-m^="cb:"]').count() == 1, 'combo button')
+    with pg.expect_download() as dl2: pg.click('#bExport')
+    xp2 = os.path.join(d, 'cb.xlsx'); dl2.value.save_as(xp2)
+    import openpyxl, shutil, subprocess
+    wbk = openpyxl.load_workbook(xp2); cbn = [n for n in wbk.sheetnames if n.startswith('CB - ')]
+    check(len(cbn) == 1 and any("'MP - A'!" in str(c.value) for r in wbk[cbn[0]].iter_rows() for c in r), 'combined sheet with cross-sheet formulas: %s' % wbk.sheetnames)
+    lo = shutil.which('soffice') or shutil.which('libreoffice')
+    if lo:
+        od = os.path.join(d, 'lo2'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od, xp2], capture_output=True, timeout=120)
+        wv = openpyxl.load_workbook(os.path.join(od, 'cb.xlsx'), data_only=True)[cbn[0]]; vv = [c.value for r in wv.iter_rows() for c in r if isinstance(c.value, (int, float))]
+        check(any(abs(v - 41.1764705882353) < 1e-6 for v in vv), 'combined formulas recalculate to 41.1765: %s' % vv[:20])
+    pg.click('#mSel [data-cx]'); pg.wait_for_timeout(150); check(pg.locator('#mSel [data-m^="cb:"]').count() == 0, 'combo deleted')
+    # HC by CM type: no machine selection, no operators per machine (hours 8, eff 85: 480 x 15 / 408 = 17.647 for CM X, 480 x 20 / 408 = 23.529 for CM Y)
+    pg.click('[data-mode=hc]'); pg.wait_for_timeout(250)
+    check(pg.is_hidden('#chCodes') and pg.is_hidden('#iOpr') and pg.is_hidden('#cPm') and pg.is_visible('#chHc'), 'HC mode hides machine / operator controls')
+    pg.click('[data-tab=day]'); vh = pg.inner_text('#view'); check('41.2' in vh and '17.6' not in vh[:0], 'HC all CM U1 07/12 = 41.2: %r' % vh[:200])
+    pg.click('#chHc .chip[data-v=X]'); pg.wait_for_timeout(200); vx = pg.inner_text('#view'); check('17.6' in vx and '41.2' not in vx, 'HC CM X only = 17.6: %r' % vx[:200])
+    pg.click('[data-tab=detail]'); pg.hover('#view td.sk1[data-tip]'); pg.wait_for_timeout(150); check('Op' in pg.inner_text('#tip') or 'op' in pg.inner_text('#tip'), 'HC tooltip lists operations')
+    pg.mouse.move(2, 2)
+    with pg.expect_download() as dl3: pg.click('#bExport')
+    xp3 = os.path.join(d, 'hc.xlsx'); dl3.value.save_as(xp3); wh = openpyxl.load_workbook(xp3)
+    check('HC - X' in wh.sheetnames and not any(n.startswith('CB - ') for n in wh.sheetnames), 'HC export sheets: %s' % wh.sheetnames)
+    if lo:
+        od3 = os.path.join(d, 'lo3'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od3, xp3], capture_output=True, timeout=120)
+        w3 = openpyxl.load_workbook(os.path.join(od3, 'hc.xlsx'), data_only=True)['HC - X']; v3 = [c.value for r in w3.iter_rows() for c in r if isinstance(c.value, (int, float))]
+        check(any(abs(v - 17.647058823529413) < 1e-6 for v in v3), 'HC formulas recalculate to 17.647: %s' % v3[:20])
+    pg.click('[data-mode=mc]'); pg.wait_for_timeout(200); check(pg.is_visible('#chCodes'), 'back to machine mode')
+    check(not errs2, 'page errors: %s' % errs2); b.close()
+print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))

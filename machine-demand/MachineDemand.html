@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Non C&amp;M Calculation</title>
+<!-- SheetJS: local copy (xlsx.full.min.js next to this file). No network access. -->
+<script src="xlsx.full.min.js"></script>
+<!-- ExcelJS: local copy (exceljs.min.js next to this file) for the formatted Excel export. No network access. -->
+<script src="exceljs.min.js"></script>
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;
+--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;
+--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}button.primary{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+input,select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap}.t-info{background:var(--infobg);color:var(--info)}.t-bad{background:var(--badbg);color:var(--bad)}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;font-size:12px}td.n,th.n{text-align:right}
+tr.pk td{background:var(--badbg)}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0 8px 0 0}.tabs{display:flex;gap:4px;flex-wrap:wrap}.tabs button{border:none}.tabs button.on{background:var(--sel);color:var(--accent);font-weight:600}
+main{padding:14px 16px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}.card h2{font-size:14px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kpi b{display:block;font-size:24px;line-height:1.2}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow:auto;margin-top:6px}
+.chip{border:1px solid var(--line);border-radius:16px;padding:2px 10px;cursor:pointer;background:var(--panel);user-select:none}
+.chip.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}.chip i{font-style:normal;opacity:.7;font-size:11px;margin-left:4px}
+.scroll{overflow:auto;max-height:60vh}.map{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.map label{font-size:12px;color:var(--muted)}.map select{display:block;min-width:130px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+svg text{fill:var(--muted);font-size:11px}
+#toast{position:fixed;right:14px;bottom:14px;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:9}
+.sec{margin:14px 0 6px;font-weight:600}
+header .sub{font-size:12px;color:var(--muted)}
+.lang{display:flex;gap:4px}.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.homebtn{color:var(--accent);text-decoration:none;font-size:13px;white-space:nowrap}.homebtn:hover{text-decoration:underline}
+.mtabs{display:flex;gap:4px;padding:6px 16px 0;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mtabs button{border:none;border-radius:8px 8px 0 0;padding:8px 14px;background:transparent;color:var(--muted);font-weight:600}
+.mtabs button.on{background:var(--sel);color:var(--accent)}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-tx);align-items:center;justify-content:center;font-size:12px;margin-right:8px}
+.pick{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;font-weight:600}.pick:hover{border-color:var(--accent)}.pick input{display:none}
+.card{border-radius:10px}
+.databar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+td.sk,th.sk{position:sticky;background:var(--panel);z-index:2}td.sk0,th.sk0{left:0;min-width:64px}td.sk1,th.sk1{left:64px;min-width:190px}td.sk2,th.sk2{left:254px;min-width:64px;text-align:right}td.sk3,th.sk3{left:318px;min-width:76px;border-right:2px solid var(--line)}
+tr.sub td{background:var(--sel);font-weight:600}tr.sub td.sk{background:var(--sel)}body.hc .mc-only{display:none!important}body:not(.hc) .hc-only{display:none!important}span.cbtn{display:inline-flex;gap:2px}tr.mach td{background:var(--panel);color:var(--accent,#1f6feb);font-weight:600}tr.mach td.sk{background:var(--panel)}tr.tot td{background:var(--badbg);font-weight:700}tr.tot td.sk{background:var(--badbg)}
+th small{display:block;font-weight:400;opacity:.8}td.q{min-width:46px}td[data-tip]{cursor:help;text-decoration:underline dotted var(--muted)}
+#tip{position:fixed;z-index:20;background:var(--panel);color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:12px;max-width:520px;max-height:60vh;overflow:auto;display:none;pointer-events:none}
+#tip table{width:auto}#tip th,#tip td{padding:2px 8px}.lg{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12px}.lg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.setup{border:1px dashed var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.7.0</span><span class="sub" data-t="sub"></span>
+  <span style="margin-left:auto" class="row"><button id="bExport" class="primary" data-t="export"></button><a class="homebtn" href="../index.html" data-t="home"></a>
+  <span class="lang" id="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span></span>
+</header>
+<nav class="mtabs" id="tabs"></nav>
+<main>
+  <div class="card" id="cLoad"><h2><span class="num">1</span><span data-t="s1"></span></h2>
+    <div class="row"><label class="pick"><span data-t="pick"></span><input type="file" id="fData" accept=".xlsx,.xlsm,.xls,.csv"></label><span id="dInfo" class="muted small"></span></div>
+    <div class="small muted" data-t="s1h"></div>
+    <div id="sheets" hidden>
+      <div class="grid2" style="margin-top:8px">
+        <div class="setup"><b data-t="opsSheet"></b> <select id="shOps"></select><div class="map" id="mapOps"></div><div class="small" id="stOps"></div></div>
+        <div class="setup"><b data-t="planSheet"></b> <select id="shPlan"></select><div class="map" id="mapPlan"></div><div class="small" id="stPlan"></div></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="bLoad" class="primary" data-t="load"></button><span id="loadMsg" class="small"></span></div>
+    </div></div>
+  <div class="databar" id="dataBar" hidden><span id="dbInfo"></span><button id="bChange" data-t="change"></button></div>
+  <div class="card" id="cSet" hidden>
+    <div class="row">
+      <label><span data-t="wh">Giờ làm việc</span> <input type="number" id="iWh" value="8" min="1" max="24" step="0.5" style="width:70px"></label>
+      <label><span data-t="eff">Hiệu suất %</span> <input type="number" id="iEff" value="85" min="1" max="100" style="width:70px"></label>
+      <label class="mc-only"><span data-t="off">Thời gian nghỉ máy %</span> <input type="number" id="iOff" value="0" min="0" max="99" style="width:70px"></label>
+      <label class="mc-only"><span data-t="opr">Số người/máy</span> <input type="number" id="iOpr" value="1" min="0.1" step="0.1" style="width:70px"></label>
+      <label title="DB2 / Costing"><span data-t="ded">Trừ SAM DB2 %</span> <input type="number" id="iDed" value="20" min="0" max="99" step="1" style="width:70px"></label>
+      <label><span data-t="from">Từ ngày</span> <input type="date" id="iFrom"></label>
+      <label><span data-t="to">Đến ngày</span> <input type="date" id="iTo"></label>
+    </div>
+    <div class="row" style="margin-top:8px;align-items:flex-start"><div style="flex:1 1 100%"><b data-t="units">Unit / PU</b> <span class="small muted" data-t="unitHint"></span><div class="chips" id="chUnit"></div></div></div>
+    <div class="row" style="margin-top:8px;align-items:flex-start">
+      <div class="mc-only" style="flex:1;min-width:240px"><b data-t="codes">Loại máy</b> <button id="bAll" class="small" data-t="all">Tất cả</button> <button id="bNone" class="small" data-t="none">Bỏ chọn</button> <input id="qCodes" placeholder="..." style="width:100px"><div class="chips" id="chCodes"></div></div>
+      <div class="mc-only" style="flex:1;min-width:180px"><b data-t="cm">CM</b> <input id="qCm" placeholder="..." style="width:80px"><div class="chips" id="chCm"></div></div>
+      <div class="hc-only" style="flex:1;min-width:240px"><b data-t="hcTitle"></b> <span class="small muted" data-t="hcHint"></span><div class="chips" id="chHc"></div></div>
+      <div style="flex:1;min-width:200px"><b data-t="cust">Khách hàng</b> <input id="qCust" placeholder="..." style="width:100px"><div class="chips" id="chCust"></div></div>
+    </div>
+    <div class="small muted mc-only" style="margin-top:6px" data-t="hint">Không chọn CM hoặc Khách hàng = lấy tất cả. Chọn máy ở bên này sẽ lọc danh sách CM và ngược lại.</div>
+  </div>
+  <div class="card mc-only" id="cPm" hidden><b data-t="pmTitle"></b> <span class="small muted" data-t="pmHint"></span> <button id="bPmReset" class="small" data-t="pmReset"></button><div class="scroll" style="max-height:none"><table id="pm"></table></div></div>
+  <div class="card mc-only" id="cmbBox" hidden><b data-t="cbTitle"></b> <span class="small muted" data-t="cbHint"></span><div class="chips" id="cmbChips"></div><button id="bCmb" class="primary small" data-t="cbMake"></button></div>
+  <div class="row" id="mSel" style="margin-bottom:8px"></div>
+  <div id="view"></div>
+</main>
+<div id="toast"></div><div id="tip"></div>
+<script>
+'use strict';
+var I18N={vi:{pick:'Chọn file...',home:'Trang chủ',sub:'Số máy cần theo kế hoạch từ file Data Conso: loại máy, CM, khách hàng, theo ngày / tuần / tháng.',title:'Non C&M Calculation',export:'Xuất Excel',s1:'Dữ liệu Data Conso',s1h:'Mở file Excel có sheet Data Conso (máy, SAM) và sheet Plan (kế hoạch), hoặc CSV. Kiểm tra sheet và cột rồi bấm Tải dữ liệu. Chỉ đọc, không lưu, không gửi đi.',
+wh:'Giờ làm việc',eff:'Hiệu suất %',off:'Thời gian nghỉ máy %',opr:'Số người/máy',from:'Từ ngày',to:'Đến ngày',codes:'Loại máy',all:'Tất cả',none:'Bỏ chọn',cm:'CM',cust:'Khách hàng',
+hint:'Không chọn CM hoặc Khách hàng = lấy tất cả. Chọn máy ở bên này sẽ lọc danh sách CM và ngược lại.',tabDetail:'Kế hoạch chi tiết',tabDay:'Máy theo ngày',tabWeek:'Trung bình tuần',tabMonth:'Trung bình tháng',
+date:'Ngày',week:'Tuần (T2-T7)',month:'Tháng',total:'Tổng',unit:'Unit',style:'Mã hàng',sam:'SAM',allSel:'Tất cả máy đã chọn',pickM:'Chọn ít nhất một loại máy.',pickF:'Chưa chọn file.',rows:'dòng',machReq:'Số máy cần',hc_machReq:'HC cần',hc_codes:'CM',hc_kPeakN:'HC ngày cao nhất',hc_kAvg:'HC trung bình/ngày',hc_tabDay:'HC theo ngày',hc_allSel:'Tất cả CM',hc_note:'HC = Số lượng x SAM / (giờ x 60 x hiệu suất). Tính theo loại CM, không cần chọn máy và số người/máy. SAM từ DB2 / Costing được trừ theo ô Trừ SAM DB2 %. Tuần = T2-T7, trung bình các ngày có kế hoạch.',modeMc:'Số máy',modeHc:'HC theo CM',hcTitle:'Loại CM tính HC',hcHint:'(không chọn = tất cả CM)',cbTitle:'Gộp máy',cbHint:'(chọn từ 2 loại máy trở lên rồi bấm Tạo nhóm để xem tổng nhu cầu của các máy gộp)',cbMake:'Tạo nhóm gộp',cbDel:'Xóa nhóm gộp',pmTitle:'Điều kiện theo từng loại máy',ded:'Trừ SAM DB2 %',pmHint:'(mặc định lấy từ các ô phía trên; sửa ô nào thì chỉ loại máy đó đổi. SAM của DB2 / Costing được trừ theo ô "Trừ SAM DB2 %", mặc định 20%)',pmReset:'Dùng lại mặc định',exportedOn:'Xuất ngày',netMin:'Phút thực tế / máy-ngày',srcCol:'Nguồn SAM',tipHint:'Rê chuột vào mã hàng hoặc SAM để xem SAM theo từng công đoạn của loại máy đã chọn.',change:'Đổi dữ liệu',units:'Unit / PU',unitHint:'(không chọn = tất cả)',opn:'Tên công đoạn',opNo:'Công đoạn',totalSam:'Tổng SAM',subtot:'Cộng',grand:'Tổng cộng',legend:'Unit',samBreak:'SAM theo công đoạn',perOpr:'SAM / số người',pressLoad:'Kiểm tra sheet và cột ở trên rồi bấm Tải dữ liệu.',opsSheet:'Sheet dữ liệu máy (Data Conso)',planSheet:'Sheet kế hoạch (Plan)',load:'Tải dữ liệu',loading:'Đang tải...',loaded:'Đã tải',nCodes:'loại máy',nPlan:'dòng kế hoạch',reload:'Đã đổi sheet hoặc cột: bấm Tải dữ liệu để áp dụng.',fixCols:'Chọn đủ các cột có dấu * ở cả hai sheet.',noPlan:'Chưa chọn sheet kế hoạch.',reading:'Đang đọc',readErr:'Không đọc được file (file quá lớn hoặc hỏng). Thử lọc bớt dữ liệu hoặc dùng bản CSV',empty:'Sheet chỉ có dòng tiêu đề, không có dữ liệu. Truy vấn Data Conso chưa trả về dòng nào: kiểm tra Missing Styles và các bước DB3, DB1, DB2 trong Power Query.',need:'Chưa nhận ra cột: ',
+colname:{opn:'Tên công đoạn',op:'Số công đoạn',customer:'Khách hàng',unit:'Unit',line:'Chuyền',date:'Ngày kế hoạch',qty:'Số lượng',style:'Mã hàng',sam:'SAM',code:'Mã máy',cm:'CM',machine:'Tên máy',src:'Nguồn dữ liệu'},opt:'(không có)',
+kPeak:'Ngày cao nhất',kPeakN:'Máy ngày cao nhất',kAvg:'Máy trung bình/ngày',kDays:'Số ngày',kSkip:'Mã hàng không có SAM của máy này (bỏ qua)',cap:'Chỉ hiển thị 1000 dòng đầu, xuất Excel để lấy đủ.',
+note:'Số máy = Số lượng x (SAM / số người) / (giờ x 60) / (hiệu suất - nghỉ máy). Tuần T2-T7; trung bình = trung bình các ngày có kế hoạch.'},
+en:{pick:'Choose file...',home:'Home',sub:'Machines needed by the plan from the Data Conso file: machine type, CM, customer, by day / week / month.',title:'Non C&M Calculation',export:'Export Excel',s1:'Data Conso data',s1h:'Open an Excel file with the sheets Data Conso (machines, SAM) and Plan, or a CSV. Check the sheets and columns, then press Load data. Read only, nothing stored or sent.',
+wh:'Working hours',eff:'Efficiency %',off:'Machine off-time %',opr:'Operators per machine',from:'From',to:'To',codes:'Machine types',all:'All',none:'None',cm:'CM',cust:'Customer',
+hint:'No CM or Customer selected = take all. Selecting machines filters the CM list and the other way round.',tabDetail:'Detail plan',tabDay:'Machines by day',tabWeek:'Weekly average',tabMonth:'Monthly average',
+date:'Date',week:'Week (Mon-Sat)',month:'Month',total:'Total',unit:'Unit',style:'Style',sam:'SAM',allSel:'All selected machines',pickM:'Select at least one machine type.',pickF:'No file selected.',rows:'rows',machReq:'Machines required',hc_machReq:'HC required',hc_codes:'CM',hc_kPeakN:'HC on peak day',hc_kAvg:'Average HC/day',hc_tabDay:'HC by day',hc_allSel:'All CM',hc_note:'HC = Quantity x SAM / (hours x 60 x efficiency). Calculated by CM type; no machine selection and no operators per machine. SAM from DB2 / Costing is reduced by the DB2 SAM deduction % field. Week = Mon-Sat, average of days with a plan.',modeMc:'Machines',modeHc:'HC by CM',hcTitle:'CM types for HC',hcHint:'(none selected = all CM)',cbTitle:'Combine machines',cbHint:'(pick 2 or more machine types, then Create group to see the total demand of the combined machines)',cbMake:'Create group',cbDel:'Delete group',pmTitle:'Conditions per machine type',ded:'DB2 SAM deduction %',pmHint:'(defaults come from the fields above; editing a cell changes only that machine type. SAM from DB2 / Costing is reduced by the "DB2 SAM deduction %" field, default 20%)',pmReset:'Reset to defaults',exportedOn:'Exported on',netMin:'Net min / machine-day',srcCol:'SAM source',tipHint:'Hover a style or its SAM to see the SAM by operation of the selected machine type.',change:'Change data',units:'Unit / PU',unitHint:'(none selected = all)',opn:'Operation name',opNo:'Operation',totalSam:'Total SAM',subtot:'Subtotal',grand:'Grand total',legend:'Unit',samBreak:'SAM by operation',perOpr:'SAM / operators',pressLoad:'Check the sheets and columns above, then press Load data.',opsSheet:'Machine data sheet (Data Conso)',planSheet:'Plan sheet (Plan)',load:'Load data',loading:'Loading...',loaded:'Loaded',nCodes:'machine types',nPlan:'plan rows',reload:'Sheet or column changed: press Load data to apply.',fixCols:'Pick every column marked * in both sheets.',noPlan:'No plan sheet selected.',reading:'Reading',readErr:'Could not read the file (too large or damaged). Try a smaller extract or a CSV',empty:'The sheet has only the header row and no data. The Data Conso query returned no rows: check Missing Styles and the steps DB3, DB1, DB2 in Power Query.',need:'Column not recognised: ',
+colname:{opn:'Operation name',op:'Operation no.',customer:'Customer',unit:'Unit',line:'Line',date:'Plan date',qty:'Quantity',style:'Style',sam:'SAM',code:'Machine code',cm:'CM',machine:'Machine name',src:'Data source'},opt:'(none)',
+kPeak:'Peak day',kPeakN:'Machines on peak day',kAvg:'Average machines/day',kDays:'Days',kSkip:'Styles without SAM for this machine (skipped)',cap:'Showing the first 1000 rows only, export to Excel for all.',
+note:'Machines = Quantity x (SAM / operators) / (hours x 60) / (efficiency - off-time). Week = Mon-Sat; average = mean of the days that have a plan.'}};
+var LANG=(function(){try{return localStorage.getItem('ie_site_lang')||'vi'}catch(e){return 'vi'}})();
+function t0(k){var d=I18N[LANG];return d[k]!=null?d[k]:k}
+function t(k){var d=I18N[LANG];if(MODE==='hc'&&d['hc_'+k]!=null)return d['hc_'+k];return d[k]!=null?d[k]:k}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function $(i){return document.getElementById(i)}
+function toast(m){var e=$('toast');e.textContent=m;e.style.display='block';setTimeout(function(){e.style.display='none'},3000)}
+function p2(n){n=+n;return n<10?'0'+n:''+n}
+/* dates: ISO text yyyy-mm-dd everywhere, so text sorting = chronological sorting (the VBA 01-Jun / 01-Jul bug cannot happen).
+   SheetJS gives 23:59:30 of the previous day in UTC+7: add 12 h before reading local fields. */
+function dk(v){if(v==null||v==='')return '';
+  if(v instanceof Date){var d=new Date(v.getTime()+12*3600e3);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+  if(typeof v==='number'&&v>20000&&v<80000){var u=new Date(Math.round((v-25569)*86400e3)+12*3600e3);return u.getUTCFullYear()+'-'+p2(u.getUTCMonth()+1)+'-'+p2(u.getUTCDate())}
+  var s=String(v).trim(),m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return m[1]+'-'+p2(m[2])+'-'+p2(m[3]);
+  m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);return m?m[3]+'-'+p2(m[2])+'-'+p2(m[1]):''}
+function addDays(iso,n){var d=new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10)+n));return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())}
+function dow(iso){return new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10))).getUTCDay()}   // 0 = Sunday
+function weekStart(iso){var w=dow(iso);return addDays(iso,w===0?-6:1-w)}      // Monday
+function weekFinish(iso){return addDays(weekStart(iso),5)}                  // Saturday
+function num(v){if(typeof v==='number')return v;var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:0}
+function srcLabel(v){var k=String(v==null?'':v).trim().toUpperCase();return k==='DB1'?'MK023':k==='DB3'?'MK026':k==='DB2'?'Costing':String(v==null?'':v).trim()}
+function skey(s){return String(s==null?'':s).trim().toUpperCase()}
+function nk(s){return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]/g,'')}
+var ALIAS={opn:['operationname','opname','operationdescription','gxcode'],op:['operationno','opno','op','gxno'],customer:['customer','cust','customername','custnameshort','custname'],unit:['unit','pu'],line:['line','linename'],date:['plandate','date'],qty:['planqty','qty','quantity','value'],style:['styleno','style','stylecode'],sam:['basesam','sam'],code:['machinecode'],cm:['cm','gxtype'],machine:['machine','machinename'],src:['datasource','source','datasrc']};
+var NEED_ALL_UNUSED=['unit','date','qty','style','sam','code'],NEED_OPS=['style','sam','code'],NEED_PLAN=['unit','date','qty','style'];var ORDER=['op','opn','customer','unit','line','date','qty','style','sam','code','cm','machine','src'];
+function detect(heads){var m={};ORDER.forEach(function(f){m[f]=-1;ALIAS[f].forEach(function(a){if(m[f]<0)for(var i=0;i<heads.length;i++)if(nk(heads[i])===a&&!used(m,i)){m[f]=i;break}})});return m}
+function used(m,i){for(var k in m)if(m[k]===i)return true;return false}
+/* ---------- calculation (pure, also window.MD) ---------- */
+// rows: [{customer,unit,line,date,qty,style,sam,code,cm,machine}] -> model
+function build(rows){var ops={},plan={},codes={},cms={},hcms={},custs={},link={},units={};
+  rows.forEach(function(r){var k=skey(r.style);if(!k)return;
+    if(r.sam>0){var ok=k+'|'+r.code+'|'+r.cm+'|'+r.sam+'|'+r.op;ops[ok]={key:k,style:String(r.style).trim(),code:r.code,cm:r.cm,sam:r.sam,op:r.op,opn:r.opn||'',src:r.src||''};
+      if(r.code!==''){var c=codes[r.code]||(codes[r.code]={code:r.code,name:r.machine||''});if(!c.name&&r.machine)c.name=r.machine;link[r.code+'|'+r.cm]=1;cms[r.cm]=1}else hcms[r.cm]=1}
+    if(r.date&&r.qty){var pk=[r.customer,r.unit,r.line,r.date,k].join('|');if(!plan[pk])plan[pk]={customer:r.customer,unit:r.unit,line:r.line,date:r.date,key:k,style:String(r.style).trim(),qty:r.qty};custs[r.customer]=1;units[r.unit]=1}});
+  var P=Object.keys(plan).map(function(x){return plan[x]});return {ops:Object.keys(ops).map(function(x){return ops[x]}),plan:P,codes:codes,cms:Object.keys(cms).sort(),hcms:Object.keys((function(){var a={};Object.keys(cms).forEach(function(k){a[k]=1});Object.keys(hcms).forEach(function(k){a[k]=1});return a})()).sort(),custs:Object.keys(custs).sort(),units:Object.keys(units).sort(),link:link}}
+// p = {wh, eff, off, opr, from, to, cms:{} (empty = all), custs:{} (empty = all)}; code = machine code
+var COST_DED=20;   // default: DB2 (Costing) SAM reduced by 20 % before the calculation (adjustable, field iDed)
+function samOf(o,d){return srcLabel(o.src)==='Costing'?o.sam*(1-(d==null?COST_DED:d)/100):o.sam}
+function pFor(p,code){var o=!p.hc&&p.by&&p.by[code]||{},r={};['wh','eff','off','opr'].forEach(function(k){r[k]=o[k]!=null?o[k]:p[k]});r.ded=p.ded;r.hc=p.hc;r.cms=p.cms;r.custs=p.custs;r.units=p.units;r.from=p.from;r.to=p.to;if(p.hc){r.off=0;r.opr=1}return r}
+function demand(model,code,p0){var p=pFor(p0,code),sam={},srcs={},n=Object.keys;
+  model.ops.forEach(function(o){if(p.hc){if(o.cm!==code)return}else{if(o.code!==code)return;if(n(p.cms).length&&!p.cms[o.cm])return}sam[o.key]=(sam[o.key]||0)+samOf(o,p.ded);if(o.src){var q=srcs[o.key]||(srcs[o.key]={});q[srcLabel(o.src)]=1}});
+  var denom=(p.wh*60)*((p.eff-p.off)/100),detail={},daily={},units={},skipped={};
+  model.plan.forEach(function(r){if(n(p.custs).length&&!p.custs[r.customer])return;if(p.units&&n(p.units).length&&!p.units[r.unit])return;if(p.from&&r.date<p.from)return;if(p.to&&r.date>p.to)return;
+    var s=sam[r.key];if(!(s>0)){skipped[r.key]=r.style;return}
+    var d=detail[r.unit]||(detail[r.unit]={}),st=d[r.style]||(d[r.style]={sam:s,src:n(srcs[r.key]||{}).join(' / '),days:{}});st.days[r.date]=(st.days[r.date]||0)+r.qty;
+    var dl=daily[r.unit]||(daily[r.unit]={});dl[r.date]=(dl[r.date]||0)+r.qty*(s/p.opr)/denom;units[r.unit]=1});
+  return {detail:detail,daily:daily,units:n(units).sort(),skipped:n(skipped).length}}
+function dates(daily){var s={};for(var u in daily)for(var d in daily[u])s[d]=1;return Object.keys(s).sort()}
+function groupAvg(daily,keyOf){var out={};for(var u in daily){out[u]={};var acc={};for(var d in daily[u]){var k=keyOf(d),a=acc[k]||(acc[k]={s:0,n:0});a.s+=daily[u][d];a.n++}for(var k2 in acc)out[u][k2]=acc[k2].s/acc[k2].n}return out}
+function keys(m){var s={};for(var u in m)for(var k in m[u])s[k]=1;return Object.keys(s).sort()}
+/* ---------- state ---------- */
+var ST={wb:null,name:'',cache:{},ops:null,plan:null},M=null,SEL={codes:{},cms:{},custs:{},units:{},hcms:{}},MODE='mc',CUR='*',TAB='day',PM={},CB={},COMBOS=(function(){try{return JSON.parse(localStorage.getItem('md_combos')||'[]')}catch(e){return []}})(),EXP={name:'x',aoa:[]};
+var OPS_F=['op','opn','style','sam','code','cm','machine','src'],PLAN_F=['customer','unit','line','date','qty','style'],OPS_NEED=['style','sam','code'],PLAN_NEED=['unit','date','qty','style'];
+function sheetScore(ws,need){var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false,range:{s:{r:0,c:0},e:{r:9,c:40}}}),best=0;
+  rows.forEach(function(r){var mm=detect((r||[]).map(String)),c=0;need.forEach(function(f){if(mm[f]>=0)c++});if(c>best)best=c});return best}
+function readFile(file){var csv=/\.csv$/i.test(file.name),fr=new FileReader(),info=$('dInfo');
+  info.textContent=t('reading')+' '+file.name+' ('+Math.round(file.size/1048576)+' MB)';M=null;$('cSet').hidden=true;$('sheets').hidden=true;draw();
+  fr.onerror=function(){info.innerHTML='<span class="tag t-bad">'+esc(t('readErr'))+'</span>'};
+  fr.onload=function(){setTimeout(function(){try{ST.wb=csv?XLSX.read(new TextDecoder('utf-8').decode(new Uint8Array(fr.result)),{type:'string',cellDates:true}):XLSX.read(fr.result,{type:'array',cellDates:true});ST.name=file.name;ST.cache={};
+    var names=ST.wb.SheetNames,op=names.map(function(n){return sheetScore(ST.wb.Sheets[n],OPS_NEED)}),pl=names.map(function(n){return sheetScore(ST.wb.Sheets[n],PLAN_NEED)}),bi=0,pi=-1;
+    names.forEach(function(n,i){if(op[i]>op[bi]||(op[i]===op[bi]&&/^data ?conso$/i.test(n)))bi=i});
+    names.forEach(function(n,i){if(pl[i]===PLAN_NEED.length&&(pi<0||n==='Plan'||(pi>=0&&names[pi]!=='Plan'&&i!==bi)))pi=i});
+    pickSheet('ops',names[bi]);pickSheet('plan',pi>=0?names[pi]:'');info.textContent=ST.name;renderSheets()}
+    catch(e){info.innerHTML='<span class="tag t-bad">'+esc(t('readErr'))+': '+esc(e&&e.message||e)+'</span>'}},30)};fr.readAsArrayBuffer(file)}
+function pickSheet(kind,name){if(!name){ST[kind]=null;return}
+  var aoa=ST.cache[name]||(ST.cache[name]=XLSX.utils.sheet_to_json(ST.wb.Sheets[name],{header:1,raw:true,defval:null,blankrows:false})),need=kind==='ops'?OPS_NEED:PLAN_NEED,h=0,best=-1;
+  for(var r=0;r<Math.min(aoa.length,10);r++){var mm=detect((aoa[r]||[]).map(String)),c=0;need.forEach(function(f){if(mm[f]>=0)c++});if(c>best){best=c;h=r}}
+  ST[kind]={sheet:name,aoa:aoa,hdr:h,map:detect((aoa[h]||[]).map(String))}}
+function missing(kind){var S=ST[kind];if(!S)return kind==='plan'?PLAN_NEED:OPS_NEED;return (kind==='ops'?OPS_NEED:PLAN_NEED).filter(function(f){return !(S.map[f]>=0)})}
+function renderSheets(){$('sheets').hidden=false;var names=ST.wb.SheetNames,opt=function(sel,none){return (none?'<option value="">'+esc(t('opt'))+'</option>':'')+names.map(function(n){return '<option'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')};
+  $('shOps').innerHTML=opt(ST.ops&&ST.ops.sheet,false);$('shPlan').innerHTML=opt(ST.plan&&ST.plan.sheet,true);
+  [['ops','mapOps','stOps',OPS_F,OPS_NEED],['plan','mapPlan','stPlan',PLAN_F,PLAN_NEED]].forEach(function(k){var S=ST[k[0]],box=$(k[1]);
+    if(!S){box.innerHTML='';$(k[2]).innerHTML='<span class="tag t-bad">'+esc(t('noPlan'))+'</span>';return}
+    var heads=S.aoa[S.hdr]||[];box.innerHTML=k[3].map(function(f){return '<label>'+esc(t('colname')[f])+(k[4].indexOf(f)>=0?' *':'')+'<select data-k="'+k[0]+'" data-f="'+f+'"><option value="-1">'+esc(t('opt'))+'</option>'+heads.map(function(h,i){return '<option value="'+i+'"'+(S.map[f]===i?' selected':'')+'>'+esc(h==null?'#'+(i+1):h)+'</option>'}).join('')+'</select></label>'}).join('');
+    var ms=missing(k[0]),n=Math.max(0,S.aoa.length-S.hdr-1);$(k[2]).innerHTML=n+' '+esc(t('rows'))+(ms.length?' · <span class="tag t-bad">'+esc(t('need')+ms.map(function(f){return t('colname')[f]}).join(', '))+'</span>':' · <span class="tag t-info">OK</span>')+(n<=0?' · <span class="tag t-bad">'+esc(t('empty'))+'</span>':'')});
+  var ok=!missing('ops').length&&!missing('plan').length;$('bLoad').disabled=!ok;$('loadMsg').innerHTML=M?'<span class="muted">'+esc(t('reload'))+'</span>':(ok?'':'<span class="tag t-bad">'+esc(t('fixCols'))+'</span>')}
+function loadData(){var o=ST.ops,pl=ST.plan;if(!o||!pl)return;$('loadMsg').textContent=t('loading');$('bLoad').disabled=true;
+  setTimeout(function(){try{var rows=[],g=function(S,r,f){return S.map[f]>=0&&r[S.map[f]]!=null?String(r[S.map[f]]).trim():''};
+    o.aoa.slice(o.hdr+1).forEach(function(r,i){if(r[o.map.style]==null)return;rows.push({customer:'',unit:'',line:'',date:'',qty:0,style:r[o.map.style],sam:num(r[o.map.sam]),code:g(o,r,'code'),cm:g(o,r,'cm'),machine:g(o,r,'machine'),src:g(o,r,'src'),opn:g(o,r,'opn'),op:o.map.op>=0?g(o,r,'op'):'#'+i})});
+    pl.aoa.slice(pl.hdr+1).forEach(function(r){if(r[pl.map.style]==null)return;rows.push({customer:g(pl,r,'customer'),unit:g(pl,r,'unit'),line:g(pl,r,'line'),date:dk(r[pl.map.date]),qty:num(r[pl.map.qty]),style:r[pl.map.style],sam:0,code:'',cm:'',machine:'',op:''})});
+    M=build(rows);SEL={codes:{},cms:{},custs:{},units:{},hcms:{}};var ds=M.plan.map(function(p){return p.date}).sort();if(ds.length){$('iFrom').value=ds[0];$('iTo').value=ds[ds.length-1]}
+    $('cSet').hidden=false;$('bLoad').disabled=false;$('cLoad').hidden=true;$('dataBar').hidden=false;$('dbInfo').innerHTML='<b>'+esc(ST.name)+'</b> · '+esc(ST.ops.sheet)+' + '+esc(ST.plan.sheet)+' · '+Object.keys(M.codes).length+' '+esc(t('nCodes'))+', '+M.plan.length+' '+esc(t('nPlan'));$('loadMsg').innerHTML='<span class="tag t-info">'+esc(t('loaded'))+': '+Object.keys(M.codes).length+' '+esc(t('nCodes'))+', '+M.plan.length+' '+esc(t('nPlan'))+'</span>';draw()}
+    catch(e){$('bLoad').disabled=false;$('loadMsg').innerHTML='<span class="tag t-bad">'+esc(e&&e.message||e)+'</span>'}},30)}
+function params(){var cm={},cu={},un={};for(var k3 in SEL.units)if(SEL.units[k3])un[k3]=1;for(var k in SEL.cms)if(SEL.cms[k])cm[k]=1;for(var k2 in SEL.custs)if(SEL.custs[k2])cu[k2]=1;
+  return {wh:+$('iWh').value||8,eff:+$('iEff').value||85,off:+$('iOff').value||0,opr:+$('iOpr').value||1,ded:Math.min(99,Math.max(0,$('iDed').value===''?COST_DED:+$('iDed').value)),from:$('iFrom').value,to:$('iTo').value,cms:cm,custs:cu,units:un,by:PM,hc:MODE==='hc'}}
+function selCodes(){if(MODE==='hc'){var h=Object.keys(SEL.hcms).filter(function(c){return SEL.hcms[c]}).sort();return h.length?h:(M?M.hcms.slice():[])}return Object.keys(SEL.codes).filter(function(c){return SEL.codes[c]}).sort()}
+function chips(id,list,key,label,q){q=skey(q);$(id).innerHTML=list.filter(function(x){return !q||skey(label(x)).indexOf(q)>=0}).map(function(x){return '<span class="chip'+(SEL[key][x]?' on':'')+'" data-k="'+key+'" data-v="'+esc(x)+'">'+esc(label(x))+'</span>'}).join('')}
+/* ---------- views ---------- */
+function f1(n){return (Math.round(n*10)/10).toLocaleString('en-US')}
+function tbl(heads,rows,numFrom,hl){var h='<div class="scroll"><table><thead><tr>'+heads.map(function(x,i){return '<th'+(i>=numFrom?' class="n"':'')+'>'+esc(x)+'</th>'}).join('')+'</tr></thead><tbody>';
+  rows.slice(0,1000).forEach(function(r,ri){h+='<tr'+(hl===ri?' class="pk"':'')+'>'+r.map(function(c,i){return '<td'+(i>=numFrom?' class="n"':'')+'>'+esc(c)+'</td>'}).join('')+'</tr>'});
+  h+='</tbody></table></div>';if(rows.length>1000)h+='<div class="small muted">'+esc(t('cap'))+'</div>';return h}
+var PAL=['#1f6feb','#e8590c','#2f9e44','#9c36b5','#e03131','#0c8599','#f08c00','#5c7cfa'],WD={vi:['CN','T2','T3','T4','T5','T6','T7'],en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']};
+function ucol(u){var i=M&&M.units?M.units.indexOf(u):0;return PAL[(i<0?0:i)%PAL.length]}
+function lbl(k){var dm=function(x){return x.slice(8,10)+'/'+x.slice(5,7)};if(TAB==='week')return [dm(k)+'-'+dm(weekFinish(k)),''];if(TAB==='month')return [k.slice(5,7)+'/'+k.slice(0,4),''];return [dm(k),WD[LANG][dow(k)]]}
+function niceStep(mx){var raw=mx/5,m=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/m;return (n<=1?1:n<=2?2:n<=5?5:10)*m}
+function chart(keys,daily){var us=Object.keys(daily).sort(),tot=keys.map(function(k){var x=0;us.forEach(function(u){x+=daily[u][k]||0});return x}),mx=Math.max.apply(null,tot.concat([1])),step=niceStep(mx),top=Math.ceil(mx/step)*step||1;
+  var AX=52,avail=Math.max(window.innerWidth-AX-110,300),W=Math.max(avail,keys.length*38),H=290,T=22,B=52,bw=W/keys.length,barW=Math.max(8,bw*0.74),ph=H-T-B,rot=bw<34,ax='',svg='';
+  ax+='<svg width="'+AX+'" height="'+H+'" style="flex:none;background:var(--panel)">';svg+='<svg width="'+W+'" height="'+H+'" role="img">';
+  for(var v=0;v<=top+1e-9;v+=step){var y=T+ph*(1-v/top);svg+='<line x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="'+(v===0?1.5:1)+'"'+(v===0?'':' stroke-dasharray="3 3"')+'/>';ax+='<text x="'+(AX-8)+'" y="'+(y+4)+'" text-anchor="end">'+f1(v)+'</text>'}
+  ax+='<line x1="'+(AX-1)+'" x2="'+(AX-1)+'" y1="'+T+'" y2="'+(T+ph)+'" stroke="var(--line)"/></svg>';
+  keys.forEach(function(k,i){var x=i*bw+(bw-barW)/2,acc=0;us.forEach(function(u,ui){var val=daily[u][k]||0;if(!val)return;var h=val/top*ph,y=T+ph-(acc+val)/top*ph;acc+=val;
+      svg+='<rect x="'+x+'" y="'+y+'" width="'+barW+'" height="'+h+'" fill="'+ucol(u)+'" rx="2"><title>'+esc(u+' · '+lbl(k).join(' ').trim()+': '+f1(val))+'</title></rect>';
+      if(h>=14&&barW>=24)svg+='<text x="'+(x+barW/2)+'" y="'+(y+h/2+4)+'" text-anchor="middle" style="fill:#fff;font-size:10px;font-weight:600">'+Math.round(val)+'</text>'});
+    var lb=lbl(k),cx=i*bw+bw/2,ty=H-B+14;
+    if(barW>=18)svg+='<text x="'+cx+'" y="'+(T+ph-acc/top*ph-5)+'" text-anchor="middle" style="fill:var(--text);font-weight:700">'+Math.round(tot[i])+'</text>';
+    if(rot)svg+='<text transform="translate('+(cx+3)+','+ty+') rotate(-60)" text-anchor="end">'+esc(lb[0]+(lb[1]?' '+lb[1]:''))+'</text>';
+    else svg+='<text x="'+cx+'" y="'+ty+'" text-anchor="middle">'+esc(lb[0])+'</text><text x="'+cx+'" y="'+(ty+13)+'" text-anchor="middle" style="opacity:.75">'+esc(lb[1])+'</text>'});
+  svg+='</svg>';
+  var lg=us.length>1?'<div style="margin:0 0 6px '+AX+'px">'+us.map(function(u,ui){return '<span class="lg"><i style="background:'+ucol(u)+'"></i>'+esc(u)+'</span>'}).join('')+'</div>':'';
+  return lg+'<div style="display:flex;align-items:flex-start">'+ax+'<div style="overflow-x:auto;overflow-y:hidden;flex:1;min-width:0">'+svg+'</div></div>'}
+function sum(a,b){var o={};[a,b].forEach(function(x){for(var u in x){o[u]=o[u]||{};for(var d in x[u])o[u][d]=(o[u][d]||0)+x[u][d]}});return o}
+function saveCombos(){try{localStorage.setItem('md_combos',JSON.stringify(COMBOS))}catch(e){}}
+function comboCodes(cb){var sel=selCodes();return cb.codes.filter(function(c){return sel.indexOf(c)>=0})}
+function curCodes(){if(CUR==='*')return selCodes();if(CUR.indexOf('cb:')===0){var cb=COMBOS.filter(function(x){return 'cb:'+x.id===CUR})[0];return cb?comboCodes(cb):[]}return [CUR]}
+function cbName(cb){return cb.codes.join(' + ')}
+function calcFor(p){var codes=curCodes();var res=codes.map(function(c){return demand(M,c,p)});
+  var daily={},detail={},skip=0;res.forEach(function(r){daily=sum(daily,r.daily);skip+=r.skipped;for(var u in r.detail){detail[u]=detail[u]||{};for(var s in r.detail[u])detail[u][s]=detail[u][s]||{sam:0,src:'',days:{}};
+    for(var s2 in r.detail[u]){var x=r.detail[u][s2];detail[u][s2].sam+=x.sam;if(x.src){var ss=detail[u][s2].src?detail[u][s2].src.split(' / '):[];x.src.split(' / ').forEach(function(z){if(ss.indexOf(z)<0)ss.push(z)});detail[u][s2].src=ss.join(' / ')}for(var d in x.days)detail[u][s2].days[d]=Math.max(detail[u][s2].days[d]||0,x.days[d])}}});
+  return {daily:daily,detail:detail,skip:skip,units:Object.keys(daily).sort()}}
+function matrix(daily,cols){var us=Object.keys(daily).sort(),head=[t('unit')].concat(cols.labels),rows=us.map(function(u){return [u].concat(cols.keys.map(function(k){var v=daily[u][k]||0;return v?f1(v):''}))}),tr=[t('total')];
+  cols.keys.forEach(function(k){var x=0;us.forEach(function(u){x+=daily[u][k]||0});tr.push(x?f1(x):'')});
+  return {head:head,rows:rows.concat([tr]),raw:us.map(function(u){return [u].concat(cols.keys.map(function(k){return daily[u][k]||0}))})}}
+function vMain(){if(!M)return '<div class="empty">'+esc(ST.wb?t('pressLoad'):t('pickF'))+'</div>';if(!selCodes().length)return '<div class="empty">'+esc(t('pickM'))+'</div>';
+  var p=params(),R=calcFor(p),ds=dates(R.daily),h='';if(!ds.length){return '<div class="empty">'+esc(t('pickM'))+'</div>'}
+  if(TAB==='detail'){var th='<th class="sk sk0">'+esc(t('unit'))+'</th><th class="sk sk1">'+esc(t('style'))+'</th><th class="sk sk2">'+esc(t('sam'))+'</th><th class="sk sk3">'+esc(t('srcCol'))+'</th>'+ds.map(function(d){var l=lbl(d);return '<th class="n">'+l[0]+'<small>'+l[1]+'</small></th>'}).join('')+'<th class="n">'+esc(t('total'))+'</th>',body='',gsum={},gt=0;
+    var gm={};Object.keys(R.detail).sort().forEach(function(u){var usum={},ut=0;Object.keys(R.detail[u]).sort().forEach(function(st){var x=R.detail[u][st],tot=0;
+        body+='<tr><td class="sk sk0">'+esc(u)+'</td><td class="sk sk1" data-tip="'+esc(skey(st))+'">'+esc(st)+'</td><td class="sk sk2" data-tip="'+esc(skey(st))+'">'+(Math.round(x.sam*100)/100)+'</td><td class="sk sk3">'+esc(x.src||'')+'</td>'+ds.map(function(d){var q=x.days[d]||0;tot+=q;usum[d]=(usum[d]||0)+q;return '<td class="n q">'+(q||'')+'</td>'}).join('')+'<td class="n">'+tot+'</td></tr>';ut+=tot});
+      body+='<tr class="sub"><td class="sk sk0">'+esc(u)+'</td><td class="sk sk1">'+esc(t('subtot'))+'</td><td class="sk sk2"></td><td class="sk sk3"></td>'+ds.map(function(d){gsum[d]=(gsum[d]||0)+(usum[d]||0);return '<td class="n">'+(usum[d]||'')+'</td>'}).join('')+'<td class="n">'+ut+'</td></tr>';gt+=ut;
+      body+='<tr class="mach"><td class="sk sk0">'+esc(u)+'</td><td class="sk sk1">'+esc(t('machReq'))+'</td><td class="sk sk2"></td><td class="sk sk3"></td>'+ds.map(function(d){var m=(R.daily[u]&&R.daily[u][d])||0;gm[d]=(gm[d]||0)+m;return '<td class="n">'+(m?f1(m):'')+'</td>'}).join('')+'<td class="n"></td></tr>'});
+    body+='<tr class="tot"><td class="sk sk0"></td><td class="sk sk1">'+esc(t('grand'))+'</td><td class="sk sk2"></td><td class="sk sk3"></td>'+ds.map(function(d){return '<td class="n">'+(gsum[d]||'')+'</td>'}).join('')+'<td class="n">'+gt+'</td></tr>';
+    body+='<tr class="tot"><td class="sk sk0"></td><td class="sk sk1">'+esc(t('machReq'))+' · '+esc(t('grand'))+'</td><td class="sk sk2"></td><td class="sk sk3"></td>'+ds.map(function(d){return '<td class="n">'+(gm[d]?f1(gm[d]):'')+'</td>'}).join('')+'<td class="n"></td></tr>';
+    EXP={name:CUR,sec:'detail',aoa:[[]]};return '<div class="card"><div class="small muted" style="margin-bottom:4px">'+esc(t('machReq'))+' / '+esc(t('date'))+'</div>'+chart(ds,R.daily)+'</div><div class="card"><div class="scroll" style="max-height:72vh"><table><thead><tr>'+th+'</tr></thead><tbody>'+body+'</tbody></table></div><div class="small muted" style="margin-top:6px">'+esc(t('tipHint'))+'</div></div>'}
+  var cols,label;if(TAB==='day'){cols={keys:ds,labels:ds};label=t('date')}else if(TAB==='week'){var wk=groupAvg(R.daily,weekStart),ks=keys(wk);cols={keys:ks,labels:ks.map(function(k){return k+' - '+weekFinish(k)})};R.daily=wk}else{var mo=groupAvg(R.daily,function(d){return d.slice(0,7)});cols={keys:keys(mo)};cols.labels=cols.keys;R.daily=mo}
+  var mx=matrix(R.daily,cols),tots=cols.keys.map(function(k){var s=0;Object.keys(R.daily).forEach(function(u){s+=R.daily[u][k]||0});return s}),pk=tots.indexOf(Math.max.apply(null,tots)),all=0;tots.forEach(function(x){all+=x});
+  EXP={name:CUR,sec:TAB,aoa:[mx.head].concat(mx.raw.map(function(r){return r.map(function(v,i){return i?Math.round(v*100)/100:v})})),ncols:cols.keys.length};
+  if(TAB==='day')h+='<div class="kpis"><div class="kpi"><span class="muted small">'+esc(t('kPeak'))+'</span><b>'+esc(cols.keys[pk])+'</b></div><div class="kpi"><span class="muted small">'+esc(t('kPeakN'))+'</span><b>'+f1(tots[pk])+'</b></div><div class="kpi"><span class="muted small">'+esc(t('kAvg'))+'</span><b>'+f1(all/cols.keys.length)+'</b></div><div class="kpi"><span class="muted small">'+esc(t('kDays'))+'</span><b>'+cols.keys.length+'</b></div>'+(R.skip?'<div class="kpi"><span class="muted small">'+esc(t('kSkip'))+'</span><b>'+R.skip+'</b></div>':'')+'</div>';
+  return h+'<div class="card">'+chart(cols.keys,R.daily)+'<div class="small muted">'+esc(t('note'))+'</div></div><div class="card">'+tbl(mx.head,mx.rows,1,-1)+'</div>'}
+function renderPm(){var sc=selCodes(),p=params(),box=$('cPm');box.hidden=!M||!sc.length||MODE==='hc';if(box.hidden)return;
+  var F=[['wh','wh','0.5'],['eff','eff','1'],['off','off','1'],['opr','opr','0.1']];
+  $('pm').innerHTML='<thead><tr><th>'+esc(t('codes'))+'</th>'+F.map(function(f){return '<th class="n">'+esc(t(f[1]))+'</th>'}).join('')+'</tr></thead><tbody>'+sc.map(function(c){var q=pFor(p,c);return '<tr><td><b>'+esc(c)+'</b>'+(M.codes[c]&&M.codes[c].name?' <span class="muted small">'+esc(M.codes[c].name)+'</span>':'')+'</td>'+F.map(function(f){var ov=PM[c]&&PM[c][f[0]]!=null;return '<td class="n"><input type="number" step="'+f[2]+'" data-pm="'+esc(c)+'" data-f="'+f[0]+'" value="'+q[f[0]]+'" style="width:72px'+(ov?';background:var(--sel);font-weight:700':'')+'"></td>'}).join('')+'</tr>'}).join('')+'</tbody>'}
+function draw(){document.body.classList.toggle('hc',MODE==='hc');var names={detail:'tabDetail',day:'tabDay',week:'tabWeek',month:'tabMonth'};$('tabs').innerHTML=Object.keys(names).map(function(k){return '<button data-tab="'+k+'"'+(k===TAB?' class="on"':'')+'>'+esc(t(names[k]))+'</button>'}).join('')+'<span style="flex:1"></span><button data-mode="mc"'+(MODE==='mc'?' class="on"':'')+'>'+esc(t0('modeMc'))+'</button><button data-mode="hc"'+(MODE==='hc'?' class="on"':'')+'>'+esc(t0('modeHc'))+'</button>';
+  if(M){var sc=selCodes(),cl=Object.keys(M.codes).sort(),cmSel=Object.keys(SEL.cms).filter(function(k){return SEL.cms[k]});
+    var vis=cl.filter(function(c){return !cmSel.length||cmSel.some(function(m){return M.link[c+'|'+m]})}),visCm=M.cms.filter(function(m){return !sc.length||sc.some(function(c){return M.link[c+'|'+m]})});
+    chips('chUnit',M.units,'units',function(x){return x||'(-)'},'');chips('chHc',M.hcms,'hcms',function(x){return x||'(-)'},'');chips('chCodes',vis,'codes',function(c){return M.codes[c].name?c+' · '+M.codes[c].name:c},$('qCodes').value);chips('chCm',visCm,'cms',function(x){return x||'(-)'},$('qCm').value);chips('chCust',M.custs,'custs',function(x){return x||'(-)'},$('qCust').value);
+    var okCb=MODE==='hc'?[]:COMBOS.filter(function(x){return comboCodes(x).length>=2});if(CUR!=='*'&&CUR.indexOf('cb:')!==0&&sc.indexOf(CUR)<0)CUR='*';if(CUR.indexOf('cb:')===0&&!okCb.some(function(x){return 'cb:'+x.id===CUR}))CUR='*';
+    $('cmbBox').hidden=sc.length<2||MODE==='hc';$('cmbChips').innerHTML=sc.map(function(c){return '<span class="chip'+(CB[c]?' on':'')+'" data-cb="'+esc(c)+'">'+esc(c)+'</span>'}).join('');
+    $('bCmb').disabled=Object.keys(CB).filter(function(c){return CB[c]&&sc.indexOf(c)>=0}).length<2;
+    $('mSel').innerHTML=sc.length?'<button data-m="*"'+(CUR==='*'?' class="primary"':'')+'>'+esc(t('allSel'))+'</button>'+sc.map(function(c){return '<button data-m="'+esc(c)+'"'+(CUR===c?' class="primary"':'')+'>'+esc(c)+'</button>'}).join('')+okCb.map(function(x){return '<span class="cbtn"><button data-m="cb:'+x.id+'"'+(CUR==='cb:'+x.id?' class="primary"':'')+'>&#8721; '+esc(comboCodes(x).join(' + '))+'</button><button class="small" data-cx="'+x.id+'" title="'+esc(t('cbDel'))+'">&times;</button></span>'}).join(''):''}
+  if(!$('pm').contains(document.activeElement))renderPm();$('tabs').style.display=M?'':'none';$('view').innerHTML=vMain();$('bExport').disabled=!M||!selCodes().length}
+/* ---------- export: one sheet per selected machine, all 4 sections, totals as formulas ---------- */
+function exportXlsxPlain(){if(!M||!selCodes().length)return;var p=params(),wb=XLSX.utils.book_new(),r2=function(x){return Math.round(x*100)/100};
+  var DC=4,L=function(i){var s='';i++;while(i){var r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
+  selCodes().forEach(function(code){var R=demand(M,code,p),ds=dates(R.daily);if(!ds.length)return;var a=[],F=function(f,v){return {t:'n',f:f,v:v}},den=pFor(p,code).wh*60*((pFor(p,code).eff-pFor(p,code).off)/100);
+    a.push(['Parameters / Thông số']);a.push([t('wh'),pFor(p,code).wh]);a.push([t('eff'),pFor(p,code).eff]);a.push([t('off'),pFor(p,code).off]);a.push([t('opr'),pFor(p,code).opr]);a.push(['Net min / machine-day',F('B2*60*(B3-B4)/100',den)]);a.push([]);
+    var PO='$B$5',PD='$B$6';
+    a.push(['Detail plan (qty)']);a.push([t('unit'),t('style'),t('sam'),t('srcCol')].concat(ds));var subs=[],machs={};
+    Object.keys(R.detail).sort().forEach(function(u){var first=a.length+1;Object.keys(R.detail[u]).sort().forEach(function(st){var x=R.detail[u][st];a.push([u,st,r2(x.sam),x.src||''].concat(ds.map(function(d){return x.days[d]||0})))});var last=a.length,sr=[u,t('subtot'),'',''],mr=[u,t('machReq'),'',''];
+      ds.forEach(function(d,i){var c=L(DC+i);sr.push(F('SUM('+c+first+':'+c+last+')',ds.length&&Object.keys(R.detail[u]).reduce(function(z,st){return z+(R.detail[u][st].days[d]||0)},0)));mr.push(F('SUMPRODUCT($C$'+first+':$C$'+last+','+c+first+':'+c+last+')/'+PO+'/'+PD,(R.daily[u]&&R.daily[u][d])||0))});
+      a.push(sr);subs.push(a.length);a.push(mr);machs[u]=a.length});
+    var gr=['',t('grand'),'',''],gm=['',t('machReq')+' · '+t('grand'),'',''];ds.forEach(function(d,i){var c=L(DC+i),qv=0,mv=0;Object.keys(R.detail).forEach(function(u){Object.keys(R.detail[u]).forEach(function(st){qv+=R.detail[u][st].days[d]||0});mv+=(R.daily[u]&&R.daily[u][d])||0});
+      gr.push(subs.length?F(subs.map(function(r){return c+r}).join('+'),qv):0);gm.push(Object.keys(machs).length?F(Object.keys(machs).map(function(u){return c+machs[u]}).join('+'),mv):0)});a.push(gr);a.push(gm);a.push([]);
+    var us=Object.keys(R.daily).sort(),dailyRow={};a.push(['Machine demand daily']);a.push([t('unit'),'','',''].concat(ds));var f0=a.length+1;
+    us.forEach(function(u){a.push([u,'','',''].concat(ds.map(function(d,i){return F(L(DC+i)+machs[u],(R.daily[u]&&R.daily[u][d])||0)})));dailyRow[u]=a.length});
+    var tr=[t('total'),'','',''];ds.forEach(function(d,i){var c=L(DC+i),v=0;us.forEach(function(u){v+=(R.daily[u]&&R.daily[u][d])||0});tr.push(F('SUM('+c+f0+':'+c+(f0+us.length-1)+')',v))});a.push(tr);a.push([]);
+    function avgSection(title,keyOf,label){var avg=groupAvg(R.daily,keyOf),ks=keys(avg),span={};ds.forEach(function(d,i){var k=keyOf(d);(span[k]=span[k]||[]).push(i)});
+      a.push([title]);a.push([t('unit'),'','',''].concat(ks.map(label)));var s0=a.length+1;
+      Object.keys(avg).sort().forEach(function(u){a.push([u,'','',''].concat(ks.map(function(k){var ix=span[k],rg=L(DC+ix[0])+dailyRow[u]+':'+L(DC+ix[ix.length-1])+dailyRow[u];return F('IFERROR(AVERAGEIF('+rg+',">0"),0)',avg[u][k]||0)})))});
+      var t2=[t('total'),'','',''];ks.forEach(function(k,i){var c=L(DC+i),v=0;Object.keys(avg).forEach(function(u){v+=avg[u][k]||0});t2.push(F('SUM('+c+s0+':'+c+(s0+Object.keys(avg).length-1)+')',v))});a.push(t2);a.push([])}
+    avgSection('Weekly average (Mon-Sat)',weekStart,function(k){return k+' - '+weekFinish(k)});avgSection('Monthly average',function(d){return d.slice(0,7)},function(k){return k});
+    var ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=[{wch:14},{wch:24},{wch:8},{wch:10}].concat(ds.map(function(){return {wch:11}}));ws['!freeze']={xSplit:4,ySplit:0};
+    XLSX.utils.book_append_sheet(wb,ws,('MP - '+code).replace(/[\[\]:*?\/\\]/g,'_').slice(0,31))});
+  if(!wb.SheetNames.length){toast(t('pickM'));return}XLSX.writeFile(wb,'MachinePlan.xlsx')}
+/* ---------- formatted export (ExcelJS): live formulas, max 2 decimals, professional layout ---------- */
+function exportXlsx(){if(!M||!selCodes().length)return;if(!window.ExcelJS)return exportXlsxPlain();var p=params(),wb=new ExcelJS.Workbook(),DC=4,r2=function(x){return Math.round(x*100)/100};
+  var L=function(i){var s='';i++;while(i){var r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
+  var NAVY='FF1F3A5F',SUB='FFDCE6F5',MACH='FFEAF2FF',TOT='FFD9E1F2',INP='FFFFF2CC',thin={style:'thin',color:{argb:'FFBFC7D5'}},BOX={top:thin,left:thin,bottom:thin,right:thin};
+  var NQ='#,##0;-#,##0;;@',N2='#,##0.00;-#,##0.00;;@',FONT='Calibri';wb.creator='Non C&M Calculation';wb.created=new Date();
+  var INFO={};
+  selCodes().forEach(function(code){var R=demand(M,code,p),ds=dates(R.daily);if(!ds.length)return;var last=DC+ds.length,ws=wb.addWorksheet(((MODE==='hc'?'HC - ':'MP - ')+code).replace(/[\[\]:*?\/\\]/g,'_').slice(0,31),{views:[{state:'frozen',xSplit:DC,showGridLines:false}],properties:{tabColor:{argb:'FF1F6FEB'}},pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+    var q=pFor(p,code),C=function(r,c){return ws.getCell(r,c)},r=1,den=q.wh*60*((q.eff-q.off)/100);
+    function style(r,c1,c2,o){for(var c=c1;c<=c2;c++){var x=C(r,c);x.font=Object.assign({name:FONT,size:10},o.font||{});if(o.fill)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:o.fill}};if(o.box!==false)x.border=o.border||BOX;x.alignment=Object.assign({vertical:'middle'},o.al||{})}}
+    function setF(r,c,f,v,fmt){var x=C(r,c);x.value={formula:f,result:v};x.numFmt=fmt}
+    C(1,1).value='Non C&M Calculation  -  '+code;C(1,1).font={name:FONT,size:15,bold:true,color:{argb:NAVY}};ws.getRow(1).height=24;
+    C(2,1).value=t('exportedOn')+' '+new Date().toISOString().slice(0,10);C(2,1).font={name:FONT,size:9,italic:true,color:{argb:'FF6B7280'}};
+    var par=[[t('wh'),q.wh],[t('eff'),q.eff],[t('off'),q.off],[t('opr'),q.opr]];
+    par.forEach(function(x,i){var rr=3+i;C(rr,1).value=x[0];ws.mergeCells(rr,1,rr,2);style(rr,1,2,{font:{bold:true},fill:SUB});C(rr,3).value=x[1];style(rr,3,3,{font:{color:{argb:'FF1F4FBF'},bold:true},fill:INP,al:{horizontal:'right'}});C(rr,3).numFmt='0.##'});
+    C(7,1).value=t('ded');ws.mergeCells(7,1,7,2);style(7,1,2,{font:{bold:true},fill:SUB});C(7,3).value=q.ded;style(7,3,3,{font:{color:{argb:'FF1F4FBF'},bold:true},fill:INP,al:{horizontal:'right'}});C(7,3).numFmt='0.##';C(7,4).value=LANG==='vi'?'(đã trừ vào SAM DB2)':'(already applied to DB2 SAM)';C(7,4).font={name:FONT,size:9,italic:true,color:{argb:'FF6B7280'}};
+    C(8,1).value=t('netMin');ws.mergeCells(8,1,8,2);style(8,1,2,{font:{bold:true},fill:SUB});setF(8,3,'C3*60*(C4-C5)/100',den,'#,##0.00');style(8,3,3,{font:{bold:true},al:{horizontal:'right'}});
+    var PO='$C$6',PD='$C$8';r=10;
+    function section(title){C(r,1).value=title;C(r,1).font={name:FONT,size:12,bold:true,color:{argb:NAVY}};for(var c=1;c<=last;c++)C(r,c).border={bottom:{style:'medium',color:{argb:NAVY}}};r++}
+    function mAD(rr){ws.mergeCells(rr,1,rr,4)}
+    function header(labels,dateFrom){labels.forEach(function(x,i){var c=C(r,i+1);if(dateFrom!=null&&i>=dateFrom&&/^\d{4}-\d\d-\d\d$/.test(x)){c.value=new Date(Date.UTC(+x.slice(0,4),+x.slice(5,7)-1,+x.slice(8,10)));c.numFmt='ddd dd/mm'}else c.value=x});
+      style(r,1,labels.length,{font:{bold:true,color:{argb:'FFFFFFFF'}},fill:NAVY,al:{horizontal:'center',wrapText:true}});if(labels[1]===''&&labels[2]==='')mAD(r);ws.getRow(r).height=30;r++}
+    // ---- detail
+    section(t('tabDetail'));header([t('unit'),t('style'),t('sam'),t('srcCol')].concat(ds),DC);var subs=[],machs={};
+    Object.keys(R.detail).sort().forEach(function(u){var first=r;Object.keys(R.detail[u]).sort().forEach(function(st){var x=R.detail[u][st];C(r,1).value=u;C(r,2).value=st;C(r,3).value=r2(x.sam);C(r,4).value=x.src||'';
+        ds.forEach(function(d,i){var q=x.days[d]||0;C(r,DC+1+i).value=q;C(r,DC+1+i).numFmt=NQ});style(r,1,last,{});C(r,3).numFmt='0.00';C(r,3).alignment={horizontal:'right'};for(var c=DC+1;c<=last;c++)C(r,c).alignment={horizontal:'right'};r++});
+      var lastR=r-1;C(r,1).value=u;C(r,2).value=t('subtot');ds.forEach(function(d,i){var cl=L(DC+i),v=0;Object.keys(R.detail[u]).forEach(function(st){v+=R.detail[u][st].days[d]||0});setF(r,DC+1+i,'SUM('+cl+first+':'+cl+lastR+')',v,NQ)});style(r,1,last,{font:{bold:true},fill:SUB,al:{horizontal:'right'}});C(r,1).alignment=C(r,2).alignment={horizontal:'left'};subs.push(r);r++;
+      C(r,1).value=u;C(r,2).value=t('machReq');ds.forEach(function(d,i){var cl=L(DC+i);setF(r,DC+1+i,'SUMPRODUCT($C$'+first+':$C$'+lastR+','+cl+first+':'+cl+lastR+')/'+PO+'/'+PD,(R.daily[u]&&R.daily[u][d])||0,N2)});style(r,1,last,{font:{bold:true,color:{argb:'FF1F4FBF'}},fill:MACH,al:{horizontal:'right'}});C(r,1).alignment=C(r,2).alignment={horizontal:'left'};machs[u]=r;r++});
+    C(r,2).value=t('grand');ds.forEach(function(d,i){var cl=L(DC+i),v=0;Object.keys(R.detail).forEach(function(u){Object.keys(R.detail[u]).forEach(function(st){v+=R.detail[u][st].days[d]||0})});setF(r,DC+1+i,subs.map(function(x){return cl+x}).join('+')||'0',v,NQ)});style(r,1,last,{font:{bold:true},fill:TOT,al:{horizontal:'right'},border:{top:{style:'thin',color:{argb:NAVY}},bottom:thin,left:thin,right:thin}});C(r,2).alignment={horizontal:'left'};r++;
+    C(r,2).value=t('machReq')+' - '+t('grand');ds.forEach(function(d,i){var cl=L(DC+i),v=0;Object.keys(machs).forEach(function(u){v+=(R.daily[u]&&R.daily[u][d])||0});setF(r,DC+1+i,Object.keys(machs).map(function(u){return cl+machs[u]}).join('+')||'0',v,N2)});style(r,1,last,{font:{bold:true,color:{argb:'FF1F4FBF'}},fill:TOT,al:{horizontal:'right'}});C(r,2).alignment={horizontal:'left'};r+=2;
+    // ---- daily
+    var us=Object.keys(R.daily).sort(),dailyRow={};section(t('tabDay'));header([t('unit'),'','',''].concat(ds),DC);var f0=r;
+    us.forEach(function(u){C(r,1).value=u;ds.forEach(function(d,i){setF(r,DC+1+i,L(DC+i)+machs[u],(R.daily[u]&&R.daily[u][d])||0,N2)});style(r,1,last,{al:{horizontal:'right'}});C(r,1).alignment={horizontal:'left'};dailyRow[u]=r;mAD(r);r++});
+    C(r,1).value=t('total');ds.forEach(function(d,i){var cl=L(DC+i),v=0;us.forEach(function(u){v+=(R.daily[u]&&R.daily[u][d])||0});setF(r,DC+1+i,'SUM('+cl+f0+':'+cl+(r-1)+')',v,N2)});style(r,1,last,{font:{bold:true},fill:TOT,al:{horizontal:'right'}});C(r,1).alignment={horizontal:'left'};mAD(r);r+=2;
+    function avgSection(title,keyOf,label){var avg=groupAvg(R.daily,keyOf),ks=keys(avg),span={},au=Object.keys(avg).sort();ds.forEach(function(d,i){var k=keyOf(d);(span[k]=span[k]||[]).push(i)});
+      section(title);header([t('unit'),'','',''].concat(ks.map(label)));var s0=r;
+      au.forEach(function(u){C(r,1).value=u;ks.forEach(function(k,i){var ix=span[k],rg=L(DC+ix[0])+dailyRow[u]+':'+L(DC+ix[ix.length-1])+dailyRow[u];setF(r,DC+1+i,'IFERROR(AVERAGEIF('+rg+',">0"),0)',avg[u][k]||0,N2)});style(r,1,DC+ks.length,{al:{horizontal:'right'}});C(r,1).alignment={horizontal:'left'};mAD(r);r++});
+      C(r,1).value=t('total');ks.forEach(function(k,i){var cl=L(DC+i),v=0;au.forEach(function(u){v+=avg[u][k]||0});setF(r,DC+1+i,'SUM('+cl+s0+':'+cl+(r-1)+')',v,N2)});style(r,1,DC+ks.length,{font:{bold:true},fill:TOT,al:{horizontal:'right'}});C(r,1).alignment={horizontal:'left'};mAD(r);r+=2}
+    avgSection(t('tabWeek'),weekStart,function(k){return k.slice(8,10)+'/'+k.slice(5,7)+' - '+weekFinish(k).slice(8,10)+'/'+weekFinish(k).slice(5,7)});avgSection(t('tabMonth'),function(d){return d.slice(0,7)},function(k){return k});
+    INFO[code]={sheet:ws.name,col:ds.reduce(function(m,d,i){m[d]=L(DC+i);return m},{}),row:dailyRow,daily:R.daily};
+    ws.getColumn(1).width=12;ws.getColumn(2).width=26;ws.getColumn(3).width=9;ws.getColumn(4).width=11;for(var c=DC+1;c<=last+1;c++)ws.getColumn(c).width=11.5});
+  COMBOS.forEach(function(cb){if(MODE==='hc')return;var mem=comboCodes(cb).filter(function(c){return INFO[c]});if(mem.length<2)return;var ds={},us={};mem.forEach(function(c){Object.keys(INFO[c].daily).forEach(function(u){us[u]=1;Object.keys(INFO[c].daily[u]).forEach(function(d){ds[d]=1})})});ds=Object.keys(ds).sort();us=Object.keys(us).sort();if(!ds.length)return;
+    var last=DC+ds.length,ws=wb.addWorksheet(('CB - '+mem.join('+')).replace(/[\[\]:*?\/\\]/g,'_').slice(0,31),{views:[{state:'frozen',xSplit:DC,showGridLines:false}],properties:{tabColor:{argb:'FF9C36B5'}},pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}}),C=function(r,c){return ws.getCell(r,c)},r=1;
+    function sty(r,c1,c2,o){for(var c=c1;c<=c2;c++){var x=C(r,c);x.font=Object.assign({name:FONT,size:10},o.font||{});if(o.fill)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:o.fill}};x.border=BOX;x.alignment=Object.assign({vertical:'middle'},o.al||{})}}
+    C(1,1).value='Non C&M Calculation  -  '+mem.join(' + ');C(1,1).font={name:FONT,size:15,bold:true,color:{argb:NAVY}};ws.getRow(1).height=24;
+    C(2,1).value=(LANG==='vi'?'Tổng nhu cầu máy gộp; công thức cộng từ các sheet MP của từng máy':'Combined machine demand; formulas add the MP sheets of each machine');C(2,1).font={name:FONT,size:9,italic:true,color:{argb:'FF6B7280'}};
+    function sec(title){C(r,1).value=title;C(r,1).font={name:FONT,size:12,bold:true,color:{argb:NAVY}};for(var c=1;c<=last;c++)C(r,c).border={bottom:{style:'medium',color:{argb:NAVY}}};r++}
+    function hdr(labels,dt){labels.forEach(function(x,i){var c=C(r,i+1);if(dt&&i>=DC){c.value=new Date(Date.UTC(+x.slice(0,4),+x.slice(5,7)-1,+x.slice(8,10)));c.numFmt='ddd dd/mm'}else c.value=x});sty(r,1,labels.length,{font:{bold:true,color:{argb:'FFFFFFFF'}},fill:NAVY,al:{horizontal:'center',wrapText:true}});ws.mergeCells(r,1,r,4);ws.getRow(r).height=30;r++}
+    r=4;sec(t('tabDay'));hdr([t('unit'),'','',''].concat(ds),true);var f0=r,dr={},sumD={};
+    us.forEach(function(u){sumD[u]={};C(r,1).value=u;ws.mergeCells(r,1,r,4);ds.forEach(function(d,i){var parts=[],v=0;mem.forEach(function(c){var rw=INFO[c].row[u],cl=INFO[c].col[d];if(rw&&cl){parts.push("'"+INFO[c].sheet+"'!"+cl+rw);v+=(INFO[c].daily[u]&&INFO[c].daily[u][d])||0}});var x=C(r,DC+1+i);x.value=parts.length?{formula:parts.join('+'),result:v}:0;x.numFmt=N2;if(v)sumD[u][d]=v});sty(r,1,last,{al:{horizontal:'right'}});C(r,1).alignment={horizontal:'left'};dr[u]=r;r++});
+    C(r,1).value=t('total');ws.mergeCells(r,1,r,4);ds.forEach(function(d,i){var cl=L(DC+i),v=0;us.forEach(function(u){v+=sumD[u][d]||0});var x=C(r,DC+1+i);x.value={formula:'SUM('+cl+f0+':'+cl+(r-1)+')',result:v};x.numFmt=N2});sty(r,1,last,{font:{bold:true},fill:TOT,al:{horizontal:'right'}});C(r,1).alignment={horizontal:'left'};r+=2;
+    function avg(title,keyOf,label){var a=groupAvg(sumD,keyOf),ks=keys(a),span={};ds.forEach(function(d,i){var k=keyOf(d);(span[k]=span[k]||[]).push(i)});sec(title);hdr([t('unit'),'','',''].concat(ks.map(label)));var s0=r;
+      us.forEach(function(u){C(r,1).value=u;ws.mergeCells(r,1,r,4);ks.forEach(function(k,i){var ix=span[k],rg=L(DC+ix[0])+dr[u]+':'+L(DC+ix[ix.length-1])+dr[u],x=C(r,DC+1+i);x.value={formula:'IFERROR(AVERAGEIF('+rg+',">0"),0)',result:(a[u]&&a[u][k])||0};x.numFmt=N2});sty(r,1,DC+ks.length,{al:{horizontal:'right'}});C(r,1).alignment={horizontal:'left'};r++});
+      C(r,1).value=t('total');ws.mergeCells(r,1,r,4);ks.forEach(function(k,i){var cl=L(DC+i),v=0;us.forEach(function(u){v+=(a[u]&&a[u][k])||0});var x=C(r,DC+1+i);x.value={formula:'SUM('+cl+s0+':'+cl+(r-1)+')',result:v};x.numFmt=N2});sty(r,1,DC+ks.length,{font:{bold:true},fill:TOT,al:{horizontal:'right'}});C(r,1).alignment={horizontal:'left'};r+=2}
+    avg(t('tabWeek'),weekStart,function(k){return k.slice(8,10)+'/'+k.slice(5,7)+' - '+weekFinish(k).slice(8,10)+'/'+weekFinish(k).slice(5,7)});avg(t('tabMonth'),function(d){return d.slice(0,7)},function(k){return k});
+    ws.getColumn(1).width=12;ws.getColumn(2).width=26;ws.getColumn(3).width=9;ws.getColumn(4).width=11;for(var c=DC+1;c<=last+1;c++)ws.getColumn(c).width=11.5});
+  if(!wb.worksheets.length){toast(t('pickM'));return}
+  wb.xlsx.writeBuffer().then(function(buf){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='MachinePlan.xlsx';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)})}
+/* ---------- hover: SAM by operation ---------- */
+function tipHtml(key){var codes=curCodes(),p=params(),cmOn=Object.keys(p.cms).length,list=M.ops.filter(function(o){return o.key===key&&codes.indexOf(MODE==='hc'?o.cm:o.code)>=0&&(MODE==='hc'||!cmOn||p.cms[o.cm])});
+  if(!list.length)return esc(t('none'));var h='<b>'+esc(list[0].style)+'</b> · '+esc(t('samBreak'))+(list[0].src?' · '+esc(t('srcCol'))+': <b>'+esc(srcLabel(list[0].src))+'</b>':'')+'<table><thead><tr><th>'+esc(t('codes'))+'</th><th>'+esc(t('opNo'))+'</th><th>'+esc(t('opn'))+'</th><th class="n">'+esc(t('sam'))+'</th></tr></thead><tbody>',all=0;
+  codes.forEach(function(c){var L=list.filter(function(o){return (MODE==='hc'?o.cm:o.code)===c}).sort(function(a,b){return (parseFloat(a.op)||0)-(parseFloat(b.op)||0)});if(!L.length)return;var sub=0;
+    L.forEach(function(o){sub+=samOf(o,p.ded);h+='<tr><td>'+esc(c)+'</td><td>'+esc(String(o.op).charAt(0)==='#'?'':o.op)+'</td><td>'+esc(o.opn)+'</td><td class="n">'+(Math.round(samOf(o,p.ded)*100)/100)+(srcLabel(o.src)==='Costing'&&p.ded?' <small>(-'+p.ded+'%)</small>':'')+'</td></tr>'});all+=sub;
+    if(codes.length>1)h+='<tr class="sub"><td colspan="3">'+esc(t('subtot'))+' '+esc(c)+'</td><td class="n">'+(Math.round(sub*100)/100)+'</td></tr>'});
+  h+='<tr class="tot"><td colspan="3">'+esc(t('totalSam'))+'</td><td class="n">'+(Math.round(all*100)/100)+'</td></tr>';
+  codes.forEach(function(c){var q=pFor(p,c);if(q.opr!==1){var sc=0;list.forEach(function(o){if((MODE==='hc'?o.cm:o.code)===c)sc+=samOf(o,p.ded)});if(sc)h+='<tr><td colspan="3">'+esc(t('perOpr'))+' '+esc(c)+' (/'+q.opr+')</td><td class="n">'+(Math.round(sc/q.opr*100)/100)+'</td></tr>'}});return h+'</tbody></table>'}
+(function(){var tip=$('tip'),v=$('view');v.addEventListener('mouseover',function(e){var c=e.target.closest('[data-tip]');if(!c||!M){return}tip.innerHTML=tipHtml(c.dataset.tip);tip.style.display='block';mv(e)});
+  function mv(e){var x=e.clientX+14,y=e.clientY+14,w=tip.offsetWidth,h=tip.offsetHeight;if(x+w>window.innerWidth-8)x=Math.max(8,e.clientX-w-14);if(y+h>window.innerHeight-8)y=Math.max(8,window.innerHeight-h-8);tip.style.left=x+'px';tip.style.top=y+'px'}
+  v.addEventListener('mousemove',function(e){if(tip.style.display==='block')mv(e)});v.addEventListener('mouseout',function(e){if(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('[data-tip]'))tip.style.display='none'})})();
+/* ---------- events ---------- */
+$('pm').addEventListener('input',function(e){var d=e.target.dataset;if(!d||!d.pm)return;var v=e.target.value,g=params(),c=d.pm,f=d.f,def={wh:+$('iWh').value||8,eff:+$('iEff').value||85,off:+$('iOff').value||0,opr:+$('iOpr').value||1}[f];
+  if(v===''||isNaN(+v)||+v===def){if(PM[c]){delete PM[c][f];if(!Object.keys(PM[c]).length)delete PM[c]}}else{(PM[c]=PM[c]||{})[f]=+v}draw()});
+$('pm').addEventListener('change',function(){renderPm()});
+$('bPmReset').onclick=function(){PM={};renderPm();draw()};
+$('bChange').onclick=function(){$('cLoad').hidden=false;$('dataBar').hidden=true;$('cLoad').scrollIntoView&&$('cLoad').scrollIntoView()};
+$('fData').onchange=function(){if(this.files[0])readFile(this.files[0])};
+$('shOps').onchange=function(){pickSheet('ops',this.value);renderSheets()};$('shPlan').onchange=function(){pickSheet('plan',this.value);renderSheets()};$('bLoad').onclick=loadData;
+document.addEventListener('change',function(e){var d=e.target.dataset;if(d&&d.f&&d.k){ST[d.k].map[d.f]=+e.target.value;renderSheets()}});
+['iWh','iEff','iOff','iOpr','iDed','iFrom','iTo','qCodes','qCm','qCust'].forEach(function(i){$(i).oninput=draw});
+document.addEventListener('click',function(e){var c=e.target.closest('.chip[data-k]');if(c){SEL[c.dataset.k][c.dataset.v]=!SEL[c.dataset.k][c.dataset.v];draw();return}var cb=e.target.closest('[data-cb]');if(cb){CB[cb.dataset.cb]=!CB[cb.dataset.cb];draw();return}var cx=e.target.closest('[data-cx]');if(cx){COMBOS=COMBOS.filter(function(x){return String(x.id)!==cx.dataset.cx});saveCombos();if(CUR==='cb:'+cx.dataset.cx)CUR='*';draw();return}var b=e.target.closest('[data-m]');if(b){CUR=b.dataset.m;draw()}});
+$('bCmb').onclick=function(){var cs=selCodes().filter(function(c){return CB[c]});if(cs.length<2)return;var key=cs.join('|');if(!COMBOS.some(function(x){return x.codes.join('|')===key}))COMBOS.push({id:Date.now(),codes:cs});saveCombos();var f=COMBOS.filter(function(x){return x.codes.join('|')===key})[0];CUR='cb:'+f.id;CB={};draw()};
+$('bAll').onclick=function(){if(M){Object.keys(M.codes).forEach(function(c){SEL.codes[c]=true});draw()}};$('bNone').onclick=function(){SEL.codes={};draw()};
+$('tabs').onclick=function(e){if(e.target.dataset.mode){MODE=e.target.dataset.mode;CUR='*';draw();return}if(e.target.dataset.tab){TAB=e.target.dataset.tab;draw()}};$('bExport').onclick=exportXlsx;
+document.querySelectorAll('#lang button').forEach(function(b){b.onclick=function(){LANG=b.dataset.lang;try{localStorage.setItem('ie_site_lang',LANG)}catch(e){}applyLang()}});
+function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.getAttribute('data-t'))});document.querySelectorAll('#lang button').forEach(function(b){b.classList.toggle('on',b.dataset.lang===LANG)});if(ST.wb){renderSheets()}else{$('dInfo').textContent=t('pickF')}draw()}
+window.MD={samOf:samOf,setMode:function(m){MODE=m},pFor:pFor,build:build,demand:demand,dk:dk,weekStart:weekStart,weekFinish:weekFinish,groupAvg:groupAvg,dates:dates};
+applyLang();
+</script>
+</body>
+</html>

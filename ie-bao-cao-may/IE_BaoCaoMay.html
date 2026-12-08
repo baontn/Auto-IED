@@ -191,6 +191,75 @@ function scanMeta(ws, meta) {                      // layout type + OBD version 
 }
 function sheetKey(s) { return String(s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function hiddenSheets(wb) { var h = {}; ((wb.Workbook && wb.Workbook.Sheets) || []).forEach(function (s) { if (s.Hidden) h[s.name] = 1; }); return h; }
+// ===================== OPERATION TABLE of a layout sheet (v7.38, requested by the user) =====================
+// The operation table sits in the same sheet as the machine table (Man-Machine Prep / Ass sheets, or the standard layout). Per operation: English description, machine code, remark (needle gap, elastic width,
+// attachments ...), needle type. opProfile() turns them into a small profile that is saved in the scan state and compared by opSim() (prep.js).
+var OP_ACT = [['INSPECT', /metal detector|middle check|inspect/], ['MOULD', /mould|foam cup|snc machine/], ['HEAT', /heat press|logo|hot melt|heatseal/], ['BOND', /glue|bond|stick|fasten|tape|bemis/],
+  ['HOOK', /h&e|hook/], ['WIRE', /wire/], ['BUTTON', /button|insert ring|buckle|cookies/], ['BARTACK', /\bbt\b|bartack|baratck|battack|pretack|spot tack|tack /], ['BIND', /wrap|binding/], ['BAGOUT', /bag ?out/],
+  ['ELASTIC', /elastic/], ['TOPST', /top ?stitch|coverstitch|cover seam|fold and top/], ['JOIN', /join|joint|overlap|overlock|stitch|baste|run stitch|kiss/], ['FOLD', /fold|turn|press/], ['CUT', /cut|trim|measure|relax|extend|pull open|remove|mark|draw/]];
+var OP_PART = ['cup', 'neck', 'armhole', 'side seam', 'crotch', 'gusset', 'waist', 'bottom band', 'strap', 'wing', 'lace', 'mesh', 'leg', 'hem', 'label', 'pocket', 'back', 'cradle', 'gore', 'pad', 'stabilizer', 'dart'];
+function opFold(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
+function opAscii(s) { var m = (String(s == null ? '' : s).match(/[A-Za-z][A-Za-z0-9\/&\-\.\*\+\(\) ,']+/g) || []).filter(function (x) { return /[A-Za-z]{3,}/.test(x); }); return m.join(' ').trim(); }       // English part of a cell (Chinese / Vietnamese letters are skipped)
+function opAction(desc) { var d = String(desc || '').toLowerCase(), a = 'OTHER', i; for (i = 0; i < OP_ACT.length; i++) if (OP_ACT[i][1].test(d)) { a = OP_ACT[i][0]; break; } return { act: a, parts: OP_PART.filter(function (p) { return d.indexOf(p) >= 0; }) }; }
+function opSpecs(mc, desc, rem, needle) {
+  var t = opFold(String(rem || '') + ' ' + String(desc || '')), out = {}, m, re;
+  var add = function (k) { out[mc + ':' + k] = 1; };
+  re = /song kim\s*([\d.]+)\s*mm/g; while ((m = re.exec(t))) add('gauge' + m[1]);
+  re = /(?:chun|elastic)(?:\s+picot)?\s*(\d+)\s*mm(?:\s*,\s*(?:chun|elastic)?(?:\s+picot)?\s*(\d+)\s*mm)*/g; while ((m = re.exec(t))) { var nums = m[0].match(/\d+(?=\s*mm)/g) || []; nums.forEach(function (n) { add('elastic' + n); }); }
+  re = /vien\s*(\d+)\s*mm/g; while ((m = re.exec(t))) add('bind' + m[1]);
+  re = /(?:nh do|nhiet do)[^\d]{0,12}(\d{2,3})/g; while ((m = re.exec(t))) add('temp' + m[1]);
+  re = /(\d+)\s*bar/g; while ((m = re.exec(t))) add('press' + m[1]);
+  [['winch', /toi (?:dien tu|chun|td\b)|toi tu dong|electronic winch|auto winch/], ['vacuum', /hut hoi/], ['program', /lap trinh|programm/], ['bigneedle', /kim dau to/]].forEach(function (x) { if (x[1].test(t)) add(x[0]); });
+  var nd = String(needle || '').trim().toUpperCase(); if (nd && /^[A-Z0-9][A-Z0-9\-]*$/.test(nd)) add('needle' + nd);
+  return Object.keys(out);
+}
+function opIsMachine(v) {
+  var s = String(v == null ? '' : v).trim().toUpperCase(); if (!s) return '';
+  s = s.split('=>').pop().trim(); if (!/^[A-Z0-9]{2,6}$/.test(s) || !/[A-Z]/.test(s)) return '';
+  return /^(TYPE|TOTAL|NONE|SAM|SMV|CODE|NAN|BALANCE|CUTTING)$/.test(s) ? '' : s;
+}
+function opHeader(ws, R) {
+  for (var r = R.r0; r <= Math.min(R.r1, R.r0 + 60); r++) {
+    var cand = { desc: [], rem: [], needle: [], sam: [] }, mc = null, c, a, b, ab;
+    for (c = R.c0; c <= Math.min(R.c1, R.c0 + 40); c++) {
+      a = opFold(cellV(ws, r, c)).replace(/\s+/g, ' ').trim(); b = opFold(cellV(ws, r + 1, c)).replace(/\s+/g, ' ').trim(); ab = (a + ' ' + b).trim(); if (!ab) continue;
+      if (mc == null && /^(m\/c ?type|machine type)/.test(ab)) mc = c;
+      if (/description/.test(ab)) cand.desc.push(c);
+      if (/remark|ghi chu/.test(ab)) cand.rem.push(c);
+      if (/^needle/.test(ab)) cand.needle.push(c);
+      if (/(^|[ \/])(sam|smv)\b/.test(ab)) cand.sam.push(c);
+    }
+    if (mc == null || !cand.desc.length) continue;
+    var near = function (list) { var best = null; list.forEach(function (x) { if (best == null || Math.abs(x - mc) < Math.abs(best - mc)) best = x; }); return best; };      // next to the machine-type column (a machine table may share the row: its Remark column is not ours)
+    return { row: r, mc: mc, desc: near(cand.desc), rem: near(cand.rem), needle: near(cand.needle), sam: near(cand.sam) };
+  }
+  return null;
+}
+function extractOps(ws) {
+  var R = rangeOf(ws); if (!R) return []; var h = opHeader(ws, R); if (!h) return [];
+  var out = [], blank = 0, r;
+  for (r = h.row + 1; r <= R.r1 && out.length < 400; r++) {
+    var mc = opIsMachine(cellV(ws, r, h.mc)), desc = opAscii(cellV(ws, r, h.desc));
+    if (!mc || !desc) { if (!String(cellV(ws, r, h.mc)).trim() && !String(cellV(ws, r, h.desc)).trim()) blank++; if (blank > 12) break; continue; }
+    blank = 0; var sam = h.sam != null ? parseFloat(cellV(ws, r, h.sam)) : NaN;
+    out.push({ mc: mc, desc: desc, rem: h.rem != null ? String(cellV(ws, r, h.rem)) : '', needle: h.needle != null ? String(cellV(ws, r, h.needle)) : '', sam: sam > 0 && sam < 20 ? sam : 0 });
+  }
+  return out;
+}
+// profile of a list of operations: n, total SAM, prof = { ACTION / ACTION:part -> count }, mach = { machine -> count }, spec = [machine:spec ...], seq = [action ...] (order of the operations)
+function opProfile(ops) {
+  var P = { n: 0, sam: 0, prof: {}, mach: {}, spec: [], seq: [] }, sp = {};
+  (ops || []).forEach(function (x) {
+    var a = opAction(x.desc); P.n++; P.sam += x.sam || 0; P.prof[a.act] = (P.prof[a.act] || 0) + 1; a.parts.forEach(function (p) { var k = a.act + ':' + p; P.prof[k] = (P.prof[k] || 0) + 1; });
+    P.mach[x.mc] = (P.mach[x.mc] || 0) + 1; P.seq.push(a.act); opSpecs(x.mc, x.desc, x.rem, x.needle).forEach(function (k) { sp[k] = 1; });
+  });
+  P.spec = Object.keys(sp).sort(); P.sam = Math.round(P.sam * 1000) / 1000; return P;
+}
+function opMerge(a, b) {
+  if (!a || !a.n) return b || { n: 0 }; if (!b || !b.n) return a; var o = { n: a.n + b.n, sam: a.sam + b.sam, prof: {}, mach: {}, spec: [], seq: a.seq.concat(b.seq) }, sp = {};
+  [a, b].forEach(function (x) { Object.keys(x.prof).forEach(function (k) { o.prof[k] = (o.prof[k] || 0) + x.prof[k]; }); Object.keys(x.mach).forEach(function (k) { o.mach[k] = (o.mach[k] || 0) + x.mach[k]; }); x.spec.forEach(function (k) { sp[k] = 1; }); });
+  o.spec = Object.keys(sp).sort(); return o;
+}
 function extractWorkbook(wb) {
   var res = { mode: 'std', units: [], bad: [], notes: [], type: '', obd: 0 }, meta = {}, hid = hiddenSheets(wb);
   wb = { SheetNames: wb.SheetNames.filter(function (s) { return !hid[s]; }), Sheets: wb.Sheets, Workbook: wb.Workbook };   // hidden sheets are skipped (as Layout Check)
@@ -199,11 +268,11 @@ function extractWorkbook(wb) {
     res.mode = 'mm';
     mm.forEach(function (sn) {
       var ws = wb.Sheets[sn], got = extractMM(ws, CFG.mmSheets[sheetKey(sn)]);
-      scanMeta(ws, meta);
+      scanMeta(ws, meta); var opOnce = opProfile(extractOps(ws)), opUsed = false;            // one operation table per sheet (a sheet holding Prep and Ass sections counts once)
       got.bad.forEach(function (b) { res.bad.push(sn + ': ' + b); });
       ['Prep', 'Ass'].forEach(function (sec) {
         if (got.sections[sec].length || sheetKey(sn) === 'MANMACHINE' + sec.toUpperCase())
-          res.units.push({ sheet: sn, section: sec, styleText: mmStyleText(ws), j6: cellT(ws, 'J6').trim(), b11: cellT(ws, 'B11').trim(), b3: '', d3: '', d4: '', rows: got.sections[sec] });
+          res.units.push({ sheet: sn, section: sec, styleText: mmStyleText(ws), j6: cellT(ws, 'J6').trim(), b11: cellT(ws, 'B11').trim(), b3: '', d3: '', d4: '', rows: got.sections[sec], op: opUsed ? { n: 0 } : (opUsed = true, opOnce) });
       });
     });
     var other = wb.SheetNames.filter(function (s) { return !CFG.mmSheets[sheetKey(s)] && !excluded(s) && extractStd(wb.Sheets[s]).rows.length; });
@@ -216,7 +285,7 @@ function extractWorkbook(wb) {
       if (!got.rows.length) return;
       scanMeta(ws, meta);
       var b3 = cellT(ws, 'B3').trim(), d3 = cellT(ws, 'D3').trim(), d4 = cellT(ws, 'D4').trim();
-      res.units.push({ sheet: sn, section: 'Std', styleText: [b3, d3, d4].join('\n'), b3: b3, d3: d3, d4: d4, j6: '', b11: '', rows: got.rows });
+      res.units.push({ sheet: sn, section: 'Std', styleText: [b3, d3, d4].join('\n'), b3: b3, d3: d3, d4: d4, j6: '', b11: '', rows: got.rows, op: opProfile(extractOps(ws)) });
     });
   }
   res.type = meta.type || ''; res.obd = meta.obd || 0;
@@ -365,10 +434,10 @@ select{max-width:360px;width:100%;font-size:13px}
 .gt-pu{background:var(--sel);font-weight:700;padding:3px 6px;border-bottom:1px solid var(--line);position:sticky;left:0}
 .gt-t{position:relative;height:42px;border-bottom:1px solid var(--line);background-image:repeating-linear-gradient(to right,var(--line) 0,var(--line) 1px,transparent 1px,transparent 100%)}
 .gt-b{position:absolute;top:3px;height:36px;box-sizing:border-box;border:1px solid var(--line);border-left-width:4px;border-radius:5px;padding:1px 4px;overflow:hidden;line-height:1.15;background:var(--bg)}.gt-b .nm{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gt-b .st{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gt-NC{background:var(--okbg);border-color:var(--ok);color:var(--ok)}.gt-EASY{background:var(--ogbg);border-color:var(--ogln);color:var(--og)}.gt-NEW{background:var(--pkbg);border-color:var(--pkln);color:var(--pk)}.gt-RUN{background:var(--bg);border-color:var(--muted);color:var(--muted)}.gt-b.dim{opacity:.22}
+.gt-NC{background:var(--okbg);border-color:var(--ok);color:var(--ok)}.gt-REPEAT{background:var(--infobg);border-color:var(--info);color:var(--info)}.gt-EASY{background:var(--ogbg);border-color:var(--ogln);color:var(--og)}.gt-NEW{background:var(--pkbg);border-color:var(--pkln);color:var(--pk)}.gt-RUN{background:var(--bg);border-color:var(--muted);color:var(--muted)}.gt-b.dim{opacity:.22}
 .gt-EMPTY{background:var(--badbg);border-color:var(--bad);color:var(--bad)}.gt-b.gt-EMPTY{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;z-index:1}.gt-chip.gt-EMPTY.on,.gt-tag.gt-EMPTY{background:var(--badbg);color:var(--bad)}
-.gt-b.gt-NC,.gt-b.gt-EASY,.gt-b.gt-NEW,.gt-b.gt-RUN{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent}
-.gt-chip.gt-NC.on,.gt-tag.gt-NC{background:var(--okbg);color:var(--ok)}.gt-chip.gt-EASY.on,.gt-tag.gt-EASY{background:var(--ogbg);color:var(--og)}.gt-chip.gt-NEW.on,.gt-tag.gt-NEW{background:var(--pkbg);color:var(--pk)}
+.gt-b.gt-NC,.gt-b.gt-REPEAT,.gt-b.gt-EASY,.gt-b.gt-NEW,.gt-b.gt-RUN{border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent}
+.gt-chip.gt-NC.on,.gt-tag.gt-NC{background:var(--okbg);color:var(--ok)}.gt-chip.gt-REPEAT.on,.gt-tag.gt-REPEAT{background:var(--infobg);color:var(--info)}.gt-chip.gt-EASY.on,.gt-tag.gt-EASY{background:var(--ogbg);color:var(--og)}.gt-chip.gt-NEW.on,.gt-tag.gt-NEW{background:var(--pkbg);color:var(--pk)}
 .gt-s .gt-c{border-bottom:1px solid var(--line);font-weight:600}.gt-s.tot .gt-c{background:var(--sel)}.gt-s.pu .gt-c{color:var(--muted);font-weight:400}
 .pg.lk{table-layout:fixed;width:100%}.pg.lk td,.pg.lk th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.pg.lk td.fl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .pg .s1,.pg .s2,.pg .s3{position:sticky;background:var(--panel);z-index:1}.pg th.s1,.pg th.s2,.pg th.s3{z-index:2}
@@ -447,13 +516,13 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.34</span><span class="sub" data-t="subtitle"></span>
-  <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.42</span><span class="sub" data-t="subtitle"></span>
+  <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button><button data-role="ppc" data-t="rolePpc"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
   <div class="lang" role="group" aria-label="Language" style="margin-left:8px"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
 </header>
-<nav class="mtabs" id="mainTabs"><button data-tab="data" data-t="tabData"></button><button data-tab="db" data-t="tabDb"></button><button data-tab="prep" data-t="tabPrep"></button><button data-tab="resid" data-t="tabResid"></button><button data-tab="plan" data-t="tabPlan"></button><button data-tab="like" data-t="tabLike"></button><button data-tab="notice" data-t="tabNotice"></button><button data-tab="activity" data-t="tabAct"></button></nav>
+<nav class="mtabs" id="mainTabs"><button data-tab="data" data-t="tabData"></button><button data-tab="db" data-t="tabDb"></button><button data-tab="prep" data-t="tabPrep"></button><button data-tab="resid" data-t="tabResid"></button><button data-tab="plan" data-t="tabPlan"></button><button data-tab="like" data-t="tabLike"></button><button data-tab="ops" data-t="tabOps"></button><button data-tab="notice" data-t="tabNotice"></button><button data-tab="activity" data-t="tabAct"></button></nav>
 <main id="techView" hidden>
   <div class="card">
     <h3><span class="num">1</span> <span data-t="tTitle"></span></h3>
@@ -578,6 +647,10 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
     </div>
     <div class="muted small" style="margin-top:10px" data-t="dataNext"></div>
   </div>
+  <div class="card" id="ppcBar" hidden>
+    <h3 data-t="ppcTitle"></h3><div class="muted small" data-t="ppcHint"></div>
+    <div class="row" style="margin-top:8px"><button class="primary" id="ppcScan" type="button" data-t="ppcScan"></button><span class="muted small" id="ppcMsg"></span></div>
+  </div>
 </section>
 <section data-pane="db" hidden>
   <div class="card">
@@ -602,6 +675,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
     </div>
     <div class="tw"><table id="tbl"></table></div>
   </div>
+  <div class="card" id="chgCard"><div id="chgC"></div></div>
 </section>
 </main>
 <main style="padding-top:0" id="consView2">
@@ -654,7 +728,9 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <section data-pane="resid" hidden><div id="rsC"></div></section>
 <section data-pane="plan" hidden><div id="gtC"></div></section>
 <section data-pane="like" hidden><div id="lkC"></div></section>
+<section data-pane="ops" hidden><div id="opxC"></div></section>
 <section data-pane="activity" hidden>
+  <div class="card" id="pbiCard"><div id="pbiC"></div></div>
   <div class="card" id="actEmpty"><div class="empty" data-t="nNeedLc"></div></div>
   <div class="card" id="actCard" hidden>
     <h3><span data-t="tabAct"></span> <span class="tag t-info" id="actCount"></span></h3>
@@ -681,6 +757,11 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <script>// ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    gtLegend: 'Chú thích màu',
+    rolePpc: 'PPC', ppcTitle: 'PPC: quét layout', ppcHint: 'PPC chỉ xem Kế hoạch, Layout giống nhau và So khớp thao tác. Nạp MC Report, Master plan, thư mục layout (và thư mục data nếu muốn dùng kết quả quét đã lưu) ở trên rồi quét layout. Vai trò này không lưu gì vào MACHINE DATABASE hay thư mục data.', ppcScan: 'Quét layout', ppcNeed: 'Cần nạp MC Report, Master plan và thư mục layout trước.',
+    pbiTitle: 'Xuất dữ liệu cho Power BI', pbiNote: 'Ghi các bảng phẳng (CSV, UTF-8) vào thư mục data\\powerbi: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. Tên cột cố định nên một báo cáo Power BI dùng được hàng tuần. Không gửi dữ liệu ra ngoài. Hướng dẫn: thư mục PowerBI trong kho mã.', pbiBtn: '⬇ Xuất cho Power BI', pbiDone: 'Đã ghi:', pbiNeedDir: 'Chưa chọn thư mục data.', busyPbi: 'Đang xuất dữ liệu cho Power BI…',
+    opxInPlanTag: 'Trong kế hoạch', tabOps: 'So sánh công đoạn', gtREPEAT: 'Lặp lại', lkNoOps: 'Kết quả quét chưa có bảng công đoạn. Bấm Quét layout lại (bản v7.38 trở lên) để đọc bảng công đoạn trong cùng sheet với bảng máy.', opxTitle: 'So sánh công đoạn giữa các layout', opxNote: 'So sánh bảng công đoạn của các layout đã quét: hành động (nối, may diễu, tra chun, đính bọ, dán, ép nhiệt…), loại máy, thông số ghi trong cột ghi chú (sông kim, độ rộng chun / viền, nhiệt độ, tời điện tử…), số công đoạn và thứ tự. Chọn một mã để xem các mã gần nhất và điểm khác nhau; không chọn thì hiện mã gần nhất của từng mã trong kế hoạch. Điểm từ ngưỡng trở lên là Tương thích (Dễ đổi trong tab Kế hoạch). Trọng số và ngưỡng chỉnh được để khớp dữ liệu thật.', opxCount: '{0} mã có bảng công đoạn (từ {1} file layout đọc được)', opxPick: 'Gõ hoặc chọn mã hàng…', opxThr: 'Ngưỡng Tương thích', opxGate: 'Hệ số loại sản phẩm (cùng loại 1, cùng nhóm 0,9, khác nhóm 0,6)', opxW: 'Trọng số', opxWReset: 'Mặc định', opxAct: 'Hành động', opxMach: 'Loại máy', opxSpec: 'Thông số', opxSize: 'Quy mô', opxOrder: 'Thứ tự', opxStyle: 'Mã hàng', opxProduct: 'Sản phẩm', opxScore: 'Điểm', opxRaw: 'Trước hệ số', opxGateCol: 'Hệ số', opxDiffMach: 'Máy khác biệt (mã kia − mã này)', opxDiffSpec: 'Thông số chỉ có ở một bên (− mã này, + mã kia)', opxBest: 'Mã gần nhất', opxOf: '{0} công đoạn · SAM {1} · {2}', opxOverview: '{0} mã trong kế hoạch có bảng công đoạn; {1} mã có mã tương thích (từ {2}%). Bấm một dòng để xem chi tiết.',
+    dlogTitle: 'Nhật ký thay đổi MACHINE DATABASE theo tuần', dlogNote: 'Mỗi lần lưu cơ sở dữ liệu máy ghi lại các mã đã duyệt. Bảng đếm số mã (không trùng) có thay đổi theo tuần (thứ Hai – Chủ nhật) và theo PU; bấm một tuần để xem chi tiết.', dlogNone: 'Chưa có thay đổi nào được lưu.', dlogNew: 'mới', dlogUpd: 'cập nhật', dlogWeek: 'Tuần (thứ Hai)', dlogDetail: 'Tuần {0}: {1} mã', dlogStyle: 'Mã hàng', dlogLine: 'Chuyền', dlogKind: 'Loại', dlogSrc: 'Nguồn', dlogFile: 'File layout', dlogBefore: 'Máy trước', dlogAfter: 'Máy sau', dlogCodes: 'Loại máy đổi',
     idleFillOn: 'Ước tính cho ngày chưa xếp mã (Advance B)', idleCap: 'tối đa', idleLegend: '{0} khoảng trống giữa hai mã. Ngày làm việc; — chưa xếp mã (Not Set up), số đỏ = ước tính: mã sau bắt đầu sớm hơn (mã sau chưa có dữ liệu thì kéo mã trước; cuối kế hoạch kéo dài mã cuối, tối đa cùng số ngày), · đầu kế hoạch (bỏ qua).',
     pcEst: 'Trong đó ước tính', rsThEst: 'Trong đó ước tính (ngày xấu nhất)', idleNoCap: 'Quá giới hạn {0} ngày làm việc: chưa xếp mã, không tính',
     rsBTitle: 'Bảng tóm tắt cho Giám sát', rsBShort: 'Nhóm máy thiếu', rsBShortTxt: '{0} / {1} nhóm. Ngày thiếu sớm nhất {2} ({3}). Thiếu nhiều nhất: {4} −{5} ({6})', rsBReview: 'IE Tech đã duyệt (theo PU)', rsBOver: 'Dòng quá hạn chưa duyệt', rsBAct: 'Hành động', rsBActTxt: '{0} đã chốt, {1} dự kiến', rsBEst: 'Phần ước tính trong ngày xấu nhất', rsBEstTxt: '{0} máy ({1}%) là ước tính (ngày chưa xếp mã)',
@@ -688,14 +769,14 @@ var I18N = {
     poolByPu: 'Theo PU (sản xuất / chuẩn bị của từng nhóm máy)', poolPuTotal: 'tổng các nhóm máy trong bộ gộp',
     tDoneStale: 'đã hoàn tất lúc {0}, nhưng đề xuất mới lúc {1} có {2} dòng mới hoặc thay đổi: duyệt rồi bấm Hoàn tất lại', pDoneStale: 'đề xuất mới có {0} dòng mới / thay đổi', pf_repeat: 'cặp mã này chuyển nhiều lần: quyết định áp dụng cho mọi lần',
     noAvailNote: 'Đề xuất này chưa có số máy sẵn có của nhóm {0} (gửi từ phiên bản cũ hoặc MC STATUS thiếu nhóm này). IE Báo cáo máy mở lại phiên bản mới nhất và gửi lại đề xuất.', noAvailNote2: 'Chưa có số máy sẵn có trong đề xuất của: {0}. IE Báo cáo máy gửi lại đề xuất bằng phiên bản mới nhất (hoặc kiểm tra MC STATUS).',
-    tabLike: 'Layout giống nhau', lkTitle: 'Mã hàng có layout giống nhau', lkNote: 'Khớp layout (Match) = cùng một file layout (kết quả quét layout của IE Báo cáo máy) hoặc IE Tech đã xác nhận “cùng layout” khi duyệt chuẩn bị. Có thể khớp layout (Potential Match) = 14 ký tự đầu của mã hàng giống nhau (ví dụ VSS26-00133-2301 và VSS26-00133-2302): khả năng cao giống nhau, chưa được xác nhận. Máy tương thích (Compatible) = cùng khách hàng (chữ cái đầu của mã, ví dụ VSS) và từ 70% số máy trùng nhau (theo MACHINE DATABASE). Đây chỉ là danh sách để xem và xuất Excel; IE Tech không phải làm gì ở đây.', lkNoScan: 'Chưa quét layout (hoặc chưa nạp kết quả quét): chỉ có thể liệt kê nhóm “Có thể khớp layout” theo tên mã hàng.', lkNoPlan: 'Chưa nạp Master plan: không có cột chuyền / ngày bắt đầu và không lọc được theo kế hoạch.', lkKpiMatch: 'nhóm Khớp layout ({0} mã)', lkKpiPot: 'nhóm Có thể khớp layout ({0} mã)', lkAll: 'Tất cả', lkInPlan: 'Chỉ nhóm có mã đang trong kế hoạch', lkSearch: 'Tìm mã hàng / file / 14 ký tự…', lkColLevel: 'Mức', lkColKey: '14 ký tự / nhóm', lkColFirst: 'Ngày đầu trong kế hoạch', lkColFiles: 'File layout', lkColType: 'Loại · OBD', lkColSrc: 'Nguồn', lkColConf: 'IE Tech xác nhận', lkGroupOf: '{0} mã', lkNone: 'Không có nhóm nào.', lkSrc_FILE: 'Cùng file layout', lkSrc_IETECH: 'IE Tech xác nhận', lkExport: 'Xuất Excel',
+    tabLike: 'Layout giống nhau', lkTitle: 'Mã hàng có layout giống nhau', lkNote: 'Khớp layout (Match) = cùng một file layout (kết quả quét layout của IE Báo cáo máy) hoặc IE Tech đã xác nhận “cùng layout” khi duyệt chuẩn bị. Có thể khớp layout (Potential Match) = 14 ký tự đầu của mã hàng giống nhau (ví dụ VSS26-00133-2301 và VSS26-00133-2302): khả năng cao giống nhau, chưa được xác nhận. Tương thích (Compatible) = bảng công đoạn của hai layout (hành động, loại máy, thông số ghi chú như sông kim, độ rộng chun, kích thước, thứ tự) đạt điểm từ 70% trở lên; loại sản phẩm trong mã hàng được dùng làm hệ số (xem tab So sánh công đoạn). Đây chỉ là danh sách để xem và xuất Excel; IE Tech không phải làm gì ở đây.', lkNoScan: 'Chưa quét layout (hoặc chưa nạp kết quả quét): chỉ có thể liệt kê nhóm “Có thể khớp layout” theo tên mã hàng.', lkNoPlan: 'Chưa nạp Master plan: không có cột chuyền / ngày bắt đầu và không lọc được theo kế hoạch.', lkKpiMatch: 'nhóm Khớp layout ({0} mã)', lkKpiPot: 'nhóm Có thể khớp layout ({0} mã)', lkAll: 'Tất cả', lkInPlan: 'Chỉ nhóm có mã đang trong kế hoạch', lkSearch: 'Tìm mã hàng / file / 14 ký tự…', lkColLevel: 'Mức', lkColKey: '14 ký tự / nhóm', lkColFirst: 'Ngày đầu trong kế hoạch', lkColFiles: 'File layout', lkColType: 'Loại · OBD', lkColSrc: 'Nguồn', lkColConf: 'IE Tech xác nhận', lkGroupOf: '{0} mã', lkNone: 'Không có nhóm nào.', lkSrc_FILE: 'Cùng file layout', lkSrc_IETECH: 'IE Tech xác nhận', lkExport: 'Xuất Excel',
     dSimTitle: 'Layout giống nhau (Khớp layout / Có thể khớp layout / Máy tương thích)', dSimNote: 'Tham khảo, không bắt buộc. Lấy từ kết quả quét layout của IE Báo cáo máy, xác nhận “Cùng layout” của IE Tech và tên mã hàng trong đề xuất (14 ký tự đầu giống nhau = Có thể khớp layout; cùng khách hàng và máy trùng từ 70% = Máy tương thích). Bấm tên file để xem layout.', dSimNoScan: 'IE Báo cáo máy chưa lưu kết quả quét layout: chỉ có “Có thể khớp layout” theo tên mã hàng.', dSimNone: 'Không thấy mã nào giống mã của lần chuyển này.', dSimCur: 'mã của dòng này',
-    lkKpiCom: 'nhóm Máy tương thích ({0} mã)', lkPct: 'Máy tương thích: khớp máy từ', lkNoDb: 'Chưa nạp MACHINE DATABASE: không xét được “Máy tương thích” (khớp máy).', lkColMach: 'Khớp máy / khác biệt', lkAnchor: 'mã gốc của nhóm', lkMore: 'còn {0} mã khác', lvMATCH: 'Khớp layout', lvPOTENTIAL: 'Có thể khớp layout', lvCOMPATIBLE: 'Máy tương thích',
+    lkKpiCom: 'nhóm Tương thích ({0} mã)', lkPct: 'Tương thích: điểm công đoạn từ', lkNoDb: 'Chưa nạp MACHINE DATABASE: không xét được “Máy tương thích” (khớp máy).', lkColMach: 'Khớp máy / khác biệt', lkAnchor: 'mã gốc của nhóm', lkMore: 'còn {0} mã khác', lvMATCH: 'Khớp layout', lvPOTENTIAL: 'Có thể khớp layout', lvCOMPATIBLE: 'Tương thích',
     lkShow: 'Xem danh sách', lkHide: 'Ẩn danh sách',
     lkSameTag: 'Khớp layout · chờ xác nhận', lkSameBtn: 'Xác nhận cùng layout', lkSameQ: 'Xác nhận {0} và {1} dùng cùng layout? Chuẩn bị của cặp này sẽ được bỏ và ghi nhớ (mọi nhóm máy, mọi chuyền).', dSimBanner: '{0} và {1} nằm trong cùng file layout ({2}). Chỉ cần xác nhận.',
     rsThType: 'Loại thiếu máy', rsMonthNo: 'Ngoài phạm vi đề xuất đã gửi', rsMonthDays: '({0} ngày)',
     gtEMPTY: 'Trống', gtDays: 'ngày', gtAllPu: 'Tất cả PU',
-    tabPlan: 'Kế hoạch', gtTitle: 'Kế hoạch theo chuyền', gtNote: 'Mỗi dòng một chuyền, mỗi cột một ngày làm việc. Tên mã hàng chỉ hiện ở ngày mã đó vào chuyền (các ngày sau để trống). Nhãn theo layout của mã bị thay: Khớp layout = Không đổi (xanh lá), Có thể khớp layout = Dễ đổi (cam), còn lại = Mới (hồng). Mã đang chạy ở ngày đầu kế hoạch không có nhãn. Ngày làm việc chưa xếp mã (sau mã đầu tiên của chuyền) tô đỏ = Trống. Dưới bảng là số mã mới vào chuyền và số ngày trống mỗi ngày, cho tất cả PU và cho từng PU.', gtNeed: 'Cần nạp MC Report và Master plan (tab Dữ liệu) để xem kế hoạch.', gtFrom: 'Từ ngày', gtWeeks: 'Số tuần', gtSearch: 'Tìm chuyền / mã hàng…', gtNC: 'Không đổi', gtEASY: 'Dễ đổi', gtNEW: 'Mới', gtRun: 'đang chạy', gtLoad: 'vào chuyền {0}', gtPrev: 'mã trước: {0}', gtSum: 'Số mã mới vào chuyền mỗi ngày', gtTotal: 'Tổng',
+    tabPlan: 'Kế hoạch', gtTitle: 'Kế hoạch theo chuyền', gtNote: 'Mỗi dòng một chuyền, mỗi cột một ngày làm việc. Tên mã hàng chỉ hiện ở ngày mã đó vào chuyền (các ngày sau để trống). Nhãn theo layout của mã bị thay: Khớp layout = Không đổi (xanh lá), Có thể khớp layout (14 ký tự đầu giống nhau) = Lặp lại (xanh dương), Tương thích (bảng công đoạn đạt ngưỡng) = Dễ đổi (cam), còn lại = Mới (hồng). Mã đang chạy ở ngày đầu kế hoạch không có nhãn. Ngày làm việc chưa xếp mã (sau mã đầu tiên của chuyền) tô đỏ = Trống. Dưới bảng là số mã mới vào chuyền và số ngày trống mỗi ngày, cho tất cả PU và cho từng PU.', gtNeed: 'Cần nạp MC Report và Master plan (tab Dữ liệu) để xem kế hoạch.', gtFrom: 'Từ ngày', gtWeeks: 'Số tuần', gtSearch: 'Tìm chuyền / mã hàng…', gtNC: 'Không đổi', gtEASY: 'Dễ đổi', gtNEW: 'Mới', gtRun: 'đang chạy', gtLoad: 'vào chuyền {0}', gtPrev: 'mã trước: {0}', gtSum: 'Số mã mới vào chuyền mỗi ngày', gtTotal: 'Tổng',
     idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
     idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
     idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
@@ -899,6 +980,11 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    gtLegend: 'Colour legend',
+    rolePpc: 'PPC', ppcTitle: 'PPC: scan layouts', ppcHint: 'PPC only sees Plan, Similar layouts and Operation match. Load the MC Report, the Master plan and the layout folder (and the data folder to use the saved scan) above, then scan the layouts. This role saves nothing to the MACHINE DATABASE or the data folder.', ppcScan: 'Scan layouts', ppcNeed: 'Load the MC Report, the Master plan and the layout folder first.',
+    pbiTitle: 'Export data for Power BI', pbiNote: 'Writes flat tables (CSV, UTF-8) into the data\\powerbi folder: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. The column names are fixed, so one Power BI report works week after week. Nothing leaves the PC. Guide: the PowerBI folder of the repository.', pbiBtn: '⬇ Export for Power BI', pbiDone: 'Written:', pbiNeedDir: 'The data folder is not selected.', busyPbi: 'Exporting data for Power BI…',
+    opxInPlanTag: 'In plan', tabOps: 'Operation match', gtREPEAT: 'Repeat', lkNoOps: 'The scan has no operation tables yet. Press Scan layouts again (v7.38 or later) to read the operation table in the same sheet as the machine table.', opxTitle: 'Operation match between layouts', opxNote: 'Compares the operation tables of the scanned layouts: actions (join, topstitch, attach elastic, bartack, bond, heat press ...), machine types, specs noted in the remark column (needle gap, elastic / binding width, temperature, electronic winch ...), number of operations and their order. Pick a style to see the nearest styles and what differs; without a style it shows the nearest style of each plan style. A score at or above the threshold is Compatible (Easy in the Plan tab). The weights and the threshold can be changed to fit the real data.', opxCount: '{0} styles with an operation table (from {1} layout files read)', opxPick: 'Type or pick a style...', opxThr: 'Compatible threshold', opxGate: 'Product factor (same product 1, same group 0.9, other group 0.6)', opxW: 'Weights', opxWReset: 'Default', opxAct: 'Actions', opxMach: 'Machines', opxSpec: 'Specs', opxSize: 'Size', opxOrder: 'Order', opxStyle: 'Style', opxProduct: 'Product', opxScore: 'Score', opxRaw: 'Before factor', opxGateCol: 'Factor', opxDiffMach: 'Machine difference (other − this)', opxDiffSpec: 'Specs on one side only (− this, + other)', opxBest: 'Nearest style', opxOf: '{0} operations · SAM {1} · {2}', opxOverview: '{0} plan styles with an operation table; {1} have a compatible style (from {2}%). Click a row for the detail.',
+    dlogTitle: 'MACHINE DATABASE change log by week', dlogNote: 'Every database save records the approved styles. The table counts distinct styles changed per week (Monday – Sunday) and PU; click a week for the detail.', dlogNone: 'No saved change yet.', dlogNew: 'new', dlogUpd: 'updated', dlogWeek: 'Week (Monday)', dlogDetail: 'Week {0}: {1} styles', dlogStyle: 'Style', dlogLine: 'Line', dlogKind: 'Type', dlogSrc: 'Source', dlogFile: 'Layout file', dlogBefore: 'Machines before', dlogAfter: 'Machines after', dlogCodes: 'Codes changed',
     idleFillOn: 'Estimate the empty days (Advance B)', idleCap: 'up to', idleLegend: '{0} gaps between two styles. Working days; — empty (Not Set up), red number = estimated: the next style starts earlier (next style without data: the previous style is dragged; after the last style the last style is dragged, up to the same number of days), · before the first style (ignored).',
     pcEst: 'Of which estimate', rsThEst: 'Of which estimate (worst day)', idleNoCap: 'Beyond the {0} working day limit: unplanned, not counted',
     rsBTitle: 'Summary board for the Supervisor', rsBShort: 'Machine groups short', rsBShortTxt: '{0} of {1} groups. First short day {2} ({3}). Largest gap: {4} −{5} ({6})', rsBReview: 'IE Tech reviewed (by PU)', rsBOver: 'Overdue rows not reviewed', rsBAct: 'Actions', rsBActTxt: '{0} confirmed, {1} planned', rsBEst: 'Estimated part of the worst day', rsBEstTxt: '{0} machines ({1}%) are estimates (empty line days)',
@@ -906,14 +992,14 @@ var I18N = {
     poolByPu: 'By PU (production / prep of every machine group)', poolPuTotal: 'total of the pooled groups',
     tDoneStale: 'completed at {0}, but the newer proposal of {1} has {2} new or changed rows: review them and complete again', pDoneStale: 'newer proposal: {0} new / changed rows', pf_repeat: 'this style pair changes over several times: the decision applies to every time',
     noAvailNote: 'This proposal has no available-machine number for group {0} (sent by an older version, or MC STATUS has no row for it). IE Báo cáo máy: open the latest version and send the proposal again.', noAvailNote2: 'No available machines in the proposal for: {0}. IE Báo cáo máy: send the proposal again with the latest version (or check MC STATUS).',
-    tabLike: 'Similar layouts', lkTitle: 'Styles with similar layouts', lkNote: 'Match = the same layout file (result of the layout scan of IE Báo cáo máy) or IE Tech confirmed "same layout" while reviewing a changeover. Potential Match = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 and VSS26-00133-2302): a high chance of being similar, not confirmed. Compatible = the same customer (the letters at the start of the code, e.g. VSS) and at least 70% of the machines in common (from the MACHINE DATABASE). This is only a list to read and export to Excel; IE Tech has nothing to do here.', lkNoScan: 'No layout scan loaded: only Potential Match by style name can be listed.', lkNoPlan: 'No Master plan loaded: no line / first-day columns and no plan filter.', lkKpiMatch: 'Match groups ({0} styles)', lkKpiPot: 'Potential Match groups ({0} styles)', lkAll: 'All', lkInPlan: 'Only groups with a style in the plan', lkSearch: 'Search style / file / 14 characters…', lkColLevel: 'Level', lkColKey: '14 characters / group', lkColFirst: 'First day in plan', lkColFiles: 'Layout files', lkColType: 'Type · OBD', lkColSrc: 'Source', lkColConf: 'Confirmed by IE Tech', lkGroupOf: '{0} styles', lkNone: 'No group.', lkSrc_FILE: 'Same layout file', lkSrc_IETECH: 'IE Tech confirmed', lkExport: 'Export Excel',
+    tabLike: 'Similar layouts', lkTitle: 'Styles with similar layouts', lkNote: 'Match = the same layout file (result of the layout scan of IE Báo cáo máy) or IE Tech confirmed "same layout" while reviewing a changeover. Potential Match = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 and VSS26-00133-2302): a high chance of being similar, not confirmed. Compatible = the operation tables of the two layouts (actions, machine types, specs noted in the remarks such as needle gap and elastic width, size, order) score at least 70%; the product type in the style name is used as a factor (see the Operation match tab). This is only a list to read and export to Excel; IE Tech has nothing to do here.', lkNoScan: 'No layout scan loaded: only Potential Match by style name can be listed.', lkNoPlan: 'No Master plan loaded: no line / first-day columns and no plan filter.', lkKpiMatch: 'Match groups ({0} styles)', lkKpiPot: 'Potential Match groups ({0} styles)', lkAll: 'All', lkInPlan: 'Only groups with a style in the plan', lkSearch: 'Search style / file / 14 characters…', lkColLevel: 'Level', lkColKey: '14 characters / group', lkColFirst: 'First day in plan', lkColFiles: 'Layout files', lkColType: 'Type · OBD', lkColSrc: 'Source', lkColConf: 'Confirmed by IE Tech', lkGroupOf: '{0} styles', lkNone: 'No group.', lkSrc_FILE: 'Same layout file', lkSrc_IETECH: 'IE Tech confirmed', lkExport: 'Export Excel',
     dSimTitle: 'Similar layouts (Match / Potential Match)', dSimNote: 'A reference, nothing to do. From the layout scan of IE Báo cáo máy, the "Same layout" confirmations of IE Tech and the style names of the proposal (first 14 characters equal = Potential Match). Click a file name to view the layout.', dSimNoScan: 'IE Báo cáo máy has not saved a layout scan: only Potential Match by style name.', dSimNone: 'No similar style found for this changeover.', dSimCur: 'style of this row',
-    lkKpiCom: 'Compatible groups ({0} styles)', lkPct: 'Compatible: machines in common from', lkNoDb: 'No MACHINE DATABASE loaded: Compatible (machine match) cannot be checked.', lkColMach: 'Machine match / differences', lkAnchor: 'anchor style of the group', lkMore: '{0} more styles', lvMATCH: 'Match', lvPOTENTIAL: 'Potential Match', lvCOMPATIBLE: 'Compatible',
+    lkKpiCom: 'Compatible groups ({0} styles)', lkPct: 'Compatible: operation score from', lkNoDb: 'No MACHINE DATABASE loaded: Compatible (machine match) cannot be checked.', lkColMach: 'Machine match / differences', lkAnchor: 'anchor style of the group', lkMore: '{0} more styles', lvMATCH: 'Match', lvPOTENTIAL: 'Potential Match', lvCOMPATIBLE: 'Compatible',
     lkShow: 'Show the list', lkHide: 'Hide the list',
     lkSameTag: 'Layout match · to confirm', lkSameBtn: 'Confirm same layout', lkSameQ: 'Confirm that {0} and {1} use the same layout? The prep of this pair will be removed and remembered (every machine group and line).', dSimBanner: '{0} and {1} are in the same layout file ({2}). Only a confirmation is needed.',
     rsThType: 'Shortage type', rsMonthNo: 'Outside the days of the proposal', rsMonthDays: '({0} days)',
     gtEMPTY: 'Empty', gtDays: 'days', gtAllPu: 'All PUs',
-    tabPlan: 'Plan', gtTitle: 'Plan by line', gtNote: 'One row per line, one column per working day. The style name only shows on the day the style loads (the next days stay empty). Label by the layout of the style it replaces: Match layout = Not change (green), Potential match = Easy (orange), otherwise = New (pink). The style already running on the first plan day has no label. Working days with no style set up (after the first style of the line) are red = Empty. Under the board: new styles loading and empty line-days per day, for all PUs and for each PU.', gtNeed: 'Load the MC Report and the Master plan (Data tab) to see the plan.', gtFrom: 'From', gtWeeks: 'Weeks', gtSearch: 'Search line / style…', gtNC: 'Not change', gtEASY: 'Easy', gtNEW: 'New', gtRun: 'running', gtLoad: 'loads {0}', gtPrev: 'previous: {0}', gtSum: 'New styles loading per day', gtTotal: 'Total',
+    tabPlan: 'Plan', gtTitle: 'Plan by line', gtNote: 'One row per line, one column per working day. The style name only shows on the day the style loads (the next days stay empty). Label by the layout of the style it replaces: Match layout = Not change (green), Potential match (first 14 characters equal) = Repeat (blue), Compatible (operation tables reach the threshold) = Easy (orange), otherwise = New (pink). The style already running on the first plan day has no label. Working days with no style set up (after the first style of the line) are red = Empty. Under the board: new styles loading and empty line-days per day, for all PUs and for each PU.', gtNeed: 'Load the MC Report and the Master plan (Data tab) to see the plan.', gtFrom: 'From', gtWeeks: 'Weeks', gtSearch: 'Search line / style…', gtNC: 'Not change', gtEASY: 'Easy', gtNEW: 'New', gtRun: 'running', gtLoad: 'loads {0}', gtPrev: 'previous: {0}', gtSum: 'New styles loading per day', gtTotal: 'Total',
     idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
     idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
     idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
@@ -1167,11 +1253,12 @@ function sheetAoa(ws, maxCol) {
   var R = XLSX.utils.decode_range(ws['!ref']); R.e.r = maxR; if (maxCol != null) R.e.c = Math.min(R.e.c, maxCol);
   return XLSX.utils.sheet_to_json(ws, { header: 1, range: R, defval: '', raw: true, blankrows: false });
 }
-function fmtDate(d) { if (!(d instanceof Date)) return d ? String(d) : ''; var p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); }
+function fixD(d) { var r = new Date(d.getTime() + 432e5); return new Date(r.getFullYear(), r.getMonth(), r.getDate()); }     // local midnight of the nearest day (see dk in prep.js)
+function fmtDate(d) { if (!(d instanceof Date)) return d ? String(d) : ''; d = fixD(d); var p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); }
 
 // ---------- reference data ----------
 function loadGroups(aoa) { var m = {}; aoa.slice(1).forEach(function (r) { var c = skey(r[0]); if (c) m[c] = String(r[1] == null ? '' : r[1]).trim(); }); return m; }
-function dayKey(v) { return v instanceof Date ? Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) : (typeof v === 'number' ? Math.round((v - 25569) * 864e5) : null); }
+function dayKey(v) { return v instanceof Date ? (v = fixD(v), Date.UTC(v.getFullYear(), v.getMonth(), v.getDate())) : (typeof v === 'number' ? Math.round((v - 25569) * 864e5) : null); }
 function loadDb(aoa) {               // v7.13: ALL dates are merged per machine: for every machine code of a style the rows of its LATEST date count; machines only found on an older date are kept (same rule as Layout Check)
   var header = aoa[0] || [], rows = aoa.slice(1).filter(function (r) { return String(r[0]).trim() !== ''; });
   var ix = { style: findCol(header, 'STYLE'), mc: findCol(header, 'MACHINE'), qty: findCol(header, 'QUANTITY'), rm: findCol(header, 'REMARK'), grp: findCol(header, 'MACHINE GROUP'), date: findCol(header, 'DATE') };
@@ -1203,7 +1290,7 @@ function loadPlan(aoa) {           // MasterPlan-Full: Line, GOP, Style No, Date
     if (s.indexOf(')') < 0 && !isSpecial(s)) return;                       // "Not Set up" etc.
     var p = splitFull(s), k = skey(s);
     (byBase[p.base] = byBase[p.base] || {})[skey(p.variant)] = 1; names[k] = s;
-    var e = info[k] = info[k] || { first: null, any: null, lines: {}, lineFirst: {} }, d = r[di] instanceof Date ? r[di] : null;
+    var e = info[k] = info[k] || { first: null, any: null, lines: {}, lineFirst: {} }, d = r[di] instanceof Date ? fixD(r[di]) : null;
     var ln = li >= 0 ? String(r[li]).trim() : '';
     if (d) { if (d >= today && (!e.first || d < e.first)) e.first = d; if (!e.any || d < e.any) e.any = d; }
     if (ln) { e.lines[ln] = 1; if (d && (!e.lineFirst[ln] || d < e.lineFirst[ln])) e.lineFirst[ln] = d; }
@@ -1383,7 +1470,7 @@ function lcPU(lc, line) {                // same lookup as Layout Check: exact l
   var k = String(line).trim().toUpperCase(); if (lc.lineMap[k]) return lc.lineMap[k];
   var m = k.match(/^[^\-_ (]+/); return (m && lc.lineMap[m[0]]) || 'UNMAPPED';
 }
-function isoDay(d) { return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); }
+function isoDay(d) { d = fixD(d); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); }
 function lcIsoWeek(d) { var t = isoDay(d), day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day + 3); var y = t.getUTCFullYear(), j4 = new Date(Date.UTC(y, 0, 4)); return 1 + Math.round(((t - j4) / 864e5 - 3 + ((j4.getUTCDay() + 6) % 7)) / 7); }
 function lcFmt(d) { var p = function (x) { return String(x).padStart(2, '0'); }; return d ? p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() : ''; }
 function fp(set) { return Object.keys(set || {}).sort().map(function (k) { return k + ':' + (+set[k]); }).join(';'); }
@@ -1558,7 +1645,7 @@ function scanStateJson(files, now) {
   files.forEach(function (f) {
     out.files[f.path] = { hash: f.hash, content: f.content || '', oldContent: f.oldContent || '', workDate: f.workDate instanceof Date ? f.workDate.toISOString() : (f.workDate || ''),
       change: f.change || '', mode: f.mode || '', type: f.type || '', obd: f.obd || 0, status: f.status, note: notesText(f.notes, 'en'),
-      units: (f.units || []).map(function (u) { return { sheet: u.sheet, section: u.section, styleText: u.styleText, b3: u.b3 || '', d3: u.d3 || '', d4: u.d4 || '', j6: u.j6 || '', b11: u.b11 || '', rows: u.rows }; }) };
+      units: (f.units || []).map(function (u) { return { sheet: u.sheet, section: u.section, styleText: u.styleText, b3: u.b3 || '', d3: u.d3 || '', d4: u.d4 || '', j6: u.j6 || '', b11: u.b11 || '', rows: u.rows, op: u.op || null }; }) };
   });
   return out;
 }
@@ -1623,7 +1710,8 @@ function loadIndex(wb) {
 <script>// ===================== MACHINE GROUP ANALYSIS + PREP (pure functions) =====================
 var PREP_DEFAULT = { ratios: { BT1M: 0.5 }, days: 3 };
 function baseKey(s) { return skey(s).replace(/\(.*$/, ''); }                // style without (size) and suffix
-function dk(d) { return d instanceof Date ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : null; }
+// Excel dates read by SheetJS can sit a few seconds before midnight of the day (e.g. 23:59:30 the day before in Vietnam time): round to the nearest day by adding 12 h before reading the local fields
+function dk(d) { if (!(d instanceof Date)) return null; var r = new Date(d.getTime() + 432e5); return Date.UTC(r.getFullYear(), r.getMonth(), r.getDate()); }
 function dFromKey(k) { var d = new Date(k); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
 // MACHINE BY LINE: Line | Date | GOP | Style No | MACHINE GROUP | Qty
 function loadMbl(aoa) {
@@ -1710,7 +1798,7 @@ function buildDemand(planAoa, db, groups) {
   planAoa.slice(1).forEach(function (r) {
     var style = String(r[si] == null ? '' : r[si]).trim(); if (!style || /^(not\s*set\s*up|n\/a|-)$/i.test(style)) return;
     var k = skey(style), e = db.byKey[k];
-    if (!e) { var m = missing[k] = missing[k] || { style: style, first: null, lines: {} }; var d = r[di]; if (d instanceof Date && (!m.first || d < m.first)) m.first = d; m.lines[String(r[li]).trim()] = 1;
+    if (!e) { var m = missing[k] = missing[k] || { style: style, first: null, lines: {} }; var d = r[di]; if (d instanceof Date && (!m.first || dk(d) < m.first.getTime())) m.first = new Date(dk(d)); m.lines[String(r[li]).trim()] = 1;
       aoa.push([r[li], r[di], r[gi], style, '', 0]); return; }                 // keeps the line's style sequence right (no machines known)
     var gs = cache[k] = cache[k] || toGroups(e.set, groups);
     Object.keys(gs).forEach(function (g) { if (gs[g]) aoa.push([r[li], r[di], r[gi], style, g.indexOf('? ') === 0 ? g.slice(2) : g, gs[g]]); });
@@ -1753,10 +1841,69 @@ function rankGroups(mbl, avail, fromKey, nDays, flat, pct) {
   });
   return out.sort(function (x, y) { return (x.bal == null) - (y.bal == null) || x.bal - y.bal || x.group.localeCompare(y.group); });
 }
+// ===================== OPERATION SIMILARITY (v7.38, requested by the user) =====================
+// Compatible = the operation tables of two layouts (actions, machines, specs from the remarks, size, order) score >= the threshold (default 70 %). The score is opSim() of the profiles that the scan saves per sheet (core.js opProfile).
+var OP_W0 = { action: 35, machine: 30, spec: 15, size: 10, order: 10 }, OP_MIN = 3;
+function opWeights() { var w = Object.assign({}, OP_W0); try { var j = JSON.parse(localStorage.getItem('mdb_opw') || 'null'); if (j) Object.keys(w).forEach(function (k) { if (j[k] >= 0) w[k] = +j[k]; }); } catch (e) { } return w; }
+function opCos(a, b) { var ks = {}, d = 0, na = 0, nb = 0; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { ks[k] = 1; }); Object.keys(ks).forEach(function (k) { var x = a[k] || 0, y = b[k] || 0; d += x * y; na += x * x; nb += y * y; }); return na && nb ? d / Math.sqrt(na * nb) : 0; }
+function opMin(a, b) { var ks = {}, m = 0, ta = 0, tb = 0; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { ks[k] = 1; }); Object.keys(ks).forEach(function (k) { m += Math.min(a[k] || 0, b[k] || 0); ta += a[k] || 0; tb += b[k] || 0; }); return Math.max(ta, tb) ? m / Math.max(ta, tb) : 0; }
+function opLcs(a, b) { var n = a.length, m = b.length; if (!n || !m) return 0; var prev = new Array(m + 1).fill(0), cur = new Array(m + 1), i, j; for (i = 1; i <= n; i++) { cur[0] = 0; for (j = 1; j <= m; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]); var t = prev; prev = cur; cur = t; } return prev[m] / Math.max(n, m); }
+// -> { score 0..1, parts { action, machine, spec (null when neither has spec tags), size, order }, cut: true when the score was bounded without the slow parts }; minScore lets the caller skip hopeless pairs
+function opSim(A, B, W, minScore) {
+  W = W || opWeights(); var P = { action: opCos(A.prof, B.prof), machine: opMin(A.mach, B.mach), size: Math.min(A.n, B.n) / Math.max(A.n, B.n), spec: null, order: null };
+  var sa = {}, both = 0; A.spec.forEach(function (k) { sa[k] = 1; }); B.spec.forEach(function (k) { if (sa[k]) both++; });
+  var un = A.spec.length + B.spec.length - both; P.spec = un ? both / un : null;
+  var wsum = W.action + W.machine + W.size + W.order + (P.spec == null ? 0 : W.spec); if (!wsum) return { score: 0, parts: P };
+  var cheap = W.action * P.action + W.machine * P.machine + W.size * P.size + (P.spec == null ? 0 : W.spec * P.spec);
+  if (minScore != null && (cheap + W.order) / wsum < minScore) return { score: (cheap + W.order * 0.5) / wsum, parts: P, cut: true };
+  P.order = opLcs(A.seq, B.seq);
+  return { score: (cheap + W.order * P.order) / wsum, parts: P };
+}
+var OP_PRODUCT = { 11: ['BRA', 'Upper'], 12: ['BRIEF', 'Bottom'], 13: ['SPORT BRA', 'Upper'], 14: ['BLOOMER / BOXER / BOY LEG', 'Bottom'], 15: ['BODICE / BUSTIER / CORSET', 'Upper'], 16: ['GARTER BELT', 'All'], 17: ['SKIRT W/SUSPENDER', 'Bottom'], 18: ['BRIEF W/SUSPENDER', 'Bottom'],
+  19: ['STRING / T-BACK / THONG', 'Bottom'], 20: ['CAMISOLE / VEST', 'Upper'], 21: ['GIRDLE / WAISPIE', 'Upper'], 22: ['SLEEPWEAR', 'Sleepwear'], 23: ['SWIMWEAR', 'All'], 24: ['CHEMISE / SLIP', 'All'], 25: ['BABYDOLL', 'Bottom'], 26: ['PANTY', 'Bottom'],
+  27: ['SPORT VEST', 'Upper'], 28: ['SPORT SHORTS', 'Bottom'], 29: ['SPORT TROUSERS', 'Bottom'], 30: ['T-SHIRT', 'Upper'], 31: ['APRON', 'Upper'], 32: ['COAT / KIMONO', 'Upper'], 33: ['ROMPER / TEDDY / ONE-PIECE', 'All'], 34: ['EYESHADE / EYEMASK', 'Upper'],
+  35: ['ACCESSORIES', 'Upper'], 36: ['PYJAMA TOP', 'Sleepwear'], 37: ['PYJAMA PANT', 'Sleepwear'], 38: ['BRA FOR SWIMWEAR', 'Upper'], 39: ['PANTY FOR SWIMWEAR', 'Bottom'], 40: ['SWIMSUIT', 'All'], 41: ['SW BANDEAU', 'Upper'], 42: ['SW HIPSTER', 'Bottom'],
+  43: ['SW HIGHWAIST BRIEF', 'Bottom'], 44: ['SW TIE TANGA', 'Bottom'] };
+// product code of a style name: customer(3)+year(2) - serial - product(2)+version(2)[special process]  e.g. DMO26-00105-1201 -> 12 BRIEF; special customer codes have none
+function styleProduct(name) {
+  var m = /^[A-Z0-9]{3}\d{2}-[A-Z0-9]+-(\d{2})(\d{2})([A-Z0-9]*)/.exec(skey(name)); if (!m) return null;
+  var p = OP_PRODUCT[+m[1]]; return p ? { code: +m[1], en: p[0], group: p[1], version: m[2], special: m[3] } : { code: +m[1], en: '', group: '', version: m[2], special: m[3] };
+}
+// the product-type gate of a pair: same product 1, same group 0.9, one of them "All" / unknown 0.9, different groups 0.6, no product code 1
+function opGate(a, b) {
+  var pa = styleProduct(a), pb = styleProduct(b); if (!pa || !pb || !pa.group || !pb.group) return 1; if (pa.code === pb.code) return 1;
+  if (pa.group === pb.group || pa.group === 'All' || pb.group === 'All') return 0.9; return 0.6;
+}
+// one operation profile per style from the scan files: every sheet (unit) of a file whose style text names the style is merged (Prep + Ass); between files the Bulk layout, higher OBD and the later one win
+function styleOps(files) {
+  var best = {};
+  (files || []).forEach(function (f, fi) {
+    if (f.status !== 'OK') return; var per = {};
+    (f.units || []).forEach(function (u) {
+      if (!u.op || !u.op.n) return; var names = {}; expandStyles(u.styleText).forEach(function (n) { names[baseKey(n)] = n; }); if (!Object.keys(names).length) expandStyles(f.name).forEach(function (n) { names[baseKey(n)] = n; });
+      Object.keys(names).forEach(function (k) {
+        var o = per[k] = per[k] || { key: k, name: names[k], op: null, qty: {}, file: f.name, rank: [f.type === 'Bulk' ? 1 : 0, f.obd || 0, fi] };
+        o.op = opMerge(o.op, u.op); (u.rows || []).forEach(function (r) { var mc = String(r[0] || '').toUpperCase(); o.qty[mc] = (o.qty[mc] || 0) + (+r[1] || 0); });
+      });
+    });
+    Object.keys(per).forEach(function (k) { var o = per[k], b = best[k]; if (!b || o.rank[0] > b.rank[0] || (o.rank[0] === b.rank[0] && (o.rank[1] > b.rank[1] || (o.rank[1] === b.rank[1] && o.rank[2] > b.rank[2])))) best[k] = o; });
+  });
+  return best;
+}
+// pair score by style names: fn(a, b) -> { score (gated), raw, gate, parts } or null (no operation table of one of them)
+function opSimIndex(files, opts) {
+  opts = opts || {}; var S = styleOps(files), W = opts.W || opWeights(), cache = {};
+  var fn = function (a, b) {
+    var ka = baseKey(a), kb = baseKey(b), x = S[ka], y = S[kb]; if (!x || !y || x.op.n < OP_MIN || y.op.n < OP_MIN) return null; if (ka === kb) return { score: 1, raw: 1, gate: 1, parts: {} };
+    var id = ka < kb ? ka + '|' + kb : kb + '|' + ka; if (cache[id]) return cache[id];
+    var r = opSim(x.op, y.op, W), g = opts.gate === false ? 1 : opGate(a, b); return (cache[id] = { score: r.score * g, raw: r.score, gate: g, parts: r.parts });
+  };
+  fn.styles = S; return fn;
+}
 // v7.29: board of styles with similar layouts (decided with the user). Levels: MATCH = the same layout file covers the styles (scan) or IE Tech confirmed "same layout" (prep/shared);
 // POTENTIAL = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 / VSS26-00133-2302) and the styles are not one Match group yet.
 // files = scan result files {path, name, status, units[{styleText}], type, obd}; manual = prep/shared records {styles:[A,B], by, at}; plan = { baseKey: { name, lines[], first (ms) } }; opts.inPlan = keep only groups with a style in the plan
-// v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
+// v7.33: Plan board (Gantt-like). mbl = demand by line and day (no estimates), cls(prevStyle, style) -> 'NC' | 'REPEAT' | 'EASY' | 'NEW', puOfLine(line) -> PU name.
 // A run = consecutive working days of one style on a line. Only a style that is NEW on its loading day gets a name and a status; the first style of a line is already running (no status, not counted).
 function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
   var W = mbl.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; }), days = W.filter(function (d) { return d >= fromMs && d <= toMs; }), out = { days: days, lines: {}, byDay: {}, events: [], empty: {}, byPu: {} };
@@ -1771,9 +1918,9 @@ function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
       var v = { style: r.style, prev: prev, status: st, running: running, startIn: startIn, load: r.first, i0: at(Math.max(r.first, fromMs)), i1: upTo(Math.min(r.last, toMs)) };
       vis.push(v);
       if (startIn && !running) {
-        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }, p = puOfLine(line) || '?';
+        var b = out.byDay[r.first] = out.byDay[r.first] || { total: 0, NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }, p = puOfLine(line) || '?';
         b.total++; b[st]++; b.pu[p] = (b.pu[p] || 0) + 1; out.events.push({ line: line, pu: p, day: r.first, style: r.style, prev: prev, status: st });
-        var q = (out.byPu[p] = out.byPu[p] || {})[r.first] = (out.byPu[p][r.first] || { NC: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q[st]++;
+        var q = (out.byPu[p] = out.byPu[p] || {})[r.first] = (out.byPu[p][r.first] || { NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q[st]++;
       }
     });
     // empty working days (v7.34): no entry for the line on a working day after its first entry (gap between styles or tail after the last one; the days before the first entry are not counted)
@@ -1781,8 +1928,8 @@ function planRuns(mbl, fromMs, toMs, cls, puOfLine) {
     if (first != null) days.forEach(function (d, i) {
       if (d <= first || seq.some(function (x) { return x[0] === d; })) return;
       var last = em[em.length - 1]; if (last && last.i1 === i - 1) { last.i1 = i; last.to = d; } else em.push({ i0: i, i1: i, from: d, to: d });
-      var p = puOfLine(line) || '?', b = out.byDay[d] = out.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }; b.EMPTY++; out.events.push({ line: line, pu: p, day: d, style: '', prev: '', status: 'EMPTY' });
-      var q = (out.byPu[p] = out.byPu[p] || {})[d] = (out.byPu[p][d] || { NC: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q.EMPTY++;
+      var p = puOfLine(line) || '?', b = out.byDay[d] = out.byDay[d] || { total: 0, NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0, pu: {} }; b.EMPTY++; out.events.push({ line: line, pu: p, day: d, style: '', prev: '', status: 'EMPTY' });
+      var q = (out.byPu[p] = out.byPu[p] || {})[d] = (out.byPu[p][d] || { NC: 0, REPEAT: 0, EASY: 0, NEW: 0, EMPTY: 0 }); q.EMPTY++;
     });
     if (em.length) out.empty[line] = em;
     if (vis.length || em.length) out.lines[line] = vis;
@@ -1816,7 +1963,7 @@ function layoutLike(files, manual, plan, opts) {
       out.push({ level: level, gid: gid, key14: key14 || '', size: members.length, firstRow: i === 0 ? 1 : 0, style: s.name, inPlan: !!s.plan, lines: s.plan ? s.plan.lines.slice() : [], planFirst: s.plan ? s.plan.first : null,
         files: ff.map(function (x) { return x.name; }), types: ff.map(function (x) { return x.type; }).filter(Boolean).join(', '), obd: Math.max.apply(null, [0].concat(ff.map(function (x) { return x.obd || 0; }))),
         source: level === 'MATCH' ? [s.viaFile ? 'FILE' : '', s.viaIe ? 'IETECH' : ''].filter(Boolean).join('+') : '', confirm: cf ? cf.by + (cf.at ? ' · ' + String(cf.at).slice(0, 10) : '') : '', matchId: compId[s.key] || '', groupFirst: gf,
-        cust: styleCustomer(s.name), pct: extra[s.key] ? extra[s.key].pct : null, diff: extra[s.key] ? extra[s.key].diff : '', more: i === 0 ? (extra.__more || 0) : 0 });
+        cust: styleCustomer(s.name), prod: (styleProduct(s.name) || {}).en || '', pct: extra[s.key] ? extra[s.key].pct : null, diff: extra[s.key] ? extra[s.key].diff : '', more: i === 0 ? (extra.__more || 0) : 0 });
     });
   };
   var ci = 0; Object.keys(comps).forEach(function (r) { if (comps[r].length > 1) { ci++; comps[r].forEach(function (s) { compId[s.key] = 'M' + ci; }); } });
@@ -1825,25 +1972,28 @@ function layoutLike(files, manual, plan, opts) {
   Object.keys(by14).sort().forEach(function (k14) {
     var m = by14[k14]; if (m.length < 2) return; var ids = {}; m.forEach(function (s) { ids[compId[s.key] || s.key] = 1; });
     if (Object.keys(ids).length < 2) return;                                   // every member is already one Match group
-    push('POTENTIAL', k14, m);
+    // styles that are already one Match group are not a Potential pair: only one representative of each Match group (a style in the plan first) goes into the Potential group
+    var rep = {}, ms = [];
+    m.forEach(function (x) { var id = compId[x.key]; if (!id) { ms.push(x); return; } if (!rep[id]) { rep[id] = x; ms.push(x); } else if (!rep[id].plan && x.plan) { ms[ms.indexOf(rep[id])] = x; rep[id] = x; } });
+    push('POTENTIAL', k14, ms);
   });
-  // COMPATIBLE (v7.30, decided with the user): same customer and at least `pct` % (default 70) of the machines in common; star groups around an anchor (a style in the plan first), each style used once;
-  // pairs that are already one Match group or share the 14 characters are not repeated here. opts.profiles = { baseKey: { name, prof: { machineGroup: qty } } } (MACHINE DATABASE of IBM, or the profiles the Consolidator sent with the proposal)
-  if (opts.profiles) {
-    var PR = opts.profiles, thr = (opts.pct || 70) / 100, maxP = opts.maxPartners || 8, nodes = {}, used = {};
-    Object.keys(PR).forEach(function (k) { var p = PR[k], cu = styleCustomer(p.name); if (cu && p.prof && Object.keys(p.prof).length) nodes[k] = { key: k, name: (S[k] && S[k].name) || p.name, prof: p.prof, cust: cu, plan: S[k] ? S[k].plan : (plan || {})[k] || null }; });
+  // COMPATIBLE (v7.38, decided with the user; replaces the v7.30 rule "same customer + machines"): the operation tables of the two layouts score >= opts.pct % (default 70) in opSim(), product-type gate included.
+  // Star groups around an anchor (a style in the plan first, partners max 8, each style used once); pairs that are already one Match group or share the 14 characters are not repeated here.
+  var OPS = opts.ops === false ? {} : styleOps(files);
+  if (Object.keys(OPS).length) {
+    var thr = (opts.pct || 70) / 100, maxP = opts.maxPartners || 8, W = opts.W || opWeights(), used = {}, nodes = {};
+    Object.keys(OPS).forEach(function (k) { if (OPS[k].op.n >= OP_MIN) nodes[k] = { key: k, name: (S[k] && S[k].name) || OPS[k].name, op: OPS[k].op, qty: OPS[k].qty, plan: S[k] ? S[k].plan : (plan || {})[k] || null }; });
     var seeds = Object.keys(nodes).filter(function (k) { return !opts.inPlan || nodes[k].plan; }).sort(function (a, b) { var A = nodes[a].plan, B = nodes[b].plan; return (!A - !B) || ((A && B) ? (A.first == null) - (B.first == null) || A.first - B.first : 0) || a.localeCompare(b); });
-    var byCu = {}; Object.keys(nodes).forEach(function (k) { (byCu[nodes[k].cust] = byCu[nodes[k].cust] || []).push(k); });
     seeds.forEach(function (sk) {
       if (used[sk]) return; var sn = nodes[sk], cand = [];
-      (byCu[sn.cust] || []).forEach(function (k) {
+      Object.keys(nodes).forEach(function (k) {
         if (k === sk || used[k]) return; if (compId[sk] && compId[sk] === compId[k]) return; if (sk.length >= 14 && k.length >= 14 && sk.slice(0, 14) === k.slice(0, 14)) return;
-        var m = machineMatch(sn.prof, nodes[k].prof); if (m >= thr) cand.push([k, m]);
+        var g = opts.gate === false ? 1 : opGate(sn.name, nodes[k].name); if (g < thr) return; var r = opSim(sn.op, nodes[k].op, W, thr / g); if (r.cut) return; var sc = r.score * g; if (sc >= thr) cand.push([k, sc]);
       });
       if (!cand.length) return; cand.sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0]); });
       var chosen = cand.slice(0, maxP), extra = { __more: cand.length - chosen.length }; extra[sk] = { pct: 100, diff: '' };
       var members = [st(sn.name)]; used[sk] = 1;
-      chosen.forEach(function (c) { var s = st(nodes[c[0]].name); if (!s.plan && nodes[c[0]].plan) s.plan = nodes[c[0]].plan; members.push(s); used[c[0]] = 1; extra[c[0]] = { pct: Math.round(c[1] * 100), diff: machineDiff(sn.prof, nodes[c[0]].prof) }; });
+      chosen.forEach(function (c) { var s = st(nodes[c[0]].name); if (!s.plan && nodes[c[0]].plan) s.plan = nodes[c[0]].plan; members.push(s); used[c[0]] = 1; extra[c[0]] = { pct: Math.round(c[1] * 100), diff: machineDiff(sn.qty, nodes[c[0]].qty) }; });
       if (!members[0].plan && sn.plan) members[0].plan = sn.plan;
       push('COMPATIBLE', '', members, extra);
     });
@@ -1992,6 +2142,18 @@ function runEnd(styles, S, days) {
   for (var j = first + 1; j < days.length && q[days[j]] != null; j++) last = j;
   return days[last];
 }
+// the LAST style of a line (nothing follows it, v7.42): its last production day, and the style itself
+function lastStyle(styles, days) {
+  var best = null, bi = -1; Object.keys(styles).forEach(function (S) { for (var i = days.length - 1; i >= 0; i--) if (styles[S][days[i]] != null) { if (i > bi) { bi = i; best = S; } break; } });
+  return best ? { style: best, end: days[bi] } : null;
+}
+// a style that has no following style ends on endMs: extended with its last quantity, or cut (like the running style)
+function adjustTailEnd(styles, S, endMs, days, msOf) {
+  var q = styles[S]; if (!q) return; var lastD = null; days.forEach(function (d) { if (q[d] != null) lastD = d; }); if (lastD == null) return; var lastMs = msOf(lastD);
+  if (endMs > lastMs) { var v = q[lastD]; days.forEach(function (d) { var m = msOf(d); if (m > lastMs && m <= endMs) q[d] = v; }); }
+  else if (endMs < lastMs) days.forEach(function (d) { var m = msOf(d); if (m > endMs && m <= lastMs) delete q[d]; });
+  if (!Object.keys(q).length) delete styles[S];
+}
 // the running style now ends on endMs: extended with its last quantity, or cut
 function adjustRunningEnd(styles, S, endMs, days, msOf) {
   var q = styles[S]; if (!q) return; var last = runEnd(styles, S, days); if (last == null) return; var lastMs = msOf(last);
@@ -2090,6 +2252,13 @@ function adjustLines(G0, rows, ends) {
     var pe = runEnd(G0.lines[l].styles, run, days), e = ends && ends[l + '|' + run];
     runInfo[l] = { style: run, plan: pe, eff: e && e.endDate ? e.endDate : pe, edited: !!(e && e.endDate && e.endDate !== pe) };
     if (e && e.endDate) adjustRunningEnd(G.lines[l].styles, run, isoMs(e.endDate), days, isoMs);
+    // v7.42: the last style of the line (not the running one) can have its end date edited too
+    var ls = lastStyle(G0.lines[l].styles, days);
+    if (ls && ls.style !== run) {
+      var te = ends && ends[l + '|' + ls.style];
+      runInfo[l].tail = { style: ls.style, plan: ls.end, eff: te && te.endDate ? te.endDate : ls.end, edited: !!(te && te.endDate && te.endDate !== ls.end) };
+      if (te && te.endDate) adjustTailEnd(G.lines[l].styles, ls.style, isoMs(te.endDate), days, isoMs);
+    }
   });
   return { G: G, runInfo: runInfo };
 }
@@ -2488,7 +2657,7 @@ $('go').onclick = function () {
   function feed(w) {
     if (cancel || next >= FILES.length) { w.terminate(); if (--active === 0) finish(); return; }
     var i = next++, f = FILES[i], p = PREV[f.webkitRelativePath || f.name];
-    f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: p && p.status !== 'Failed' ? p.hash : '' }, [buf]); })
+    f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) ? p.hash : '' }, [buf]); })
       .catch(function (err) { var x = rec(i); x.status = 'Failed'; x.notes = [['readErr', err.message]]; x.units = []; recs[i] = x; done++; tick(); feed(w); });
   }
   for (var k = 0; k < n; k++) feed(make());
@@ -2706,6 +2875,7 @@ function saveDatabase() {
   if (lcItems.length && !user) { $('uName').focus(); alert(t('lcNeedName')); return; }
   XLSX.writeFile(wb, name);
   var apprNow = RV.items.filter(function (it) { var o = it.opts[it.sel]; return it.apply && o.type !== 'keep' && !o.blocked; });
+  if (!LCDIR && apprNow.length) chgSave(apprNow, user).catch(function (e) { console.warn('chgSave', e); });   // weekly change log (with the data folder it is written below, one file after the other)
   if (apprNow.length) addDbOverlay(apprNow, user);                           // the shortage report counts the approved changes at once (labelled: not yet in the MC Report)
   SAVED = [name, ex.nApproved, ex.db.length - 1, '']; renderSave();
   confirmKeeps().then(function (r) { if (r && SAVED) SAVED.k = t('keepSaved', [r.n]) + (r.where === 'local' ? t('keepLocal') : ''); renderAll(); });
@@ -2718,6 +2888,7 @@ function saveDatabase() {
       SAVED[3] = t('stateSaved');
     } catch (e) { SAVED[3] = t('lcErr', [e.message]); }
     renderSave();
+    try { if (apprNow.length) await chgSave(apprNow, user); } catch (e) { console.warn('chgSave', e); }
     if (!lcItems.length) return;
     try {
       var vd = await LCDIR.getDirectoryHandle('approvals', { create: true }), ad = await LCDIR.getDirectoryHandle('activity', { create: true });
@@ -3330,6 +3501,7 @@ function techRender() {
   };
   var endTag = function (l, s) {
     var r = runInfo[l];
+    if (r && r.tail && r.tail.style === s) return ' <span class="muted small">' + esc(t('eEnd', [d2(r.tail.eff)])) + '</span>' + (r.tail.edited ? ' <span class="tag t-info">' + esc(d2(r.tail.plan)) + '→' + esc(d2(r.tail.eff)) + '</span>' : '') + '<button class="qa" data-te="' + esc(l) + '" data-tes="' + esc(s) + '" title="' + esc(t('eBtn')) + '">✎</button>';      // last style of the line: no changeover follows, so its end date is a line-end record (v7.42)
     if (!r || r.style !== s || !r.eff) { var nx = nextOf(l, s); return nx ? ' <button class="qa" data-te2="' + esc(l + '|' + s + '|' + nx) + '" title="' + esc(t('eBtn2')) + '">✎</button>' : ''; }      // not the running style: the end date = the day before the next changeover
     return ' <span class="muted small">' + esc(t('eEnd', [d2(r.eff)])) + '</span>' + (r.edited ? ' <span class="tag t-info">' + esc(d2(r.plan)) + '→' + esc(d2(r.eff)) + '</span>' : '') +
       '<button class="qa" data-te="' + esc(l) + '" title="' + esc(t('eBtn')) + '">✎</button>';
@@ -3386,7 +3558,7 @@ function techRender() {
   var tw1 = $('tGrid').querySelector('.tw'); if (tw1) { tw1.scrollTop = sT; tw1.scrollLeft = sL; }
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
-  [].forEach.call($('tGrid').querySelectorAll('[data-te]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetEnd(b.dataset.te); }; });
+  [].forEach.call($('tGrid').querySelectorAll('[data-te]'), function (b) { b.onclick = function (e) { e.stopPropagation(); techSetEnd(b.dataset.te, b.dataset.tes || ''); }; });
   [].forEach.call($('tGrid').querySelectorAll('[data-te2]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var k = b.dataset.te2.split('|'); techSetEnd2(k[0], k[1], k[2]); }; });
   [].forEach.call($('tGrid').querySelectorAll('tr.prow'), function (tr) { tr.onclick = function () { openDrawer(tr.dataset.k); }; });
   var one = function (k) { return TS.rows.filter(function (x) { return x.key === k; })[0]; };
@@ -3427,11 +3599,11 @@ function renderMyNotices() {
 }
 // one decision record; fields not given are kept from the previous decision
 // IE Tech edits the end date of the style running on a line (empty = back to the plan)
-function techSetEnd(line) {
+function techSetEnd(line, S) {
   var me = $('tName').value.trim(); if (!TS.dir || !me) { alert(t('prNeedConn')); return; }
   var g = $('tGroup').value, G0 = latestGrid(g), L = G0 && G0.lines[line]; if (!L) return;
-  var days = G0.days, run = runningStyle(L.styles, days); if (!run) return;
-  var plan = runEnd(L.styles, run, days), e = latestEnds(TS.ends)[line + '|' + run], cur = e && e.endDate ? e.endDate : plan;
+  var days = G0.days, run = S || runningStyle(L.styles, days); if (!run) return;
+  var plan = S ? (lastStyle(L.styles, days) || {}).end : runEnd(L.styles, run, days), e = latestEnds(TS.ends)[line + '|' + run], cur = e && e.endDate ? e.endDate : plan;
   var fmt = function (iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; };
   var dlg = $('eDlg'), inp = $('eDate');
   $('eTitle').textContent = t('eDlgTitle', [run, line]); $('eHint').textContent = t('eDlgHint', [fmt(plan)]); inp.value = cur;
@@ -3670,7 +3842,7 @@ function tSimRows() {
     (r.from ? r.from.split(' + ') : []).concat([r.to]).forEach(function (s) { var k = baseKey(s); if (!k) return; var o = plan[k] = plan[k] || { name: s, lines: [], first: null }; if (o.lines.indexOf(r.line) < 0) o.lines.push(r.line); var ms = Date.parse(r.load + 'T00:00:00Z'); if (!isNaN(ms) && (o.first == null || ms < o.first)) o.first = ms; });
   });
   var prof = {}; (TS.props || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (p) { Object.keys(p.profiles || {}).forEach(function (k) { prof[k] = p.profiles[k]; }); });       // machine profiles the Consolidator sent with the proposals
-  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, { profiles: prof, pct: 70 }); TS.simSig = sig; return TS.simRows;
+  TS.simRows = layoutLike(TS.scanFiles || [], TS.shared || [], plan, { pct: LK.pct }); TS.simSig = sig; return TS.simRows;
 }
 function renderSimilar() {
   var x = TS.cur, host = $('dSim'); if (!x || $('tDrawer').hidden || !host) return;
@@ -4466,7 +4638,7 @@ function lkPlan() {                                                       // sty
   var out = {}, A = REF.planRows; if (!A || !A.length) return out;
   var h = A[0], li = findCol(h, 'Line'), di = findCol(h, 'Date'), si = findCol(h, 'Style No');
   A.slice(1).forEach(function (r) {
-    var s = String(r[si] == null ? '' : r[si]).trim(); if (!s || /^(not\s*set\s*up|n\/a|-)$/i.test(s)) return; var k = baseKey(s), d = r[di], ms = d instanceof Date ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : null, l = String(r[li]).trim();
+    var s = String(r[si] == null ? '' : r[si]).trim(); if (!s || /^(not\s*set\s*up|n\/a|-)$/i.test(s)) return; var k = baseKey(s), d = r[di], ms = d instanceof Date ? dk(d) : null, l = String(r[li]).trim();
     var o = out[k] = out[k] || { name: s, lines: [], first: null }; if (l && o.lines.indexOf(l) < 0) o.lines.push(l); if (ms != null && (o.first == null || ms < o.first)) o.first = ms;
   });
   return out;
@@ -4517,7 +4689,7 @@ function lkProfiles(only) {
   });
   return out;
 }
-function lkRows(ctx) { return layoutLike(ctx.files(), ctx.shared(), ctx.plan(), { inPlan: LK.inPlan, profiles: ctx.profiles(), pct: LK.pct }); }
+function lkRows(ctx) { return layoutLike(ctx.files(), ctx.shared(), ctx.plan(), { inPlan: LK.inPlan, pct: LK.pct }); }
 function lkPuOf(r, ctx) { return r.lines.map(function (l) { return (ctx || LKC).puOf(l); }).filter(function (p, i, a) { return p && a.indexOf(p) === i; }); }
 function lkDay(ms) { return ms == null ? '' : new Date(ms).toISOString().slice(0, 10); }
 function lkSource(r) { return r.level === 'MATCH' ? r.source.split('+').map(function (x) { return t('lkSrc_' + x); }).join(' + ') : ''; }
@@ -4533,7 +4705,7 @@ function lkRender(ctx) {
   var nFiles = ctx.files().filter(function (f) { return f.status === 'OK'; }).length, pus = {}; all.forEach(function (r) { lkPuOf(r, ctx).forEach(function (p) { pus[p] = 1; }); });
   var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('lkTitle')) + '</h3><span style="margin-left:auto"></span><button class="lkX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + esc(t('lkNote')) + '</div>' +
-    (nFiles ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoScan')) + '</div>') + (ctx.hasPlan ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoPlan')) + '</div>') + (ctx.hasDb ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoDb')) + '</div>') +
+    (nFiles ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoScan')) + '</div>') + (ctx.hasPlan ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoPlan')) + '</div>') + (!nFiles || ctx.files().some(function (f) { return (f.units || []).some(function (u) { return u.op && u.op.n; }); }) ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoOps')) + '</div>') +
     '<div class="views" style="margin:6px 0"><button class="v-same" disabled style="opacity:1;cursor:default"><b>' + g('MATCH', all) + '</b>' + esc(t('lkKpiMatch', [st('MATCH', all)])) + '</button><button class="v-issues" disabled style="opacity:1;cursor:default"><b>' + g('POTENTIAL', all) + '</b>' + esc(t('lkKpiPot', [st('POTENTIAL', all)])) + '</button><button class="v-checked" disabled style="opacity:1;cursor:default"><b>' + g('COMPATIBLE', all) + '</b>' + esc(t('lkKpiCom', [st('COMPATIBLE', all)])) + '</button></div>' +
     '<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><div class="chips"><button data-lk-lv="" class="' + (LK.level === '' ? 'on' : '') + '">' + esc(t('lkAll')) + '</button><button data-lk-lv="MATCH" class="' + (LK.level === 'MATCH' ? 'on' : '') + '">' + esc(lkLvName('MATCH')) + '</button><button data-lk-lv="POTENTIAL" class="' + (LK.level === 'POTENTIAL' ? 'on' : '') + '">' + esc(lkLvName('POTENTIAL')) + '</button><button data-lk-lv="COMPATIBLE" class="' + (LK.level === 'COMPATIBLE' ? 'on' : '') + '">' + esc(lkLvName('COMPATIBLE')) + '</button></div>' +
     '<label class="small">' + esc(t('lkPct')) + ' <input type="number" class="lkPct" min="30" max="100" value="' + LK.pct + '" style="width:64px"> %</label>' +
@@ -4543,7 +4715,7 @@ function lkRender(ctx) {
     '<div class="tw" style="max-height:66vh"><table class="pg lk"><colgroup><col style="width:11%"><col style="width:9%"><col style="width:16%"><col style="width:8%"><col style="width:7%"><col style="width:14%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:13%"></colgroup><tr><th class="l">' + esc(t('lkColLevel')) + '</th><th class="l">' + esc(t('lkColKey')) + '</th><th class="l">' + esc(t('pgStyle')) + '</th><th class="l">' + esc(t('pgLine')) + '</th><th>' + esc(t('lkColFirst')) + '</th><th class="l">' + esc(t('lkColFiles')) + '</th><th>' + esc(t('lkColType')) + '</th><th class="l">' + esc(t('lkColSrc')) + '</th><th class="l">' + esc(t('lkColConf')) + '</th><th class="l">' + esc(t('lkColMach')) + '</th></tr>';
   rows.forEach(function (r) {
     var lvl = '<span class="tag ' + (r.level === 'MATCH' ? 't-ok' : r.level === 'COMPATIBLE' ? 't-info' : 't-warn') + '">' + esc(lkLvName(r.level)) + '</span>';
-    h += '<tr' + (r.firstRow ? ' style="border-top:2px solid var(--line)"' : '') + '><td class="l">' + (r.firstRow ? lvl + ' <span class="muted small">' + esc(t('lkGroupOf', [r.size])) + '</span>' : '') + '</td><td class="l">' + (r.firstRow ? esc(r.key14 || r.matchId || (r.level === 'COMPATIBLE' ? r.cust : '')) : '') + '</td><td class="l"><b>' + esc(r.style) + '</b>' + (r.level === 'POTENTIAL' && r.matchId ? ' <span class="muted small">(' + esc(r.matchId) + ')</span>' : '') + '</td><td class="l">' + esc(r.lines.slice(0, 4).join(', ') + (r.lines.length > 4 ? ' …' : '')) + (r.lines.length ? ' <span class="muted small">' + esc(lkPuOf(r, ctx).join(', ')) + '</span>' : '') + '</td><td>' + esc(lkDay(r.planFirst)) + '</td><td class="l fl" title="' + esc(r.files.join(' · ')) + '">' + esc(r.files.join(' · ')) + '</td><td>' + esc(r.types + (r.obd ? ' · OBD ' + r.obd : '')) + '</td><td class="l">' + esc(lkSource(r)) + '</td><td class="l">' + esc(r.confirm) + '</td><td class="l">' + (r.level === 'COMPATIBLE' ? (r.firstRow ? '<span class="muted small">' + esc(t('lkAnchor')) + (r.more ? ' · ' + esc(t('lkMore', [r.more])) : '') + '</span>' : '<b>' + r.pct + '%</b> <span class="muted small">' + esc(r.diff) + '</span>') : '') + '</td></tr>';
+    h += '<tr' + (r.firstRow ? ' style="border-top:2px solid var(--line)"' : '') + '><td class="l">' + (r.firstRow ? lvl + ' <span class="muted small">' + esc(t('lkGroupOf', [r.size])) + '</span>' : '') + '</td><td class="l">' + (r.firstRow ? esc(r.key14 || r.matchId || (r.level === 'COMPATIBLE' ? r.prod : '')) : '') + '</td><td class="l"><b>' + esc(r.style) + '</b>' + (r.level === 'POTENTIAL' && r.matchId ? ' <span class="muted small">(' + esc(r.matchId) + ')</span>' : '') + '</td><td class="l">' + esc(r.lines.slice(0, 4).join(', ') + (r.lines.length > 4 ? ' …' : '')) + (r.lines.length ? ' <span class="muted small">' + esc(lkPuOf(r, ctx).join(', ')) + '</span>' : '') + '</td><td>' + esc(lkDay(r.planFirst)) + '</td><td class="l fl" title="' + esc(r.files.join(' · ')) + '">' + esc(r.files.join(' · ')) + '</td><td>' + esc(r.types + (r.obd ? ' · OBD ' + r.obd : '')) + '</td><td class="l">' + esc(lkSource(r)) + '</td><td class="l">' + esc(r.confirm) + '</td><td class="l">' + (r.level === 'COMPATIBLE' ? (r.firstRow ? '<span class="muted small">' + esc(t('lkAnchor')) + (r.more ? ' · ' + esc(t('lkMore', [r.more])) : '') + '</span>' : '<b>' + r.pct + '%</b> <span class="muted small">' + esc(r.diff) + '</span>') : '') + '</td></tr>';
   });
   if (!rows.length) h += '<tr><td class="l muted" colspan="10">' + esc(t('lkNone')) + '</td></tr>';
   host.innerHTML = h + '</table></div></div>';
@@ -4556,9 +4728,9 @@ function lkRender(ctx) {
 }
 // Excel: flat LIST (one row per style, the group id repeats) + SUMMARY with live formulas over the list
 async function lkExport(ctx) {
-  ctx = ctx || LKC; var rows = lkFilter(lkRows(ctx), ctx), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('LIST'), head = ['Level', 'Group', 'Key (14)', 'Match id', 'Style', 'In plan', 'Lines', 'PU', 'First day in plan', 'Layout files', 'Type', 'OBD', 'Source', 'IE Tech confirmed', 'First row of group', 'Customer', 'Machine match %', 'Machine differences'];
+  ctx = ctx || LKC; var rows = lkFilter(lkRows(ctx), ctx), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('LIST'), head = ['Level', 'Group', 'Key (14)', 'Match id', 'Style', 'In plan', 'Lines', 'PU', 'First day in plan', 'Layout files', 'Type', 'OBD', 'Source', 'IE Tech confirmed', 'First row of group', 'Product', 'Operation match %', 'Machine differences'];
   ws.addRow(head).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
-  rows.forEach(function (r) { ws.addRow([lkLvName(r.level), r.gid, r.key14, r.matchId, r.style, r.inPlan ? 'Y' : '', r.lines.join(', '), lkPuOf(r, ctx).join(', '), lkDay(r.planFirst), r.files.join(' · '), r.types, r.obd || null, lkSource(r), r.confirm, r.firstRow, r.cust, r.level === 'COMPATIBLE' && !r.firstRow ? r.pct : null, r.diff || '']); });
+  rows.forEach(function (r) { ws.addRow([lkLvName(r.level), r.gid, r.key14, r.matchId, r.style, r.inPlan ? 'Y' : '', r.lines.join(', '), lkPuOf(r, ctx).join(', '), lkDay(r.planFirst), r.files.join(' · '), r.types, r.obd || null, lkSource(r), r.confirm, r.firstRow, r.prod, r.level === 'COMPATIBLE' && !r.firstRow ? r.pct : null, r.diff || '']); });
   [16, 9, 16, 9, 30, 8, 18, 14, 14, 40, 10, 8, 14, 20, 8, 10, 12, 26].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
   var n = rows.length + 1, sm = wb.addWorksheet('SUMMARY'); sm.addRow(['', lkLvName('MATCH'), lkLvName('POTENTIAL'), lkLvName('COMPATIBLE')]).font = { bold: true };
   var cnt = function (L, i) { return rows.filter(function (x) { return x.level === L && (i === 0 ? x.firstRow : i === 1 ? true : x.inPlan); }).length; };
@@ -4583,12 +4755,14 @@ function gtBase() { if (!REF.demand && REF.planRows && REF.db) REF.demand = buil
 function gtClassifier() {
   var rows = layoutLike(lkFiles(), PS.shared || [], lkPlan(), {}), mid = {};
   rows.forEach(function (r) { if (r.matchId) mid[baseKey(r.style)] = r.matchId; });
+  var idx = opSimIndex(lkFiles()), thr = LK.pct / 100;
   return function (a, b) {
     var ka = baseKey(a), kb = baseKey(b); if (ka === kb) return 'NC'; if (mid[ka] && mid[ka] === mid[kb]) return 'NC';
-    if (ka.length >= 14 && kb.length >= 14 && ka.slice(0, 14) === kb.slice(0, 14)) return 'EASY'; return 'NEW';
+    if (ka.length >= 14 && kb.length >= 14 && ka.slice(0, 14) === kb.slice(0, 14)) return 'REPEAT';       // Potential match = Repeat (v7.38)
+    var s = idx(a, b); return s && s.score >= thr ? 'EASY' : 'NEW';                                      // Compatible (operation tables >= threshold) = Easy
   };
 }
-function gtStName(s) { return s === 'EMPTY' ? t('gtEMPTY') : s === 'NC' ? t('gtNC') : s === 'EASY' ? t('gtEASY') : t('gtNEW'); }
+function gtStName(s) { return s === 'EMPTY' ? t('gtEMPTY') : s === 'NC' ? t('gtNC') : s === 'REPEAT' ? t('gtREPEAT') : s === 'EASY' ? t('gtEASY') : t('gtNEW'); }
 async function gtOpen() {
   if (typeof LCDIR !== 'undefined' && LCDIR) { try { PS.shared = await pReadDir(LCDIR, 'prep/shared'); } catch (e) { } }       // IE Tech's "same layout" confirmations
   gtRender();
@@ -4615,8 +4789,8 @@ function gtRender() {
     '<label class="small">' + esc(t('gtWeeks')) + ' <select class="gtWeeks">' + [2, 4, 6, 8].map(function (w) { return '<option value="' + w + '"' + (w === GT.weeks ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></label>' +
     '<select class="gtPu"><option value="">' + esc(t('idleAllPU')) + '</option>' + puList.map(function (p) { return '<option value="' + esc(p) + '"' + (p === GT.pu ? ' selected' : '') + '>' + esc(puNameC(p)) + '</option>'; }).join('') + '</select>' +
     '<input type="text" class="gtQ" placeholder="' + esc(t('gtSearch')) + '" value="' + esc(GT.q) + '" style="min-width:200px">' +
-    '<div class="chips"><button data-gt-st="" class="' + (GT.st === '' ? 'on' : '') + '">' + esc(t('lkAll')) + '</button>' + ['NC', 'EASY', 'NEW', 'EMPTY'].map(function (s) { return '<button data-gt-st="' + s + '" class="gt-chip gt-' + s + (GT.st === s ? ' on' : '') + '">' + esc(gtStName(s)) + '</button>'; }).join('') + '</div></div>';
-  var hdr = '<div class="gt-r gt-hd"><div class="gt-l"></div>' + X.days.map(function (d) { var dt = new Date(d), wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][dt.getUTCDay()]; return '<div class="gt-d' + (dt.getUTCDay() === 1 ? ' mon' : '') + '" style="width:' + cw + 'px"><b>' + wd + '</b><br>' + String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '</div>'; }).join('') + '</div>';
+    '<div class="chips"><button data-gt-st="" class="' + (GT.st === '' ? 'on' : '') + '">' + esc(t('lkAll')) + '</button>' + ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'].map(function (s) { return '<button data-gt-st="' + s + '" class="gt-chip gt-' + s + (GT.st === s ? ' on' : '') + '">' + esc(gtStName(s)) + '</button>'; }).join('') + '</div></div>';
+  var hdr = '<div class="gt-r gt-hd"><div class="gt-l"></div>' + X.days.map(function (d) { var dt = new Date(d), wd = (LANG === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'])[dt.getUTCDay()]; return '<div class="gt-d' + (dt.getUTCDay() === 1 ? ' mon' : '') + '" style="width:' + cw + 'px"><b>' + wd + '</b><br>' + String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '</div>'; }).join('') + '</div>';
   var body = '', lastPu = null, lines = Object.keys(X.lines).sort(function (a, b) { var pa = puOf(REF.pu || {}, a), pb = puOf(REF.pu || {}, b); return (pa === '?') - (pb === '?') || pa.localeCompare(pb) || a.localeCompare(b); });
   lines.forEach(function (l) {
     var pu = puOf(REF.pu || {}, l), vis = X.lines[l]; if (GT.pu && pu !== GT.pu) return;
@@ -4624,13 +4798,13 @@ function gtRender() {
     if (pu !== lastPu) { body += '<div class="gt-pu">' + esc(puNameC(pu)) + '</div>'; lastPu = pu; }
     body += '<div class="gt-r"><div class="gt-l"><b>' + esc(l) + '</b></div><div class="gt-t" style="width:' + (n * cw) + 'px;background-size:' + cw + 'px 100%">' + vis.map(function (v) {
       if (v.i1 < v.i0) return '';
-      var cls = v.running ? 'RUN' : v.status, dim = GT.st && v.status !== GT.st ? ' dim' : '', tip = v.style + ' · ' + l + (v.startIn ? ' · ' + t('gtLoad', [gtIso(v.load)]) : '') + (v.prev ? ' · ' + t('gtPrev', [v.prev]) : '') + (v.status ? ' · ' + gtStName(v.status) : '');
-      return '<div class="gt-b gt-' + cls + dim + '" style="left:' + (v.i0 * cw) + 'px;width:' + ((v.i1 - v.i0 + 1) * cw - 2) + 'px" title="' + esc(tip) + '">' + (v.startIn ? '<span class="nm">' + esc(v.style) + '</span><span class="st">' + esc(v.running ? t('gtRun') : gtStName(v.status)) + '</span>' : '') + '</div>';
+      var run = v.running || !v.startIn, cls = run ? 'RUN' : v.status, dim = GT.st && v.status !== GT.st ? ' dim' : '', tip = v.style + ' · ' + l + (v.startIn ? ' · ' + t('gtLoad', [gtIso(v.load)]) : '') + (v.prev ? ' · ' + t('gtPrev', [v.prev]) : '') + (v.status ? ' · ' + gtStName(v.status) : '');
+      return '<div class="gt-b gt-' + cls + dim + '" style="left:' + (v.i0 * cw) + 'px;width:' + ((v.i1 - v.i0 + 1) * cw - 2) + 'px" title="' + esc(tip) + '">' + '<span class="nm">' + esc(v.style) + '</span><span class="st">' + esc(run ? t('gtRun') : gtStName(v.status)) + '</span></div>';
     }).join('') + ((X.empty[l] || []).map(function (e) { return '<div class="gt-b gt-EMPTY' + (GT.st && GT.st !== 'EMPTY' ? ' dim' : '') + '" style="left:' + (e.i0 * cw) + 'px;width:' + ((e.i1 - e.i0 + 1) * cw - 2) + 'px" title="' + esc(l + ' · ' + t('gtEMPTY') + ' · ' + gtIso(e.from) + (e.i1 > e.i0 ? ' → ' + gtIso(e.to) : '')) + '"><span class="nm">' + esc(t('gtEMPTY')) + '</span><span class="st">' + (e.i1 - e.i0 + 1) + ' ' + esc(t('gtDays')) + '</span></div>'; }).join('')) + '</div></div>';
   });
   var cell = function (v) { return '<div class="gt-c" style="width:' + cw + 'px">' + (v ? v : '') + '</div>'; }, sumRow = function (lbl, f, cls, get) { get = get || function (d) { return X.byDay[d]; }; return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(get(d) || {})); }).join('') + '</div>'; }, sumRowOld = function (lbl, f, cls) { return '<div class="gt-r gt-s ' + (cls || '') + '"><div class="gt-l">' + lbl + '</div>' + X.days.map(function (d) { return cell(f(X.byDay[d] || { total: 0, NC: 0, EASY: 0, NEW: 0, pu: {} })); }).join('') + '</div>'; };
-  var ST4 = ['NC', 'EASY', 'NEW', 'EMPTY'], sumFor = function (title, get) {
-    return '<div class="gt-pu">' + esc(title) + '</div>' + sumRow('<b>' + esc(t('gtTotal')) + '</b>', function (b) { return (b.NC || 0) + (b.EASY || 0) + (b.NEW || 0); }, 'tot', get) +
+  var ST4 = ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'], sumFor = function (title, get) {
+    return '<div class="gt-pu">' + esc(title) + '</div>' + sumRow('<b>' + esc(t('gtTotal')) + '</b>', function (b) { return (b.NC || 0) + (b.REPEAT || 0) + (b.EASY || 0) + (b.NEW || 0); }, 'tot', get) +
       ST4.map(function (s) { return sumRow('<span class="tag gt-tag gt-' + s + '">' + esc(gtStName(s)) + '</span>', function (b) { return b[s] || 0; }, '', get); }).join('');
   };
   var sum = sumFor(t('gtSum') + ' · ' + t('gtAllPu'), function (d) { return X.byDay[d]; }) + puList.filter(function (p) { return !GT.pu || p === GT.pu; }).map(function (p) { return sumFor(t('gtSum') + ' · ' + puNameC(p), function (d) { return (X.byPu[p] || {})[d]; }); }).join('');
@@ -4641,20 +4815,50 @@ function gtRender() {
   [].forEach.call(host.querySelectorAll('[data-gt-st]'), function (b) { b.onclick = function () { GT.st = b.dataset.gtSt; gtRender(); }; });
   g('.gtX').onclick = function () { gtExport().catch(function (e) { alert(t('xlErr', [e.message])); }); };
 }
-// Excel: EVENTS (one row per new style) + BY DAY with live COUNTIFS formulas over EVENTS
+// Excel colours = the colours of the board (light theme): [fill, font]
+var GT_XL = { NC: ['FFE7F6EC', 'FF15803D'], REPEAT: ['FFE6F0FF', 'FF0B5CAD'], EASY: ['FFFFE6C8', 'FFB45309'], NEW: ['FFFDE1EF', 'FFBE185D'], EMPTY: ['FFFDE8E8', 'FFC4202B'], RUN: ['FFF3F4F6', 'FF6B7280'] };
+function gtPaint(c, k) { var x = GT_XL[k]; if (!x) return; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: x[0] } }; c.font = { bold: true, color: { argb: x[1] } }; }
+// sheet PLAN = the board itself: one row per line (grouped by PU), one column per working day, coloured bars (merged cells) with "style · status"
+function gtPlanSheet(wb, X) {
+  var ws = wb.addWorksheet('PLAN'), n = X.days.length, thin = { style: 'thin', color: { argb: 'FFD1D5DB' } };
+  var h = ws.addRow(['PU', 'Line'].concat(X.days.map(function (d) { return new Date(d); }))); h.font = { bold: true }; h.alignment = { horizontal: 'center' };
+  for (var i = 0; i < n; i++) { var c = h.getCell(3 + i); c.numFmt = 'dd/mm'; if (new Date(X.days[i]).getUTCDay() === 1) c.border = { left: { style: 'medium', color: { argb: 'FF6B7280' } } }; }
+  ws.getColumn(1).width = 14; ws.getColumn(2).width = 8; for (var k = 0; k < n; k++) ws.getColumn(3 + k).width = 6.5;
+  var lines = Object.keys(X.lines).sort(function (a, b) { var pa = puOf(REF.pu || {}, a), pb = puOf(REF.pu || {}, b); return (pa === '?') - (pb === '?') || pa.localeCompare(pb) || a.localeCompare(b); });
+  lines.forEach(function (l) {
+    var r = ws.addRow([puNameC(puOf(REF.pu || {}, l)), l]), rn = r.number; r.height = 30; r.getCell(2).font = { bold: true };
+    var cell = [], k;                                  // per working day: which bar covers it (empty days are drawn over a run, as on the board)
+    (X.lines[l] || []).forEach(function (v, vi) { for (k = Math.max(v.i0, 0); k <= Math.min(v.i1, n - 1); k++) cell[k] = { id: 'r' + vi, key: v.running || !v.startIn ? 'RUN' : v.status, text: v.style + '\n' + (v.running || !v.startIn ? t('gtRun') : gtStName(v.status)) }; });
+    (X.empty[l] || []).forEach(function (e, ei) { for (k = e.i0; k <= Math.min(e.i1, n - 1); k++) cell[k] = { id: 'e' + ei, key: 'EMPTY', text: t('gtEMPTY') }; });
+    for (var i0 = 0; i0 < n;) {
+      var c0 = cell[i0]; if (!c0) { i0++; continue; }
+      var i1 = i0; while (i1 + 1 < n && cell[i1 + 1] && cell[i1 + 1].id === c0.id) i1++;
+      var a = 3 + i0, b = 3 + i1; if (b > a) ws.mergeCells(rn, a, rn, b);
+      for (var j = a; j <= b; j++) { var cj = r.getCell(j); gtPaint(cj, c0.key); cj.border = { top: thin, bottom: thin, left: j === a ? thin : undefined, right: j === b ? thin : undefined }; }
+      var cc = r.getCell(a); cc.value = c0.text; cc.alignment = { wrapText: true, vertical: 'middle', horizontal: 'left' };
+      i0 = i1 + 1;
+    }
+  });
+  ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 1 }];
+  // legend
+  ws.addRow([]); var lg = ws.addRow([t('gtLegend') || 'Legend']); lg.font = { bold: true };
+  ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'].forEach(function (s) { var rr = ws.addRow(['', gtStName(s)]); ws.mergeCells(rr.number, 2, rr.number, 4); gtPaint(rr.getCell(2), s); });
+  var rr = ws.addRow(['', t('gtRun')]); ws.mergeCells(rr.number, 2, rr.number, 4); gtPaint(rr.getCell(2), 'RUN');
+}
+// Excel: PLAN (coloured board) + EVENTS (one row per new style) + BY DAY with live COUNTIFS formulas over EVENTS
 async function gtExport() {
-  var D = gtData(); if (!D) return; var X = D.X, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('EVENTS');
+  var D = gtData(); if (!D) return; var X = D.X, wb = new ExcelJS.Workbook(); gtPlanSheet(wb, X); var ws = wb.addWorksheet('EVENTS');
   ws.addRow(['Date', 'PU', 'Line', 'Style', 'Previous style', 'Status']).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
-  X.events.slice().sort(function (a, b) { return a.day - b.day || a.pu.localeCompare(b.pu) || a.line.localeCompare(b.line); }).forEach(function (e) { ws.addRow([new Date(e.day), e.pu, e.line, e.style, e.prev || '', gtStName(e.status)]); });
+  X.events.slice().sort(function (a, b) { return a.day - b.day || a.pu.localeCompare(b.pu) || a.line.localeCompare(b.line); }).forEach(function (e) { var er = ws.addRow([new Date(e.day), e.pu, e.line, e.style, e.prev || '', gtStName(e.status)]); gtPaint(er.getCell(6), e.status); });
   ws.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 14, 8, 30, 30, 12].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
-  var n = X.events.length + 1, sm = wb.addWorksheet('BY DAY'), st = ['NC', 'EASY', 'NEW', 'EMPTY'], pus = {};
+  var n = X.events.length + 1, sm = wb.addWorksheet('BY DAY'), st = ['NC', 'REPEAT', 'EASY', 'NEW', 'EMPTY'], pus = {};
   X.events.forEach(function (e) { pus[e.pu] = 1; }); var pl = Object.keys(pus).sort();
-  sm.addRow(['Date', 'PU', 'New styles (total)'].concat(st.map(gtStName))).font = { bold: true }; sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 16, 18, 12, 12, 12, 12].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
+  var smh = sm.addRow(['Date', 'PU', 'New styles (total)'].concat(st.map(gtStName))); smh.font = { bold: true }; st.forEach(function (s, j) { gtPaint(smh.getCell(4 + j), s); }); sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [12, 16, 18, 12, 12, 12, 12, 12].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
   var cnt = function (pu, d, s) { return X.events.filter(function (e) { return e.day === d && e.status === s && (pu === 'ALL' || e.pu === pu); }).length; }, r = 1;
   ['ALL'].concat(pl).forEach(function (pu) {
     X.days.forEach(function (d) {
       r++; var puc = pu === 'ALL' ? '"*"' : '$B' + r, row = [new Date(d), pu === 'ALL' ? 'ALL' : pu, null].concat(st.map(function (s, j) { return { formula: 'COUNTIFS(EVENTS!$A$2:$A$' + n + ',$A' + r + ',EVENTS!$B$2:$B$' + n + ',' + puc + ',EVENTS!$F$2:$F$' + n + ',"' + gtStName(s) + '")', result: cnt(pu, d, s) }; }));
-      row[2] = { formula: 'SUM(D' + r + ':F' + r + ')', result: cnt(pu, d, 'NC') + cnt(pu, d, 'EASY') + cnt(pu, d, 'NEW') }; sm.addRow(row);
+      row[2] = { formula: 'SUM(D' + r + ':G' + r + ')', result: cnt(pu, d, 'NC') + cnt(pu, d, 'REPEAT') + cnt(pu, d, 'EASY') + cnt(pu, d, 'NEW') }; sm.addRow(row);
     });
   });
   var buf = await wb.xlsx.writeBuffer(), a = document.createElement('a'), d0 = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
@@ -4662,6 +4866,257 @@ async function gtExport() {
   a.download = 'PLAN_BOARD_' + d0.getFullYear() + p(d0.getMonth() + 1) + p(d0.getDate()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
 }
 window.gtOpen = gtOpen;
+</script>
+<script>// ===================== OPERATION MATCH tab (v7.38, requested by the user) =====================
+// Compares the OPERATION TABLES of the scanned layouts (actions, machines, specs from the remarks, size, order; see opSim in prep.js). Pick a style: the nearest styles with the score and what differs.
+// Without a style: every plan style with its nearest style. Weights and the threshold can be changed to fit the real data (localStorage mdb_opw / mdb_lkpct). The same score decides "Compatible" in the Similar layouts board and "Easy" in the Plan board.
+var OPX = { q: '', sel: '', inPlan: true, gate: true, top: 25 };
+function opxFmtDiff(a, b) { return machineDiff(a || {}, b || {}); }
+function opxSpecDiff(A, B) { var a = {}, b = {}; A.spec.forEach(function (k) { a[k] = 1; }); B.spec.forEach(function (k) { b[k] = 1; }); return { onlyA: A.spec.filter(function (k) { return !b[k]; }), onlyB: B.spec.filter(function (k) { return !a[k]; }) }; }
+function opxPct(v) { return v == null ? '–' : Math.round(v * 100); }
+function opxData() {
+  var idx = opSimIndex(lkFiles(), { gate: OPX.gate }), S = idx.styles, plan = lkPlan(), keys = Object.keys(S).filter(function (k) { return S[k].op.n >= OP_MIN; });
+  var nFiles = lkFiles().filter(function (f) { return f.status === 'OK'; }).length;
+  return { idx: idx, S: S, plan: plan, keys: keys, nFiles: nFiles };
+}
+function opxNeighbours(D, selKey) {
+  var a = D.S[selKey], out = []; if (!a) return out;
+  D.keys.forEach(function (k) { if (k === selKey) return; var r = D.idx(a.name, D.S[k].name); if (r) out.push({ key: k, r: r }); });
+  return out.sort(function (x, y) { return y.r.score - x.r.score || x.key.localeCompare(y.key); });
+}
+function opxBest(D, k) {                                                       // nearest style of k (exact, pruned by the best score so far)
+  var a = D.S[k], W = opWeights(), best = null, bs = 0;
+  D.keys.forEach(function (o) {
+    if (o === k) return; var g = OPX.gate ? opGate(a.name, D.S[o].name) : 1; if (g <= bs) return;
+    var r = opSim(a.op, D.S[o].op, W, bs / g); if (r.cut) return; var sc = r.score * g; if (sc > bs) { bs = sc; best = { key: o, score: sc, raw: r.score, gate: g, parts: r.parts }; }
+  });
+  return best;
+}
+function opxOverview(D) {
+  var ks = D.keys.filter(function (k) { return !OPX.inPlan || D.plan[k]; }), q = (OPX.q || '').trim().toUpperCase();
+  if (q) ks = ks.filter(function (k) { return D.S[k].name.toUpperCase().indexOf(q) >= 0; });
+  return ks.map(function (k) { return { key: k, best: opxBest(D, k) }; }).sort(function (a, b) { return ((b.best ? b.best.score : -1) - (a.best ? a.best.score : -1)) || a.key.localeCompare(b.key); });
+}
+function opxRender() {
+  var host = $('opxC'); if (!host) return; var D = opxData(), W = opWeights(), thr = LK.pct / 100;
+  var nOps = D.keys.length, selKey = OPX.sel && D.S[OPX.sel] ? OPX.sel : '', puL = function (k) { var p = D.plan[k]; return p ? p.lines.map(function (l) { return puOf(REF.pu || {}, l); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') : ''; };
+  var lbl = { action: t('opxAct'), machine: t('opxMach'), spec: t('opxSpec'), size: t('opxSize'), order: t('opxOrder') };
+  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('opxTitle')) + '</h3><span style="margin-left:auto"></span><button class="opxX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+    '<div class="muted small" style="margin:4px 0 8px">' + esc(t('opxNote')) + '</div>' +
+    (D.nFiles ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoScan')) + '</div>') + (D.nFiles && !nOps ? '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoOps')) + '</div>' : '') +
+    '<div class="muted small">' + esc(t('opxCount', [nOps, D.nFiles])) + '</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><input type="text" class="opxQ" list="opxL" placeholder="' + esc(t('opxPick')) + '" value="' + esc(OPX.q) + '" style="min-width:260px"><datalist id="opxL">' + D.keys.sort(function (a, b) { return (!D.plan[a] - !D.plan[b]) || a.localeCompare(b); }).slice(0, 600).map(function (k) { return '<option value="' + esc(D.S[k].name) + '">'; }).join('') + '</datalist>' +
+    (selKey ? '<button class="opxClr">✕ ' + esc(D.S[selKey].name) + '</button>' : '') +
+    '<label class="small">' + esc(t('opxThr')) + ' <input type="number" class="opxThr" min="30" max="100" value="' + LK.pct + '" style="width:64px"> %</label>' +
+    '<label class="small"><input type="checkbox" class="opxPlan"' + (OPX.inPlan ? ' checked' : '') + '> ' + esc(t('lkInPlan')) + '</label>' +
+    '<label class="small"><input type="checkbox" class="opxGate"' + (OPX.gate ? ' checked' : '') + '> ' + esc(t('opxGate')) + '</label></div>' +
+    '<div class="row small" style="gap:8px;flex-wrap:wrap;margin:4px 0">' + esc(t('opxW')) + ': ' + ['action', 'machine', 'spec', 'size', 'order'].map(function (k) { return '<label>' + esc(lbl[k]) + ' <input type="number" class="opxW" data-k="' + k + '" min="0" max="100" value="' + W[k] + '" style="width:54px"></label>'; }).join('') + ' <button class="opxWr">' + esc(t('opxWReset')) + '</button></div>';
+  var tag = function (sc) { return '<span class="tag ' + (sc >= thr ? 't-ok' : sc >= thr - 0.15 ? 't-warn' : '') + '">' + Math.round(sc * 100) + '%</span>'; };
+  if (selKey) {
+    var A = D.S[selKey], nb = opxNeighbours(D, selKey), pa = styleProduct(A.name);
+    h += '<div class="row" style="margin:6px 0"><b>' + esc(A.name) + '</b><span class="muted small">' + esc(t('opxOf', [A.op.n, A.op.sam, A.file])) + (pa ? ' · ' + esc(pa.code + ' ' + pa.en + ' (' + pa.group + ')') : '') + (puL(selKey) ? ' · ' + esc(puL(selKey)) : '') + '</span></div>' +
+      '<div class="tw" style="max-height:60vh"><table class="pg lk"><tr><th class="l">' + esc(t('opxStyle')) + '</th><th class="l">' + esc(t('opxProduct')) + '</th><th>' + esc(t('opxScore')) + '</th><th>' + esc(t('opxRaw')) + '</th><th>' + esc(t('opxGateCol')) + '</th><th>' + esc(lbl.action) + '</th><th>' + esc(lbl.machine) + '</th><th>' + esc(lbl.spec) + '</th><th>' + esc(lbl.size) + '</th><th>' + esc(lbl.order) + '</th><th class="l">' + esc(t('opxDiffMach')) + '</th><th class="l">' + esc(t('opxDiffSpec')) + '</th></tr>';
+    nb.slice(0, OPX.top).forEach(function (x) {
+      var B = D.S[x.key], p = styleProduct(B.name), sd = opxSpecDiff(A.op, B.op), P = x.r.parts;
+      h += '<tr><td class="l"><b>' + esc(B.name) + '</b>' + (D.plan[x.key] ? ' <span class="tag t-info">' + esc(t('opxInPlanTag')) + '</span>' : '') + '<div class="muted small">' + esc(B.file) + ' · ' + B.op.n + ' op</div></td><td class="l">' + esc(p ? p.code + ' ' + p.en : '') + '</td><td>' + tag(x.r.score) + '</td><td>' + opxPct(x.r.raw) + '</td><td>' + (x.r.gate < 1 ? x.r.gate : '') + '</td><td>' + opxPct(P.action) + '</td><td>' + opxPct(P.machine) + '</td><td>' + opxPct(P.spec) + '</td><td>' + opxPct(P.size) + '</td><td>' + opxPct(P.order) + '</td><td class="l">' + esc(opxFmtDiff(A.qty, B.qty)) + '</td><td class="l small">' + esc(sd.onlyA.slice(0, 5).map(function (k) { return '− ' + k; }).concat(sd.onlyB.slice(0, 5).map(function (k) { return '+ ' + k; })).join('  ')) + '</td></tr>';
+    });
+    if (!nb.length) h += '<tr><td class="l muted" colspan="12">' + esc(t('lkNone')) + '</td></tr>';
+    h += '</table></div>';
+  } else {
+    var ov = opxOverview(D), nOk = ov.filter(function (x) { return x.best && x.best.score >= thr; }).length;
+    h += '<div class="muted small" style="margin:6px 0">' + esc(t('opxOverview', [ov.length, nOk, Math.round(thr * 100)])) + '</div>' +
+      '<div class="tw" style="max-height:60vh"><table class="pg lk"><tr><th class="l">' + esc(t('opxStyle')) + '</th><th class="l">PU</th><th class="l">' + esc(t('opxProduct')) + '</th><th class="l">' + esc(t('opxBest')) + '</th><th>' + esc(t('opxScore')) + '</th><th>' + esc(lbl.action) + '</th><th>' + esc(lbl.machine) + '</th><th>' + esc(lbl.spec) + '</th><th>' + esc(lbl.size) + '</th><th>' + esc(lbl.order) + '</th><th class="l">' + esc(t('opxDiffMach')) + '</th></tr>';
+    ov.slice(0, 300).forEach(function (x) {
+      var A = D.S[x.key], b = x.best, B = b ? D.S[b.key] : null, p = styleProduct(A.name), P = b ? b.parts : {};
+      h += '<tr style="cursor:pointer" data-opx="' + esc(A.name) + '"><td class="l"><b>' + esc(A.name) + '</b><div class="muted small">' + A.op.n + ' op</div></td><td class="l">' + esc(puL(x.key)) + '</td><td class="l">' + esc(p ? p.code + ' ' + p.en : '') + '</td><td class="l">' + (B ? esc(B.name) : '–') + '</td><td>' + (b ? tag(b.score) : '–') + '</td><td>' + opxPct(P.action) + '</td><td>' + opxPct(P.machine) + '</td><td>' + opxPct(P.spec) + '</td><td>' + opxPct(P.size) + '</td><td>' + opxPct(P.order) + '</td><td class="l">' + (B ? esc(opxFmtDiff(A.qty, B.qty)) : '') + '</td></tr>';
+    });
+    if (!ov.length) h += '<tr><td class="l muted" colspan="11">' + esc(t('lkNone')) + '</td></tr>';
+    h += '</table></div>';
+  }
+  host.innerHTML = h + '</div>';
+  var g = function (c) { return host.querySelector(c); }, redraw = function () { setTimeout(opxRender, 0); };
+  var q = g('.opxQ'); q.onchange = function () { var v = q.value.trim(); OPX.q = v; var k = baseKey(v); OPX.sel = D.S[k] ? k : ''; redraw(); };
+  q.oninput = function () { if (D.S[baseKey(q.value.trim())]) return; OPX.q = q.value; if (OPX.sel) return; var pos = q.selectionStart; opxRender(); var q2 = host.querySelector('.opxQ'); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) { } };
+  if (g('.opxClr')) g('.opxClr').onclick = function () { OPX.sel = ''; OPX.q = ''; redraw(); };
+  g('.opxThr').onchange = function () { var v = Math.min(100, Math.max(30, +this.value || 70)); LK.pct = v; try { localStorage.setItem('mdb_lkpct', String(v)); } catch (e) { } redraw(); };
+  g('.opxPlan').onchange = function () { OPX.inPlan = this.checked; redraw(); }; g('.opxGate').onchange = function () { OPX.gate = this.checked; redraw(); };
+  [].forEach.call(host.querySelectorAll('.opxW'), function (i) { i.onchange = function () { var w = opWeights(); w[i.dataset.k] = Math.min(100, Math.max(0, +i.value || 0)); try { localStorage.setItem('mdb_opw', JSON.stringify(w)); } catch (e) { } redraw(); }; });
+  g('.opxWr').onclick = function () { try { localStorage.removeItem('mdb_opw'); } catch (e) { } redraw(); };
+  [].forEach.call(host.querySelectorAll('[data-opx]'), function (tr) { tr.onclick = function () { OPX.q = tr.dataset.opx; OPX.sel = baseKey(tr.dataset.opx); redraw(); }; });
+  g('.opxX').onclick = function () { opxExport().catch(function (e) { alert(t('xlErr', [e.message])); }); };
+}
+// Excel: PAIRS (every plan style, or the picked one, with its partners at or above the threshold) + STYLES (profile of each style)
+async function opxExport() {
+  var D = opxData(), thr = LK.pct / 100, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('PAIRS');
+  ws.addRow(['Style', 'PU', 'Partner', 'Score %', 'Raw %', 'Product gate', 'Actions %', 'Machines %', 'Specs %', 'Size %', 'Order %', 'Machine difference (partner - style)', 'Specs only in style', 'Specs only in partner', 'Partner in plan']).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
+  var puL = function (k) { var p = D.plan[k]; return p ? p.lines.map(function (l) { return puOf(REF.pu || {}, l); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') : ''; };
+  var seeds = OPX.sel && D.S[OPX.sel] ? [OPX.sel] : D.keys.filter(function (k) { return !OPX.inPlan || D.plan[k]; });
+  seeds.forEach(function (k) {
+    var A = D.S[k]; opxNeighbours(D, k).filter(function (x) { return x.r.score >= thr; }).slice(0, 30).forEach(function (x) {
+      var B = D.S[x.key], P = x.r.parts, sd = opxSpecDiff(A.op, B.op), n = function (v) { return v == null ? null : Math.round(v * 100); };
+      ws.addRow([A.name, puL(k), B.name, n(x.r.score), n(x.r.raw), x.r.gate, n(P.action), n(P.machine), n(P.spec), n(P.size), n(P.order), opxFmtDiff(A.qty, B.qty), sd.onlyA.join(' '), sd.onlyB.join(' '), D.plan[x.key] ? 'Y' : '']);
+    });
+  });
+  [30, 14, 30, 9, 8, 9, 9, 10, 8, 8, 8, 34, 30, 30, 10].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+  var st = wb.addWorksheet('STYLES'); st.addRow(['Style', 'PU', 'Product', 'Group', 'Layout file', 'Operations', 'SAM', 'Machine types', 'Spec tags']).font = { bold: true }; st.views = [{ state: 'frozen', ySplit: 1 }];
+  D.keys.forEach(function (k) { var A = D.S[k], p = styleProduct(A.name); st.addRow([A.name, puL(k), p ? p.code + ' ' + p.en : '', p ? p.group : '', A.file, A.op.n, A.op.sam, Object.keys(A.op.mach).sort().join(' '), A.op.spec.join(' ')]); });
+  [30, 14, 24, 10, 36, 11, 8, 40, 60].forEach(function (w, i) { st.getColumn(i + 1).width = w; });
+  var buf = await wb.xlsx.writeBuffer(), a = document.createElement('a'), d0 = new Date(), p2 = function (x) { return String(x).padStart(2, '0'); };
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'OPERATION_MATCH_' + d0.getFullYear() + p2(d0.getMonth() + 1) + p2(d0.getDate()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
+}
+function opxOpen() { opxRender(); }
+window.opxOpen = opxOpen;
+</script>
+<script>// ===================== LOG OF MACHINE DATABASE CHANGES BY WEEK (v7.37, requested by the user) =====================
+// Every "Lưu MACHINE DATABASE" writes one file data\machinedb\changelog\<time>_<name>.json (without the data folder: localStorage mdb_chglog) with one entry per saved style:
+// PU (of the style's first line), NEW (no data before) / UPDATE, source (layout / costing ...), machines before -> after. The board counts DISTINCT styles per week (Monday-Sunday) and PU.
+var CHG = { saves: [], loaded: false, weeks: 8, open: '' };
+function chgIso(d) { var p = function (x) { return String(x).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function chgMonday(at) { var d = new Date(at); if (isNaN(d)) return ''; return chgIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))); }
+function chgSum(set) { var n = 0; Object.keys(set || {}).forEach(function (k) { n += +set[k] || 0; }); return n; }
+function chgRecords(items) {
+  return items.map(function (it) {
+    var o = it.opts[it.sel], fl = it.firstLines && it.firstLines.length ? it.firstLines : (it.lines || []).slice(0, 1), cur = it.current || null, set = o.set || {}, ks = {}, ch = 0;
+    Object.keys(set).concat(Object.keys(cur || {})).forEach(function (k) { ks[k] = 1; }); Object.keys(ks).forEach(function (k) { if ((+set[k] || 0) !== (cur ? (+cur[k] || 0) : 0)) ch++; });
+    return { style: it.name, pu: fl.length ? (puOf(REF.pu || {}, fl[0]) || '?') : '?', line: fl.join(', '), kind: cur ? 'UPDATE' : 'NEW', source: o.type || '', file: o.file ? (typeof o.file === 'string' ? o.file : (o.file.name || o.file.path || '')) : '', before: cur ? chgSum(cur) : 0, after: chgSum(set), codes: ch };
+  });
+}
+async function chgSave(items, user) {
+  var recs = chgRecords(items); if (!recs.length) return;
+  var now = new Date(), p = function (x) { return String(x).padStart(2, '0'); }, doc = { version: 1, at: now.toISOString(), by: user || '', items: recs };
+  if (LCDIR) {
+    var d = await (await LCDIR.getDirectoryHandle('machinedb', { create: true })).getDirectoryHandle('changelog', { create: true });
+    var fh = await d.getFileHandle(now.getFullYear() + p(now.getMonth() + 1) + p(now.getDate()) + '-' + p(now.getHours()) + p(now.getMinutes()) + p(now.getSeconds()) + '_' + safeName(user || 'user') + '.json', { create: true }), w = await fh.createWritable();
+    await w.write(JSON.stringify(doc, null, 1)); await w.close();
+  } else { try { var a = JSON.parse(localStorage.getItem('mdb_chglog') || '[]'); a.push(doc); localStorage.setItem('mdb_chglog', JSON.stringify(a.slice(-300))); } catch (e) { } }
+  CHG.loaded = false; chgRefresh();
+}
+async function chgLoad() {
+  var saves = [];
+  if (LCDIR) { try { var d = await (await LCDIR.getDirectoryHandle('machinedb')).getDirectoryHandle('changelog'); saves = await readJsonFiles(d); } catch (e) { } }
+  try { saves = saves.concat(JSON.parse(localStorage.getItem('mdb_chglog') || '[]')); } catch (e) { }
+  CHG.saves = saves; CHG.loaded = true;
+}
+// one entry per week + PU + style (the latest save of the week); rows sorted by week, PU, style
+function chgRows() {
+  var m = {};
+  CHG.saves.forEach(function (s) { (s.items || []).forEach(function (r) {
+    var wk = chgMonday(s.at); if (!wk) return; var k = wk + '|' + r.pu + '|' + skey(r.style), o = m[k];
+    if (!o || String(s.at) > String(o.at)) m[k] = Object.assign({}, r, { week: wk, at: s.at, by: s.by });
+  }); });
+  return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.week.localeCompare(a.week) || (a.pu === '?') - (b.pu === '?') || a.pu.localeCompare(b.pu) || a.style.localeCompare(b.style); });
+}
+function chgWeekList(rows) {
+  var thisWk = chgMonday(new Date()), out = [], d = new Date(thisWk + 'T00:00:00');
+  for (var i = 0; i < CHG.weeks; i++) { out.push(chgIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7 * i))); }
+  return out;
+}
+function chgRender() {
+  var host = $('chgC'); if (!host) return;
+  var rows = chgRows(), wks = chgWeekList(rows), pus = {}; rows.forEach(function (r) { pus[r.pu] = 1; }); var pl = Object.keys(pus).sort(function (a, b) { return (a === '?') - (b === '?') || a.localeCompare(b); });
+  var by = {}; rows.forEach(function (r) { var o = by[r.week + '|' + r.pu] = by[r.week + '|' + r.pu] || { n: 0, nw: 0, up: 0 }; o.n++; if (r.kind === 'NEW') o.nw++; else o.up++; });
+  var cell = function (o) { return o ? '<b>' + o.n + '</b><div class="muted small">' + o.nw + ' ' + esc(t('dlogNew')) + ' · ' + o.up + ' ' + esc(t('dlogUpd')) + '</div>' : '<span class="muted">–</span>'; };
+  var h = '<div class="row"><h3 style="margin:4px 0">' + esc(t('dlogTitle')) + '</h3><span style="margin-left:auto"></span><label class="small">' + esc(t('gtWeeks')) + ' <select class="dlogW">' + [4, 8, 13, 26].map(function (w) { return '<option value="' + w + '"' + (w === CHG.weeks ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></label> <button class="dlogX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+    '<div class="muted small" style="margin:4px 0 8px">' + esc(t('dlogNote')) + '</div>';
+  if (!rows.length) { host.innerHTML = h + '<div class="empty">' + esc(t('dlogNone')) + '</div>'; chgBind(host); return; }
+  h += '<div class="tw"><table class="pg"><tr><th class="l">' + esc(t('dlogWeek')) + '</th>' + pl.map(function (p) { return '<th>' + esc(puLbl(p)) + '</th>'; }).join('') + '<th>' + esc(t('gtTotal')) + '</th></tr>' +
+    wks.map(function (w) {
+      var tot = { n: 0, nw: 0, up: 0 }; pl.forEach(function (p) { var o = by[w + '|' + p]; if (o) { tot.n += o.n; tot.nw += o.nw; tot.up += o.up; } });
+      return '<tr data-dw="' + w + '" style="cursor:pointer' + (CHG.open === w ? ';background:var(--sel)' : '') + '"><td class="l"><b>' + esc(w) + '</b></td>' + pl.map(function (p) { return '<td>' + cell(by[w + '|' + p]) + '</td>'; }).join('') + '<td>' + cell(tot.n ? tot : null) + '</td></tr>';
+    }).join('') + '</table></div>';
+  if (CHG.open) {
+    var dl = rows.filter(function (r) { return r.week === CHG.open; });
+    h += '<h4 style="margin:10px 0 4px">' + esc(t('dlogDetail', [CHG.open, dl.length])) + '</h4><div class="tw" style="max-height:50vh"><table class="pg"><tr><th class="l">PU</th><th class="l">' + esc(t('dlogStyle')) + '</th><th class="l">' + esc(t('dlogLine')) + '</th><th class="l">' + esc(t('dlogKind')) + '</th><th class="l">' + esc(t('dlogSrc')) + '</th><th class="l">' + esc(t('dlogFile')) + '</th><th>' + esc(t('dlogBefore')) + '</th><th>' + esc(t('dlogAfter')) + '</th><th>' + esc(t('dlogCodes')) + '</th><th class="l">' + esc(t('aThBy')) + '</th><th class="l">' + esc(t('aThTime')) + '</th></tr>' +
+      dl.map(function (r) { return '<tr><td class="l">' + esc(puLbl(r.pu)) + '</td><td class="l">' + esc(r.style) + '</td><td class="l">' + esc(r.line) + '</td><td class="l"><span class="tag ' + (r.kind === 'NEW' ? 't-info' : 't-warn') + '">' + esc(r.kind === 'NEW' ? t('dlogNew') : t('dlogUpd')) + '</span></td><td class="l">' + esc(r.source) + '</td><td class="l">' + esc(r.file) + '</td><td>' + r.before + '</td><td>' + r.after + '</td><td>' + r.codes + '</td><td class="l">' + esc(r.by) + '</td><td class="l">' + esc(stamp16(r.at)) + '</td></tr>'; }).join('') + '</table></div>';
+  }
+  host.innerHTML = h; chgBind(host);
+}
+function chgBind(host) {
+  var w = host.querySelector('.dlogW'); if (w) w.onchange = function () { CHG.weeks = +this.value || 8; setTimeout(chgRender, 0); };
+  var x = host.querySelector('.dlogX'); if (x) x.onclick = function () { chgExport().catch(function (e) { alert(t('xlErr', [e.message])); }); };
+  [].forEach.call(host.querySelectorAll('[data-dw]'), function (tr) { tr.onclick = function () { CHG.open = CHG.open === tr.dataset.dw ? '' : tr.dataset.dw; chgRender(); }; });
+}
+async function chgRefresh() { if (!CHG.loaded) await chgLoad(); chgRender(); }
+// Excel: LOG (one row per week + PU + style) and WEEKLY (COUNTIFS formulas over LOG)
+async function chgExport() {
+  if (!CHG.loaded) await chgLoad();
+  var rows = chgRows().slice().sort(function (a, b) { return a.week.localeCompare(b.week) || a.pu.localeCompare(b.pu) || a.style.localeCompare(b.style); }), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('LOG');
+  ws.addRow(['Week (Monday)', 'PU', 'Style', 'Kind', 'Source', 'Layout file', 'Lines', 'Machines before', 'Machines after', 'Machine codes changed', 'By', 'Saved at']).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
+  rows.forEach(function (r) { ws.addRow([new Date(r.week + 'T00:00:00Z'), r.pu === '?' ? t('noPu') : r.pu, r.style, r.kind, r.source, r.file, r.line, r.before, r.after, r.codes, r.by, r.at ? new Date(r.at) : '']); });
+  ws.getColumn(1).numFmt = 'dd/mm/yyyy'; ws.getColumn(12).numFmt = 'dd/mm/yyyy hh:mm'; [14, 14, 30, 9, 10, 34, 14, 10, 10, 12, 14, 18].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+  var n = rows.length + 1, wk = {}, pus = {}; rows.forEach(function (r) { wk[r.week] = 1; pus[r.pu === '?' ? t('noPu') : r.pu] = 1; });
+  var W = Object.keys(wk).sort(), P = Object.keys(pus).sort(), sm = wb.addWorksheet('WEEKLY');
+  sm.addRow(['Week (Monday)', 'PU', 'Styles changed', 'NEW', 'UPDATE']).font = { bold: true }; sm.getColumn(1).numFmt = 'dd/mm/yyyy'; [14, 16, 14, 8, 10].forEach(function (w, i) { sm.getColumn(i + 1).width = w; });
+  var r0 = 1;
+  W.forEach(function (w) { P.concat(['ALL']).forEach(function (p) {
+    r0++; var sel = rows.filter(function (r) { return r.week === w && (p === 'ALL' || (r.pu === '?' ? t('noPu') : r.pu) === p); }), pc = p === 'ALL' ? '"*"' : '$B' + r0;
+    var f = function (kind) { return 'COUNTIFS(LOG!$A$2:$A$' + n + ',$A' + r0 + ',LOG!$B$2:$B$' + n + ',' + pc + (kind ? ',LOG!$D$2:$D$' + n + ',"' + kind + '"' : '') + ')'; };
+    sm.addRow([new Date(w + 'T00:00:00Z'), p, { formula: f(''), result: sel.length }, { formula: f('NEW'), result: sel.filter(function (r) { return r.kind === 'NEW'; }).length }, { formula: f('UPDATE'), result: sel.filter(function (r) { return r.kind === 'UPDATE'; }).length }]);
+  }); });
+  var buf = await wb.xlsx.writeBuffer(), a = document.createElement('a'), d0 = new Date(), p2 = function (x) { return String(x).padStart(2, '0'); };
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'DB_CHANGE_LOG_' + d0.getFullYear() + p2(d0.getMonth() + 1) + p2(d0.getDate()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
+}
+window.chgRefresh = chgRefresh;
+</script>
+<script>// ===================== EXPORT FOR POWER BI (v7.39, requested by the user) =====================
+// Writes flat UTF-8 CSV files (with BOM, comma separated, ISO dates, fixed column names) into data\powerbi\ so ONE Power BI report keeps working week after week.
+// Tables: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. Nothing leaves the PC; the PowerBI\*.pq files read these CSV files.
+var PBI = { last: null, busy: false };
+function pbiCsv(cols, rows) {
+  var q = function (v) { if (v === null || v === undefined) return ''; v = String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return '﻿' + [cols.join(',')].concat(rows.map(function (r) { return cols.map(function (c) { return q(r[c]); }).join(','); })).join('\r\n') + '\r\n';
+}
+// scalar fields of a record (arrays of scalars joined by ';'), used for the tables whose shape is open (variations, reviews, actions)
+function pbiFlat(o) {
+  var r = {}; Object.keys(o || {}).forEach(function (k) { var v = o[k]; if (v === null || v === undefined) return;
+    if (Array.isArray(v)) { if (v.every(function (x) { return typeof x !== 'object'; })) r[k] = v.join(';'); } else if (typeof v !== 'object') r[k] = v; });
+  return r;
+}
+function pbiCols(rows, first) { var m = {}, out = (first || []).slice(); out.forEach(function (c) { m[c] = 1; }); rows.forEach(function (r) { Object.keys(r).forEach(function (k) { if (!m[k]) { m[k] = 1; out.push(k); } }); }); return out; }
+function pbiDay(s) { var d = new Date(s); return isNaN(d) ? '' : chgIso(d); }
+async function pbiRead(path) {
+  var d = LCDIR; try { path.split('/').forEach(function () { }); for (var i = 0; i < path.split('/').length; i++) d = await d.getDirectoryHandle(path.split('/')[i]); return await readJsonFiles(d); } catch (e) { return []; }
+}
+async function pbiTables() {
+  var T = {}, val = await pbiRead('validations'), vr = await pbiRead('variations'), rv = await pbiRead('prep/reviews'), ac = await pbiRead('prep/actions');
+  var puName = function (l) { return puOf(REF.pu || {}, l) || '?'; };
+  var vals = val.filter(function (v) { return v && v.style; });
+  T.Checks = { cols: ['valId', 'style', 'status', 'pu', 'user', 'role', 'savedAt', 'savedDate', 'layoutType', 'layoutFiles', 'selfCheck', 'groupDiffCount', 'comment'], rows: vals.map(function (v) {
+    var f = pbiFlat(v); f.savedDate = pbiDay(v.savedAt); return f; }) };
+  var det = []; vals.forEach(function (v) { (v.details || []).forEach(function (d) { det.push({ valId: v.valId, style: v.style, status: v.status, pu: v.pu, machine: d.machine, group: d.group, db: d.db, lay: d.lay, diff: d.diff, result: d.result }); }); });
+  T.CheckDetails = { cols: ['valId', 'style', 'status', 'pu', 'machine', 'group', 'db', 'lay', 'diff', 'result'], rows: det };
+  var vrr = vr.map(pbiFlat); vrr.forEach(function (r) { r.savedDate = pbiDay(r.at || r.savedAt); }); T.Variations = { cols: pbiCols(vrr, ['style', 'action', 'pu', 'by', 'at', 'savedDate']), rows: vrr };
+  await chgLoad(); var ch = []; CHG.saves.forEach(function (s) { (s.items || []).forEach(function (it) { ch.push({ week: chgMonday(s.at), savedAt: s.at, savedDate: pbiDay(s.at), by: s.by, style: it.style, pu: it.pu, line: it.line, kind: it.kind, source: it.source, file: it.file, before: it.before, after: it.after, codes: it.codes }); }); });
+  T.DbChanges = { cols: ['week', 'savedAt', 'savedDate', 'by', 'style', 'pu', 'line', 'kind', 'source', 'file', 'before', 'after', 'codes'], rows: ch };
+  var rr = rv.map(function (r) { var f = pbiFlat(r), p = String(r.key || '').split('|'); f.line = p[0] || ''; f.fromStyle = p[1] || ''; f.toStyle = p[2] || ''; f.group = f.group || p[3] || ''; f.pu = puName(f.line); return f; });
+  T.Reviews = { cols: pbiCols(rr, ['key', 'line', 'pu', 'fromStyle', 'toStyle', 'group', 'decision', 'qty', 'prepDays', 'loadDate', 'reason', 'by', 'at']), rows: rr };
+  var last = {}; ac.forEach(function (a) { if (a && a.id && (!last[a.id] || String(a.at) > String(last[a.id].at))) last[a.id] = a; });
+  var aa = Object.keys(last).map(function (k) { return pbiFlat(last[k]); }); T.Actions = { cols: pbiCols(aa, ['id', 'group', 'type', 'qty', 'from', 'to', 'pu', 'line', 'style', 'n', 'status', 'note', 'by', 'at']), rows: aa };
+  var ev = [], base = gtBase();
+  if (base && base.dates && base.dates.length) { var W = base.dates.filter(function (d) { return new Date(d).getUTCDay() !== 0; });
+    var X = planRuns(base, W[0], W[W.length - 1], gtClassifier(), puName);
+    X.events.forEach(function (e) { ev.push({ date: gtIso(e.day), pu: e.pu, line: e.line, style: e.style, previousStyle: e.prev || '', status: e.status, statusName: { NC: 'Not change', REPEAT: 'Repeat', EASY: 'Easy', NEW: 'New' }[e.status] || e.status }); }); }
+  T.PlanEvents = { cols: ['date', 'pu', 'line', 'style', 'previousStyle', 'status', 'statusName'], rows: ev };
+  return T;
+}
+async function pbiExport() {
+  if (!LCDIR) { $('pbiNote').textContent = t('pbiNeedDir'); return; }
+  var T = await pbiTables(), d = await LCDIR.getDirectoryHandle('powerbi', { create: true }), sum = [];
+  var names = Object.keys(T);
+  for (var i = 0; i < names.length; i++) {          // one file after the other (shared path cursor in the test mock)
+    var n = names[i], fh = await d.getFileHandle(n + '.csv', { create: true }), w = await fh.createWritable(); await w.write(pbiCsv(T[n].cols, T[n].rows)); await w.close(); sum.push(n + ' ' + T[n].rows.length);
+  }
+  PBI.last = { at: new Date().toISOString(), sum: sum }; pbiRender();
+}
+function pbiRender() {
+  var h = $('pbiC'); if (!h) return;
+  h.innerHTML = '<h3>' + esc(t('pbiTitle')) + '</h3><div class="muted small">' + esc(t('pbiNote')) + '</div><div class="row" style="margin:8px 0"><button class="pri" id="pbiGo">' + esc(t('pbiBtn')) + '</button><span class="muted" id="pbiNote">' +
+    (PBI.last ? esc(t('pbiDone') + ' ' + PBI.last.sum.join(' · ')) : '') + '</span></div>';
+  $('pbiGo').onclick = function () { window.pbiExport().catch(function (e) { $('pbiNote').textContent = e.message; }); };
+}
+window.pbiTables = pbiTables;
 </script>
 <script>// ===================== CLOSE REPORT + ACTIVITY (IE Báo cáo máy) =====================
 function stamp16(iso) { return String(iso || '').slice(5, 16).replace('T', ' '); }
@@ -4892,16 +5347,20 @@ applyPh();
 <script>// ===================== MAIN TABS (IE Báo cáo máy) =====================
 var TAB = 'data';
 try { TAB = localStorage.getItem('mdb_tab') || 'data'; } catch (e) { }
+var PPC_TABS = ['data', 'plan', 'like', 'ops'];          // PPC (v7.40): connect the files, then read Plan / Similar layouts / Operation match only
 function setTab(tb) {
+  if (ROLE === 'ppc' && PPC_TABS.indexOf(tb) < 0) tb = 'data';
   TAB = tb; try { localStorage.setItem('mdb_tab', tb); } catch (e) { }
   [].forEach.call(document.querySelectorAll('[data-pane]'), function (p) { p.hidden = p.dataset.pane !== tb; });
   [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.classList.toggle('on', b.dataset.tab === tb); });
-  $('savebar').hidden = !(tb === 'db' && RV && ROLE !== 'tech' && ROLE !== 'sup');
+  $('savebar').hidden = !(tb === 'db' && RV && ROLE !== 'tech' && ROLE !== 'sup' && ROLE !== 'ppc');
   if (tb === 'resid' && window.rsOpen) rsOpen();
+  if (tb === 'db' && window.chgRefresh) chgRefresh().catch(function (e) { $('chgC').textContent = e.message; });
   if (tb === 'plan' && window.gtOpen) gtOpen().catch(function (e) { $('gtC').textContent = e.message; });
+  if (tb === 'ops' && window.opxOpen) { try { opxOpen(); } catch (e) { $('opxC').textContent = e.message; } }
   if (tb === 'like' && window.lkOpen) lkOpen().catch(function (e) { $('lkC').textContent = e.message; });
   if (tb === 'prep') { ensurePrep(); if (window.refreshPrepData) refreshPrepData(); }
-  if (tb === 'activity') { applyPh(); actLoad(); }
+  if (tb === 'activity') { applyPh(); actLoad(); if (window.pbiRender) pbiRender(); }
   if (tb === 'notice') { $('noticeEmpty').hidden = !!LCDIR; if (LCDIR) renderNotices(); }
   paintTabs();
 }
@@ -4920,6 +5379,7 @@ function paintTabs() {
   var nS = window.rsShortCount && RS.root ? rsShortCount() : 0; lbl('resid', nS ? '<span class="cnt">' + nS + '</span>' : '');
   lbl('plan', '');
   lbl('like', '');
+  lbl('ops', '');
   lbl('activity', '');
   var nN = (PS.notices || []).filter(function (n) { return !(PS.noticeRes || []).some(function (r) { return r.id === n.id; }); }).length;
   lbl('notice', nN ? '<span class="cnt">' + nN + '</span>' : '');
@@ -4928,7 +5388,16 @@ $('mainTabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); i
 window.setTabMain = setTab; window.paintTabs = paintTabs;
 // role switch: IE Tech sees only "Duyệt chuẩn bị"
 var _setRole = setRole;
-setRole = function (r) { _setRole(r); $('mainTabs').hidden = r === 'tech' || r === 'sup'; if (r !== 'tech' && r !== 'sup') setTab(TAB); };
+setRole = function (r) {
+  _setRole(r); $('mainTabs').hidden = r === 'tech' || r === 'sup';
+  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.hidden = r === 'ppc' && PPC_TABS.indexOf(b.dataset.tab) < 0; });
+  $('ppcBar').hidden = r !== 'ppc';
+  if (r !== 'tech' && r !== 'sup') setTab(TAB);
+};
+$('ppcScan').onclick = function () {          // PPC: read the layouts (needed for Similar layouts / Operation match); nothing is saved or written
+  var g = $('go'); if (g.disabled) { $('ppcMsg').textContent = t('ppcNeed'); return; }
+  $('ppcMsg').textContent = ''; g.click();
+};
 setRole(ROLE);
 
 // one button in the header: read again every remembered file (MC Report, Master plan, layout folder, data folder) without choosing anything again
@@ -4964,7 +5433,7 @@ function busyWrap(name, key, delay) {
   };
 }
 [['reconnect', 'busyData'], ['useMcHandle', 'busyExcel'], ['useFileHandle', 'busyExcel'], ['useLayoutDir', 'busyScan'], ['buildLayIndex', 'busyScan'], ['prepExport', 'busyXl'], ['srcExportXlsx', 'busyXl'], ['rsExportTable', 'busyXl'], ['poolExportXlsx', 'busyXl'], ['lkExport', 'busyXl'], ['gtExport', 'busyXl'], ['lkOpen', 'busyData'],
- ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
+ ['prepSend', 'busySend'], ['tLoadAll', 'busyData'], ['rsLoad', 'busyData'], ['connectLc', 'busyData'], ['useDataDir', 'busyData'], ['supUse', 'busyData'], ['refreshPrepData', 'busyData'], ['actLoad', 'busyData'], ['pbiExport', 'busyPbi'], ['openClose', 'busyData'], ['closeCollect', 'busyData'], ['previewFiles', 'busyExcel']]
   .forEach(function (x) { busyWrap(x[0], x[1], true); });
 // handlers: the long ones get the indicator too
 [['pOpen', 'busyPrep', true], ['bFiles', 'busyExcel', false], ['bMc', 'busyExcel', false]].forEach(function (x) {
