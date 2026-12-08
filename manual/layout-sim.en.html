@@ -1,16 +1,19 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Layout Sim: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Layout Sim v2.7: User guide</b><a href="layout-sim.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Layout Sim v2.13: User guide</b><a href="layout-sim.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
 <a href="#start">2. First use</a>
+<a class="sub" href="#login">IE login, line parameters</a>
+<a class="sub" href="#standalone">Standalone download (1 file)</a>
 <a href="#library">3. Machine library</a>
 <a href="#line">4. Line set-up</a>
 <a href="#import">5. Bringing a layout onto the plan</a>
 <a class="sub" href="#auto">Automatic layout</a>
 <a href="#arrange">6. Arranging machines on the 2D plan</a>
+<a class="sub" href="#measure">Measuring, machine colour</a>
 <a href="#operators">7. Operators</a>
 <a class="sub" href="#arranged">People arranged in the file</a>
 <a href="#ops">8. Add machines by operation, remove operations</a>
@@ -39,11 +42,27 @@
 
 <section id="start"><h2>2. First use</h2>
 <ol>
-<li>Open <code>layout-sim/LayoutSim.html</code> from the IE Tools home page (button <span class="btn">Open Layout Sim</span>) in Edge or Chrome. The file <code>ocr-engine.js</code> must stay next to the HTML file (used to read pasted pictures).</li>
+<li>Open <code>layout-sim/LayoutSim.html</code> from the IE Tools home page (button <span class="btn">Open Layout Sim</span>) in Edge or Chrome. The file <code>ocr-engine.js</code> must stay next to the HTML file (used to read pasted pictures). Standalone one-file version: see section 2.2.</li>
 <li>The box <b>Nơi lưu dự án</b> (where to save projects) appears: press <span class="btn">📁 Chọn thư mục…</span>, choose the folder for the layout projects (on the PC or a shared folder), press <span class="btn">Allow</span>. You may press <span class="btn">Để sau</span> (later).</li>
 <li>Press the library chip at the top right (<span class="btn">📚 … codes · … models</span>) and choose the company machine library Excel file (section 3).</li>
-<li>Press <span class="btn">Thiết lập chuyền theo số máy…</span> to enter the line size (section 4).</li></ol>
-<div class="ok">Next time the project folder, the machine library and the current plan are remembered (kept in the browser). The button <span class="btn">← IE Tools</span> at the top left goes back to the home page; the current plan is kept.</div>
+<li>In the <b>Bắt đầu</b> (start) card: type your name in <b>Đăng nhập IE</b>, press <span class="btn">Đăng nhập</span> and enter the line parameters once (section 2.1).</li></ol>
+<p>Every time the program opens, the <b>🏠 Dự án</b> tab shows the <b>Bắt đầu</b> card first (the old project is not reopened by itself): <span class="btn">▶ Tiếp tục dự án đang làm</span> (continue; shows style, line, machines, last change), <span class="btn">➕ Dự án mới</span>, <span class="btn">📂 Mở file dự án…</span>, <span class="btn">📋 Dán / mở layout Excel…</span>, or pick a project of the lists below.</p>
+<div class="ok">Next time the project folder, the machine library, the logged-in IE and the current plan are remembered (kept in the browser). The button <span class="btn">← IE Tools</span> at the top left goes back to the home page; the current plan is kept.</div>
+<h3 id="login">2.1 IE login and saved line parameters (set up once)</h3>
+<ol>
+<li><b>Bắt đầu</b> card → box <b>Đăng nhập IE</b>: type your name (or pick an existing name), press <span class="btn">Đăng nhập</span> (log in).</li>
+<li><b>First time</b>: the <b>Thiết lập chuyền</b> dialog opens with the line “editing the saved line parameters of the IE”. Enter the <b>line name</b> and the parameters (section 4), press <span class="btn">Áp dụng</span>. The parameters are saved for this IE (the box <b>Lưu làm thông số chuyền của IE</b> is ticked), together with the current <b>ergonomics</b> settings.</li>
+<li><b>Next times</b>: open the program (still logged in), pick the line in <b>Chuyền</b>, press <span class="btn">➕ Dự án mới</span>: the line is built at once from the saved parameters, nothing to type again. Then paste / open the layout as usual.</li></ol>
+<ul>
+<li>An IE with several lines: <span class="btn">➕ Thêm chuyền…</span> saves another set of parameters under a line name; <span class="btn">⚙ Sửa thông số chuyền…</span> edits the selected one; <span class="btn">✕</span> deletes it. The line below summarises units, line length, central table, input area, finishing area, branch line, HC.</li>
+<li>Changing the line while working on a project (<span class="btn">Thiết lập chuyền theo số máy…</span>): tick <b>Lưu làm thông số chuyền của IE …</b> to save it as that line's parameters too.</li>
+<li>The chip <span class="btn">👤 IE name</span> in the header opens the start card again; <span class="btn">Đăng xuất</span> (log out) lets another IE log in on the same PC. New projects record the logged-in IE.</li>
+<li>The parameters are kept in the browser and, once a project folder is chosen, in its file <code>layoutsim-profiles.json</code>. With a <b>shared</b> project folder, the IE logging in on another PC (same folder chosen) gets the same parameters.</li></ul>
+<div class="note">The login only remembers parameters; there is no password.</div>
+<figure><a href="img/ls-login.png"><img src="img/ls-login.png" alt="IE login" loading="lazy"></a><figcaption>Start card: IE logged in, saved line and its parameters; press <span class="btn">➕ Dự án mới</span> to build the line at once.</figcaption></figure>
+<h3 id="standalone">2.2 Standalone download (one file, no IE Tools page)</h3>
+<p>The <code>LayoutSim.html</code> of the standalone download (zip) is <b>one single file</b>: picture reading is built in (no <code>ocr-engine.js</code> needed) and there is no button to the IE Tools page. Unzip, open it in Chrome or Edge; it can be sent by e-mail, USB or kept in a shared folder. Everything works as on the IE Tools page and no data is sent anywhere.</p>
+<div class="warn">The standalone file runs from another address than the IE Tools page, so the first time the project folder must be chosen and the IE must log in again; open old projects with <span class="btn">📂 Mở file dự án…</span> (<code>.layout.json</code> file). With the same shared project folder, the saved line parameters (<code>layoutsim-profiles.json</code>) are read again.</div>
 </section>
 
 <section id="library"><h2>3. Machine library</h2>
@@ -64,10 +83,13 @@
 <tr><td>Chuyền rộng (cm)</td><td>Empty = computed from the central table, machines, operator zones and aisles.</td></tr>
 <tr><td>Số công nhân (HC)</td><td>Headcount of the line used by the WIP simulation. Empty = workers from the layout file.</td></tr>
 <tr><td>Có chuyền nhánh</td><td>Branch line next to the main line (depends on the style): units, central table, position above/below, walkway between the lines (100 cm by default). Its central table starts at the same 0 m as the main line; it also has its own input area in front.</td></tr>
-<tr><td>Khu hoàn thiện, khu thùng</td><td>Only at the end of the main line, 30 cm after it, as wide as the line (untick to leave out). <b>Finishing area</b>: 1 upright QC table and 2 packing tables lying lengthwise, touching the QC table and each other (packers face each other); 175 × 75 cm by default. <b>Box area</b>: 3 upright strips (yellow, red, green), 70 cm wide, as long as the line is wide, side by side against the packing tables. The tables can be dragged / turned; when the line is set up again the areas move with their arrangement kept. <code>QC</code> and <code>PACKING</code> in the sequence lead to these tables.</td></tr></table>
+<tr><td>Khu hoàn thiện cách cuối chuyền, Khu hoàn thiện dài (cm)</td><td>Distance from the end of the line to the finishing area (30 cm by default, <b>separate</b> from the input area distance) and the length of the finishing area (empty = just enough for the QC operator + QC table + packing table).</td></tr>
+<tr><td>Bàn QC / PCK dài, rộng, Thùng rộng (cm)</td><td>Size of the QC and packing tables (175 × 75 cm by default) and width of each box strip (70 cm by default).</td></tr>
+<tr><td>Khu hoàn thiện, khu thùng</td><td>Only at the end of the main line, as wide as the line (untick to leave out). The QC table and the 2 packing tables have a <b>standing operator place</b> (QC operator on the line side, the 2 packers facing each other), checked for collisions like machines; tick / untick <b>Có người đứng làm việc</b> in the table's selection card. <b>Finishing area</b>: 1 upright QC table and 2 packing tables lying lengthwise, touching the QC table and each other (packers face each other); 175 × 75 cm by default. <b>Box area</b>: 3 upright strips (yellow, red, green), 70 cm wide, as long as the line is wide, side by side against the packing tables. The tables can be dragged / turned; when the line is set up again the areas move with their arrangement kept. <code>QC</code> and <code>PACKING</code> in the sequence lead to these tables.</td></tr></table>
 <div class="note"><b>0 m</b> is the start (left edge) of the central table. The meter rulers of the 2D plan and the 3D view count from there.</div>
 <figure><a href="img/ls-linesetup.png"><img src="img/ls-linesetup.png" alt="Line set-up" loading="lazy"></a><figcaption>A line of 8 standard units with a branch line of 6 units and a 1 m walkway.</figcaption></figure>
 <p><span class="btn">Công thái học…</span> (ergonomics): sizes of the sitting/standing operator zone, chair, aisle behind the operator, gaps between machine rows.</p>
+<p>When an IE is logged in, the box <b>Lưu làm thông số chuyền của IE …</b> at the bottom of the dialog saves these parameters for new projects (section 2.1).</p>
 </section>
 
 <section id="import"><h2>5. Bringing a layout onto the plan</h2>
@@ -78,7 +100,8 @@
 <li><b>Turned machines</b>: an upright box (taller than wide) is a machine turned 90°; the operator is on the side of the chair picture next to it (no chair: right in the upper row, left in the lower row). The preview draws upright boxes with vertical text and a yellow dot where the operator sits; in the preview table ↻ = operator on the right, ↺ = on the left.</li>
 <li>Editing the text table under the preview re-reads the layout from the text (without the turning); only edit it when a code or operation number was read wrongly.</li></ul></li>
 <li><b>Paste an Excel range</b>: copy the layout range in Excel and paste it (Ctrl+V) into the text box.</li>
-<li><b>Paste a picture</b>: paste a screenshot of the layout; the text is recognised on the PC (no network). Check the codes read.</li></ol>
+<li><b>Paste a picture</b>: paste a screenshot of the layout; the text is recognised on the PC (no network). Dark pictures (dark-mode screenshots) and boxes with <b>the operation number and the machine code in the same box</b> (two lines, or <code>31- 1SLM</code> / <code>1SLM 31</code>) are read. Check the codes read.</li></ol>
+<p>Layouts written in Excel cells are also read when one cell holds both the operation and the code (either order, separated by a dash or a line break).</p>
 <p>The preview shows <b>SAM found for x/y operations</b> of the layout; SAM comes from the operation table of the layout sheet, then from the operation tables of the other sheets of the file (as the automatic layout sees them). Operations without SAM are listed so you can enter them on the WIP simulation page.</p>
 <p>At the same time the file gives: the <b>style</b> (cells B3, D3, D4, B11, sheet/file name, as in IE Báo cáo máy), workers, SAM, OBD version, target output, efficiency, the <b>operation table</b> (SAM, machine type, column <b>Arrange. Optr / CN sắp xếp</b>) and the sequence <code>31=&gt;32=&gt;…</code>.</p>
 <figure><a href="img/ls-paste.png"><img src="img/ls-paste.png" alt="Paste layout" loading="lazy"></a><figcaption>Preview: machine rows, operator side (top/bottom) and line (main/branch) of each row; codes missing in the library are flagged. Press <span class="btn">Đưa vào mặt bằng</span> (place on the plan).</figcaption></figure>
@@ -104,7 +127,14 @@
 <li><b>Close up</b> (button <span class="btn">⇥⇤</span> on the floating buttons, <span class="btn">⇥⇤ Khép sát</span> in the selection card, or K): the selected machines are pushed together along each row with no gap (from the left machine); the edge facing the central table touches it; rows further out move with it. Select the whole line (Ctrl+A) and press K to close up everything.</li>
 <li><b>Chữ mã máy</b>, <b>Chữ số công đoạn</b> (2D and 3D toolbars): label text size from 60 % to 250 % on the 2D plan, in 3D and in the exported image; remembered in the browser.</li>
 <li><b>Bám lưới</b> (snap): machines snap to the grid while dragged (hold Alt to release). <b>Lối đi sau lưng</b>: shows the aisle behind the operators.</li>
-<li>Button <span class="btn">◨</span> (top right) hides/shows the right panel for a bigger plan.</li></ul>
+<li>Button <span class="btn">◨</span> (top right) hides/shows the right panel for a bigger plan.</li>
+<li>Close up (K) also works for the QC table, the packing tables and the box strips.</li>
+<li>Copy / paste: select machines, tables or measurements, Ctrl+C then Ctrl+V (the copy is shifted a little and selected, ready to drag).</li></ul>
+<h3 id="measure">6.1 Measuring and machine colour</h3>
+<ul>
+<li><span class="btn">📏 Đo</span> (2D toolbar): drag between two points; the ends snap to corners and edges of machines and tables. The measurement shows the distance (m) and is saved in the project.</li>
+<li>A measurement is an object like a Visio shape: click to select, drag to move, drag an end to change it, Ctrl+C / Ctrl+V to copy, Delete to remove, Ctrl+Z to undo. <span class="btn">Xóa thước đo</span> removes all of them. Esc leaves measuring mode.</li>
+<li><b>Machine colour</b>: select one or more machines and pick a colour in the selection card. Your own colour wins over the flow-group colour and is saved in the project; <span class="btn">Theo cụm</span> (by flow) goes back to the group colour.</li></ul>
 <p>The <b>Kiểm tra</b> card lists errors (red) and warnings (yellow): overlapping machines, operator zone blocked by another machine, aisle behind the operator blocked, machine outside the line or in the walkway, code without size. Click a line to select the machine.</p>
 <figure><a href="img/ls-check.png"><img src="img/ls-check.png" alt="Checks" loading="lazy"></a><figcaption>Machines breaking a rule are red on the plan and listed in the checks card.</figcaption></figure>
 </section>
@@ -184,6 +214,7 @@
 
 <section id="projects"><h2>13. Saving and opening projects</h2>
 <ul>
+<li>Opening the program: the <b>Bắt đầu</b> card comes first; choose continue, new project or open (section 2).</li>
 <li><span class="btn">Lưu</span> or Ctrl+S: writes a <code>.layout.json</code> file into the chosen project folder (the same file on later saves, no download). File name from the style and line name.</li>
 <li>Tab <b>🏠 Dự án</b>: current project (style, source file/sheet, workers, SAM, OBD), <span class="btn">Lưu thành dự án mới…</span> (save as new), <span class="btn">➕ Dự án mới</span>, <span class="btn">📂 Mở file dự án…</span>, the files of the project folder and the recent projects of this browser.</li>
 <li>A project file carries the sizes of the machine codes used, so it opens on a PC without the library.</li></ul>
@@ -202,6 +233,8 @@
 <tr><td>S</td><td>Standing / sitting</td></tr>
 <tr><td>K</td><td>Close up the selected machines</td></tr>
 <tr><td>Ctrl+A</td><td>Select all</td></tr>
+<tr><td>Ctrl+C / Ctrl+V</td><td>Copy / paste (machines, tables, measurements)</td></tr>
+<tr><td>Esc</td><td>Clear the selection, leave measuring mode</td></tr>
 <tr><td>Delete</td><td>Delete</td></tr>
 <tr><td>Ctrl+D</td><td>Duplicate</td></tr>
 <tr><td>Arrows (Shift)</td><td>Move 1 cm (10 cm)</td></tr>
@@ -215,6 +248,8 @@
 <tr><td>No layout found in the Excel file</td><td>The layout must be drawn with shapes (machine code + operation number) or written in cells; otherwise copy the layout range and paste it, or paste a picture.</td></tr>
 <tr><td>The simulation reports operations without SAM</td><td>Enter the SAM in the table of the WIP simulation page.</td></tr>
 <tr><td>Simulated people differ from the people on the plan</td><td>The line HC (line set-up or workers of the file) is used; see the information line at the top of the WIP simulation page.</td></tr>
+<tr><td>New project does not build the line by itself</td><td>No IE logged in or no line parameters saved: start card → log in → <span class="btn">➕ Thêm chuyền…</span>.</td></tr>
+<tr><td>Standalone file has no old projects / parameters</td><td>Choose the project folder again (same shared folder) and log in; open old projects with <span class="btn">📂 Mở file dự án…</span>.</td></tr>
 <tr><td>Cannot save into the folder</td><td>Projects tab → <span class="btn">Chọn thư mục…</span>, press Allow.</td></tr>
 <tr><td>Old interface after an update</td><td>Press Ctrl+F5.</td></tr></table>
 </section>

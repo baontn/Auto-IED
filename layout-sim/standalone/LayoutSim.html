@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
-<head>
+<head><script>window.LS_STANDALONE = true;</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Layout Sim</title>
@@ -30,7 +30,7 @@ button.danger{color:var(--bad);border-color:var(--bad)}
 input.effFile::placeholder{color:var(--info);font-weight:700;opacity:1}
 .mccol{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0}.mccol input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line);border-radius:5px}.mccol .sw{width:18px;height:18px;padding:0;border:1px solid var(--line);border-radius:4px}
 body.measmode #plan{cursor:crosshair}
-.startcard{border:2px solid var(--accent)}
+.startcard{border:2px solid var(--accent)}.prfbox{padding:8px 10px;margin:4px 0 8px;border:1px dashed var(--line);border-radius:8px;background:var(--bg)}.prfbox button{margin-left:4px}
 .chgtag{background:var(--badbg);color:var(--bad);border-color:var(--bad);font-weight:700}
 .rmop{padding:0 5px;font-size:11px;line-height:1.3;opacity:.55}.rmop:hover{opacity:1;background:var(--badbg);color:var(--bad)}
 header{background:var(--panel);border-bottom:1px solid var(--line);padding:7px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:none}
@@ -123,11 +123,12 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 </head>
 <body>
 <header>
-  <h1 data-t="appTitle">Mô phỏng bố trí chuyền</h1><span class="tag t-info">v2.12</span>
+  <h1 data-t="appTitle">Mô phỏng bố trí chuyền</h1><span class="tag t-info">v2.13</span>
   <nav class="tabs"><button data-tab="proj" data-t="tabProj">🏠 Dự án</button><button data-tab="plan" class="on" data-t="tabPlan">Mặt bằng 2D</button><button data-tab="3d" data-t="tab3d">3D</button><button data-tab="sim" data-t="tabSim">⏱ Mô phỏng WIP</button><button data-tab="lib" data-t="tabLib">Thư viện máy</button></nav>
   <div class="hr">
     <button id="bNew" data-t="bNew">Mới</button><button id="bOpen" data-t="bOpen">Mở…</button><button id="bSave" class="primary" data-t="bSave" data-tt="bSaveTip">Lưu</button>
-    <button id="libChip" class="chipbtn"></button>
+    <button id="prfChip" class="chipbtn" data-tt="prfChipTip"></button><button id="libChip" class="chipbtn"></button>
+    <a id="bMan" class="homebtn" href="../manual/layout-sim.html" target="_blank" data-tt="bManTip">📖</a>
     <button id="bSide" data-tt="bSideTip">◨</button>
     <select id="lang" aria-label="Language"><option value="vi">VI</option><option value="en">EN</option></select>
   </div>
@@ -204,6 +205,13 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 
 <div id="paneProj" style="display:none">
   <div class="card startcard" id="pjStart" style="display:none"><h3 data-t="startTitle">Bắt đầu</h3>
+    <div id="prfBox" class="prfbox">
+      <div id="prfOut"><b data-t="prfTitle">Đăng nhập IE</b> <span class="muted small" data-t="prfHelp">Thiết lập thông số chuyền một lần; lần sau chỉ cần đăng nhập và bấm "Dự án mới".</span>
+        <div class="row" style="gap:6px;margin-top:6px"><input id="prfName" list="prfNames" data-tp="prfNamePh" placeholder="Tên IE" autocomplete="off" style="width:200px"><datalist id="prfNames"></datalist><button id="prfLogin" class="primary" data-t="prfLogin">Đăng nhập</button></div></div>
+      <div id="prfIn" style="display:none">👤 <b id="prfWho"></b> · <span data-t="prfLineL">Chuyền</span> <select id="prfLine"></select>
+        <button id="prfEdit" data-t="prfEdit">⚙ Sửa thông số chuyền…</button><button id="prfAdd" data-t="prfAdd">➕ Thêm chuyền…</button><button id="prfDel" class="danger" data-t="prfDel">✕</button><button id="prfLogout" data-t="prfLogout">Đăng xuất</button>
+        <div id="prfLineInfo" class="small" style="margin-top:4px"></div></div>
+    </div>
     <div id="pjStartInfo" class="small"></div>
     <div class="btns"><button id="pjContinue" class="primary" data-t="startCont">▶ Tiếp tục dự án đang làm</button><button id="pjNew2" data-t="pjNew">➕ Dự án mới</button><button id="pjOpen2" data-t="pjOpen">📂 Mở file dự án…</button><button id="pjPaste2" data-t="pjPaste">📋 Dán / mở layout Excel…</button></div>
     <div class="muted small" data-t="startHelp">Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.</div></div>
@@ -297,6 +305,8 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
       <label class="f"><span data-t="lsFinLen">Khu hoàn thiện dài (cm)</span><input id="lsFinLen" type="number" min="0" step="10"></label>
     </div>
     <div class="calc" id="lsCalc"></div>
+    <div id="lsProfNote" class="t-info tagline small" style="display:none;margin-top:6px" data-t="lsProfNote">Đang sửa thông số chuyền đã lưu của IE (dùng cho các dự án mới; mặt bằng đang mở không đổi nếu đã có máy).</div>
+    <label class="ck" id="lsSaveBox" style="margin-top:8px;display:none"><input type="checkbox" id="lsSaveP"><b><span data-t="lsSaveP">Lưu làm thông số chuyền của IE</span> <span id="lsSaveName"></span></b></label>
     <label class="ck" style="margin-top:10px"><input type="checkbox" id="lsBr"><b data-t="lsBr">Có chuyền nhánh (chuyền phụ bên cạnh, tùy mã hàng)</b></label>
     <div id="lsBrBox" class="grid3" style="margin-top:6px">
       <label class="f"><span data-t="lsUnits">Số máy chuẩn</span><input id="lsBUnits" type="number" min="1" step="1"></label>
@@ -371,6 +381,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 var LANG = 'vi';
 var I18N = {
   vi: {
+    prfTitle: 'Đăng nhập IE', prfHelp: 'Thiết lập thông số chuyền một lần; lần sau chỉ cần đăng nhập và bấm "Dự án mới".', prfNamePh: 'Tên IE', prfLogin: 'Đăng nhập', prfLogout: 'Đăng xuất',
+    prfLineL: 'Chuyền', prfEdit: '⚙ Sửa thông số chuyền…', prfAdd: '➕ Thêm chuyền…', prfDel: '✕', prfLoginShort: 'Đăng nhập', prfChipTip: 'IE đang đăng nhập và thông số chuyền đã lưu',
+    prfNoName: 'Nhập tên IE.', prfFirst: 'Xin chào {0}. Lần đầu: nhập thông số chuyền rồi bấm Áp dụng để lưu (chỉ làm một lần).', prfHello: 'Xin chào {0}. Bấm "Dự án mới" để dựng chuyền theo thông số đã lưu.',
+    prfDefLine: 'Chuyền mặc định', prfSaved: 'Đã lưu thông số chuyền "{0}" cho {1}.', prfDelConfirm: 'Xóa thông số đã lưu của chuyền "{0}"?', prfApplied: 'Đã dựng chuyền "{0}" theo thông số đã lưu của {1}.',
+    prfSum: '{0} máy chuẩn × {1} cm (chuyền dài {2} cm), bàn giữa {3} cm, khu đầu vào {4} cm cách {5} cm', prfSumFin: 'có khu hoàn thiện', prfSumBr: 'chuyền nhánh {0} máy',
+    prfNoLine: '(chưa có)', prfNoLineHelp: 'Chưa lưu thông số chuyền: bấm "Thêm chuyền…".',
+    lsSaveP: 'Lưu làm thông số chuyền của IE', lsProfNote: 'Đang sửa thông số chuyền đã lưu của IE (dùng cho các dự án mới; mặt bằng đang mở không đổi nếu đã có máy).',
     startTitle: 'Bắt đầu', startCont: '▶ Tiếp tục dự án đang làm', startHelp: 'Hoặc chọn một dự án trong thư mục dự án / danh sách dự án gần đây bên dưới.',
     startLast: 'Dự án đang làm dở trong trình duyệt này: mã hàng {0} · chuyền {1} · {2} máy · sửa lần cuối {3}.', startNone: 'Chưa có dự án đang làm: tạo dự án mới, mở file dự án hoặc layout Excel.',
     lsFinGap: 'Khu hoàn thiện cách cuối chuyền (cm)', lsFinLen: 'Khu hoàn thiện dài (cm, để trống = vừa đủ)',
@@ -524,6 +541,13 @@ var I18N = {
     ocrIgnored: 'bỏ qua', ocrLegend: 'Viền xanh lá: đọc đúng mã · cam: đã sửa theo thư viện · đỏ: không có trong thư viện · xanh dương: số công đoạn · xám: bỏ qua. Đưa chuột vào ô để xem chữ đọc được.'
   },
   en: {
+    prfTitle: 'IE login', prfHelp: 'Set up the line parameters once; next time just log in and press "New project".', prfNamePh: 'IE name', prfLogin: 'Log in', prfLogout: 'Log out',
+    prfLineL: 'Line', prfEdit: '⚙ Edit line parameters…', prfAdd: '➕ Add line…', prfDel: '✕', prfLoginShort: 'Log in', prfChipTip: 'Logged-in IE and saved line parameters',
+    prfNoName: 'Enter the IE name.', prfFirst: 'Hello {0}. First time: enter the line parameters and press Apply to save them (only once).', prfHello: 'Hello {0}. Press "New project" to build the line from the saved parameters.',
+    prfDefLine: 'Default line', prfSaved: 'Line parameters "{0}" saved for {1}.', prfDelConfirm: 'Delete the saved parameters of line "{0}"?', prfApplied: 'Line "{0}" built from the saved parameters of {1}.',
+    prfSum: '{0} standard machines × {1} cm (line {2} cm), central table {3} cm, input area {4} cm, {5} cm away', prfSumFin: 'finishing area', prfSumBr: 'branch line {0} machines',
+    prfNoLine: '(none)', prfNoLineHelp: 'No line parameters saved yet: press "Add line…".',
+    lsSaveP: 'Save as the line parameters of IE', lsProfNote: 'Editing the saved line parameters of the IE (used for new projects; the open plan does not change if it already has machines).',
     startTitle: 'Start', startCont: '▶ Continue the current project', startHelp: 'Or pick a project of the project folder / the recent projects below.',
     startLast: 'Project left open in this browser: style {0} · line {1} · {2} machines · last change {3}.', startNone: 'No project in progress: create a new project, open a project file or a layout Excel file.',
     lsFinGap: 'Finishing area gap after the line (cm)', lsFinLen: 'Finishing area length (cm, empty = just fits)',
@@ -686,7 +710,7 @@ function applyI18n() {
   document.documentElement.lang = LANG;
   document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = t(e.dataset.t); });
   document.querySelectorAll('[data-tt]').forEach(function (e) { e.title = t(e.dataset.tt); });
-  var man = document.getElementById('bMan'); if (man) man.href = '../manual/layout-sim' + (LANG === 'en' ? '.en' : '') + '.html';
+  var man = document.getElementById('bMan'); if (man) man.href = (window.LS_STANDALONE ? 'LayoutSim-manual' : '../manual/layout-sim') + (LANG === 'en' ? '.en' : '') + '.html';   // standalone: manual file next to it
   document.querySelectorAll('[data-tp]').forEach(function (e) { e.placeholder = t(e.dataset.tp); });
   document.title = t('appTitle') + ' · Layout Sim';
 }
@@ -3299,7 +3323,8 @@ function loadProject(txt, handle, label) {
 function newProject() {
   if (ST.items.some(function (i) { return i.kind === 'mc'; }) && !confirm(t('projNewConfirm'))) return;
   ST.items = []; ST.seqText = ''; ST.info = {}; ST.ops = {}; ST.base = null; ST.opsOff = []; ST.meas = []; ST.line = { name: '', length: 2400, width: 600, fixed: false }; SEL = []; PROJ.handle = null;
-  LAST = null; commit(); UNDO = []; REDO = []; renderAll(); setTab('plan'); fitView(); openLineSetup();
+  var auto = prfApplyNew();   // logged-in IE with saved line parameters: the line is built at once
+  LAST = null; commit(); UNDO = []; REDO = []; renderAll(); setTab('plan'); fitView(); if (!auto) openLineSetup();
 }
 
 /* ---------- project folder ---------- */
@@ -3337,7 +3362,7 @@ function scanDir() {
       });
     };
     return step();
-  }).then(function () { out.sort(function (a, b) { return b.mtime - a.mtime; }); PROJ.dirFiles = out; renderProj(); })
+  }).then(function () { out.sort(function (a, b) { return b.mtime - a.mtime; }); PROJ.dirFiles = out; renderProj(); prfReadDir(); })
     .catch(function (e) { PROJ.dirFiles = []; renderProj(e.message); });
 }
 
@@ -3396,6 +3421,125 @@ function initProj() {
     else { var f = PROJ.dirFiles[k]; dirPerm(false).then(function () { return f.handle.getFile(); }).then(function (fl) { return fl.text(); }).then(function (txt) { loadProject(txt, f.handle, f.name); }).catch(function (er) { toast(er.message, true); }); }
   });
   PROJ.ready = kvGet('dir').then(function (d) { if (d) { PROJ.dir = d; if (d.queryPermission) d.queryPermission({ mode: 'read' }).then(function (s) { if (s === 'granted') scanDir(); else renderProj(); }); } }).catch(function () {});
+}
+</script>
+<script>/* profile.js: IE login with saved line parameters. Each IE sets up his / her lines ONCE (line set-up dialog + ergonomics);
+   afterwards "Đăng nhập" + "Dự án mới" builds the line at once, without the dialog.
+   Kept in localStorage ls_profiles / ls_user and, when a project folder is chosen, in its file layoutsim-profiles.json
+   (so a shared folder carries the profiles to every PC; per profile the newer one wins). */
+var PRF = { all: {}, user: '', mode: '' };
+var PRF_FILE = 'layoutsim-profiles.json';
+
+function prfLoad() {
+  try { PRF.all = JSON.parse(localStorage.getItem('ls_profiles') || '{}') || {}; PRF.user = localStorage.getItem('ls_user') || ''; } catch (e) { PRF.all = {}; PRF.user = ''; }
+  if (!PRF.all[PRF.user]) PRF.user = '';
+}
+function prfStore(toDir) {
+  try { localStorage.setItem('ls_profiles', JSON.stringify(PRF.all)); localStorage.setItem('ls_user', PRF.user); } catch (e) {}
+  if (toDir !== false) prfWriteDir();
+}
+function prfCur() { return PRF.user ? PRF.all[PRF.user] || null : null; }
+function prfLineKey(name) { return (name || '').trim() || t('prfDefLine'); }
+function prfPreset() { var p = prfCur(); if (!p) return null; var k = p.lastLine; return k && p.lines[k] ? p.lines[k] : null; }
+/* merge another set of profiles (shared folder file): per profile and per line the newer record wins */
+function prfMerge(other) {
+  var ch = false;
+  Object.keys(other || {}).forEach(function (n) {
+    var o = other[n], m = PRF.all[n];
+    if (!o || typeof o !== 'object') return;
+    if (!m) { PRF.all[n] = o; ch = true; return; }
+    Object.keys(o.lines || {}).forEach(function (k) { var a = o.lines[k], b = m.lines[k]; if (!b || (a.at || '') > (b.at || '')) { m.lines[k] = a; ch = true; } });
+    if ((o.at || '') > (m.at || '')) { m.lastLine = o.lastLine; m.at = o.at; ch = true; }
+  });
+  return ch;
+}
+function prfReadDir() {
+  if (!PROJ.dir || !PROJ.dir.getFileHandle) return Promise.resolve();
+  return PROJ.dir.getFileHandle(PRF_FILE).then(function (h) { return h.getFile(); }).then(function (f) { return f.text(); })
+    .then(function (txt) { var o = JSON.parse(txt); if (prfMerge(o.profiles || {})) { prfStore(false); prfRender(); } }).catch(function () {});
+}
+function prfWriteDir() {
+  if (!PROJ.dir || !PROJ.dir.getFileHandle) return;
+  var dir = PROJ.dir;
+  // read first (another PC may have written meanwhile), merge, then write
+  dir.getFileHandle(PRF_FILE).then(function (h) { return h.getFile().then(function (f) { return f.text(); }); }).then(function (txt) { try { prfMerge(JSON.parse(txt).profiles || {}); } catch (e) {} }, function () {})
+    .then(function () { return dirPerm(true); }).then(function () { return dir.getFileHandle(PRF_FILE, { create: true }); }).then(function (h) { return h.createWritable(); })
+    .then(function (w) { return w.write(JSON.stringify({ app: 'LayoutSim', kind: 'profiles', at: new Date().toISOString(), profiles: PRF.all }, null, 1)).then(function () { return w.close(); }); })
+    .then(function () { try { localStorage.setItem('ls_profiles', JSON.stringify(PRF.all)); } catch (e) {} })
+    .catch(function (e) { console.warn('profiles file', e); });
+}
+
+function prfLogin(name) {
+  name = (name || '').trim();
+  if (!name) { toast(t('prfNoName'), true); return; }
+  if (!PRF.all[name]) PRF.all[name] = { name: name, lines: {}, lastLine: '', at: new Date().toISOString() };
+  PRF.user = name; prfStore(); prfRender();
+  if (!Object.keys(PRF.all[name].lines).length) { toast(t('prfFirst', [name])); prfEditLine(true); }
+  else toast(t('prfHello', [name]));
+}
+function prfLogout() { PRF.user = ''; prfStore(false); prfRender(); }
+/* line set-up dialog in profile mode: edits the saved parameters of a line (newLine = an empty new line) */
+function prfEditLine(newLine) {
+  var pr = prfPreset();
+  PRF.mode = 'profile';
+  if (pr && !newLine) openLineSetup(Object.assign({ v: 2, mainWidth: pr.params.width }, pr.params));
+  else openLineSetup(Object.assign({ v: 2 }, LINE_DEF, { name: '', units: LINE_DEF.units }));
+  $('lsSaveP').checked = true;
+}
+/* called by applyLineSetup: save the parameters of the dialog as the line of the logged-in IE */
+function prfSaveLine(vals) {
+  var p = prfCur(); if (!p) return;
+  var k = prfLineKey(vals.name), par = JSON.parse(JSON.stringify(vals));
+  p.lines[k] = { params: par, erg: Object.assign({}, ST.erg), at: new Date().toISOString() };
+  p.lastLine = k; p.at = new Date().toISOString(); prfStore(); prfRender();
+  toast(t('prfSaved', [k, p.name]));
+}
+function prfDelLine() {
+  var p = prfCur(); if (!p || !p.lastLine || !p.lines[p.lastLine]) return;
+  if (!confirm(t('prfDelConfirm', [p.lastLine]))) return;
+  delete p.lines[p.lastLine]; p.lastLine = Object.keys(p.lines)[0] || ''; p.at = new Date().toISOString(); prfStore(); prfRender();
+}
+/* new project: build the line from the saved parameters (no dialog). Returns false when there is nothing saved. */
+function prfApplyNew() {
+  var pr = prfPreset(); if (!pr) return false;
+  ST.erg = Object.assign({}, ERG_DEF, pr.erg || {});
+  setupLine(JSON.parse(JSON.stringify(pr.params)));
+  ST.info = Object.assign({}, ST.info, { ie: PRF.user });
+  toast(t('prfApplied', [prfCur().lastLine, PRF.user]));
+  return true;
+}
+function prfSummary(par) {
+  if (!par) return '';
+  return t('prfSum', [par.units, par.unit, Math.round(par.units * par.unit + (par.end || 0)), par.tableW, par.start, par.gap]) +
+    (par.finish !== false ? ' · ' + t('prfSumFin') : '') + (par.branch ? ' · ' + t('prfSumBr', [par.branch.units]) : '') + (par.hc ? ' · HC ' + par.hc : '');
+}
+function prfRender() {
+  if (!$('prfBox')) return;
+  var p = prfCur();
+  $('prfNames').innerHTML = Object.keys(PRF.all).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+  $('prfOut').style.display = p ? 'none' : '';
+  $('prfIn').style.display = p ? '' : 'none';
+  $('prfChip').textContent = p ? '👤 ' + p.name : '👤 ' + t('prfLoginShort');
+  $('prfChip').className = 'chipbtn' + (p ? '' : ' warn');
+  if (!p) return;
+  $('prfWho').textContent = p.name;
+  var keys = Object.keys(p.lines).sort();
+  $('prfLine').innerHTML = keys.length ? keys.map(function (k) { return '<option value="' + esc(k) + '"' + (k === p.lastLine ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') : '<option value="">' + esc(t('prfNoLine')) + '</option>';
+  var pr = prfPreset();
+  $('prfLineInfo').innerHTML = pr ? esc(prfSummary(pr.params)) + ' <span class="muted">(' + esc(fmtDate(pr.at)) + ')</span>' : '<span class="t-warn">' + esc(t('prfNoLineHelp')) + '</span>';
+  $('prfDel').style.display = pr ? '' : 'none';
+}
+function initProfile() {
+  prfLoad();
+  $('prfLogin').onclick = function () { prfLogin($('prfName').value); };
+  $('prfName').onkeydown = function (e) { if (e.key === 'Enter') prfLogin(this.value); };
+  $('prfLogout').onclick = prfLogout;
+  $('prfLine').onchange = function () { var p = prfCur(); if (!p) return; p.lastLine = this.value; p.at = new Date().toISOString(); prfStore(); prfRender(); };
+  $('prfEdit').onclick = function () { prfEditLine(false); };
+  $('prfAdd').onclick = function () { prfEditLine(true); };
+  $('prfDel').onclick = prfDelLine;
+  $('prfChip').onclick = function () { showStart(); if (!prfCur()) $('prfName').focus(); };
+  prfRender();
 }
 </script>
 <script>/* sim.js: line balance and product-flow simulation (WIP at each station).
@@ -4194,19 +4338,32 @@ function lineCalc() {
     (o.branch ? '<br>' + esc(t('lsBCalc', [o.branch.units, Math.round(o.branch.units * o.branch.unit), o.branch.width || lineAutoWidth(o.branch.tableW), o.branch.walk, Math.round(W + o.branch.walk + (o.branch.width || lineAutoWidth(o.branch.tableW)))])) : '');
   $('lsBrBox').style.display = $('lsBr').checked ? '' : 'none'; $('lsBWidth').placeholder = lineAutoWidth(num($('lsBTable').value, 30));
 }
-function openLineSetup() {
-  var L = ST.line, ct = centerTable();
+function openLineSetup(src) {
+  if (!src) PRF.mode = '';   // src = saved line parameters of the IE profile (profile mode)
+  var L = src || ST.line, ct = src ? null : centerTable();
   $('lsName').value = L.name || ''; $('lsUnits').value = L.units || LINE_DEF.units; $('lsUnit').value = L.unit || LINE_DEF.unit;
   $('lsTable').value = ct ? ct.W : (L.tableW != null ? L.tableW : LINE_DEF.tableW); $('lsStart').value = L.v === 2 && L.start != null ? L.start : LINE_DEF.start; $('lsGap').value = L.gap != null ? L.gap : LINE_DEF.gap; $('lsEnd').value = L.end != null ? L.end : LINE_DEF.end;
   $('lsWidth').value = L.units ? (L.mainWidth || (L.zones ? zoneById('main').W : L.width)) : '';
   $('lsFin').checked = L.finish !== false; $('lsFinL').value = L.finTL || LINE_DEF.finTL; $('lsFinW').value = L.finTW || LINE_DEF.finTW; $('lsBoxW').value = L.boxW || LINE_DEF.boxW; $('lsFinGap').value = L.finGap != null ? L.finGap : LINE_DEF.finGap; $('lsFinLen').value = L.finLen || ''; $('lsFinLen').placeholder = Math.round((ST.erg.standDepth || 80) + (L.finTW || LINE_DEF.finTW) + (L.finTL || LINE_DEF.finTL));
   $('lsHC').value = L.hc || ''; $('lsHC').placeholder = (ST.info || {}).optr || ST.items.filter(function (i) { return i.kind === 'mc' && !i.noOp; }).length || '';
-  var B = L.branch, cb = centerOf('branch');
+  var B = L.branch, cb = src ? null : centerOf('branch'), pf = prfCur();
+  $('lsSaveBox').style.display = pf ? '' : 'none';
+  if (pf) { $('lsSaveName').textContent = pf.name; $('lsSaveP').checked = !pf.lines[prfLineKey(L.name)]; }
+  $('lsProfNote').style.display = src ? '' : 'none';
   $('lsBr').checked = !!B; $('lsBUnits').value = B ? B.units : 6; $('lsBTable').value = cb ? cb.W : (B ? B.tableW : LINE_DEF.tableW); $('lsBPos').value = B ? B.pos : 'top';
   $('lsBWalk').value = B ? B.walk : 100; $('lsBWidth').value = B && B.width ? B.width : '';
   lineCalc(); $('dlgLine').showModal();
 }
-function applyLineSetup() { setupLine(lineVals()); $('dlgLine').close(); changed(); fitView(); if (TAB === '3d') view3dReset(false); }
+function applyLineSetup() {
+  var v = lineVals(), prof = PRF.mode === 'profile';
+  PRF.mode = '';
+  if (prfCur() && $('lsSaveP').checked) prfSaveLine(v);
+  $('dlgLine').close();
+  // profile mode only saves the parameters; the plan gets them only when it is still empty
+  if (prof && ST.items.some(function (i) { return i.kind === 'mc'; })) return;
+  setupLine(v); if (prfCur()) ST.info = Object.assign({}, ST.info, { ie: PRF.user });
+  changed(); fitView(); if (TAB === '3d') view3dReset(false);
+}
 
 function seqPrev() {
   var sq = seqParse($('seqTxt').value);
@@ -4424,7 +4581,7 @@ function startApp() {
   $('optWip').checked = OPT.wip; $('optWip').onchange = function () { OPT.wip = this.checked; render2d(); };
   $('optAisle').checked = OPT.aisles; $('optAisle').onchange = function () { OPT.aisles = this.checked; render2d(); };
   $('bErg').onclick = openErg;
-  $('bLineSetup').onclick = openLineSetup;
+  $('bLineSetup').onclick = function () { openLineSetup(); };
   ['lsUnits', 'lsUnit', 'lsTable', 'lsStart', 'lsGap', 'lsEnd', 'lsWidth'].forEach(function (id) { $(id).oninput = lineCalc; });
   $('lsOk').onclick = applyLineSetup;
   $('selTools').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -4465,7 +4622,7 @@ function startApp() {
   document.querySelectorAll('dialog [data-close]').forEach(function (b) { b.onclick = function () { b.closest('dialog').close(); }; });
   $('bSave').onclick = function () { saveProject(false); };
   $('lnStyle').onchange = function () { ST.info = Object.assign({}, ST.info, { style: this.value.trim() }); changed(); };
-  initProj();
+  initProj(); initProfile();
   $('bOpen').onclick = function () { $('fileOpen').value = ''; $('fileOpen').click(); }; $('fileOpen').onchange = function () { openFile(this.files[0]); };
   $('bNew').onclick = newProject;
   $('bPng').onclick = exportImage; $('bPrint').onclick = printPlan;
