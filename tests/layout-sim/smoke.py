@@ -15,7 +15,9 @@ from openpyxl import Workbook
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-HTML = (ROOT / 'layout-sim' / 'LayoutSim.html').as_uri()
+# --html FILE tests another build, e.g. the standalone file copied alone into an empty folder (no ocr-engine.js beside it)
+HTMLP = pathlib.Path(sys.argv[sys.argv.index('--html') + 1]).resolve() if '--html' in sys.argv else ROOT / 'layout-sim' / 'LayoutSim.html'
+HTML, STANDALONE = HTMLP.as_uri(), 'standalone' in str(HTMLP) or not (HTMLP.parent / 'ocr-engine.js').exists()
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
 # synthetic library: code, english name, vietnamese name, size
 CODES = [('1SLA', 'single needle lockstitch', 'Máy 1 kim', '110*55'), ('3OLM', 'three thread overlock', 'Máy vắt sổ 3 chỉ', '105*55'),
@@ -423,7 +425,10 @@ async def main():
         check(r == [False, True, False], 'operation without machine / SAM removed from the simulation ' + str(r))
         await pg.evaluate("()=>{restoreOp('99',true);ST.seqText=ST.seqText.replace('99=>','');changed()}")
         await pg.click('[data-tab="plan"]')
-        check(await pg.get_attribute('#bHome', 'href') == '../index.html', 'button back to the IE Tools home page')
+        if STANDALONE:
+            check(await pg.evaluate("!document.getElementById('bHome') && document.getElementById('bMan').getAttribute('href')=='LayoutSim-manual.html' && !!document.getElementById('lsOcrEmbed')"), 'standalone: no IE Tools link, 📖 opens the manual next to it, OCR embedded')
+        else:
+            check(await pg.get_attribute('#bHome', 'href') == '../index.html', 'button back to the IE Tools home page')
         if SHOTS: await pg.evaluate('()=>{SEL=[];onSelChange();fitView()}'); await pg.screenshot(path=SHOTS + '/ls-changes.png')
         await pg.click('#wipBar [data-wip="close"]')
         await pg.click('[data-tab="plan"]')
@@ -544,6 +549,32 @@ async def main():
         await pg.click('#pjContinue'); await pg.wait_for_timeout(200)
         r2 = await pg.evaluate("()=>[TAB, ST.items.filter(i=>i.kind=='mc').length, getComputedStyle(document.getElementById('pjStart')).display]")
         check(r == ['proj', True, True] and r2 == ['plan', nmc, 'none'], 'reopening the program: start card first, "Tiếp tục" goes on with the project left in the browser ' + str([r, r2]))
+        # IE login: line parameters set up once, reused by "Dự án mới" after a restart; also kept in the project folder file
+        await pg.click('[data-tab="proj"]'); await pg.evaluate("()=>showStart()")
+        r = [await pg.inner_text('#prfChip'), await pg.is_visible('#prfOut')]; u0 = await pg.evaluate("()=>ST.line.units")
+        await pg.fill('#prfName', 'IE Demo'); await pg.click('#prfLogin'); await pg.wait_for_timeout(200)
+        r += [await pg.evaluate("()=>document.getElementById('dlgLine').open"), await pg.is_visible('#lsProfNote'), await pg.is_checked('#lsSaveP')]
+        await pg.fill('#lsName', 'Line P1'); await pg.fill('#lsUnits', '20'); await pg.fill('#lsGap', '40'); await pg.click('#lsOk'); await pg.wait_for_timeout(200)
+        r += [await pg.evaluate("()=>{const p=JSON.parse(localStorage.getItem('ls_profiles'))['IE Demo'];return [p.lastLine,p.lines['Line P1'].params.units,p.lines['Line P1'].params.gap,ST.line.units,ST.items.filter(i=>i.kind=='mc').length==%d]}" % nmc)]
+        check(r[:5] == ['👤 Đăng nhập', True, True, True, True] and r[5] == ['Line P1', 20, 40, u0, True] and u0 != 20, 'IE login: first time the line set-up opens; Apply saves the parameters (open plan with machines unchanged) ' + str(r))
+        await pg.evaluate("""()=>{window.__FS={};const mk=n=>({kind:'file',name:n,getFile:async()=>({text:async()=>{if(!(n in window.__FS))throw new Error('nf');return window.__FS[n]},lastModified:Date.now()}),createWritable:async()=>{let b='';return {write:async d=>{b+=d},close:async()=>{window.__FS[n]=b}}}});
+          PROJ.dir={kind:'directory',name:'Projects',queryPermission:async()=>'granted',requestPermission:async()=>'granted',getFileHandle:async(n,o)=>{if(!(n in window.__FS)&&!(o&&o.create))throw new Error('nf');return mk(n)},values:function(){return {next:async()=>({done:true})}}};
+          prfStore();}""")
+        await pg.wait_for_timeout(300)
+        r = await pg.evaluate("()=>{const f=window.__FS['layoutsim-profiles.json'];return f?Object.keys(JSON.parse(f).profiles):null}")
+        await pg.evaluate("""()=>{const o=JSON.parse(window.__FS['layoutsim-profiles.json']);o.profiles['IE Other']={name:'IE Other',lines:{'Line Q':{params:{name:'Line Q',units:12,unit:107,tableW:30,start:90,gap:30,end:30},at:'2030-01-01'}},lastLine:'Line Q',at:'2030-01-01'};window.__FS['layoutsim-profiles.json']=JSON.stringify(o);}""")
+        await pg.evaluate("()=>prfReadDir()"); await pg.wait_for_timeout(200)
+        check(r == ['IE Demo'] and await pg.evaluate("()=>!!PRF.all['IE Other'] && [...document.querySelectorAll('#prfNames option')].map(o=>o.value).join()=='IE Demo,IE Other'"), 'profiles written to the project folder file and read back from another PC ' + str(r))
+        await pg.reload(); await pg.wait_for_timeout(800)
+        if await pg.evaluate("()=>document.getElementById('dlgDir').open"): await pg.click('#dirLater')
+        r = [await pg.is_visible('#prfIn'), await pg.inner_text('#prfWho'), '20 máy chuẩn' in await pg.inner_text('#prfLineInfo'), await pg.inner_text('#prfChip')]
+        pg.once('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        await pg.click('#pjNew2'); await pg.wait_for_timeout(300)
+        r += [await pg.evaluate("()=>[document.getElementById('dlgLine').open, ST.line.units, ST.line.gap, ST.line.name, ST.info.ie, centerTable().L, ST.items.filter(i=>i.kind=='mc').length]")]
+        check(r[:4] == [True, 'IE Demo', True, '👤 IE Demo'] and r[4] == [False, 20, 40, 'Line P1', 'IE Demo', 2140, 0], 'after a restart the IE is still logged in; "Dự án mới" builds the saved line without the dialog ' + str(r))
+        if SHOTS: await pg.evaluate("()=>showStart()"); await pg.screenshot(path=SHOTS + '/ls-login.png')
+        await pg.evaluate("()=>showStart()"); await pg.click('#prfLogout')
+        check(await pg.is_visible('#prfOut') and await pg.evaluate("()=>!prfCur()"), 'log out')
         check(await pg.evaluate("()=>xlExpandStyles('Mã hàng ABC26-00115_116-3901.04(XX)').join(' ')") == 'ABC26-00115-3901(XX) ABC26-00115-3904(XX) ABC26-00116-3901(XX) ABC26-00116-3904(XX)', 'style names expanded like IE Báo cáo máy')
         await pg.select_option('#lang', 'en'); await pg.wait_for_timeout(150)
         check(await pg.inner_text('h1') == 'Line layout simulator', 'English UI'); await pg.select_option('#lang', 'vi')

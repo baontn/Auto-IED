@@ -1,16 +1,19 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Layout Sim: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Layout Sim v2.7: Hướng dẫn sử dụng</b><a href="layout-sim.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Layout Sim v2.13: Hướng dẫn sử dụng</b><a href="layout-sim.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
 <a href="#bat-dau">2. Lần đầu sử dụng</a>
+<a class="sub" href="#dang-nhap">Đăng nhập IE, thông số chuyền</a>
+<a class="sub" href="#ban-rieng">Bản tải riêng (1 file)</a>
 <a href="#thu-vien">3. Thư viện máy</a>
 <a href="#chuyen">4. Thiết lập chuyền</a>
 <a href="#dua-layout">5. Đưa layout vào mặt bằng</a>
 <a class="sub" href="#tu-tao">Tự tạo layout</a>
 <a href="#sap-xep">6. Sắp xếp máy trên mặt bằng 2D</a>
+<a class="sub" href="#thuoc-do">Thước đo, màu máy</a>
 <a href="#nguoi">7. Người vận hành</a>
 <a class="sub" href="#cn-sap-xep">CN sắp xếp trong file</a>
 <a href="#cong-doan">8. Thêm máy theo công đoạn, bỏ công đoạn</a>
@@ -39,11 +42,27 @@
 
 <section id="bat-dau"><h2>2. Lần đầu sử dụng</h2>
 <ol>
-<li>Mở <code>layout-sim/LayoutSim.html</code> từ trang chủ IE Tools (nút <span class="btn">Mở Layout Sim</span>) bằng Edge hoặc Chrome. File <code>ocr-engine.js</code> phải nằm cạnh file HTML (dùng cho chức năng dán ảnh).</li>
+<li>Mở <code>layout-sim/LayoutSim.html</code> từ trang chủ IE Tools (nút <span class="btn">Mở Layout Sim</span>) bằng Edge hoặc Chrome. File <code>ocr-engine.js</code> phải nằm cạnh file HTML (dùng cho chức năng dán ảnh). Bản tải riêng một file: xem mục 2.2.</li>
 <li>Hộp <b>Nơi lưu dự án</b> hiện ra: bấm <span class="btn">📁 Chọn thư mục…</span>, chọn thư mục để lưu các dự án layout (trên máy hoặc thư mục chung), bấm <span class="btn">Cho phép / Allow</span>. Có thể bấm <span class="btn">Để sau</span>.</li>
 <li>Bấm chip thư viện ở góc phải trên (<span class="btn">📚 … mã · … model</span>) và chọn file Excel thư viện máy của công ty (xem mục 3).</li>
-<li>Bấm <span class="btn">Thiết lập chuyền theo số máy…</span> để nhập kích thước chuyền (mục 4).</li></ol>
-<div class="ok">Từ lần sau chương trình nhớ thư mục dự án, thư viện máy và mặt bằng đang làm (lưu trong trình duyệt). Nút <span class="btn">← IE Tools</span> ở góc trái trên quay về trang chủ; mặt bằng đang làm vẫn được giữ.</div>
+<li>Trong thẻ <b>Bắt đầu</b>: nhập tên ở ô <b>Đăng nhập IE</b>, bấm <span class="btn">Đăng nhập</span> rồi nhập thông số chuyền một lần (mục 2.1).</li></ol>
+<p>Mỗi lần mở chương trình, tab <b>🏠 Dự án</b> hiện thẻ <b>Bắt đầu</b> trước (không tự mở lại dự án cũ): <span class="btn">▶ Tiếp tục dự án đang làm</span> (ghi mã hàng, chuyền, số máy, thời điểm sửa cuối), <span class="btn">➕ Dự án mới</span>, <span class="btn">📂 Mở file dự án…</span>, <span class="btn">📋 Dán / mở layout Excel…</span>, hoặc chọn một dự án trong danh sách bên dưới.</p>
+<div class="ok">Từ lần sau chương trình nhớ thư mục dự án, thư viện máy, IE đã đăng nhập và mặt bằng đang làm (lưu trong trình duyệt). Nút <span class="btn">← IE Tools</span> ở góc trái trên quay về trang chủ; mặt bằng đang làm vẫn được giữ.</div>
+<h3 id="dang-nhap">2.1 Đăng nhập IE và thông số chuyền đã lưu (thiết lập một lần)</h3>
+<ol>
+<li>Thẻ <b>Bắt đầu</b> → ô <b>Đăng nhập IE</b>: nhập tên (hoặc chọn tên đã có trong danh sách), bấm <span class="btn">Đăng nhập</span>.</li>
+<li><b>Lần đầu</b>: hộp <b>Thiết lập chuyền</b> mở ra với dòng “Đang sửa thông số chuyền đã lưu của IE”. Nhập <b>Tên chuyền</b> và các thông số (mục 4), bấm <span class="btn">Áp dụng</span>. Thông số được lưu cho IE này (ô <b>Lưu làm thông số chuyền của IE</b> đã tích sẵn), cùng các thông số <b>Công thái học</b> đang dùng.</li>
+<li><b>Các lần sau</b>: mở chương trình (vẫn đăng nhập), chọn chuyền trong ô <b>Chuyền</b>, bấm <span class="btn">➕ Dự án mới</span>: chuyền được dựng ngay theo thông số đã lưu, không phải nhập lại. Sau đó dán / mở layout như bình thường.</li></ol>
+<ul>
+<li>IE phụ trách nhiều chuyền: <span class="btn">➕ Thêm chuyền…</span> lưu thêm một bộ thông số theo tên chuyền; <span class="btn">⚙ Sửa thông số chuyền…</span> sửa bộ đang chọn; <span class="btn">✕</span> xóa bộ đang chọn. Dòng dưới cho biết số máy chuẩn, chiều dài chuyền, bàn giữa, khu đầu vào, khu hoàn thiện, chuyền nhánh, HC.</li>
+<li>Sửa thông số chuyền khi đang làm dự án (<span class="btn">Thiết lập chuyền theo số máy…</span>): tích ô <b>Lưu làm thông số chuyền của IE …</b> để lưu luôn làm thông số của chuyền đó.</li>
+<li>Chip <span class="btn">👤 tên IE</span> trên thanh tiêu đề mở lại thẻ Bắt đầu; <span class="btn">Đăng xuất</span> để người khác đăng nhập trên cùng máy. Dự án mới ghi tên IE đã đăng nhập.</li>
+<li>Thông số được lưu trong trình duyệt và, khi đã chọn thư mục dự án, trong file <code>layoutsim-profiles.json</code> của thư mục đó. Nếu thư mục dự án là <b>thư mục chung</b>, IE đăng nhập trên máy khác (đã chọn cùng thư mục) cũng có thông số của mình.</li></ul>
+<div class="note">Đăng nhập chỉ để nhớ thông số, không có mật khẩu.</div>
+<figure><a href="img/ls-login.png"><img src="img/ls-login.png" alt="Đăng nhập IE" loading="lazy"></a><figcaption>Thẻ Bắt đầu: IE đã đăng nhập, chuyền đã lưu và tóm tắt thông số; bấm <span class="btn">➕ Dự án mới</span> để dựng chuyền ngay.</figcaption></figure>
+<h3 id="ban-rieng">2.2 Bản tải riêng (một file, không cần trang IE Tools)</h3>
+<p>File <code>LayoutSim.html</code> trong gói tải riêng (zip) là <b>một file duy nhất</b>: chức năng đọc ảnh nằm sẵn trong file (không cần <code>ocr-engine.js</code>), không có nút về trang IE Tools. Giải nén, mở bằng Chrome hoặc Edge; có thể gửi qua email, USB hoặc để trong thư mục chung. Mọi chức năng như bản trên trang IE Tools, không gửi dữ liệu đi đâu.</p>
+<div class="warn">Bản tải riêng chạy ở địa chỉ khác bản trên trang IE Tools nên lần đầu phải chọn lại thư mục dự án và đăng nhập lại; dự án cũ mở bằng <span class="btn">📂 Mở file dự án…</span> (file <code>.layout.json</code>). Nếu chọn cùng thư mục dự án chung, thông số chuyền đã lưu (file <code>layoutsim-profiles.json</code>) được đọc lại.</div>
 </section>
 
 <section id="thu-vien"><h2>3. Thư viện máy</h2>
@@ -64,10 +83,13 @@
 <tr><td>Chuyền rộng (cm)</td><td>Để trống = tự tính theo bàn giữa, máy, vùng người vận hành và lối đi.</td></tr>
 <tr><td>Số công nhân (HC)</td><td>Số người của chuyền dùng cho mô phỏng WIP. Để trống = lấy số công nhân trong file layout.</td></tr>
 <tr><td>Có chuyền nhánh</td><td>Chuyền phụ bên cạnh (tùy mã hàng): số máy, bàn giữa, vị trí trên/dưới, lối đi giữa 2 chuyền (mặc định 100 cm). Bàn giữa của chuyền nhánh bắt đầu cùng mốc 0 m với chuyền chính; chuyền nhánh cũng có khu đầu vào riêng phía trước.</td></tr>
-<tr><td>Khu hoàn thiện và khu thùng</td><td>Chỉ ở cuối chuyền chính, cách chuyền 30 cm, rộng bằng chuyền (bỏ tích để không dùng). <b>Khu hoàn thiện</b>: 1 bàn QC đứng dọc và 2 bàn PCK nằm ngang, áp sát bàn QC và áp sát nhau (người đóng gói đối diện nhau); mặc định 175 × 75 cm. <b>Khu thùng</b>: 3 dải thùng vàng, đỏ, xanh đứng dọc, rộng 70 cm, dài bằng bề rộng chuyền, sát nhau và sát bàn PCK. Các bàn kéo / xoay được; khi thiết lập lại chuyền, cả khu di chuyển theo và giữ cách sắp xếp đã chỉnh. Trình tự <code>QC</code>, <code>PACKING</code> tính đường đi tới các bàn này.</td></tr></table>
+<tr><td>Khu hoàn thiện cách cuối chuyền (cm), Khu hoàn thiện dài (cm)</td><td>Khoảng cách từ cuối chuyền tới khu hoàn thiện (mặc định 30 cm, <b>riêng</b> với khoảng cách khu đầu vào) và chiều dài khu hoàn thiện (để trống = vừa đủ chỗ người QC + bàn QC + bàn PCK).</td></tr>
+<tr><td>Bàn QC / PCK dài, rộng (cm), Thùng rộng (cm)</td><td>Kích thước bàn QC, bàn PCK (mặc định 175 × 75 cm) và bề rộng mỗi dải thùng (mặc định 70 cm).</td></tr>
+<tr><td>Khu hoàn thiện và khu thùng</td><td>Chỉ ở cuối chuyền chính, rộng bằng chuyền (bỏ tích để không dùng). Bàn QC và 2 bàn PCK có <b>chỗ người đứng làm việc</b> (người QC phía chuyền, 2 người đóng gói đối diện nhau), được kiểm tra va chạm như máy; tích / bỏ tích <b>Có người đứng làm việc</b> trong thẻ Đang chọn của bàn. <b>Khu hoàn thiện</b>: 1 bàn QC đứng dọc và 2 bàn PCK nằm ngang, áp sát bàn QC và áp sát nhau (người đóng gói đối diện nhau); mặc định 175 × 75 cm. <b>Khu thùng</b>: 3 dải thùng vàng, đỏ, xanh đứng dọc, rộng 70 cm, dài bằng bề rộng chuyền, sát nhau và sát bàn PCK. Các bàn kéo / xoay được; khi thiết lập lại chuyền, cả khu di chuyển theo và giữ cách sắp xếp đã chỉnh. Trình tự <code>QC</code>, <code>PACKING</code> tính đường đi tới các bàn này.</td></tr></table>
 <div class="note"><b>Mốc 0 m</b> là đầu bàn giữa (cạnh trái). Thước mét trên mặt bằng 2D và 3D tính từ đó.</div>
 <figure><a href="img/ls-linesetup.png"><img src="img/ls-linesetup.png" alt="Thiết lập chuyền" loading="lazy"></a><figcaption>Thiết lập chuyền 8 máy chuẩn và một chuyền nhánh 6 máy, lối đi 1 m.</figcaption></figure>
 <p>Nút <span class="btn">Công thái học…</span>: kích thước vùng người ngồi/đứng, ghế, lối đi sau lưng, khoảng cách giữa các hàng máy.</p>
+<p>Khi đã đăng nhập IE, ô <b>Lưu làm thông số chuyền của IE …</b> ở cuối hộp lưu các thông số này để dùng cho dự án mới (mục 2.1).</p>
 </section>
 
 <section id="dua-layout"><h2>5. Đưa layout vào mặt bằng</h2>
@@ -78,7 +100,8 @@
 <li><b>Máy xoay ngang</b>: hình đứng (cao hơn rộng) là máy xoay 90°; người ngồi phía có hình ghế bên cạnh (không có ghế: bên phải ở hàng trên, bên trái ở hàng dưới). Hình xem trước vẽ hình đứng với chữ dọc và chấm vàng ở chỗ người ngồi; trong bảng xem trước ↻ = người bên phải, ↺ = bên trái.</li>
 <li>Sửa bảng chữ dưới hình xem trước thì chương trình đọc lại theo chữ (không còn thông tin xoay máy); chỉ sửa khi mã / số công đoạn đọc sai.</li></ul></li>
 <li><b>Dán vùng Excel</b>: sao chép vùng layout trong Excel, dán (Ctrl+V) vào ô văn bản.</li>
-<li><b>Dán ảnh</b>: dán ảnh chụp layout; chương trình nhận dạng chữ ngay trên máy (không cần mạng). Kiểm tra lại các mã đọc được.</li></ol>
+<li><b>Dán ảnh</b>: dán ảnh chụp layout; chương trình nhận dạng chữ ngay trên máy (không cần mạng). Đọc được ảnh nền tối (ảnh chụp màn hình chế độ tối) và ô ghi <b>cả số công đoạn và mã máy trong cùng một ô</b> (hai dòng, hoặc <code>31- 1SLM</code> / <code>1SLM 31</code>). Kiểm tra lại các mã đọc được.</li></ol>
+<p>Layout ghi trong ô Excel cũng đọc được kiểu một ô có cả công đoạn và mã máy (công đoạn trước hoặc sau, cách nhau dấu gạch hoặc xuống dòng).</p>
 <p>Bảng xem trước ghi <b>SAM đọc được cho x/y công đoạn</b> của layout; SAM lấy từ bảng công đoạn của sheet layout, rồi từ bảng công đoạn của các sheet khác trong file (như chế độ tự tạo layout). Công đoạn chưa có SAM được liệt kê để nhập ở trang Mô phỏng WIP.</p>
 <p>Cùng lúc chương trình đọc từ file: <b>mã hàng</b> (ô B3, D3, D4, B11, tên sheet/file, giống IE Báo cáo máy), số công nhân, SAM, phiên bản OBD, sản lượng mục tiêu, hiệu suất, <b>bảng công đoạn</b> (SAM, loại máy, cột <b>Arrange. Optr / CN sắp xếp</b>) và trình tự <code>31=&gt;32=&gt;…</code>.</p>
 <figure><a href="img/ls-paste.png"><img src="img/ls-paste.png" alt="Dán layout" loading="lazy"></a><figcaption>Xem trước: các hàng máy, phía người ngồi (trên/dưới) và chuyền (chính/nhánh) của từng hàng; mã chưa có trong thư viện được cảnh báo. Bấm <span class="btn">Đưa vào mặt bằng</span>.</figcaption></figure>
@@ -104,7 +127,14 @@
 <li><b>Khép sát</b> (nút <span class="btn">⇥⇤</span> trên thanh nút nổi, nút <span class="btn">⇥⇤ Khép sát</span> trong thẻ Đang chọn, hoặc phím K): các máy đã chọn được đẩy sát nhau theo từng hàng, không còn khe hở (tính từ máy bên trái); cạnh máy quay về bàn giữa áp sát bàn giữa; hàng máy phía ngoài di chuyển theo. Chọn cả chuyền (Ctrl+A) rồi bấm K để khép sát toàn bộ.</li>
 <li><b>Chữ mã máy</b>, <b>Chữ số công đoạn</b> (thanh công cụ 2D và 3D): cỡ chữ nhãn từ 60 % đến 250 %, áp dụng cho mặt bằng 2D, 3D và ảnh xuất; ghi nhớ trên trình duyệt.</li>
 <li><b>Bám lưới</b>: máy bám theo lưới khi kéo (giữ Alt để bỏ). <b>Lối đi sau lưng</b>: hiện vùng lối đi sau người vận hành.</li>
-<li>Nút <span class="btn">◨</span> (góc phải trên) ẩn/hiện cột bên phải để có thêm chỗ cho mặt bằng.</li></ul>
+<li>Nút <span class="btn">◨</span> (góc phải trên) ẩn/hiện cột bên phải để có thêm chỗ cho mặt bằng.</li>
+<li>Khép sát (K) dùng được cả cho bàn QC, bàn PCK và các dải thùng.</li>
+<li>Sao chép / dán: chọn máy, bàn hoặc thước đo, Ctrl+C rồi Ctrl+V (bản sao lệch một chút, đang được chọn để kéo đi).</li></ul>
+<h3 id="thuoc-do">6.1 Thước đo và màu máy</h3>
+<ul>
+<li><span class="btn">📏 Đo</span> (thanh công cụ 2D): kéo chuột giữa hai điểm; điểm đầu/cuối bám vào góc, cạnh máy và bàn. Thước hiện khoảng cách (m) và được lưu trong dự án.</li>
+<li>Thước đo là một đối tượng như hình trong Visio: bấm để chọn, kéo để dời, kéo đầu mút để sửa, Ctrl+C / Ctrl+V để sao chép, Delete để xóa, Ctrl+Z để hoàn tác. <span class="btn">Xóa thước đo</span> xóa tất cả. Esc thoát chế độ đo.</li>
+<li><b>Màu máy</b>: chọn một hay nhiều máy, chọn màu trong thẻ Đang chọn. Màu tự chọn được ưu tiên hơn màu theo cụm (trình tự), lưu trong dự án; bấm <span class="btn">Theo cụm</span> để trả về màu theo cụm.</li></ul>
 <p>Thẻ <b>Kiểm tra</b> liệt kê lỗi (đỏ) và cảnh báo (vàng): máy chồng nhau, vùng người vận hành bị máy khác chắn, lối đi sau lưng bị chắn, máy ra ngoài chuyền hoặc nằm trên lối đi, mã máy chưa có kích thước. Bấm một dòng để chọn máy đó.</p>
 <figure><a href="img/ls-check.png"><img src="img/ls-check.png" alt="Kiểm tra" loading="lazy"></a><figcaption>Máy vi phạm được tô đỏ trên mặt bằng và liệt kê trong thẻ Kiểm tra.</figcaption></figure>
 </section>
@@ -184,6 +214,7 @@
 
 <section id="du-an"><h2>13. Lưu và mở dự án</h2>
 <ul>
+<li>Mở chương trình: thẻ <b>Bắt đầu</b> hiện trước, chọn tiếp tục, dự án mới hay mở dự án (mục 2).</li>
 <li><span class="btn">Lưu</span> hoặc Ctrl+S: ghi file <code>.layout.json</code> vào thư mục dự án đã chọn (cùng file cho các lần lưu sau, không phải tải xuống). Tên file theo mã hàng và tên chuyền.</li>
 <li>Tab <b>🏠 Dự án</b>: dự án hiện tại (mã hàng, file/sheet nguồn, công nhân, SAM, OBD), <span class="btn">Lưu thành dự án mới…</span>, <span class="btn">➕ Dự án mới</span>, <span class="btn">📂 Mở file dự án…</span>, danh sách file trong thư mục dự án và các dự án gần đây trong trình duyệt này.</li>
 <li>File dự án mang theo kích thước các mã máy đã dùng, mở được trên máy chưa có thư viện.</li></ul>
@@ -202,6 +233,8 @@
 <tr><td>S</td><td>Đứng / ngồi</td></tr>
 <tr><td>K</td><td>Khép sát các máy đã chọn</td></tr>
 <tr><td>Ctrl+A</td><td>Chọn tất cả</td></tr>
+<tr><td>Ctrl+C / Ctrl+V</td><td>Sao chép / dán (máy, bàn, thước đo)</td></tr>
+<tr><td>Esc</td><td>Bỏ chọn, thoát chế độ đo</td></tr>
 <tr><td>Delete</td><td>Xóa</td></tr>
 <tr><td>Ctrl+D</td><td>Nhân bản</td></tr>
 <tr><td>Mũi tên (Shift)</td><td>Dịch 1 cm (10 cm)</td></tr>
@@ -216,6 +249,8 @@
 <tr><td>Mô phỏng báo công đoạn chưa có SAM</td><td>Nhập SAM trong bảng của trang Mô phỏng WIP.</td></tr>
 <tr><td>Số người mô phỏng khác số người trên mặt bằng</td><td>Do HC của chuyền (Thiết lập chuyền hoặc số công nhân trong file); xem dòng thông tin đầu trang Mô phỏng WIP.</td></tr>
 <tr><td>Không lưu được vào thư mục</td><td>Tab Dự án → <span class="btn">Chọn thư mục…</span>, bấm Cho phép.</td></tr>
+<tr><td>Dự án mới không dựng chuyền tự động</td><td>Chưa đăng nhập IE hoặc chưa lưu thông số chuyền: thẻ Bắt đầu → Đăng nhập → <span class="btn">➕ Thêm chuyền…</span>.</td></tr>
+<tr><td>Bản tải riêng không có dự án / thông số cũ</td><td>Chọn lại thư mục dự án (cùng thư mục chung) và đăng nhập; mở dự án cũ bằng <span class="btn">📂 Mở file dự án…</span>.</td></tr>
 <tr><td>Sau khi cập nhật, giao diện cũ</td><td>Nhấn Ctrl+F5.</td></tr></table>
 </section>
 </main></div></body></html>
