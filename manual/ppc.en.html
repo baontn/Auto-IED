@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PPC: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>PPC v1.0: User guide</b><a href="ppc.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>PPC</h1>
+<p class="lead">A separate app for PPC (split out of IE Báo cáo máy v7.46 "until further notice"): connects the layouts, the MC Report and the plan. View only: nothing is written to the MACHINE DATABASE or the data folder.</p></section>
+<section id="use"><h2>1. How to use</h2>
+<ol>
+<li>Open <code>ppc/PPC.html</code> from the home page (Chrome or Edge).</li>
+<li>Data tab: choose the <b>MC Report</b>, the <b>Master plan</b>, the <b>layout folder</b> (and the <code>data</code> folder to use the saved scan).</li>
+<li>Press <b>Scan layouts</b> (needed for the two matching tabs).</li>
+</ol></section>
+<section id="tabs"><h2>2. Tabs</h2>
+<ul><li><b>Plan</b>: the plan Gantt by line.</li><li><b>Similar layouts</b>: styles with similar layouts (EASY / COMPATIBLE …).</li><li><b>Operation match</b>: operation by operation between two styles.</li></ul>
+<p>The three tabs read like in IE Báo cáo máy: see the <a href="ie-bao-cao-may.en.html">IE Báo cáo máy guide</a>.</p></section>
+<section id="notes"><h2>3. Notes</h2>
+<ul><li>This app and IE Báo cáo máy share one source (<code>python3 tools/build_ie_bao_cao_may.py --ppc</code>); PPC keeps its own remembered tab and never changes the role saved by IE Báo cáo máy.</li>
+<li>This is a view, not access control: anyone who opens the IE Báo cáo máy file still sees its other tabs.</li><li>No network calls.</li></ul></section>
+</main></div></body></html>
