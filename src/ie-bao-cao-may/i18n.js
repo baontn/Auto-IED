@@ -1,6 +1,14 @@
 // ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    connTitle: 'Tệp dữ liệu (chọn một lần trên máy này)', connShared: 'Dùng chung mọi vai trò — chuyển vai trò không cần kết nối lại',
+    btnChange: 'Đổi…', btnChoose: 'Chọn…', dirRefreshBtn: '🔄 Đọc lại layout',
+    dirRefreshHint: 'không bắt buộc — chỉ đọc lại khi bấm Đọc lại layout',
+    optFiles: 'Tệp tùy chọn khác (Lần quét trước / CheckMc / chọn file không ghi nhớ)',
+    forceScan: 'Quét lại toàn bộ (không bỏ nhanh theo dung lượng & ngày sửa)',
+    dirListingWait: 'Đang đọc danh sách thư mục layout…',
+    scanCancelledNoState: 'Đã dừng giữa chừng: giữ nguyên lịch sử quét cũ.',
+    hdrRefreshNote: 'Đọc lại MC Report, Master plan và thư mục data (không đọc lại thư mục layout)',
     gtLegend: 'Chú thích màu',
     rolePpc: 'PPC', ppcTitle: 'PPC: quét layout', ppcHint: 'PPC chỉ xem Kế hoạch, Layout giống nhau và So khớp thao tác. Nạp MC Report, Master plan, thư mục layout (và thư mục data nếu muốn dùng kết quả quét đã lưu) ở trên rồi quét layout. Vai trò này không lưu gì vào MACHINE DATABASE hay thư mục data.', ppcScan: 'Quét layout', ppcNeed: 'Cần nạp MC Report, Master plan và thư mục layout trước.',
     pbiTitle: 'Xuất dữ liệu cho Power BI', pbiNote: 'Ghi các bảng phẳng (CSV, UTF-8) vào thư mục data\\powerbi: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. Tên cột cố định nên một báo cáo Power BI dùng được hàng tuần. Không gửi dữ liệu ra ngoài. Hướng dẫn: thư mục PowerBI trong kho mã.', pbiBtn: '⬇ Xuất cho Power BI', pbiDone: 'Đã ghi:', pbiNeedDir: 'Chưa chọn thư mục data.', busyPbi: 'Đang xuất dữ liệu cho Power BI…',
@@ -225,6 +233,14 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    connTitle: 'Files (set once on this computer)', connShared: 'Shared across all roles — switch roles without reconnecting',
+    btnChange: 'Change…', btnChoose: 'Choose…', dirRefreshBtn: '🔄 Refresh layouts',
+    dirRefreshHint: 'optional — only refreshed when you click Refresh layouts',
+    optFiles: 'Optional files (Previous scan / CheckMc / non-remembered picker)',
+    forceScan: 'Force full re-scan (ignore size & modified time fast-skip)',
+    dirListingWait: 'Listing layout folder…',
+    scanCancelledNoState: 'Scan cancelled: saved scan history was not overwritten.',
+    hdrRefreshNote: 'Re-reads MC Report, Master plan and data folder (skips layout folder)',
     gtLegend: 'Colour legend',
     rolePpc: 'PPC', ppcTitle: 'PPC: scan layouts', ppcHint: 'PPC only sees Plan, Similar layouts and Operation match. Load the MC Report, the Master plan and the layout folder (and the data folder to use the saved scan) above, then scan the layouts. This role saves nothing to the MACHINE DATABASE or the data folder.', ppcScan: 'Scan layouts', ppcNeed: 'Load the MC Report, the Master plan and the layout folder first.',
     pbiTitle: 'Export data for Power BI', pbiNote: 'Writes flat tables (CSV, UTF-8) into the data\\powerbi folder: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. The column names are fixed, so one Power BI report works week after week. Nothing leaves the PC. Guide: the PowerBI folder of the repository.', pbiBtn: '⬇ Export for Power BI', pbiDone: 'Written:', pbiNeedDir: 'The data folder is not selected.', busyPbi: 'Exporting data for Power BI…',

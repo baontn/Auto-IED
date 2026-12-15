@@ -7,9 +7,56 @@ function setRole(r) {
   var cons = r !== 'tech' && r !== 'sup';
   $('techView').hidden = r !== 'tech'; $('supView').hidden = r !== 'sup'; $('consView').hidden = !cons; $('consView2').hidden = !cons;
   if (r !== 'tech') $('tDrawer').hidden = true;
-  if (r === 'tech') techRender();
-  if (r === 'sup' && window.supRender) supRender();
+  if (r === 'tech') {
+    var dTech = (typeof LCDIR !== 'undefined' && LCDIR) || (window.RS && RS.root) || null;
+    var lTech = TS.lay || (typeof LAYDIR !== 'undefined' && LAYDIR) || null;
+    if (lTech && (!TS.lay || (!TS.layIdx && !TS.layIndexing))) useLayDir(lTech);
+    if (!TS.dir && dTech) { TS.dir = dTech; useDataDir(dTech).catch(function () { }); }
+    else techRender();
+  } else if (r === 'sup') {
+    var dSup = (typeof LCDIR !== 'undefined' && LCDIR) || TS.dir || null;
+    if (window.RS && !RS.root && dSup && typeof supUse === 'function') supUse(dSup).catch(function () { });
+    else if (window.supRender) supRender();
+  } else {
+    var dCons = TS.dir || (window.RS && RS.root) || null;
+    if (dCons && typeof LCDIR !== 'undefined' && !LCDIR) {
+      LCDIR = dCons;
+      if (typeof FILE_META !== 'undefined' && FILE_META) FILE_META.lc = { name: dCons.name };
+      if (typeof connectLc === 'function' && !LC) connectLc(dCons).catch(function () { });
+      else if (window.paintConnCard) paintConnCard();
+    } else if (dCons && typeof LCDIR !== 'undefined' && LCDIR && !LC && typeof connectLc === 'function') {
+      connectLc(LCDIR).catch(function () { });
+    }
+    if (TS.lay && typeof LAYDIR !== 'undefined' && !LAYDIR) {
+      LAYDIR = TS.lay;
+      if (typeof FILE_META !== 'undefined' && FILE_META && !FILE_META.dir) FILE_META.dir = { name: TS.lay.name, n: 0 };
+      if (window.paintConnCard) paintConnCard();
+    }
+  }
 }
+window.syncRoleConn = function (dataDir, layDir) {
+  if (dataDir) {
+    if (typeof LCDIR !== 'undefined' && !LCDIR) {
+      LCDIR = dataDir;
+      if (typeof FILE_META !== 'undefined' && FILE_META) FILE_META.lc = { name: dataDir.name };
+    }
+    if (ROLE === 'tech' && TS.dir !== dataDir) {
+      TS.dir = dataDir;
+      useDataDir(dataDir).catch(function () { });
+    } else if (ROLE === 'sup' && window.RS && RS.root !== dataDir && typeof supUse === 'function') {
+      supUse(dataDir).catch(function () { });
+    }
+  }
+  if (layDir) {
+    if (typeof LAYDIR !== 'undefined' && !LAYDIR) {
+      LAYDIR = layDir;
+      if (typeof FILE_META !== 'undefined' && FILE_META && !FILE_META.dir) FILE_META.dir = { name: layDir.name, n: 0 };
+    }
+    if (ROLE === 'tech' && (TS.lay !== layDir || (!TS.layIdx && !TS.layIndexing))) useLayDir(layDir);
+    else if (!TS.lay) TS.lay = layDir;
+  }
+  if (window.paintConnCard) paintConnCard();
+};
 $('roleSeg').onclick = function (e) { var b = e.target.closest('[data-role]'); if (b) setRole(b.dataset.role); };
 function tSave(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
 function tLoad(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -26,12 +73,19 @@ async function tWrite(root, path, name, obj) {
   var h = await d.getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(JSON.stringify(obj, null, 1)); await w.close();
 }
 async function tLoadAll(root) {
-  TS.props = await pReadDir(root, 'prep/proposals'); TS.reviews = await pReadDir(root, 'prep/reviews');
-  TS.notices = await pReadDir(root, 'prep/notices'); TS.res = await pReadDir(root, 'prep/noticeres'); TS.done = await pReadDir(root, 'prep/complete');
-  TS.shared = await pReadDir(root, 'prep/shared');      // style pairs that share a layout (remembered from "Cùng layout")
-  TS.ends = await pReadDir(root, 'prep/lineends');      // end dates of the running styles
-  TS.puLM = {}; try { var lf = await (await root.getFileHandle('Linemapping.xlsx')).getFile(), lw = await readWb(lf); TS.puLM = loadPuMap(sheetAoa(lw.Sheets[lw.SheetNames[0]], 3)); } catch (e) { }       // v7.33: PU names of Linemapping.xlsx (PU2 Sport / PU2 Intimate) also for proposals sent before
-  TS.scanFiles = undefined; TS.simRows = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
+  var res = await Promise.all([
+    pReadDir(root, 'prep/proposals'),
+    pReadDir(root, 'prep/reviews'),
+    pReadDir(root, 'prep/notices'),
+    pReadDir(root, 'prep/noticeres'),
+    pReadDir(root, 'prep/complete'),
+    pReadDir(root, 'prep/shared'),      // style pairs that share a layout (remembered from "Cùng layout")
+    pReadDir(root, 'prep/lineends'),    // end dates of the running styles
+    (async function () { try { var lf = await (await root.getFileHandle('Linemapping.xlsx')).getFile(), lw = await readWb(lf); return loadPuMap(sheetAoa(lw.Sheets[lw.SheetNames[0]], 3)); } catch (e) { return {}; } })()       // v7.33: PU names of Linemapping.xlsx (PU2 Sport / PU2 Intimate) also for proposals sent before
+  ]);
+  TS.props = res[0]; TS.reviews = res[1]; TS.notices = res[2]; TS.res = res[3]; TS.done = res[4]; TS.shared = res[5]; TS.ends = res[6]; TS.puLM = res[7];
+  TS.scanFiles = undefined; TS.simRows = null; TS.simMatchMap = null; TS.simMatchSig = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
+  if (window.bumpDataVer) bumpDataVer();
 }
 // a pair is remembered by style (not by line or machine group): previous style(s) and next style listed together in one entry
 function tIsShared(from, to) {
@@ -62,12 +116,24 @@ async function reuseDir(key, mode) {
 }
 async function pickDir(key, id, mode) { return (await reuseDir(key, mode)) || chooseDir(key, id, mode); }      // used where a quiet reconnect is wanted
 async function useDataDir(d) {
-  TS.dir = d; await tLoadAll(d); techRender(); tSimLoad().then(function () { TS.simSig = null; techRender(); }).catch(function () { });
+  TS.dir = d;
+  if (typeof LCDIR !== 'undefined') LCDIR = d;
+  if (typeof FILE_META !== 'undefined' && FILE_META) FILE_META.lc = { name: d.name };
+  if (window.paintConnCard) paintConnCard();
+  await tLoadAll(d); techRender();
   var props = TS.props.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }), p0 = props[0];
   $('tConn').className = 'small ' + (props.length ? 'st-ok' : 'st-bad');
   $('tConn').textContent = props.length ? t('tConnInfo', [d.name, props.length, String(p0.at).slice(0, 16).replace('T', ' '), p0.by || '', TS.reviews.length]) : t('tConnNone', [d.name]);
 }
-async function useLayDir(d) { TS.lay = d; $('tLayConn').textContent = t('tLayOk', [d.name]); $('tLayConn').className = 'st-ok small'; buildLayIndex(false); }
+async function useLayDir(d) {
+  TS.lay = d;
+  if (typeof LAYDIR !== 'undefined' && !LAYDIR) {
+    LAYDIR = d;
+    if (typeof FILE_META !== 'undefined' && FILE_META && !FILE_META.dir) FILE_META.dir = { name: d.name, n: 0 };
+    if (window.paintConnCard) paintConnCard();
+  }
+  $('tLayConn').textContent = t('tLayOk', [d.name]); $('tLayConn').className = 'st-ok small'; buildLayIndex(false);
+}
 $('tConnect').onclick = async function () { try { await useDataDir(await chooseDir('tdata', 'lcdata', 'readwrite')); paintReuse(); } catch (e) { if (e.name !== 'AbortError') { $('tConn').className = 'small st-bad'; $('tConn').textContent = e.message; } } };
 $('tLayConnect').onclick = async function () { try { await useLayDir(await chooseDir('tlay', 'layroot', 'read')); paintReuse(); } catch (e) { if (e.name !== 'AbortError') { $('tLayConn').className = 'small st-bad'; $('tLayConn').textContent = e.message; } } };
 $('tReuse').onclick = async function () {
@@ -210,11 +276,12 @@ function techRender() {
     styles.forEach(function (s) {
       preps.filter(function (x) { return x.to === s; }).forEach(function (x) {
         var skip = x.status === 'REMOVED' || x.status === 'AUTO_SKIP';
+        var sm = x.status === 'PENDING' ? tSimMatch(x) : null;
         h += '<tr class="prow" data-k="' + esc(x.key) + '"><td class="s1"></td><td class="l s2">' + (shown ? '' : '<b>' + esc(l) + '</b>') + '</td><td class="l s3" style="color:var(--warn)">↳ ' + esc(t('pgPrepOf', [s]).replace('↳ ', '')) +
           ' <span class="muted small">' + esc(t('prLoad', [d2(x.loadActual || x.load)])) + '</span>' +
           ' <span class="tag ' + psCls(x) + '">' + esc(psLabel(x)) + (x.status === 'ADJUSTED' || (x.status === 'KEPT' && x.eff !== x.prep) ? ' ' + x.prep + '→' + x.eff : '') + '</span>' +
           (x.flags.indexOf('dateSet') >= 0 || x.flags.indexOf('endSet') >= 0 ? ' <span class="tag t-info">' + esc(d2(x.load)) + '→' + esc(d2(x.loadActual)) + '</span>' : '') + (x.overdue ? ' <span class="tag t-bad">' + esc(t('prOVERDUE')) + '</span>' : '') +
-          (x.status === 'PENDING' && tSimMatch(x) ? ' <span class="tag t-ok" title="' + esc(tSimMatch(x).files.join(' · ')) + '">' + esc(t('lkSameTag')) + '</span><button class="qa" data-qs="' + esc(x.key) + '" title="' + esc(t('lkSameBtn')) + '">🔗 ' + esc(t('lkSameBtn')) + '</button>' : '') +
+          (sm ? ' <span class="tag t-ok" title="' + esc(sm.files.join(' · ')) + '">' + esc(t('lkSameTag')) + '</span><button class="qa" data-qs="' + esc(x.key) + '" title="' + esc(t('lkSameBtn')) + '">🔗 ' + esc(t('lkSameBtn')) + '</button>' : '') +
           '<button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">✎</button><button class="qa" data-qk="' + esc(x.key) + '" title="' + esc(t('prKeep')) + '">✔</button><button class="qa" data-qr="' + esc(x.key) + '" title="' + esc(t('prRemove')) + '">✖</button>' + (x.review && x.review.decision !== 'DATE' ? '<button class="qa" data-qu="' + esc(x.key) + '" title="' + esc(t('udBtn')) + '">↩</button>' : '') + '</td>' +
           days.map(function (d) { return (x.days || []).indexOf(d) < 0 ? '<td></td>' : (skip ? '<td class="sk">' + x.prep + '</td>' : '<td class="pr">' + prepQtyOn(x, d) + '</td>'); }).join('') + '</tr>';
         shown = true;
@@ -440,11 +507,30 @@ $('dSame').onclick = function () { techSameLayout(TS.cur); };
 // v7.31: the pair (running style -> next style) sits in one Match group made by the SAME layout file (scan of IE Báo cáo máy): IE Tech only has to confirm
 function tSimMatch(x) {
   if (!x || !x.from || !TS.scanFiles) return null;
-  var rows = tSimRows(), to = baseKey(x.to), froms = x.from.split(' + ').map(baseKey), hit = null;
-  var byG = {}; rows.forEach(function (r) { if (r.level === 'MATCH') (byG[r.gid] = byG[r.gid] || []).push(r); });
-  Object.keys(byG).forEach(function (g) { if (hit) return; var m = byG[g], ks = m.map(function (r) { return baseKey(r.style); });
-    if (ks.indexOf(to) >= 0 && froms.some(function (f) { return ks.indexOf(f) >= 0; })) { var me = m.filter(function (r) { return baseKey(r.style) === to; })[0]; if (m.some(function (r) { return r.source.indexOf('FILE') >= 0; })) hit = { files: me.files.slice(0, 2), group: m }; } });
-  return hit;
+  var rows = tSimRows();
+  if (!TS.simMatchMap || TS.simMatchSig !== TS.simSig) {
+    var byG = {}, map = {};
+    rows.forEach(function (r) { if (r.level === 'MATCH') (byG[r.gid] = byG[r.gid] || []).push(r); });
+    Object.keys(byG).forEach(function (g) {
+      var m = byG[g];
+      if (!m.some(function (r) { return r.source && r.source.indexOf('FILE') >= 0; })) return;
+      var keys = {}, firstByKey = {};
+      m.forEach(function (r) { var k = baseKey(r.style); if (!k) return; keys[k] = 1; if (!firstByKey[k]) firstByKey[k] = r; });
+      Object.keys(keys).forEach(function (k) {
+        (map[k] = map[k] || []).push({ keys: keys, files: (firstByKey[k].files || []).slice(0, 2), group: m });
+      });
+    });
+    TS.simMatchMap = map;
+    TS.simMatchSig = TS.simSig;
+  }
+  var to = baseKey(x.to), cands = TS.simMatchMap[to];
+  if (!cands) return null;
+  var froms = x.from.split(' + ').map(baseKey);
+  for (var i = 0; i < cands.length; i++) {
+    var c = cands[i];
+    if (froms.some(function (f) { return !!c.keys[f]; })) return { files: c.files, group: c.group };
+  }
+  return null;
 }
 function techConfirmSame(x) { if (window.confirm(t('lkSameQ', [x.from, x.to]))) techSameLayout(x); }
 // open the layout: machine table preview + download to open in Excel
@@ -522,21 +608,46 @@ async function buildLayIndex(force) {
     var c = await KV.get('tlayidx');
     if (c && c.root === TS.lay.name && Date.now() - Date.parse(c.at) < 8 * 3600e3) { TS.layIdx = c.items; TS.layIdxAt = c.at; renderLaySug(); return; }
   }
-  var out = [], n = 0;
-  async function walk(dir, path, depth) {
-    if (depth > 10) return;
-    try {
-      for await (var e of dir.values()) {
-        if (e.kind === 'directory') await walk(e, path + e.name + '/', depth + 1);
-        else if (/\.xls[xmb]?$/i.test(e.name) && e.name.indexOf('~$') !== 0) { out.push({ name: e.name, path: path + e.name }); if (++n % 200 === 0) $('dLayIdx').textContent = t('dLayScanning', [n]); }
+  TS.layIndexing = true;
+  try {
+    var out = [], n = 0, CONC = 8;
+    var queue = [[TS.lay, '', 0]], active = 0;
+    $('dLayIdx').textContent = t('dLayScanning', [0]);
+    await new Promise(function (resolve) {
+      function pump() {
+        while (active < CONC && queue.length) {
+          var job = queue.shift();
+          active++;
+          (async function (dir, path, depth) {
+            try {
+              if (depth <= 10) {
+                for await (var e of dir.values()) {
+                  if (e.kind === 'directory') {
+                    if (depth < 10) { queue.push([e, path + e.name + '/', depth + 1]); pump(); }
+                  } else if (/\.xls[xmb]?$/i.test(e.name) && e.name.indexOf('~$') !== 0) {
+                    out.push({ name: e.name, path: path + e.name });
+                    if (++n % 200 === 0) $('dLayIdx').textContent = t('dLayScanning', [n]);
+                  }
+                }
+              }
+            } catch (er) { }
+            finally {
+              active--;
+              if (queue.length) pump();
+              else if (active === 0) resolve();
+            }
+          })(job[0], job[1], job[2]);
+        }
+        if (active === 0 && !queue.length) resolve();
       }
-    } catch (er) { }
+      pump();
+    });
+    TS.layIdx = out; TS.layIdxAt = new Date().toISOString();
+    await KV.set('tlayidx', { root: TS.lay.name, at: TS.layIdxAt, items: out });
+    renderLaySug();
+  } finally {
+    TS.layIndexing = false;
   }
-  $('dLayIdx').textContent = t('dLayScanning', [0]);
-  await walk(TS.lay, '', 0);
-  TS.layIdx = out; TS.layIdxAt = new Date().toISOString();
-  await KV.set('tlayidx', { root: TS.lay.name, at: TS.layIdxAt, items: out });
-  renderLaySug();
 }
 function renderLaySug() {
   var x = TS.cur; if (!x || $('tDrawer').hidden) return;
@@ -595,8 +706,14 @@ $('dLayRescan').onclick = function () { buildLayIndex(true).catch(function (e) {
 // ---------- Consolidator: notices from IE Tech ----------
 var _prepLoadLc = window.prepLoadLc;
 window.prepLoadLc = async function (root) {
-  await _prepLoadLc(root);
-  PS.ends = await pReadDir(root, 'prep/lineends'); PS.notices = await pReadDir(root, 'prep/notices'); PS.noticeRes = await pReadDir(root, 'prep/noticeres'); PS.done = await pReadDir(root, 'prep/complete');
+  var res = await Promise.all([
+    _prepLoadLc(root),
+    pReadDir(root, 'prep/lineends'),
+    pReadDir(root, 'prep/notices'),
+    pReadDir(root, 'prep/noticeres'),
+    pReadDir(root, 'prep/complete')
+  ]);
+  PS.ends = res[1]; PS.notices = res[2]; PS.noticeRes = res[3]; PS.done = res[4];
   renderNotices();
 };
 function dbGroupQty(style, group) {

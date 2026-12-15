@@ -175,6 +175,21 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 .homebtn{color:var(--accent);text-decoration:none;font-size:13px;margin-left:10px;white-space:nowrap}.homebtn:hover{text-decoration:underline}
 .dlg-ov{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;z-index:60}
 .dlg{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:320px;max-width:92vw;box-shadow:0 12px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:10px}
+.conn-card{display:flex;flex-direction:column;gap:10px}
+.conn-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.conn-head h3{margin:0}
+.conn-badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--okbg);color:var(--ok);margin-left:auto}
+.conn-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.conn-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.conn-row:last-child{border-bottom:none}
+.conn-ic{flex:none;width:22px;text-align:center;font-size:15px;line-height:1}
+.conn-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.conn-meta .conn-lbl{font-size:13.5px;overflow-wrap:anywhere}
+.conn-meta .conn-sub{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.conn-acts{flex:none;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.conn-foot{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start;justify-content:space-between;padding-top:10px;border-top:1px solid var(--line)}
+.conn-foot details{max-width:100%}
+.conn-foot details .slots{margin-top:6px}
 </style>
 </head>
 <body>
@@ -286,37 +301,70 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
       <button class="primary" id="bReconnect" data-t="remBtn" style="margin-left:auto"></button></div>
     <div id="remMsg" class="small muted"></div>
   </div>
-  <div class="card">
-    <h3><span class="num">1</span> <span data-t="s1"></span></h3>
-    <div class="grid">
-      <div>
-        <div class="row"><button class="pick" id="bMc" type="button" data-t="pickMc"></button>
-        <button class="pick" id="bFiles" type="button" data-t="pickFilesRem"></button>
-        <label class="pick" style="font-weight:400"><span data-t="pickFiles"></span><input type="file" id="fFiles" multiple accept=".xlsx,.xlsm,.xlsb"></label></div>
-        <div class="muted" style="margin-top:6px;font-size:12.5px" data-t="pickFilesHint"></div>
-        <ul class="slots setup" style="margin-top:8px">
-          <li><b data-t="inMc"></b><span id="sMc"></span></li>
-          <li><b data-t="inPlan"></b><span id="sPlan"></span></li>
+  <div class="card conn-card">
+    <div class="conn-head">
+      <h3><span class="num">1</span> <span data-t="connTitle"></span></h3>
+      <span class="conn-badge" data-t="connShared"></span>
+    </div>
+    <div class="conn-list">
+      <div class="conn-row">
+        <span class="conn-ic" id="icLc">❌</span>
+        <div class="conn-meta">
+          <div class="conn-lbl"><b data-t="lcTitle"></b>: <b id="nmLc"></b></div>
+          <div class="conn-sub"><span id="sLc"></span></div>
+        </div>
+        <div class="conn-acts">
+          <button id="bLc" type="button" data-t="btnChoose"></button>
+        </div>
+      </div>
+      <div class="conn-row">
+        <span class="conn-ic" id="icMc">❌</span>
+        <div class="conn-meta">
+          <div class="conn-lbl"><b data-t="inMc"></b>: <b id="nmMc"></b></div>
+          <div class="conn-sub"><span id="sMc"></span></div>
+        </div>
+        <div class="conn-acts">
+          <button id="bMc" type="button" data-t="btnChoose"></button>
+        </div>
+      </div>
+      <div class="conn-row">
+        <span class="conn-ic" id="icPlan">❌</span>
+        <div class="conn-meta">
+          <div class="conn-lbl"><b data-t="inPlan"></b>: <b id="nmPlan"></b></div>
+          <div class="conn-sub"><span id="sPlan"></span></div>
+        </div>
+        <div class="conn-acts">
+          <button id="bFiles" type="button" data-t="btnChoose"></button>
+        </div>
+      </div>
+      <div class="conn-row">
+        <span class="conn-ic" id="icDir">➖</span>
+        <div class="conn-meta">
+          <div class="conn-lbl"><b data-t="inDir"></b>: <b id="nmDir"></b></div>
+          <div class="conn-sub"><span id="sDir"></span> · <span class="muted" data-t="dirRefreshHint"></span></div>
+        </div>
+        <div class="conn-acts">
+          <button id="bDirRefresh" type="button" data-t="dirRefreshBtn" hidden></button>
+          <button id="bDir" type="button" data-t="btnChoose"></button>
+        </div>
+      </div>
+    </div>
+    <div class="conn-foot">
+      <label class="small"><span data-t="userName"></span> <input type="text" id="uName" style="min-width:200px"></label>
+      <details>
+        <summary class="small muted" data-t="optFiles"></summary>
+        <ul class="slots setup">
           <li><b data-t="inPrev"></b><span id="sPrev"></span></li>
           <li><b data-t="inCk"></b><span id="sCk"></span></li>
         </ul>
         <div id="sUnknown" class="st-bad" style="font-size:12.5px"></div>
-      </div>
-      <div>
-        <div class="row"><button class="pick" id="bDir" type="button" data-t="pickDirRem"></button>
-        <label class="pick" style="font-weight:400"><span data-t="pickDirOld"></span><input type="file" id="fDir" webkitdirectory multiple></label></div>
-        <div class="muted" style="margin-top:6px;font-size:12.5px" data-t="pickDirHint"></div>
-        <ul class="slots setup" style="margin-top:8px"><li><b data-t="inDir"></b><span id="sDir"></span></li></ul>
-      </div>
-      <div>
-        <div style="font-weight:600;margin-bottom:6px" data-t="lcTitle"></div>
-        <button class="pick" id="bLc" type="button" data-t="lcPick"></button>
-        <div class="muted" style="margin-top:6px;font-size:12.5px" data-t="lcHint"></div>
-        <ul class="slots setup" style="margin-top:8px"><li><b data-t="lcTitle"></b><span id="sLc"></span></li>
-          <li><b data-t="userName"></b><input type="text" id="uName" style="min-width:200px"></li></ul>
-      </div>
+        <div class="row" style="margin-top:6px">
+          <label class="pick" style="font-weight:400"><span data-t="pickFiles"></span><input type="file" id="fFiles" multiple accept=".xlsx,.xlsm,.xlsb"></label>
+          <label class="pick" style="font-weight:400"><span data-t="pickDirOld"></span><input type="file" id="fDir" webkitdirectory multiple></label>
+        </div>
+      </details>
     </div>
-    <div class="muted small" style="margin-top:10px" data-t="dataNext"></div>
+    <div class="muted small" data-t="dataNext"></div>
   </div>
   <div class="card" id="ppcBar" hidden>
     <h3 data-t="ppcTitle"></h3><div class="muted small" data-t="ppcHint"></div>
@@ -331,7 +379,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
       <button id="stop" disabled data-t="stop"></button>
       <div class="bar"><div id="pb"></div></div><span id="pt" class="muted"></span>
     </div>
-    <details><summary data-t="options"></summary><label style="display:inline-block;margin-top:6px"><span data-t="workers"></span> <input type="number" id="nw" min="1" max="8" style="width:60px"></label></details>
+    <details><summary data-t="options"></summary><div class="row" style="margin-top:6px;gap:12px"><label class="small"><span data-t="workers"></span> <input type="number" id="nw" min="1" max="8" style="width:60px"></label><label class="small"><input type="checkbox" id="forceScan"> <span data-t="forceScan"></span></label></div></details>
   </div>
 
   <div class="card" id="step3" hidden>

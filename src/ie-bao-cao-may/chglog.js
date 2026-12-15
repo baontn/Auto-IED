@@ -24,7 +24,7 @@ async function chgSave(items, user) {
 }
 async function chgLoad() {
   var saves = [];
-  if (LCDIR) { try { var d = await (await LCDIR.getDirectoryHandle('machinedb')).getDirectoryHandle('changelog'); saves = await readJsonFiles(d); } catch (e) { } }
+  if (LCDIR) { try { var d = await (await LCDIR.getDirectoryHandle('machinedb')).getDirectoryHandle('changelog'); saves = await readJsonFiles(d, 'machinedb/changelog'); } catch (e) { } }
   try { saves = saves.concat(JSON.parse(localStorage.getItem('mdb_chglog') || '[]')); } catch (e) { }
   CHG.saves = saves; CHG.loaded = true;
 }

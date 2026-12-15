@@ -2,16 +2,21 @@
 var TAB = 'data';
 try { TAB = localStorage.getItem('mdb_tab') || 'data'; } catch (e) { }
 var PPC_TABS = ['data', 'plan', 'like', 'ops'];          // PPC (v7.40): connect the files, then read Plan / Similar layouts / Operation match only
+var PPC_ONLY_TABS = ['like', 'ops'];
 function setTab(tb) {
   if (ROLE === 'ppc' && PPC_TABS.indexOf(tb) < 0) tb = 'data';
+  if (ROLE !== 'ppc' && PPC_ONLY_TABS.indexOf(tb) >= 0) tb = 'data';
   TAB = tb; try { localStorage.setItem('mdb_tab', tb); } catch (e) { }
   [].forEach.call(document.querySelectorAll('[data-pane]'), function (p) { p.hidden = p.dataset.pane !== tb; });
-  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.classList.toggle('on', b.dataset.tab === tb); });
+  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) {
+    b.classList.toggle('on', b.dataset.tab === tb);
+    if (ROLE !== 'ppc' && PPC_ONLY_TABS.indexOf(b.dataset.tab) >= 0) b.hidden = true;
+  });
   $('savebar').hidden = !(tb === 'db' && RV && ROLE !== 'tech' && ROLE !== 'sup' && ROLE !== 'ppc');
   if (tb === 'resid' && window.rsOpen) rsOpen();
   if (tb === 'db' && window.chgRefresh) chgRefresh().catch(function (e) { $('chgC').textContent = e.message; });
   if (tb === 'plan' && window.gtOpen) gtOpen().catch(function (e) { $('gtC').textContent = e.message; });
-  if (tb === 'ops' && window.opxOpen) { try { opxOpen(); } catch (e) { $('opxC').textContent = e.message; } }
+  if (tb === 'ops' && window.opxOpen) { try { var _op = opxOpen(); if (_op && _op.catch) _op.catch(function (e) { $('opxC').textContent = e.message; }); } catch (e) { $('opxC').textContent = e.message; } }
   if (tb === 'like' && window.lkOpen) lkOpen().catch(function (e) { $('lkC').textContent = e.message; });
   if (tb === 'prep') { ensurePrep(); if (window.refreshPrepData) refreshPrepData(); }
   if (tb === 'activity') { applyPh(); actLoad(); if (window.pbiRender) pbiRender(); }
@@ -44,7 +49,10 @@ window.setTabMain = setTab; window.paintTabs = paintTabs;
 var _setRole = setRole;
 setRole = function (r) {
   _setRole(r); $('mainTabs').hidden = r === 'tech' || r === 'sup';
-  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.hidden = r === 'ppc' && PPC_TABS.indexOf(b.dataset.tab) < 0; });
+  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) {
+    var tb = b.dataset.tab;
+    b.hidden = (r === 'ppc' && PPC_TABS.indexOf(tb) < 0) || (r !== 'ppc' && PPC_ONLY_TABS.indexOf(tb) >= 0);
+  });
   $('ppcBar').hidden = r !== 'ppc';
   if (r !== 'tech' && r !== 'sup') setTab(TAB);
 };
@@ -54,12 +62,13 @@ $('ppcScan').onclick = function () {          // PPC: read the layouts (needed f
 };
 setRole(ROLE);
 
-// one button in the header: read again every remembered file (MC Report, Master plan, layout folder, data folder) without choosing anything again
+// one button in the header: read again every remembered file (MC Report, Master plan, data folder) without re-walking the layout folder
+$('bRefresh').title = t('hdrRefreshNote');
 $('bRefresh').onclick = async function () {
   var b = this, have = (await KV.get('cmc')) || (await KV.get('cfiles') || []).length || (await KV.get('cdata'));
   if (!have) { alert(t('hdrRefreshNone')); return; }
   b.disabled = true; var old = b.textContent; b.textContent = '⏳ …';
-  try { await reconnect(true); REF.demand = null; setTab(TAB); } finally { b.disabled = false; b.textContent = old; }
+  try { await reconnect(true, { skipDir: true }); REF.demand = null; setTab(TAB); } finally { b.disabled = false; b.textContent = old; }
   $('remMsg').textContent = t('hdrRefreshDone', [new Date().toLocaleTimeString()]);
 };
 // ===== busy indicator (corner pill + thin top bar): shown while a file is read, a folder scanned, data loaded or an Excel file is made =====

@@ -5,7 +5,10 @@
 var RS = { exp: {}, openPU: {}, root: null, actions: [], actionsRaw: [], selG: null, selPU: null, view: 'short', edit: null, editG: '', forms: {}, cache: [], at: null };
 function rsForm(g) { return RS.forms[g] || (RS.forms[g] = { type: 'RENT', area: '', qty: '', from: '', to: '', pu: '', line: '', style: '', date: '', status: 'PLANNED', note: '', touched: false, active: false }); }
 async function rsLoad(root) {
-  RS.root = root; await tLoadAll(root); RS.actionsRaw = await pReadDir(root, 'prep/actions'); RS.actions = latestActions(RS.actionsRaw); RS.at = new Date();
+  RS.root = root;
+  var res = await Promise.all([tLoadAll(root), pReadDir(root, 'prep/actions')]);
+  RS.actionsRaw = res[1]; RS.actions = latestActions(RS.actionsRaw); RS.at = new Date();
+  if (window.bumpDataVer) bumpDataVer();
 }
 function rsCompute() {
   var rows = techRows(), ends = latestEnds(TS.ends), groups = {}, out = [];
@@ -17,7 +20,16 @@ function rsCompute() {
   });
   return out.sort(function (a, b) { return b.s.gap - a.s.gap || a.g.localeCompare(b.g); });
 }
-function rsShortCount() { try { return TS.props && TS.props.length ? rsCompute().filter(function (x) { return x.s.gap > 0; }).length : 0; } catch (e) { return 0; } }
+function rsShortCount() {
+  try {
+    if (!TS.props || !TS.props.length) return 0;
+    var ver = (window.DATA_VER || 0) + '|' + (TS.props || []).length + '|' + (TS.reviews || []).length + '|' + (RS.actions || []).length;
+    if (RS._sc && RS._sc.ver === ver) return RS._sc.val;
+    var val = rsCompute().filter(function (x) { return x.s.gap > 0; }).length;
+    RS._sc = { ver: ver, val: val };
+    return val;
+  } catch (e) { return 0; }
+}
 // machines of the worst day that are estimates (empty line days), from the proposal grid
 function rsEstOn(x, d) { var n = 0; if (!d || !x.G0) return 0; Object.keys(x.G0.lines || {}).forEach(function (l) { n += estQtyOn(x.G0.lines[l], d); }); return n; }
 function rsEstCell(x) { var n = x.s.gap > 0 ? rsEstOn(x, x.s.worst) : 0; return n ? '<span class="st-bad">' + n + '</span>' : ''; }
@@ -463,6 +475,7 @@ window.rsOpen = function () {
 };
 // ---- Supervisor role (read-only: can try actions, cannot save)
 async function supUse(d) {
+  if (typeof LCDIR !== 'undefined' && !LCDIR) LCDIR = d;
   await rsLoad(d); $('sInfo').className = 'small st-ok'; $('sInfo').textContent = '✓ ' + t('rsConnected', [d.name]); rsPaint('rsS', false);
 }
 $('sConnect').onclick = async function () { try { await supUse(await chooseDir('tdata', 'lcdata', 'read')); paintSupReuse(); } catch (e) { if (e.name !== 'AbortError') { $('sInfo').className = 'small st-bad'; $('sInfo').textContent = e.message; } } };

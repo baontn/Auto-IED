@@ -48,18 +48,23 @@ async function closeCollect() {
   var groups = {}; rows.forEach(function (x) { groups[x.group] = 1; });
   return { per: list, totals: tot, groups: Object.keys(groups).sort(), nProps: (TS.props || []).length };
 }
-async function closedState() {
+async function closedState(prefetched) {
   if (!LCDIR) return { rec: null, changes: 0, final: false };
   PS.closed = await pReadDir(LCDIR, 'prep/closed');
   var rec = PS.closed.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })[0] || null;
   if (!rec) return { rec: null, changes: 0, final: false };
   var later = function (arr) { return arr.filter(function (x) { return String(x.at) > String(rec.at); }).length; };
-  var ch = later(await pReadDir(LCDIR, 'prep/reviews')) + later(await pReadDir(LCDIR, 'prep/proposals')) + later(await pReadDir(LCDIR, 'prep/notices'));
+  var lists = await Promise.all([
+    pReadDir(LCDIR, 'prep/reviews'),
+    prefetched && prefetched.props ? Promise.resolve(prefetched.props) : pReadDir(LCDIR, 'prep/proposals'),
+    prefetched && prefetched.notices ? Promise.resolve(prefetched.notices) : pReadDir(LCDIR, 'prep/notices')
+  ]);
+  var ch = later(lists[0]) + later(lists[1]) + later(lists[2]);
   return { rec: rec, changes: ch, final: ch === 0 };
 }
-async function paintClosedInfo() {
+async function paintClosedInfo(prefetched) {
   var el = $('pClosedInfo'); if (!el) return;
-  var s = await closedState();
+  var s = await closedState(prefetched);
   if (!s.rec) { el.className = 'small muted'; el.textContent = LCDIR ? t('cNone') : ''; return; }
   el.className = 'small ' + (s.final ? 'st-ok' : 'st-bad');
   el.textContent = t('cClosedInfo', [s.rec.by, stamp16(s.rec.at), s.rec.totals ? s.rec.totals.pending : '?', s.rec.totals ? s.rec.totals.notices : '?']) + (s.changes ? t('cChanged', [s.changes]) : '');
@@ -100,8 +105,11 @@ $('pCloseDo').onclick = async function () {
 // completions, notices and the close state are re-read whenever the shortage tab is opened (no reconnect needed)
 async function refreshPrepData() {
   if (!LCDIR) return;
-  try { PS.props = await pReadDir(LCDIR, 'prep/proposals'); PS.done = await pReadDir(LCDIR, 'prep/complete'); PS.notices = await pReadDir(LCDIR, 'prep/notices'); PS.noticeRes = await pReadDir(LCDIR, 'prep/noticeres'); } catch (e) { }
-  if (window.renderDoneC) renderDoneC(); if (window.renderNotices) renderNotices(); await paintClosedInfo();
+  try {
+    var res = await Promise.all([pReadDir(LCDIR, 'prep/proposals'), pReadDir(LCDIR, 'prep/complete'), pReadDir(LCDIR, 'prep/notices'), pReadDir(LCDIR, 'prep/noticeres')]);
+    PS.props = res[0]; PS.done = res[1]; PS.notices = res[2]; PS.noticeRes = res[3];
+  } catch (e) { }
+  if (window.renderDoneC) renderDoneC(); if (window.renderNotices) renderNotices(); await paintClosedInfo({ props: PS.props, notices: PS.notices });
 }
 window.refreshPrepData = refreshPrepData; window.closedState = closedState;
 
@@ -154,7 +162,8 @@ async function actLoad() {
   if (!LCDIR) { $('actEmpty').hidden = false; $('actCard').hidden = true; return; }
   $('actEmpty').hidden = true; $('actCard').hidden = false;
   var since = new Date(Date.now() - 90 * 864e5).toISOString();
-  await tLoadAll(LCDIR); RS.actionsRaw = await pReadDir(LCDIR, 'prep/actions'); var closed = await pReadDir(LCDIR, 'prep/closed'), dbap = await readDbApproved(LCDIR, since);
+  var res = await Promise.all([tLoadAll(LCDIR), pReadDir(LCDIR, 'prep/actions'), pReadDir(LCDIR, 'prep/closed'), readDbApproved(LCDIR, since)]);
+  RS.actionsRaw = res[1]; var closed = res[2], dbap = res[3];
   ACT.ev = buildEvents(closed, dbap); ACT.loaded = true;
   if (!$('aFrom').value) { var d0 = new Date(Date.now() - 30 * 864e5); $('aFrom').value = d0.toISOString().slice(0, 10); }
   fillActSelects(); renderActivity();

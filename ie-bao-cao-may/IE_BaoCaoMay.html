@@ -510,13 +510,28 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 .homebtn{color:var(--accent);text-decoration:none;font-size:13px;margin-left:10px;white-space:nowrap}.homebtn:hover{text-decoration:underline}
 .dlg-ov{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;z-index:60}
 .dlg{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:320px;max-width:92vw;box-shadow:0 12px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:10px}
+.conn-card{display:flex;flex-direction:column;gap:10px}
+.conn-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.conn-head h3{margin:0}
+.conn-badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--okbg);color:var(--ok);margin-left:auto}
+.conn-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.conn-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.conn-row:last-child{border-bottom:none}
+.conn-ic{flex:none;width:22px;text-align:center;font-size:15px;line-height:1}
+.conn-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.conn-meta .conn-lbl{font-size:13.5px;overflow-wrap:anywhere}
+.conn-meta .conn-sub{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.conn-acts{flex:none;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.conn-foot{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start;justify-content:space-between;padding-top:10px;border-top:1px solid var(--line)}
+.conn-foot details{max-width:100%}
+.conn-foot details .slots{margin-top:6px}
 </style>
 </head>
 <body>
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.45</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.46</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button><button data-role="ppc" data-t="rolePpc"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -621,37 +636,70 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
       <button class="primary" id="bReconnect" data-t="remBtn" style="margin-left:auto"></button></div>
     <div id="remMsg" class="small muted"></div>
   </div>
-  <div class="card">
-    <h3><span class="num">1</span> <span data-t="s1"></span></h3>
-    <div class="grid">
-      <div>
-        <div class="row"><button class="pick" id="bMc" type="button" data-t="pickMc"></button>
-        <button class="pick" id="bFiles" type="button" data-t="pickFilesRem"></button>
-        <label class="pick" style="font-weight:400"><span data-t="pickFiles"></span><input type="file" id="fFiles" multiple accept=".xlsx,.xlsm,.xlsb"></label></div>
-        <div class="muted" style="margin-top:6px;font-size:12.5px" data-t="pickFilesHint"></div>
-        <ul class="slots setup" style="margin-top:8px">
-          <li><b data-t="inMc"></b><span id="sMc"></span></li>
-          <li><b data-t="inPlan"></b><span id="sPlan"></span></li>
+  <div class="card conn-card">
+    <div class="conn-head">
+      <h3><span class="num">1</span> <span data-t="connTitle"></span></h3>
+      <span class="conn-badge" data-t="connShared"></span>
+    </div>
+    <div class="conn-list">
+      <div class="conn-row">
+        <span class="conn-ic" id="icLc">❌</span>
+        <div class="conn-meta">
+          <div class="conn-lbl"><b data-t="lcTitle"></b>: <b id="nmLc"></b></div>
+          <div class="conn-sub"><span id="sLc"></span></div>
+        </div>
+        <div class="conn-acts">
+          <button id="bLc" type="button" data-t="btnChoose"></button>
+        </div>
+      </div>
+      <div class="conn-row">
+        <span class="conn-ic" id="icMc">❌</span>
+        <div class="conn-meta">
+          <div class="conn-lbl"><b data-t="inMc"></b>: <b id="nmMc"></b></div>
+          <div class="conn-sub"><span id="sMc"></span></div>
+        </div>
+        <div class="conn-acts">
+          <button id="bMc" type="button" data-t="btnChoose"></button>
+        </div>
+      </div>
+      <div class="conn-row">
+        <span class="conn-ic" id="icPlan">❌</span>
+        <div class="conn-meta">
+          <div class="conn-lbl"><b data-t="inPlan"></b>: <b id="nmPlan"></b></div>
+          <div class="conn-sub"><span id="sPlan"></span></div>
+        </div>
+        <div class="conn-acts">
+          <button id="bFiles" type="button" data-t="btnChoose"></button>
+        </div>
+      </div>
+      <div class="conn-row">
+        <span class="conn-ic" id="icDir">➖</span>
+        <div class="conn-meta">
+          <div class="conn-lbl"><b data-t="inDir"></b>: <b id="nmDir"></b></div>
+          <div class="conn-sub"><span id="sDir"></span> · <span class="muted" data-t="dirRefreshHint"></span></div>
+        </div>
+        <div class="conn-acts">
+          <button id="bDirRefresh" type="button" data-t="dirRefreshBtn" hidden></button>
+          <button id="bDir" type="button" data-t="btnChoose"></button>
+        </div>
+      </div>
+    </div>
+    <div class="conn-foot">
+      <label class="small"><span data-t="userName"></span> <input type="text" id="uName" style="min-width:200px"></label>
+      <details>
+        <summary class="small muted" data-t="optFiles"></summary>
+        <ul class="slots setup">
           <li><b data-t="inPrev"></b><span id="sPrev"></span></li>
           <li><b data-t="inCk"></b><span id="sCk"></span></li>
         </ul>
         <div id="sUnknown" class="st-bad" style="font-size:12.5px"></div>
-      </div>
-      <div>
-        <div class="row"><button class="pick" id="bDir" type="button" data-t="pickDirRem"></button>
-        <label class="pick" style="font-weight:400"><span data-t="pickDirOld"></span><input type="file" id="fDir" webkitdirectory multiple></label></div>
-        <div class="muted" style="margin-top:6px;font-size:12.5px" data-t="pickDirHint"></div>
-        <ul class="slots setup" style="margin-top:8px"><li><b data-t="inDir"></b><span id="sDir"></span></li></ul>
-      </div>
-      <div>
-        <div style="font-weight:600;margin-bottom:6px" data-t="lcTitle"></div>
-        <button class="pick" id="bLc" type="button" data-t="lcPick"></button>
-        <div class="muted" style="margin-top:6px;font-size:12.5px" data-t="lcHint"></div>
-        <ul class="slots setup" style="margin-top:8px"><li><b data-t="lcTitle"></b><span id="sLc"></span></li>
-          <li><b data-t="userName"></b><input type="text" id="uName" style="min-width:200px"></li></ul>
-      </div>
+        <div class="row" style="margin-top:6px">
+          <label class="pick" style="font-weight:400"><span data-t="pickFiles"></span><input type="file" id="fFiles" multiple accept=".xlsx,.xlsm,.xlsb"></label>
+          <label class="pick" style="font-weight:400"><span data-t="pickDirOld"></span><input type="file" id="fDir" webkitdirectory multiple></label>
+        </div>
+      </details>
     </div>
-    <div class="muted small" style="margin-top:10px" data-t="dataNext"></div>
+    <div class="muted small" data-t="dataNext"></div>
   </div>
   <div class="card" id="ppcBar" hidden>
     <h3 data-t="ppcTitle"></h3><div class="muted small" data-t="ppcHint"></div>
@@ -666,7 +714,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
       <button id="stop" disabled data-t="stop"></button>
       <div class="bar"><div id="pb"></div></div><span id="pt" class="muted"></span>
     </div>
-    <details><summary data-t="options"></summary><label style="display:inline-block;margin-top:6px"><span data-t="workers"></span> <input type="number" id="nw" min="1" max="8" style="width:60px"></label></details>
+    <details><summary data-t="options"></summary><div class="row" style="margin-top:6px;gap:12px"><label class="small"><span data-t="workers"></span> <input type="number" id="nw" min="1" max="8" style="width:60px"></label><label class="small"><input type="checkbox" id="forceScan"> <span data-t="forceScan"></span></label></div></details>
   </div>
 
   <div class="card" id="step3" hidden>
@@ -763,6 +811,14 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <script>// ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    connTitle: 'Tệp dữ liệu (chọn một lần trên máy này)', connShared: 'Dùng chung mọi vai trò — chuyển vai trò không cần kết nối lại',
+    btnChange: 'Đổi…', btnChoose: 'Chọn…', dirRefreshBtn: '🔄 Đọc lại layout',
+    dirRefreshHint: 'không bắt buộc — chỉ đọc lại khi bấm Đọc lại layout',
+    optFiles: 'Tệp tùy chọn khác (Lần quét trước / CheckMc / chọn file không ghi nhớ)',
+    forceScan: 'Quét lại toàn bộ (không bỏ nhanh theo dung lượng & ngày sửa)',
+    dirListingWait: 'Đang đọc danh sách thư mục layout…',
+    scanCancelledNoState: 'Đã dừng giữa chừng: giữ nguyên lịch sử quét cũ.',
+    hdrRefreshNote: 'Đọc lại MC Report, Master plan và thư mục data (không đọc lại thư mục layout)',
     gtLegend: 'Chú thích màu',
     rolePpc: 'PPC', ppcTitle: 'PPC: quét layout', ppcHint: 'PPC chỉ xem Kế hoạch, Layout giống nhau và So khớp thao tác. Nạp MC Report, Master plan, thư mục layout (và thư mục data nếu muốn dùng kết quả quét đã lưu) ở trên rồi quét layout. Vai trò này không lưu gì vào MACHINE DATABASE hay thư mục data.', ppcScan: 'Quét layout', ppcNeed: 'Cần nạp MC Report, Master plan và thư mục layout trước.',
     pbiTitle: 'Xuất dữ liệu cho Power BI', pbiNote: 'Ghi các bảng phẳng (CSV, UTF-8) vào thư mục data\\powerbi: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. Tên cột cố định nên một báo cáo Power BI dùng được hàng tuần. Không gửi dữ liệu ra ngoài. Hướng dẫn: thư mục PowerBI trong kho mã.', pbiBtn: '⬇ Xuất cho Power BI', pbiDone: 'Đã ghi:', pbiNeedDir: 'Chưa chọn thư mục data.', busyPbi: 'Đang xuất dữ liệu cho Power BI…',
@@ -987,6 +1043,14 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    connTitle: 'Files (set once on this computer)', connShared: 'Shared across all roles — switch roles without reconnecting',
+    btnChange: 'Change…', btnChoose: 'Choose…', dirRefreshBtn: '🔄 Refresh layouts',
+    dirRefreshHint: 'optional — only refreshed when you click Refresh layouts',
+    optFiles: 'Optional files (Previous scan / CheckMc / non-remembered picker)',
+    forceScan: 'Force full re-scan (ignore size & modified time fast-skip)',
+    dirListingWait: 'Listing layout folder…',
+    scanCancelledNoState: 'Scan cancelled: saved scan history was not overwritten.',
+    hdrRefreshNote: 'Re-reads MC Report, Master plan and data folder (skips layout folder)',
     gtLegend: 'Colour legend',
     rolePpc: 'PPC', ppcTitle: 'PPC: scan layouts', ppcHint: 'PPC only sees Plan, Similar layouts and Operation match. Load the MC Report, the Master plan and the layout folder (and the data folder to use the saved scan) above, then scan the layouts. This role saves nothing to the MACHINE DATABASE or the data folder.', ppcScan: 'Scan layouts', ppcNeed: 'Load the MC Report, the Master plan and the layout folder first.',
     pbiTitle: 'Export data for Power BI', pbiNote: 'Writes flat tables (CSV, UTF-8) into the data\\powerbi folder: Checks, CheckDetails, Variations, DbChanges, Reviews, Actions, PlanEvents. The column names are fixed, so one Power BI report works week after week. Nothing leaves the PC. Guide: the PowerBI folder of the repository.', pbiBtn: '⬇ Export for Power BI', pbiDone: 'Written:', pbiNeedDir: 'The data folder is not selected.', busyPbi: 'Exporting data for Power BI…',
@@ -1649,9 +1713,10 @@ function buildExport(rv, ref, files, today) {
   return { db: out, changes: changes, exc: exc, layout: lay, newChanged: nc, scanState: st, nApproved: approved.length };
 }
 function scanStateJson(files, now) {
-  var out = { version: 2, savedAt: now.toISOString(), files: {} };
+  var out = { version: 3, savedAt: now.toISOString(), files: {} };
   files.forEach(function (f) {
-    out.files[f.path] = { hash: f.hash, content: f.content || '', oldContent: f.oldContent || '', workDate: f.workDate instanceof Date ? f.workDate.toISOString() : (f.workDate || ''),
+    out.files[f.path] = { hash: f.hash, size: f.size != null ? f.size : null, mtime: f.mtime != null ? f.mtime : null,
+      content: f.content || '', oldContent: f.oldContent || '', workDate: f.workDate instanceof Date ? f.workDate.toISOString() : (f.workDate || ''),
       change: f.change || '', mode: f.mode || '', type: f.type || '', obd: f.obd || 0, status: f.status, note: notesText(f.notes, 'en'),
       units: (f.units || []).map(function (u) { return { sheet: u.sheet, section: u.section, styleText: u.styleText, b3: u.b3 || '', d3: u.d3 || '', d4: u.d4 || '', j6: u.j6 || '', b11: u.b11 || '', rows: u.rows, op: u.op || null }; }) };
   });
@@ -2431,92 +2496,173 @@ function withFill(mbl, info) {
 <script>// ===================== APP =====================
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-function applyPuMap() { REF.pu = mergePuMaps(REF.puMc, REF.puLM); try { localStorage.setItem('mdb_pus', JSON.stringify([...new Set(Object.values(REF.pu || {}).filter(Boolean))])); } catch (e) { } }
-var REF = { groups: null, db: null, plan: null, costing: {} }, PREV = {}, FILES = [], DONE = [], RV = null, cancel = false;
-var LC = null, LCDIR = null;
+var DATA_VER = 0;
+function bumpDataVer() { DATA_VER++; }
+function applyPuMap() { REF.pu = mergePuMaps(REF.puMc, REF.puLM); try { localStorage.setItem('mdb_pus', JSON.stringify([...new Set(Object.values(REF.pu || {}).filter(Boolean))])); } catch (e) { } bumpDataVer(); }
+var REF = { groups: null, db: null, plan: null, costing: {} }, PREV = {}, PREV_SRC = '', FILES = [], DONE = [], RV = null, cancel = false;
+var LC = null, LCDIR = null, LAYDIR = null, DIR_LISTING = false;
+var FILE_META = { mc: null, plan: null, dir: null, lc: null };
 var SLOT = { sMc: null, sPlan: null, sPrev: null, sCk: null, sDir: null, sLc: null }, UNKNOWN = [], PROG = null, SAVED = null;
 var VIEW = 'review', CHIP = 'all', PENDING = 0;
 
 function readWb(file, opts) { return file.arrayBuffer().then(function (b) { return XLSX.read(new Uint8Array(b), Object.assign({ type: 'array', cellDates: true }, opts || {})); }); }
+// Background Excel parser worker: reads ArrayBuffer ONCE, parses only needed sheets off the main thread, preserves dates & MC STATUS formulas
+var _xlW = null, _xlSeq = 0, _xlPend = {};
+function getXlWorker() {
+  if (_xlW) return _xlW;
+  try {
+    var wCode = $('xlsxlib').textContent + '\n;\n' +
+      'function _aoa(ws,maxC){if(!ws)return[];var a=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});return maxC?a.map(function(r){return r.slice(0,maxC);}):a;}\n' +
+      'onmessage=function(e){var d=e.data,u8=new Uint8Array(d.buf);try{\n' +
+      'var w0=XLSX.read(u8,{type:"array",bookSheets:true}),n=w0.SheetNames;\n' +
+      'if(n.indexOf("SCAN STATE")>=0){var wb=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["SCAN STATE","LAYOUT DATA"]});postMessage({id:d.id,kind:"prev",ss:_aoa(wb.Sheets["SCAN STATE"]),ld:_aoa(wb.Sheets["LAYOUT DATA"])});return;}\n' +
+      'if(n.indexOf("ScanState")>=0&&n.indexOf("Data")>=0){var wb2=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["Data"]});postMessage({id:d.id,kind:"ck",data:_aoa(wb2.Sheets["Data"],18)});return;}\n' +
+      'if(n.indexOf("MACHINE GROUP")>=0){var wb3=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["MACHINE DATABASE","MACHINE GROUP","COSTING PROPOSAL","MACHINE BY LINE","PU LIST"]});\n' +
+      'var hasSt=n.indexOf("MC STATUS")>=0,stAoa=null,stF=null;\n' +
+      'if(hasSt){var wst=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:true,cellHTML:false,cellStyles:false,sheets:["MC STATUS"]}).Sheets["MC STATUS"];\n' +
+      'if(wst){stAoa=_aoa(wst,20);stF={};for(var r=0;r<40;r++){for(var c=0;c<20;c++){var ad=XLSX.utils.encode_cell({r:r,c:c});if(wst[ad]&&wst[ad].f)stF[ad]={f:wst[ad].f};}}}}\n' +
+      'postMessage({id:d.id,kind:"mc",hasDb:!!wb3.Sheets["MACHINE DATABASE"],hasGrp:!!wb3.Sheets["MACHINE GROUP"],hasC:!!wb3.Sheets["COSTING PROPOSAL"],hasMbl:!!wb3.Sheets["MACHINE BY LINE"],hasPu:!!wb3.Sheets["PU LIST"],\n' +
+      'grp:_aoa(wb3.Sheets["MACHINE GROUP"],1),db:_aoa(wb3.Sheets["MACHINE DATABASE"],15),cost:wb3.Sheets["COSTING PROPOSAL"]?_aoa(wb3.Sheets["COSTING PROPOSAL"],10):null,\n' +
+      'mbl:wb3.Sheets["MACHINE BY LINE"]?_aoa(wb3.Sheets["MACHINE BY LINE"],5):null,st:stAoa,stF:stF,pu:wb3.Sheets["PU LIST"]?_aoa(wb3.Sheets["PU LIST"],2):null});return;}\n' +
+      'if(n.indexOf("MasterPlan-Full")>=0){var wb4=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["MasterPlan-Full"]});postMessage({id:d.id,kind:"plan",rows:_aoa(wb4.Sheets["MasterPlan-Full"],5)});return;}\n' +
+      'postMessage({id:d.id,kind:"unknown"});\n' +
+      '}catch(err){postMessage({id:d.id,err:String(err&&err.message||err)});}};';
+    _xlW = new Worker(URL.createObjectURL(new Blob([wCode], { type: 'text/javascript' })));
+    _xlW.onmessage = function (e) { var r = e.data, p = _xlPend[r.id]; if (!p) return; delete _xlPend[r.id]; if (r.err) p.rej(new Error(r.err)); else p.res(r); };
+    _xlW.onerror = function (ev) { Object.keys(_xlPend).forEach(function (k) { _xlPend[k].rej(new Error(ev.message || 'Worker error')); delete _xlPend[k]; }); _xlW = null; };
+    return _xlW;
+  } catch (e) { return null; }
+}
+function parseExcelOnce(file) {
+  return file.arrayBuffer().then(function (buf) {
+    var w = getXlWorker();
+    if (w) return new Promise(function (res, rej) { var id = ++_xlSeq; _xlPend[id] = { res: res, rej: rej }; w.postMessage({ id: id, buf: buf }, [buf]); });
+    var u8 = new Uint8Array(buf), w0 = XLSX.read(u8, { type: 'array', bookSheets: true }), n = w0.SheetNames;
+    if (n.indexOf('SCAN STATE') >= 0) { var wb = XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, sheets: ['SCAN STATE', 'LAYOUT DATA'] }); return { kind: 'prev', ss: sheetAoa(wb.Sheets['SCAN STATE']), ld: sheetAoa(wb.Sheets['LAYOUT DATA']) }; }
+    if (n.indexOf('ScanState') >= 0 && n.indexOf('Data') >= 0) { var wb2 = XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, sheets: ['Data'] }); return { kind: 'ck', data: sheetAoa(wb2.Sheets['Data'], 18) }; }
+    if (n.indexOf('MACHINE GROUP') >= 0) {
+      var wb3 = XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, sheets: ['MACHINE DATABASE', 'MACHINE GROUP', 'COSTING PROPOSAL', 'MACHINE BY LINE', 'PU LIST'] });
+      var wst = n.indexOf('MC STATUS') >= 0 ? XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: true, cellHTML: false, cellStyles: false, sheets: ['MC STATUS'] }).Sheets['MC STATUS'] : null;
+      return { kind: 'mc', hasDb: !!wb3.Sheets['MACHINE DATABASE'], hasGrp: !!wb3.Sheets['MACHINE GROUP'], hasC: !!wb3.Sheets['COSTING PROPOSAL'], hasMbl: !!wb3.Sheets['MACHINE BY LINE'], hasPu: !!wb3.Sheets['PU LIST'],
+        grp: sheetAoa(wb3.Sheets['MACHINE GROUP'], 1), db: sheetAoa(wb3.Sheets['MACHINE DATABASE'], 15), cost: wb3.Sheets['COSTING PROPOSAL'] ? sheetAoa(wb3.Sheets['COSTING PROPOSAL'], 10) : null,
+        mbl: wb3.Sheets['MACHINE BY LINE'] ? sheetAoa(wb3.Sheets['MACHINE BY LINE'], 5) : null, st: wst ? sheetAoa(wst, 20) : null, stF: wst, pu: wb3.Sheets['PU LIST'] ? sheetAoa(wb3.Sheets['PU LIST'], 2) : null };
+    }
+    if (n.indexOf('MasterPlan-Full') >= 0) { var wb4 = XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, sheets: ['MasterPlan-Full'] }); return { kind: 'plan', rows: sheetAoa(wb4.Sheets['MasterPlan-Full'], 5) }; }
+    return { kind: 'unknown' };
+  });
+}
 function slot(id, key, args, cls) { SLOT[id] = { key: key, args: args || [], cls: cls }; renderSlots(); ready(); }
 function renderSlots() {
   Object.keys(SLOT).forEach(function (id) {
-    var s = SLOT[id], el = $(id);
+    var s = SLOT[id], el = $(id); if (!el) return;
     if (!s) { el.className = 'st-wait'; el.textContent = t('notLoaded'); return; }
     el.className = 'st-' + (s.cls || 'ok'); el.textContent = (s.cls === 'ok' ? '✓ ' : '') + t(s.key, s.args);
   });
-  $('sUnknown').textContent = UNKNOWN.map(function (n) { return t('unknownFile', [n]); }).join(' · ');
+  if ($('sUnknown')) $('sUnknown').textContent = UNKNOWN.map(function (n) { return t('unknownFile', [n]); }).join(' · ');
+  if (window.paintConnCard) paintConnCard();
 }
 function ready() {
-  var ok = REF.db && REF.plan && FILES.length && !PENDING;
+  var ok = REF.db && REF.plan && FILES.length && !PENDING && !DIR_LISTING;
   $('go').disabled = !ok;
-  if (!PROG) $('pt').textContent = ok ? '' : t('needInputs');
+  if ($('ppcScan')) $('ppcScan').disabled = !ok;
+  if (!PROG) $('pt').textContent = DIR_LISTING ? t('dirListingWait') : (ok ? '' : t('needInputs'));
 }
 
 // ---- 1. inputs: files are recognised by their sheets ----
 $('fFiles').onchange = function (e) { UNKNOWN = []; [].slice.call(e.target.files).forEach(processExcel); };
 function processExcel(f) {
-  {
-    PENDING++; ready();
-    readWb(f, { bookSheets: true }).then(function (w) {
-      var n = w.SheetNames;
-      if (n.indexOf('SCAN STATE') >= 0) {
-        return readWb(f, { sheets: ['SCAN STATE', 'LAYOUT DATA'] }).then(function (wb) {
-          PREV = loadIndex(wb); slot('sPrev', 'prevInfo', [Object.keys(PREV).length], 'ok');
-        });
-      }
-      if (n.indexOf('ScanState') >= 0 && n.indexOf('Data') >= 0) {
-        return readWb(f, { sheets: ['Data'] }).then(function (wb) { REF.ck = loadCheckMc(sheetAoa(wb.Sheets['Data'], 18)); slot('sCk', 'ckInfo', [REF.ck.n], 'ok'); });
-      }
-      if (n.indexOf('MACHINE GROUP') >= 0) {
-        slot('sMc', 'reading', [], 'wait');
-        return readWb(f, { sheets: ['MACHINE DATABASE', 'MACHINE GROUP', 'COSTING PROPOSAL', 'MACHINE BY LINE', 'MC STATUS', 'PU LIST'] }).then(function (wb) {
-          if (!wb.Sheets['MACHINE DATABASE'] || !wb.Sheets['MACHINE GROUP']) return slot('sMc', 'mcMissing', [], 'bad');
-          REF.groups = loadGroups(sheetAoa(wb.Sheets['MACHINE GROUP'], 1));
-          REF.db = loadDb(sheetAoa(wb.Sheets['MACHINE DATABASE'], 15));
-          var hasC = !!wb.Sheets['COSTING PROPOSAL'];
-          REF.costing = hasC ? loadCosting(sheetAoa(wb.Sheets['COSTING PROPOSAL'], 10)) : {};
-          REF.mbl = wb.Sheets['MACHINE BY LINE'] ? loadMbl(sheetAoa(wb.Sheets['MACHINE BY LINE'], 5)) : null;
-          REF.avail = wb.Sheets['MC STATUS'] ? loadAvail(sheetAoa(wb.Sheets['MC STATUS'], 20), REF.groups, wb.Sheets['MC STATUS']) : {};
-          REF.puMc = wb.Sheets['PU LIST'] ? loadPuList(sheetAoa(wb.Sheets['PU LIST'], 2)) : {}; applyPuMap();
-          SLOT.sMc = { key: 'mcInfo', args: [Object.keys(REF.db.byKey).length, Object.keys(REF.groups).length, hasC ? t('costingN', [Object.keys(REF.costing).length]) : t('noCosting')], cls: hasC ? 'ok' : 'bad' };
-          renderSlots(); ready();
-        });
-      }
-      if (n.indexOf('MasterPlan-Full') >= 0) {
-        slot('sPlan', 'reading', [], 'wait');
-        return readWb(f, { sheets: ['MasterPlan-Full'] }).then(function (wb) {
-          REF.planRows = sheetAoa(wb.Sheets['MasterPlan-Full'], 5); REF.plan = loadPlan(REF.planRows); REF.planFile = f.name; REF.planAt = new Date(); REF.demand = null;
-          slot('sPlan', 'planInfo', [Object.keys(REF.plan.names).length], 'ok');
-        });
-      }
-      UNKNOWN.push(f.name); renderSlots();
-    }).catch(function (err) { UNKNOWN.push(f.name + ' (' + err.message + ')'); renderSlots(); })
-      .then(function () { PENDING--; ready(); });
-  }
+  PENDING++; ready();
+  return parseExcelOnce(f).then(function (r) {
+    if (r.kind === 'prev') {
+      PREV = loadIndex({ Sheets: { 'SCAN STATE': XLSX.utils.aoa_to_sheet(r.ss), 'LAYOUT DATA': XLSX.utils.aoa_to_sheet(r.ld) } });
+      PREV_SRC = 'file:' + f.name;
+      bumpDataVer();
+      slot('sPrev', 'prevInfo', [Object.keys(PREV).length], 'ok');
+      return;
+    }
+    if (r.kind === 'ck') {
+      REF.ck = loadCheckMc(r.data);
+      slot('sCk', 'ckInfo', [REF.ck.n], 'ok');
+      return;
+    }
+    if (r.kind === 'mc') {
+      if (!r.hasDb || !r.hasGrp) return slot('sMc', 'mcMissing', [], 'bad');
+      REF.groups = loadGroups(r.grp);
+      REF.db = loadDb(r.db);
+      REF.costing = r.hasC && r.cost ? loadCosting(r.cost) : {};
+      REF.mbl = r.hasMbl && r.mbl ? loadMbl(r.mbl) : null;
+      REF.avail = r.st ? loadAvail(r.st, REF.groups, r.stF) : {};
+      REF.puMc = r.hasPu && r.pu ? loadPuList(r.pu) : {};
+      REF.demand = null; REF.fv = null; REF.dbOver = null;
+      if (window.PS) { PS.changes = null; PS.rows = null; }
+      FILE_META.mc = { name: f.name, mtime: f.lastModified || 0, size: f.size || 0 };
+      applyPuMap();
+      SLOT.sMc = { key: 'mcInfo', args: [Object.keys(REF.db.byKey).length, Object.keys(REF.groups).length, r.hasC ? t('costingN', [Object.keys(REF.costing).length]) : t('noCosting')], cls: r.hasC ? 'ok' : 'bad' };
+      renderSlots(); ready();
+      return;
+    }
+    if (r.kind === 'plan') {
+      REF.planRows = r.rows; REF.plan = loadPlan(REF.planRows); REF.planFile = f.name; REF.planAt = new Date();
+      REF.demand = null; REF.fv = null;
+      if (window.PS) { PS.changes = null; PS.rows = null; }
+      FILE_META.plan = { name: f.name, mtime: f.lastModified || 0, size: f.size || 0 };
+      bumpDataVer();
+      slot('sPlan', 'planInfo', [Object.keys(REF.plan.names).length], 'ok');
+      return;
+    }
+    UNKNOWN.push(f.name); renderSlots();
+  }).catch(function (err) { UNKNOWN.push(f.name + ' (' + err.message + ')'); renderSlots(); })
+    .then(function () { PENDING--; ready(); });
 }
 $('fDir').onchange = function (e) {
   FILES = [].slice.call(e.target.files).filter(function (f) {
     var p = (f.webkitRelativePath || f.name).toLowerCase();
     return /\.xls[xmb]?$/i.test(f.name) && f.name.indexOf('~$') !== 0 && !CFG.skipFolders.some(function (w) { return p.indexOf(w) >= 0; });
   });
+  FILE_META.dir = { name: (FILES[0] && FILES[0].webkitRelativePath ? FILES[0].webkitRelativePath.split('/')[0] : 'Layouts'), n: FILES.length };
   slot('sDir', 'dirInfo', [FILES.length], FILES.length ? 'ok' : 'bad');
 };
 async function filesFromDir(dir) {
   var out = [], n = 0, skip = function (p) { p = '/' + p.toLowerCase() + '/'; return CFG.skipFolders.some(function (w) { return p.indexOf(w.indexOf('/') < 0 ? '/' + w + '/' : w) >= 0; }); };
+  var fileJobs = [], CONC = 16;
   async function walk(d, path, depth) {
+    var subdirs = [];
     for await (var e of d.values()) {
-      if (e.kind === 'directory') { if (depth < 12 && !skip(path + e.name)) await walk(e, path + e.name + '/', depth + 1); continue; }
+      if (e.kind === 'directory') { if (depth < 12 && !skip(path + e.name)) subdirs.push([e, path + e.name + '/']); continue; }
       if (!/\.xls[xmb]?$/i.test(e.name) || e.name.indexOf('~$') === 0) continue;
-      var f = await e.getFile();
-      out.push({ name: f.name, size: f.size, lastModified: f.lastModified, webkitRelativePath: dir.name + '/' + path + e.name, arrayBuffer: f.arrayBuffer.bind(f) });
-      if (++n % 100 === 0) slot('sDir', 'dirListing', [n], 'wait');
+      fileJobs.push([e, dir.name + '/' + path + e.name]);
+    }
+    for (var i = 0; i < subdirs.length; i += 8) {
+      await Promise.all(subdirs.slice(i, i + 8).map(function (s) { return walk(s[0], s[1], depth + 1); }));
     }
   }
-  await walk(dir, '', 0); return out;
+  await walk(dir, '', 0);
+  var idx = 0;
+  async function worker() {
+    while (idx < fileJobs.length) {
+      var job = fileJobs[idx++];
+      try {
+        var f = await job[0].getFile();
+        out.push({ name: f.name, size: f.size, lastModified: f.lastModified, webkitRelativePath: job[1], arrayBuffer: f.arrayBuffer.bind(f) });
+        if (++n % 100 === 0) slot('sDir', 'dirListing', [n], 'wait');
+      } catch (e) { }
+    }
+  }
+  var workers = []; for (var k = 0; k < Math.min(CONC, Math.max(1, fileJobs.length)); k++) workers.push(worker());
+  await Promise.all(workers);
+  return out;
 }
-async function useLayoutDir(d) { slot('sDir', 'dirListing', [0], 'wait'); PENDING++; ready(); try { FILES = await filesFromDir(d); slot('sDir', 'dirInfo', [FILES.length], FILES.length ? 'ok' : 'bad'); } finally { PENDING--; ready(); } }
-async function useMcHandle(h) { var f = await h.getFile(); UNKNOWN = []; processExcel(f); }
+async function useLayoutDir(d) {
+  LAYDIR = d; FILE_META.dir = { name: d.name, n: 0 };
+  if (window.TS) TS.lay = d;
+  DIR_LISTING = true; slot('sDir', 'dirListing', [0], 'wait'); PENDING++; ready();
+  try {
+    FILES = await filesFromDir(d);
+    FILE_META.dir = { name: d.name, n: FILES.length };
+    slot('sDir', 'dirInfo', [FILES.length], FILES.length ? 'ok' : 'bad');
+  } finally { DIR_LISTING = false; PENDING--; ready(); }
+}
+async function useMcHandle(h) { var f = await h.getFile(); UNKNOWN = []; return processExcel(f); }
 $('bMc').onclick = async function () {
   try { var h = (await window.showOpenFilePicker({ id: 'mcreport', types: [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }] }))[0]; await KV.set('cmc', h); await useMcHandle(h); paintRemember(); }
   catch (e) { if (e.name !== 'AbortError') slot('sMc', 'lcErr', [e.message], 'bad'); }
@@ -2525,10 +2671,19 @@ $('bDir').onclick = async function () {
   try { var d = await window.showDirectoryPicker({ id: 'layroot', mode: 'read' }); await KV.set('cdir', d); await useLayoutDir(d); paintRemember(); }
   catch (e) { if (e.name !== 'AbortError') slot('sDir', 'lcErr', [e.message], 'bad'); }
 };
+if ($('bDirRefresh')) $('bDirRefresh').onclick = async function () {
+  try {
+    var d = LAYDIR || (await KV.get('cdir'));
+    if (!d) { $('bDir').click(); return; }
+    var p = await d.queryPermission({ mode: 'read' });
+    if (p !== 'granted') p = await d.requestPermission({ mode: 'read' });
+    if (p === 'granted') await useLayoutDir(d);
+  } catch (e) { if (e.name !== 'AbortError') slot('sDir', 'lcErr', [e.message], 'bad'); }
+};
 // remembered connections: MC Report, the other Excel files (plan, last week, CheckMc), layout folder, Layout Check data folder
 // They reconnect by themselves when the browser still allows it; otherwise the first click on the page (or the button) asks once.
 var XL_TYPES = [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }];
-async function useFileHandle(h) { var f = await h.getFile(); processExcel(f); }
+async function useFileHandle(h) { var f = await h.getFile(); return processExcel(f); }
 $('bFiles').onclick = async function () {
   if (!window.showOpenFilePicker) { $('fFiles').click(); return; }
   try {
@@ -2539,35 +2694,70 @@ $('bFiles').onclick = async function () {
     paintRemember();
   } catch (e) { if (e.name !== 'AbortError') slot('sPlan', 'lcErr', [e.message], 'bad'); }
 };
+function paintConnCard() {
+  var setRow = function (okId, nameId, btnId, ok, name, opt) {
+    var o = $(okId), nm = $(nameId), b = $(btnId);
+    if (o) o.textContent = ok ? '✅' : (opt ? '➖' : '❌');
+    if (nm) nm.textContent = name || t('notLoaded');
+    if (b) b.textContent = ok ? t('btnChange') : t('btnChoose');
+  };
+  setRow('icLc', 'nmLc', 'bLc', !!LCDIR, LCDIR ? LCDIR.name : (FILE_META.lc && FILE_META.lc.name));
+  setRow('icMc', 'nmMc', 'bMc', !!(REF.db && FILE_META.mc), FILE_META.mc ? FILE_META.mc.name + (FILE_META.mc.mtime ? ' · ' + fmtDT(FILE_META.mc.mtime) : '') : '');
+  setRow('icPlan', 'nmPlan', 'bFiles', !!(REF.plan && FILE_META.plan), FILE_META.plan ? FILE_META.plan.name + (FILE_META.plan.mtime ? ' · ' + fmtDT(FILE_META.plan.mtime) : '') : '');
+  setRow('icDir', 'nmDir', 'bDir', !!(LAYDIR || FILES.length), FILE_META.dir ? FILE_META.dir.name : (LAYDIR ? LAYDIR.name : ''), true);
+  if ($('bDirRefresh')) $('bDirRefresh').hidden = !(LAYDIR || FILE_META.dir);
+}
+window.paintConnCard = paintConnCard;
 async function paintRemember() {
   var h = { mc: await KV.get('cmc'), files: (await KV.get('cfiles')) || [], dir: await KV.get('cdir'), lc: await KV.get('cdata') }, names = [];
+  if (h.mc && !FILE_META.mc) FILE_META.mc = { name: h.mc.name, mtime: 0, size: 0 };
+  if (h.dir && !FILE_META.dir) FILE_META.dir = { name: h.dir.name, n: 0 };
+  if (h.lc && !FILE_META.lc) FILE_META.lc = { name: h.lc.name };
   if (h.mc) names.push(t('inMc') + ': ' + h.mc.name); if (h.files.length) names.push(t('remFiles') + ': ' + h.files.map(function (x) { return x.name; }).join(', '));
   if (h.dir) names.push(t('inDir') + ': ' + h.dir.name); if (h.lc) names.push(t('lcTitle') + ': ' + h.lc.name);
-  $('remBar').hidden = !names.length; $('remList').textContent = names.join(' · ');
+  if ($('remBar')) { $('remBar').hidden = !names.length; $('remList').textContent = names.join(' · '); }
+  paintConnCard();
 }
 var RECON = false, RECON_ARMED = false;
-async function reconnect(ask) {
-  if (RECON) return; RECON = true;
-  var steps = [['cmc', 'read', useMcHandle], ['cfiles', 'read', useFileHandle], ['cdir', 'read', useLayoutDir], ['cdata', 'readwrite', function (d) { return connectLc(d); }]], miss = [], done = 0, mcName = '';
+async function reconnect(ask, opts) {
+  if (RECON) return; RECON = true; opts = opts || {};
+  var miss = [], done = 0;
   try {
-    for (var i = 0; i < steps.length; i++) {
-      var v = await KV.get(steps[i][0]); if (!v) continue;
-      var list = Array.isArray(v) ? v : [v], keep = [];
-      if (steps[i][0] === 'cmc') mcName = v.name;
-      UNKNOWN = steps[i][0] === 'cfiles' ? [] : UNKNOWN;
-      for (var j = 0; j < list.length; j++) {
-        var h = list[j]; if (steps[i][0] === 'cfiles' && h.name === mcName) { keep.push(h); continue; }
-        try {
-          var p = await h.queryPermission({ mode: steps[i][1] });
-          if (p !== 'granted' && ask) p = await h.requestPermission({ mode: steps[i][1] });
-          if (p !== 'granted') { miss.push(h.name); keep.push(h); continue; }
-          await steps[i][2](h); keep.push(h); done++;
-        } catch (e) { if (!(steps[i][0] === 'cfiles' && e && e.name === 'NotFoundError')) keep.push(h); miss.push(h.name); }       // a moved/deleted file is forgotten
-      }
-      if (Array.isArray(v) && keep.length !== v.length) await KV.set(steps[i][0], keep);
+    var vals = await Promise.all([KV.get('cmc'), KV.get('cfiles'), KV.get('cdir'), KV.get('cdata')]);
+    var hMc = vals[0], hFiles = Array.isArray(vals[1]) ? vals[1] : (vals[1] ? [vals[1]] : []), hDir = vals[2], hData = vals[3];
+    var mcName = hMc ? hMc.name : '';
+    async function checkPerm(h, mode) {
+      var p = await h.queryPermission({ mode: mode });
+      if (p !== 'granted' && ask) p = await h.requestPermission({ mode: mode });
+      return p === 'granted';
     }
+    var tasks = [];
+    if (hMc) tasks.push((async function () {
+      try { if (!(await checkPerm(hMc, 'read'))) { miss.push(hMc.name); return; } await useMcHandle(hMc); done++; }
+      catch (e) { miss.push(hMc.name); }
+    })());
+    if (hFiles.length) tasks.push((async function () {
+      UNKNOWN = []; var keep = [];
+      for (var j = 0; j < hFiles.length; j++) {
+        var h = hFiles[j]; if (h.name === mcName) { keep.push(h); continue; }
+        try {
+          if (!(await checkPerm(h, 'read'))) { miss.push(h.name); keep.push(h); continue; }
+          await useFileHandle(h); keep.push(h); done++;
+        } catch (e) { if (!(e && e.name === 'NotFoundError')) keep.push(h); miss.push(h.name); }
+      }
+      if (keep.length !== hFiles.length) await KV.set('cfiles', keep);
+    })());
+    if (hData) tasks.push((async function () {
+      try { if (!(await checkPerm(hData, 'readwrite'))) { miss.push(hData.name); return; } await connectLc(hData); done++; }
+      catch (e) { miss.push(hData.name); }
+    })());
+    if (hDir && !opts.skipDir) tasks.push((async function () {
+      try { if (!(await checkPerm(hDir, 'read'))) { miss.push(hDir.name); return; } await useLayoutDir(hDir); done++; }
+      catch (e) { miss.push(hDir.name); }
+    })());
+    await Promise.all(tasks);
   } finally { RECON = false; }
-  $('remMsg').textContent = miss.length ? (ask ? t('remAgain', [miss.join(', ')]) : '') : (done ? t('remOk') : '');
+  if ($('remMsg')) $('remMsg').textContent = miss.length ? (ask ? t('remAgain', [miss.join(', ')]) : '') : (done ? t('remOk') : '');
   if (miss.length && !ask && !RECON_ARMED) {                                         // ask once on the first click (a permission prompt needs a click)
     RECON_ARMED = true;
     document.addEventListener('pointerdown', function onFirst(ev) {
@@ -2579,17 +2769,55 @@ async function reconnect(ask) {
   paintRemember();
 }
 $('bReconnect').onclick = function () { reconnect(true); };
-// ---- Layout Check data folder (read + write) ----
-function readJsonFiles(dir) {
-  var out = [];
-  return (async function () {
-    for await (var entry of dir.values()) {
-      if (entry.kind !== 'file' || !/\.json$/i.test(entry.name)) continue;
-      try { out.push(JSON.parse(await (await entry.getFile()).text())); } catch (e) { }
+// ---- Layout Check data folder (read + write) with bounded-concurrency parallel reads + safe cache for immutable folders ----
+var JSON_CACHE = {}, JSON_CACHE_ROOT = null;
+function clearJsonCache() { JSON_CACHE = {}; }
+async function readJsonFiles(dir, cacheKey) {
+  var entries = [], CONC = 16;
+  for await (var entry of dir.values()) {
+    if (entry.kind === 'file' && /\.json$/i.test(entry.name)) entries.push(entry);
+  }
+  if (!entries.length) { if (cacheKey) JSON_CACHE[cacheKey] = {}; return []; }
+  var bag = cacheKey ? (JSON_CACHE[cacheKey] = JSON_CACHE[cacheKey] || {}) : null;
+  var present = {}, toRead = [], out = [];
+  for (var i = 0; i < entries.length; i++) {
+    var en = entries[i], nm = en.name; present[nm] = 1;
+    if (bag && Object.prototype.hasOwnProperty.call(bag, nm)) { if (bag[nm] !== null) out.push(bag[nm]); }
+    else toRead.push(en);
+  }
+  if (bag) Object.keys(bag).forEach(function (k) { if (!present[k]) delete bag[k]; });
+  var idx = 0;
+  async function worker() {
+    while (idx < toRead.length) {
+      var en2 = toRead[idx++];
+      try {
+        var obj = JSON.parse(await (await en2.getFile()).text());
+        if (bag) bag[en2.name] = obj;
+        out.push(obj);
+      } catch (e) { if (bag) bag[en2.name] = null; }
     }
-    return out;
-  })();
+  }
+  if (toRead.length) {
+    var ws = []; for (var k = 0; k < Math.min(CONC, toRead.length); k++) ws.push(worker());
+    await Promise.all(ws);
+  }
+  return out;
 }
+// Load scanstate.json on demand (when Scan, Plan Board, Similar Layouts, or Operation Match needs it)
+async function ensurePrevLoaded(dir) {
+  dir = dir || LCDIR;
+  if (!dir) return PREV;
+  if (PREV_SRC && PREV_SRC.indexOf('file:') === 0) return PREV;
+  if (PREV_SRC === 'data:' + dir.name && Object.keys(PREV).length) return PREV;
+  try {
+    var md = await dir.getDirectoryHandle('machinedb'), js = JSON.parse(await (await (await md.getFileHandle('scanstate.json')).getFile()).text());
+    PREV = loadScanStateJson(js); PREV_SRC = 'data:' + dir.name;
+    SLOT.sPrev = { key: 'prevLc', args: [Object.keys(PREV).length, fmtDate(new Date(js.savedAt))], cls: 'ok' };
+    bumpDataVer(); renderSlots();
+  } catch (e) { }
+  return PREV;
+}
+window.ensurePrevLoaded = ensurePrevLoaded;
 // ---------- "keep current data" confirmations (data\\machinedb\\keeps.json, or this browser when the data folder is not connected) ----------
 var KEEPS = {}, KEEPMSG = '';
 async function loadKeeps(d) {
@@ -2622,19 +2850,24 @@ $('bLc').onclick = async function () {
 async function connectLc(d) {
   try {
     PENDING++; slot('sLc', 'reading', [], 'wait');
+    if (JSON_CACHE_ROOT !== d) { clearJsonCache(); JSON_CACHE_ROOT = d; PREV_SRC = ''; }
     var sub = async function (n) { try { return await d.getDirectoryHandle(n); } catch (e) { return null; } };
-    var vd = await sub('validations'), ad = await sub('variations'), pd = await sub('approvals');
-    var vals = vd ? await readJsonFiles(vd) : [], acts = ad ? await readJsonFiles(ad) : [], apprs = pd ? await readJsonFiles(pd) : [];
+    var dirs = await Promise.all([sub('validations'), sub('variations'), sub('approvals')]);
+    var vd = dirs[0], ad = dirs[1], pd = dirs[2];
+    var reads = await Promise.all([
+      vd ? readJsonFiles(vd) : Promise.resolve([]),
+      ad ? readJsonFiles(ad) : Promise.resolve([]),
+      pd ? readJsonFiles(pd, 'approvals') : Promise.resolve([]),
+      (async function () { try { var lf = await (await d.getFileHandle('Linemapping.xlsx')).getFile(); var lw = await readWb(lf); return sheetAoa(lw.Sheets[lw.SheetNames[0]], 3); } catch (e) { return []; } })(),
+      loadKeeps(d)
+    ]);
+    var vals = reads[0], acts = reads[1], apprs = reads[2], lines = reads[3];
     var actsFlat = []; acts.forEach(function (a) { (a.keys && a.keys.length ? [a] : [a]).forEach(function (x) { actsFlat.push(x); }); });
-    var lines = [];
-    try { var lf = await (await d.getFileHandle('Linemapping.xlsx')).getFile(); var lw = await readWb(lf); lines = sheetAoa(lw.Sheets[lw.SheetNames[0]], 3); } catch (e) { }
     REF.puLM = loadPuMap(lines); applyPuMap();                                    // v7.33: the PU names of Linemapping.xlsx (as in Layout Check) win over PU LIST
-    LC = loadLayoutCheck(vals, actsFlat, lines, apprs); LCDIR = d; await loadKeeps(d);
+    LC = loadLayoutCheck(vals, actsFlat, lines, apprs); LCDIR = d; FILE_META.lc = { name: d.name };
     if (window.prepLoadLc) await prepLoadLc(d);
-    try {
-      var md = await d.getDirectoryHandle('machinedb'), js = JSON.parse(await (await (await md.getFileHandle('scanstate.json')).getFile()).text());
-      PREV = loadScanStateJson(js); SLOT.sPrev = { key: 'prevLc', args: [Object.keys(PREV).length, fmtDate(new Date(js.savedAt))], cls: 'ok' };
-    } catch (e) { }
+    if (window.syncRoleConn) window.syncRoleConn(d, LAYDIR);
+    bumpDataVer();
     slot('sLc', 'lcInfo', [LC.nVals, LC.nStyles, LC.nActs], 'ok');
   } catch (e) { if (e.name !== 'AbortError') slot('sLc', 'lcErr', [e.message], 'bad'); }
   finally { if (PENDING) PENDING--; ready(); }
@@ -2644,15 +2877,22 @@ $('uName').oninput = function () { try { localStorage.setItem('mdb_name', $('uNa
 $('nw').value = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));
 
 // ---- 2. scan, then costing for gaps ----
-$('go').onclick = function () {
+$('go').onclick = async function () {
+  if (DIR_LISTING) return;
   busyOn('scan', t('busyScan')); cancel = false; SAVED = null; $('go').disabled = true; $('stop').disabled = false; $('step3').hidden = true; $('savebar').hidden = true;
+  await ensurePrevLoaded(LCDIR);
+  var force = !!($('forceScan') && $('forceScan').checked);
   var t0 = performance.now(), src = $('xlsxlib').textContent + '\n;\n' + $('coresrc').textContent + '\n;\n' + $('wsrc').textContent;
   var url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
-  var n = Math.max(1, Math.min(8, +$('nw').value || 1)), next = 0, done = 0, active = n, recs = new Array(FILES.length), reused = 0;
+  var n = Math.max(1, Math.min(8, +$('nw').value || 1)), next = 0, done = 0, active = n, recs = new Array(FILES.length), reused = 0, finished = false;
   var today = new Date(); today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   PROG = { done: 0, total: FILES.length, sec: 0, reused: 0 };
   function rec(i) { var f = FILES[i]; return { path: f.webkitRelativePath || f.name, name: f.name, size: f.size, mtime: f.lastModified, notes: [] }; }
   function tick() { PROG = { done: done, total: FILES.length, sec: (performance.now() - t0) / 1000, reused: reused }; renderProg(); }
+  function canFastSkip(f, p) {
+    return !force && p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) &&
+      p.size != null && p.mtime != null && p.size === f.size && p.mtime === f.lastModified;
+  }
   function make() {
     var w = new Worker(url);
     w.onmessage = function (e) {
@@ -2673,21 +2913,33 @@ $('go').onclick = function () {
     return w;
   }
   function feed(w) {
-    if (cancel || next >= FILES.length) { w.terminate(); if (--active === 0) finish(); return; }
-    var i = next++, f = FILES[i], p = PREV[f.webkitRelativePath || f.name];
-    f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) ? p.hash : '' }, [buf]); })
-      .catch(function (err) { var x = rec(i); x.status = 'Failed'; x.notes = [['readErr', err.message]]; x.units = []; recs[i] = x; done++; tick(); feed(w); });
+    while (!cancel && next < FILES.length) {
+      var i = next++, f = FILES[i], p = PREV[f.webkitRelativePath || f.name];
+      if (canFastSkip(f, p)) {
+        var x = rec(i);
+        Object.assign(x, { hash: p.hash || '', ms: 0, mode: p.mode, type: p.type, obd: p.obd, status: p.status, units: p.units, bad: [], reused: true, content: p.content, change: 'Unchanged', workDate: p.workDate || today, oldContent: p.content || '' });
+        recs[i] = x; reused++; done++;
+        if (done % 50 === 0 || done === FILES.length) tick();
+        continue;
+      }
+      f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: !force && p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) ? p.hash : '' }, [buf]); })
+        .catch(function (err) { var x2 = rec(i); x2.status = 'Failed'; x2.notes = [['readErr', err.message]]; x2.units = []; recs[i] = x2; done++; tick(); feed(w); });
+      return;
+    }
+    w.terminate(); if (--active === 0) finish();
   }
   for (var k = 0; k < n; k++) feed(make());
   function finish() {
+    if (finished) return; finished = true;
     URL.revokeObjectURL(url);
     DONE = recs.filter(Boolean); PROG.end = cancel ? 'cancelled' : 'done'; renderProg();
-    busyOff('scan'); $('stop').disabled = true; $('go').disabled = false;
+    busyOff('scan'); $('stop').disabled = true; $('go').disabled = false; if ($('ppcScan')) $('ppcScan').disabled = false;
+    bumpDataVer();
     RV = buildReview(DONE, REF); applyLayoutCheck(RV, LC, DONE);
     var staleKeeps = applyKeeps(RV, KEEPS);                                  // layout or database changed since the confirmation: clear it (the style is listed again)
     if (staleKeeps.length) { staleKeeps.forEach(function (k) { delete KEEPS[k]; }); persistKeeps().catch(function () { }); }
     if (REF.ck) compareCheckMc(DONE, REF.ck, RV.issues);
-    VIEW = 'review'; CHIP = 'all'; $('step3').hidden = false; renderAll(); if (window.setTabMain) setTabMain('db');
+    VIEW = 'review'; CHIP = 'all'; $('step3').hidden = false; renderAll(); if (window.setTabMain && ROLE !== 'ppc') setTabMain('db');
   }
 };
 $('stop').onclick = function () { cancel = true; $('stop').disabled = true; };
@@ -2899,12 +3151,17 @@ function saveDatabase() {
   confirmKeeps().then(function (r) { if (r && SAVED) SAVED.k = t('keepSaved', [r.n]) + (r.where === 'local' ? t('keepLocal') : ''); renderAll(); });
   if (!LCDIR) return;
   (async function () {
-    try {
-      var md = await LCDIR.getDirectoryHandle('machinedb', { create: true }), txt = JSON.stringify(scanStateJson(DONE, new Date()));
-      try { var old = await (await (await md.getFileHandle('scanstate.json')).getFile()).text(); var bh = await md.getFileHandle('scanstate.bak.json', { create: true }), bw = await bh.createWritable(); await bw.write(old); await bw.close(); } catch (e) { }
-      var sh = await md.getFileHandle('scanstate.json', { create: true }), sw = await sh.createWritable(); await sw.write(txt); await sw.close();
-      SAVED[3] = t('stateSaved');
-    } catch (e) { SAVED[3] = t('lcErr', [e.message]); }
+    var cancelled = !!(PROG && PROG.end === 'cancelled');
+    if (cancelled) {
+      SAVED[3] = t('scanCancelledNoState');
+    } else {
+      try {
+        var md = await LCDIR.getDirectoryHandle('machinedb', { create: true }), txt = JSON.stringify(scanStateJson(DONE, new Date()));
+        try { var old = await (await (await md.getFileHandle('scanstate.json')).getFile()).text(); var bh = await md.getFileHandle('scanstate.bak.json', { create: true }), bw = await bh.createWritable(); await bw.write(old); await bw.close(); } catch (e) { }
+        var sh = await md.getFileHandle('scanstate.json', { create: true }), sw = await sh.createWritable(); await sw.write(txt); await sw.close();
+        SAVED[3] = t('stateSaved');
+      } catch (e) { SAVED[3] = t('lcErr', [e.message]); }
+    }
     renderSave();
     try { if (apprNow.length) await chgSave(apprNow, user); } catch (e) { console.warn('chgSave', e); }
     if (!lcItems.length) return;
@@ -2921,7 +3178,7 @@ function saveDatabase() {
       var an = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate()) + '_' + user.replace(/[^\w\-]+/g, '_') + '.jsonl';
       var afh = await ad.getFileHandle(an, { create: true }), size = (await afh.getFile()).size, aw = await afh.createWritable({ keepExistingData: true });
       await aw.seek(size); await aw.write(log); await aw.close();
-      SAVED[3] = t('stateSaved') + ' ' + t('lcSaved', [lcItems.length]);
+      SAVED[3] = (cancelled ? t('scanCancelledNoState') : t('stateSaved')) + ' ' + t('lcSaved', [lcItems.length]);
     } catch (e) { SAVED[3] = t('lcErr', [e.message]); }
     renderSave();
   })();
@@ -2958,11 +3215,16 @@ function pDay(k, wd) { var d = new Date(k), p = function (x) { return String(x).
 function pIso(k) { var d = new Date(k); return d.toISOString().slice(0, 10); }
 async function pReadDir(root, path) {
   var d = root; try { for (var p of path.split('/')) d = await d.getDirectoryHandle(p); } catch (e) { return []; }
-  return readJsonFiles(d);
+  return readJsonFiles(d, path);
 }
 window.prepLoadLc = async function (root) {
-  PS.reviews = await pReadDir(root, 'prep/reviews'); PS.shared = await pReadDir(root, 'prep/shared');
-  try { var f = await (await (await root.getDirectoryHandle('prep')).getFileHandle('rules.json')).getFile(); var r = JSON.parse(await f.text()); if (r && r.ratios) PS.rules = r; } catch (e) { }
+  var res = await Promise.all([
+    pReadDir(root, 'prep/reviews'),
+    pReadDir(root, 'prep/shared'),
+    (async function () { try { var f = await (await (await root.getDirectoryHandle('prep')).getFileHandle('rules.json')).getFile(); return JSON.parse(await f.text()); } catch (e) { return null; } })()
+  ]);
+  PS.reviews = res[0]; PS.shared = res[1];
+  if (res[2] && res[2].ratios) PS.rules = res[2];
 };
 function pRange() {
   var v = $('pFrom').value, f = v ? Date.UTC(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) : SRC().dates[0];
@@ -3338,9 +3600,56 @@ function setRole(r) {
   var cons = r !== 'tech' && r !== 'sup';
   $('techView').hidden = r !== 'tech'; $('supView').hidden = r !== 'sup'; $('consView').hidden = !cons; $('consView2').hidden = !cons;
   if (r !== 'tech') $('tDrawer').hidden = true;
-  if (r === 'tech') techRender();
-  if (r === 'sup' && window.supRender) supRender();
+  if (r === 'tech') {
+    var dTech = (typeof LCDIR !== 'undefined' && LCDIR) || (window.RS && RS.root) || null;
+    var lTech = TS.lay || (typeof LAYDIR !== 'undefined' && LAYDIR) || null;
+    if (lTech && (!TS.lay || (!TS.layIdx && !TS.layIndexing))) useLayDir(lTech);
+    if (!TS.dir && dTech) { TS.dir = dTech; useDataDir(dTech).catch(function () { }); }
+    else techRender();
+  } else if (r === 'sup') {
+    var dSup = (typeof LCDIR !== 'undefined' && LCDIR) || TS.dir || null;
+    if (window.RS && !RS.root && dSup && typeof supUse === 'function') supUse(dSup).catch(function () { });
+    else if (window.supRender) supRender();
+  } else {
+    var dCons = TS.dir || (window.RS && RS.root) || null;
+    if (dCons && typeof LCDIR !== 'undefined' && !LCDIR) {
+      LCDIR = dCons;
+      if (typeof FILE_META !== 'undefined' && FILE_META) FILE_META.lc = { name: dCons.name };
+      if (typeof connectLc === 'function' && !LC) connectLc(dCons).catch(function () { });
+      else if (window.paintConnCard) paintConnCard();
+    } else if (dCons && typeof LCDIR !== 'undefined' && LCDIR && !LC && typeof connectLc === 'function') {
+      connectLc(LCDIR).catch(function () { });
+    }
+    if (TS.lay && typeof LAYDIR !== 'undefined' && !LAYDIR) {
+      LAYDIR = TS.lay;
+      if (typeof FILE_META !== 'undefined' && FILE_META && !FILE_META.dir) FILE_META.dir = { name: TS.lay.name, n: 0 };
+      if (window.paintConnCard) paintConnCard();
+    }
+  }
 }
+window.syncRoleConn = function (dataDir, layDir) {
+  if (dataDir) {
+    if (typeof LCDIR !== 'undefined' && !LCDIR) {
+      LCDIR = dataDir;
+      if (typeof FILE_META !== 'undefined' && FILE_META) FILE_META.lc = { name: dataDir.name };
+    }
+    if (ROLE === 'tech' && TS.dir !== dataDir) {
+      TS.dir = dataDir;
+      useDataDir(dataDir).catch(function () { });
+    } else if (ROLE === 'sup' && window.RS && RS.root !== dataDir && typeof supUse === 'function') {
+      supUse(dataDir).catch(function () { });
+    }
+  }
+  if (layDir) {
+    if (typeof LAYDIR !== 'undefined' && !LAYDIR) {
+      LAYDIR = layDir;
+      if (typeof FILE_META !== 'undefined' && FILE_META && !FILE_META.dir) FILE_META.dir = { name: layDir.name, n: 0 };
+    }
+    if (ROLE === 'tech' && (TS.lay !== layDir || (!TS.layIdx && !TS.layIndexing))) useLayDir(layDir);
+    else if (!TS.lay) TS.lay = layDir;
+  }
+  if (window.paintConnCard) paintConnCard();
+};
 $('roleSeg').onclick = function (e) { var b = e.target.closest('[data-role]'); if (b) setRole(b.dataset.role); };
 function tSave(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
 function tLoad(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -3357,12 +3666,19 @@ async function tWrite(root, path, name, obj) {
   var h = await d.getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(JSON.stringify(obj, null, 1)); await w.close();
 }
 async function tLoadAll(root) {
-  TS.props = await pReadDir(root, 'prep/proposals'); TS.reviews = await pReadDir(root, 'prep/reviews');
-  TS.notices = await pReadDir(root, 'prep/notices'); TS.res = await pReadDir(root, 'prep/noticeres'); TS.done = await pReadDir(root, 'prep/complete');
-  TS.shared = await pReadDir(root, 'prep/shared');      // style pairs that share a layout (remembered from "Cùng layout")
-  TS.ends = await pReadDir(root, 'prep/lineends');      // end dates of the running styles
-  TS.puLM = {}; try { var lf = await (await root.getFileHandle('Linemapping.xlsx')).getFile(), lw = await readWb(lf); TS.puLM = loadPuMap(sheetAoa(lw.Sheets[lw.SheetNames[0]], 3)); } catch (e) { }       // v7.33: PU names of Linemapping.xlsx (PU2 Sport / PU2 Intimate) also for proposals sent before
-  TS.scanFiles = undefined; TS.simRows = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
+  var res = await Promise.all([
+    pReadDir(root, 'prep/proposals'),
+    pReadDir(root, 'prep/reviews'),
+    pReadDir(root, 'prep/notices'),
+    pReadDir(root, 'prep/noticeres'),
+    pReadDir(root, 'prep/complete'),
+    pReadDir(root, 'prep/shared'),      // style pairs that share a layout (remembered from "Cùng layout")
+    pReadDir(root, 'prep/lineends'),    // end dates of the running styles
+    (async function () { try { var lf = await (await root.getFileHandle('Linemapping.xlsx')).getFile(), lw = await readWb(lf); return loadPuMap(sheetAoa(lw.Sheets[lw.SheetNames[0]], 3)); } catch (e) { return {}; } })()       // v7.33: PU names of Linemapping.xlsx (PU2 Sport / PU2 Intimate) also for proposals sent before
+  ]);
+  TS.props = res[0]; TS.reviews = res[1]; TS.notices = res[2]; TS.res = res[3]; TS.done = res[4]; TS.shared = res[5]; TS.ends = res[6]; TS.puLM = res[7];
+  TS.scanFiles = undefined; TS.simRows = null; TS.simMatchMap = null; TS.simMatchSig = null;          // the layout scan of IE Báo cáo máy is read again when the drawer opens (panel "Layout giống nhau")
+  if (window.bumpDataVer) bumpDataVer();
 }
 // a pair is remembered by style (not by line or machine group): previous style(s) and next style listed together in one entry
 function tIsShared(from, to) {
@@ -3393,12 +3709,24 @@ async function reuseDir(key, mode) {
 }
 async function pickDir(key, id, mode) { return (await reuseDir(key, mode)) || chooseDir(key, id, mode); }      // used where a quiet reconnect is wanted
 async function useDataDir(d) {
-  TS.dir = d; await tLoadAll(d); techRender(); tSimLoad().then(function () { TS.simSig = null; techRender(); }).catch(function () { });
+  TS.dir = d;
+  if (typeof LCDIR !== 'undefined') LCDIR = d;
+  if (typeof FILE_META !== 'undefined' && FILE_META) FILE_META.lc = { name: d.name };
+  if (window.paintConnCard) paintConnCard();
+  await tLoadAll(d); techRender();
   var props = TS.props.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }), p0 = props[0];
   $('tConn').className = 'small ' + (props.length ? 'st-ok' : 'st-bad');
   $('tConn').textContent = props.length ? t('tConnInfo', [d.name, props.length, String(p0.at).slice(0, 16).replace('T', ' '), p0.by || '', TS.reviews.length]) : t('tConnNone', [d.name]);
 }
-async function useLayDir(d) { TS.lay = d; $('tLayConn').textContent = t('tLayOk', [d.name]); $('tLayConn').className = 'st-ok small'; buildLayIndex(false); }
+async function useLayDir(d) {
+  TS.lay = d;
+  if (typeof LAYDIR !== 'undefined' && !LAYDIR) {
+    LAYDIR = d;
+    if (typeof FILE_META !== 'undefined' && FILE_META && !FILE_META.dir) FILE_META.dir = { name: d.name, n: 0 };
+    if (window.paintConnCard) paintConnCard();
+  }
+  $('tLayConn').textContent = t('tLayOk', [d.name]); $('tLayConn').className = 'st-ok small'; buildLayIndex(false);
+}
 $('tConnect').onclick = async function () { try { await useDataDir(await chooseDir('tdata', 'lcdata', 'readwrite')); paintReuse(); } catch (e) { if (e.name !== 'AbortError') { $('tConn').className = 'small st-bad'; $('tConn').textContent = e.message; } } };
 $('tLayConnect').onclick = async function () { try { await useLayDir(await chooseDir('tlay', 'layroot', 'read')); paintReuse(); } catch (e) { if (e.name !== 'AbortError') { $('tLayConn').className = 'small st-bad'; $('tLayConn').textContent = e.message; } } };
 $('tReuse').onclick = async function () {
@@ -3541,11 +3869,12 @@ function techRender() {
     styles.forEach(function (s) {
       preps.filter(function (x) { return x.to === s; }).forEach(function (x) {
         var skip = x.status === 'REMOVED' || x.status === 'AUTO_SKIP';
+        var sm = x.status === 'PENDING' ? tSimMatch(x) : null;
         h += '<tr class="prow" data-k="' + esc(x.key) + '"><td class="s1"></td><td class="l s2">' + (shown ? '' : '<b>' + esc(l) + '</b>') + '</td><td class="l s3" style="color:var(--warn)">↳ ' + esc(t('pgPrepOf', [s]).replace('↳ ', '')) +
           ' <span class="muted small">' + esc(t('prLoad', [d2(x.loadActual || x.load)])) + '</span>' +
           ' <span class="tag ' + psCls(x) + '">' + esc(psLabel(x)) + (x.status === 'ADJUSTED' || (x.status === 'KEPT' && x.eff !== x.prep) ? ' ' + x.prep + '→' + x.eff : '') + '</span>' +
           (x.flags.indexOf('dateSet') >= 0 || x.flags.indexOf('endSet') >= 0 ? ' <span class="tag t-info">' + esc(d2(x.load)) + '→' + esc(d2(x.loadActual)) + '</span>' : '') + (x.overdue ? ' <span class="tag t-bad">' + esc(t('prOVERDUE')) + '</span>' : '') +
-          (x.status === 'PENDING' && tSimMatch(x) ? ' <span class="tag t-ok" title="' + esc(tSimMatch(x).files.join(' · ')) + '">' + esc(t('lkSameTag')) + '</span><button class="qa" data-qs="' + esc(x.key) + '" title="' + esc(t('lkSameBtn')) + '">🔗 ' + esc(t('lkSameBtn')) + '</button>' : '') +
+          (sm ? ' <span class="tag t-ok" title="' + esc(sm.files.join(' · ')) + '">' + esc(t('lkSameTag')) + '</span><button class="qa" data-qs="' + esc(x.key) + '" title="' + esc(t('lkSameBtn')) + '">🔗 ' + esc(t('lkSameBtn')) + '</button>' : '') +
           '<button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">✎</button><button class="qa" data-qk="' + esc(x.key) + '" title="' + esc(t('prKeep')) + '">✔</button><button class="qa" data-qr="' + esc(x.key) + '" title="' + esc(t('prRemove')) + '">✖</button>' + (x.review && x.review.decision !== 'DATE' ? '<button class="qa" data-qu="' + esc(x.key) + '" title="' + esc(t('udBtn')) + '">↩</button>' : '') + '</td>' +
           days.map(function (d) { return (x.days || []).indexOf(d) < 0 ? '<td></td>' : (skip ? '<td class="sk">' + x.prep + '</td>' : '<td class="pr">' + prepQtyOn(x, d) + '</td>'); }).join('') + '</tr>';
         shown = true;
@@ -3771,11 +4100,30 @@ $('dSame').onclick = function () { techSameLayout(TS.cur); };
 // v7.31: the pair (running style -> next style) sits in one Match group made by the SAME layout file (scan of IE Báo cáo máy): IE Tech only has to confirm
 function tSimMatch(x) {
   if (!x || !x.from || !TS.scanFiles) return null;
-  var rows = tSimRows(), to = baseKey(x.to), froms = x.from.split(' + ').map(baseKey), hit = null;
-  var byG = {}; rows.forEach(function (r) { if (r.level === 'MATCH') (byG[r.gid] = byG[r.gid] || []).push(r); });
-  Object.keys(byG).forEach(function (g) { if (hit) return; var m = byG[g], ks = m.map(function (r) { return baseKey(r.style); });
-    if (ks.indexOf(to) >= 0 && froms.some(function (f) { return ks.indexOf(f) >= 0; })) { var me = m.filter(function (r) { return baseKey(r.style) === to; })[0]; if (m.some(function (r) { return r.source.indexOf('FILE') >= 0; })) hit = { files: me.files.slice(0, 2), group: m }; } });
-  return hit;
+  var rows = tSimRows();
+  if (!TS.simMatchMap || TS.simMatchSig !== TS.simSig) {
+    var byG = {}, map = {};
+    rows.forEach(function (r) { if (r.level === 'MATCH') (byG[r.gid] = byG[r.gid] || []).push(r); });
+    Object.keys(byG).forEach(function (g) {
+      var m = byG[g];
+      if (!m.some(function (r) { return r.source && r.source.indexOf('FILE') >= 0; })) return;
+      var keys = {}, firstByKey = {};
+      m.forEach(function (r) { var k = baseKey(r.style); if (!k) return; keys[k] = 1; if (!firstByKey[k]) firstByKey[k] = r; });
+      Object.keys(keys).forEach(function (k) {
+        (map[k] = map[k] || []).push({ keys: keys, files: (firstByKey[k].files || []).slice(0, 2), group: m });
+      });
+    });
+    TS.simMatchMap = map;
+    TS.simMatchSig = TS.simSig;
+  }
+  var to = baseKey(x.to), cands = TS.simMatchMap[to];
+  if (!cands) return null;
+  var froms = x.from.split(' + ').map(baseKey);
+  for (var i = 0; i < cands.length; i++) {
+    var c = cands[i];
+    if (froms.some(function (f) { return !!c.keys[f]; })) return { files: c.files, group: c.group };
+  }
+  return null;
 }
 function techConfirmSame(x) { if (window.confirm(t('lkSameQ', [x.from, x.to]))) techSameLayout(x); }
 // open the layout: machine table preview + download to open in Excel
@@ -3853,21 +4201,46 @@ async function buildLayIndex(force) {
     var c = await KV.get('tlayidx');
     if (c && c.root === TS.lay.name && Date.now() - Date.parse(c.at) < 8 * 3600e3) { TS.layIdx = c.items; TS.layIdxAt = c.at; renderLaySug(); return; }
   }
-  var out = [], n = 0;
-  async function walk(dir, path, depth) {
-    if (depth > 10) return;
-    try {
-      for await (var e of dir.values()) {
-        if (e.kind === 'directory') await walk(e, path + e.name + '/', depth + 1);
-        else if (/\.xls[xmb]?$/i.test(e.name) && e.name.indexOf('~$') !== 0) { out.push({ name: e.name, path: path + e.name }); if (++n % 200 === 0) $('dLayIdx').textContent = t('dLayScanning', [n]); }
+  TS.layIndexing = true;
+  try {
+    var out = [], n = 0, CONC = 8;
+    var queue = [[TS.lay, '', 0]], active = 0;
+    $('dLayIdx').textContent = t('dLayScanning', [0]);
+    await new Promise(function (resolve) {
+      function pump() {
+        while (active < CONC && queue.length) {
+          var job = queue.shift();
+          active++;
+          (async function (dir, path, depth) {
+            try {
+              if (depth <= 10) {
+                for await (var e of dir.values()) {
+                  if (e.kind === 'directory') {
+                    if (depth < 10) { queue.push([e, path + e.name + '/', depth + 1]); pump(); }
+                  } else if (/\.xls[xmb]?$/i.test(e.name) && e.name.indexOf('~$') !== 0) {
+                    out.push({ name: e.name, path: path + e.name });
+                    if (++n % 200 === 0) $('dLayIdx').textContent = t('dLayScanning', [n]);
+                  }
+                }
+              }
+            } catch (er) { }
+            finally {
+              active--;
+              if (queue.length) pump();
+              else if (active === 0) resolve();
+            }
+          })(job[0], job[1], job[2]);
+        }
+        if (active === 0 && !queue.length) resolve();
       }
-    } catch (er) { }
+      pump();
+    });
+    TS.layIdx = out; TS.layIdxAt = new Date().toISOString();
+    await KV.set('tlayidx', { root: TS.lay.name, at: TS.layIdxAt, items: out });
+    renderLaySug();
+  } finally {
+    TS.layIndexing = false;
   }
-  $('dLayIdx').textContent = t('dLayScanning', [0]);
-  await walk(TS.lay, '', 0);
-  TS.layIdx = out; TS.layIdxAt = new Date().toISOString();
-  await KV.set('tlayidx', { root: TS.lay.name, at: TS.layIdxAt, items: out });
-  renderLaySug();
 }
 function renderLaySug() {
   var x = TS.cur; if (!x || $('tDrawer').hidden) return;
@@ -3926,8 +4299,14 @@ $('dLayRescan').onclick = function () { buildLayIndex(true).catch(function (e) {
 // ---------- Consolidator: notices from IE Tech ----------
 var _prepLoadLc = window.prepLoadLc;
 window.prepLoadLc = async function (root) {
-  await _prepLoadLc(root);
-  PS.ends = await pReadDir(root, 'prep/lineends'); PS.notices = await pReadDir(root, 'prep/notices'); PS.noticeRes = await pReadDir(root, 'prep/noticeres'); PS.done = await pReadDir(root, 'prep/complete');
+  var res = await Promise.all([
+    _prepLoadLc(root),
+    pReadDir(root, 'prep/lineends'),
+    pReadDir(root, 'prep/notices'),
+    pReadDir(root, 'prep/noticeres'),
+    pReadDir(root, 'prep/complete')
+  ]);
+  PS.ends = res[1]; PS.notices = res[2]; PS.noticeRes = res[3]; PS.done = res[4];
   renderNotices();
 };
 function dbGroupQty(style, group) {
@@ -3973,7 +4352,10 @@ window.techRender = techRender; window.renderNotices = renderNotices;
 var RS = { exp: {}, openPU: {}, root: null, actions: [], actionsRaw: [], selG: null, selPU: null, view: 'short', edit: null, editG: '', forms: {}, cache: [], at: null };
 function rsForm(g) { return RS.forms[g] || (RS.forms[g] = { type: 'RENT', area: '', qty: '', from: '', to: '', pu: '', line: '', style: '', date: '', status: 'PLANNED', note: '', touched: false, active: false }); }
 async function rsLoad(root) {
-  RS.root = root; await tLoadAll(root); RS.actionsRaw = await pReadDir(root, 'prep/actions'); RS.actions = latestActions(RS.actionsRaw); RS.at = new Date();
+  RS.root = root;
+  var res = await Promise.all([tLoadAll(root), pReadDir(root, 'prep/actions')]);
+  RS.actionsRaw = res[1]; RS.actions = latestActions(RS.actionsRaw); RS.at = new Date();
+  if (window.bumpDataVer) bumpDataVer();
 }
 function rsCompute() {
   var rows = techRows(), ends = latestEnds(TS.ends), groups = {}, out = [];
@@ -3985,7 +4367,16 @@ function rsCompute() {
   });
   return out.sort(function (a, b) { return b.s.gap - a.s.gap || a.g.localeCompare(b.g); });
 }
-function rsShortCount() { try { return TS.props && TS.props.length ? rsCompute().filter(function (x) { return x.s.gap > 0; }).length : 0; } catch (e) { return 0; } }
+function rsShortCount() {
+  try {
+    if (!TS.props || !TS.props.length) return 0;
+    var ver = (window.DATA_VER || 0) + '|' + (TS.props || []).length + '|' + (TS.reviews || []).length + '|' + (RS.actions || []).length;
+    if (RS._sc && RS._sc.ver === ver) return RS._sc.val;
+    var val = rsCompute().filter(function (x) { return x.s.gap > 0; }).length;
+    RS._sc = { ver: ver, val: val };
+    return val;
+  } catch (e) { return 0; }
+}
 // machines of the worst day that are estimates (empty line days), from the proposal grid
 function rsEstOn(x, d) { var n = 0; if (!d || !x.G0) return 0; Object.keys(x.G0.lines || {}).forEach(function (l) { n += estQtyOn(x.G0.lines[l], d); }); return n; }
 function rsEstCell(x) { var n = x.s.gap > 0 ? rsEstOn(x, x.s.worst) : 0; return n ? '<span class="st-bad">' + n + '</span>' : ''; }
@@ -4431,6 +4822,7 @@ window.rsOpen = function () {
 };
 // ---- Supervisor role (read-only: can try actions, cannot save)
 async function supUse(d) {
+  if (typeof LCDIR !== 'undefined' && !LCDIR) LCDIR = d;
   await rsLoad(d); $('sInfo').className = 'small st-ok'; $('sInfo').textContent = '✓ ' + t('rsConnected', [d.name]); rsPaint('rsS', false);
 }
 $('sConnect').onclick = async function () { try { await supUse(await chooseDir('tdata', 'lcdata', 'read')); paintSupReuse(); } catch (e) { if (e.name !== 'AbortError') { $('sInfo').className = 'small st-bad'; $('sInfo').textContent = e.message; } } };
@@ -4723,12 +5115,13 @@ function lkCtxShared(host) {
 var LKC = null;                                                            // the context drawn last (used by the Excel button)
 async function lkOpen() {
   if (typeof LCDIR !== 'undefined' && LCDIR) { try { PS.shared = await pReadDir(LCDIR, 'prep/shared'); } catch (e) { } }       // the latest "same layout" confirmations of IE Tech
+  if (window.ensurePrevLoaded) await ensurePrevLoaded();
   lkRender(lkCtxCons());
 }
 // IE Tech / Supervisor: the card at the bottom of the screen (hidden until the button is pressed)
 async function lkOpenShared(host, root) {
   if (!root) { host.innerHTML = '<div class="empty">' + esc(t('prNeedConn')) + '</div>'; return; }
-  await tLoadAll(root); TS.scanFiles = await lkScanFrom(root); TS.simRows = null; TS.simSig = null;
+  await tLoadAll(root); TS.scanFiles = await lkScanFrom(root); TS.simRows = null; TS.simSig = null; LK._cache = null;
   lkRender(lkCtxShared(host));
 }
 function lkToggleShared(btn, host, rootFn) {
@@ -4745,7 +5138,14 @@ function lkProfiles(only) {
   });
   return out;
 }
-function lkRows(ctx) { return layoutLike(ctx.files(), ctx.shared(), ctx.plan(), { inPlan: LK.inPlan, pct: LK.pct }); }
+function lkRows(ctx) {
+  var files = ctx.files(), shared = ctx.shared();
+  var sig = (window.DATA_VER || 0) + '|' + LK.inPlan + '|' + LK.pct + '|' + files.length + '|' + shared.length + '|' + (ctx.host && ctx.host.id || '');
+  if (LK._cache && LK._cache.sig === sig) return LK._cache.rows;
+  var rows = layoutLike(files, shared, ctx.plan(), { inPlan: LK.inPlan, pct: LK.pct });
+  LK._cache = { sig: sig, rows: rows };
+  return rows;
+}
 function lkPuOf(r, ctx) { return r.lines.map(function (l) { return (ctx || LKC).puOf(l); }).filter(function (p, i, a) { return p && a.indexOf(p) === i; }); }
 function lkDay(ms) { return ms == null ? '' : new Date(ms).toISOString().slice(0, 10); }
 function lkSource(r) { return r.level === 'MATCH' ? r.source.split('+').map(function (x) { return t('lkSrc_' + x); }).join(' + ') : ''; }
@@ -4809,7 +5209,7 @@ if ($('sLikeBtn')) $('sLikeBtn').onclick = function () { lkToggleShared(this, $(
 var GT = { from: '', weeks: 4, pu: '', q: '', st: '' };
 function gtBase() { if (!REF.demand && REF.planRows && REF.db) REF.demand = buildDemand(REF.planRows, effDb(), REF.groups || {}); return REF.demand || REF.mbl || null; }
 function gtClassifier() {
-  var rows = layoutLike(lkFiles(), PS.shared || [], lkPlan(), {}), mid = {};
+  var rows = layoutLike(lkFiles(), PS.shared || [], lkPlan(), { ops: false }), mid = {};
   rows.forEach(function (r) { if (r.matchId) mid[baseKey(r.style)] = r.matchId; });
   var idx = opSimIndex(lkFiles()), thr = LK.pct / 100;
   return function (a, b) {
@@ -4821,6 +5221,7 @@ function gtClassifier() {
 function gtStName(s) { return s === 'EMPTY' ? t('gtEMPTY') : s === 'NC' ? t('gtNC') : s === 'REPEAT' ? t('gtREPEAT') : s === 'EASY' ? t('gtEASY') : t('gtNEW'); }
 async function gtOpen() {
   if (typeof LCDIR !== 'undefined' && LCDIR) { try { PS.shared = await pReadDir(LCDIR, 'prep/shared'); } catch (e) { } }       // IE Tech's "same layout" confirmations
+  if (window.ensurePrevLoaded) await ensurePrevLoaded();
   gtRender();
 }
 function gtIso(ms) { return new Date(ms).toISOString().slice(0, 10); }
@@ -4930,10 +5331,15 @@ var OPX = { q: '', sel: '', inPlan: true, gate: true, top: 25 };
 function opxFmtDiff(a, b) { return machineDiff(a || {}, b || {}); }
 function opxSpecDiff(A, B) { var a = {}, b = {}; A.spec.forEach(function (k) { a[k] = 1; }); B.spec.forEach(function (k) { b[k] = 1; }); return { onlyA: A.spec.filter(function (k) { return !b[k]; }), onlyB: B.spec.filter(function (k) { return !a[k]; }) }; }
 function opxPct(v) { return v == null ? '–' : Math.round(v * 100); }
+function opxSig() { return (window.DATA_VER || 0) + '|' + OPX.gate + '|' + OPX.inPlan + '|' + JSON.stringify(opWeights()); }
 function opxData() {
-  var idx = opSimIndex(lkFiles(), { gate: OPX.gate }), S = idx.styles, plan = lkPlan(), keys = Object.keys(S).filter(function (k) { return S[k].op.n >= OP_MIN; });
-  var nFiles = lkFiles().filter(function (f) { return f.status === 'OK'; }).length;
-  return { idx: idx, S: S, plan: plan, keys: keys, nFiles: nFiles };
+  var sig = opxSig();
+  if (OPX._d && OPX._d.sig === sig) return OPX._d.val;
+  var files = lkFiles(), idx = opSimIndex(files, { gate: OPX.gate }), S = idx.styles, plan = lkPlan(), keys = Object.keys(S).filter(function (k) { return S[k].op.n >= OP_MIN; });
+  var nFiles = files.filter(function (f) { return f.status === 'OK'; }).length;
+  var val = { idx: idx, S: S, plan: plan, keys: keys, nFiles: nFiles };
+  OPX._d = { sig: sig, val: val };
+  return val;
 }
 function opxNeighbours(D, selKey) {
   var a = D.S[selKey], out = []; if (!a) return out;
@@ -4949,9 +5355,16 @@ function opxBest(D, k) {                                                       /
   return best;
 }
 function opxOverview(D) {
-  var ks = D.keys.filter(function (k) { return !OPX.inPlan || D.plan[k]; }), q = (OPX.q || '').trim().toUpperCase();
-  if (q) ks = ks.filter(function (k) { return D.S[k].name.toUpperCase().indexOf(q) >= 0; });
-  return ks.map(function (k) { return { key: k, best: opxBest(D, k) }; }).sort(function (a, b) { return ((b.best ? b.best.score : -1) - (a.best ? a.best.score : -1)) || a.key.localeCompare(b.key); });
+  var sig = opxSig(), list;
+  if (OPX._ov && OPX._ov.sig === sig) {
+    list = OPX._ov.val;
+  } else {
+    var ks = D.keys.filter(function (k) { return !OPX.inPlan || D.plan[k]; });
+    list = ks.map(function (k) { return { key: k, best: opxBest(D, k) }; }).sort(function (a, b) { return ((b.best ? b.best.score : -1) - (a.best ? a.best.score : -1)) || a.key.localeCompare(b.key); });
+    OPX._ov = { sig: sig, val: list };
+  }
+  var q = (OPX.q || '').trim().toUpperCase();
+  return q ? list.filter(function (x) { return D.S[x.key].name.toUpperCase().indexOf(q) >= 0; }) : list;
 }
 function opxRender() {
   var host = $('opxC'); if (!host) return; var D = opxData(), W = opWeights(), thr = LK.pct / 100;
@@ -5021,7 +5434,10 @@ async function opxExport() {
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   a.download = 'OPERATION_MATCH_' + d0.getFullYear() + p2(d0.getMonth() + 1) + p2(d0.getDate()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
 }
-function opxOpen() { opxRender(); }
+async function opxOpen() {
+  if (window.ensurePrevLoaded) await ensurePrevLoaded();
+  opxRender();
+}
 window.opxOpen = opxOpen;
 </script>
 <script>// ===================== LOG OF MACHINE DATABASE CHANGES BY WEEK (v7.37, requested by the user) =====================
@@ -5050,7 +5466,7 @@ async function chgSave(items, user) {
 }
 async function chgLoad() {
   var saves = [];
-  if (LCDIR) { try { var d = await (await LCDIR.getDirectoryHandle('machinedb')).getDirectoryHandle('changelog'); saves = await readJsonFiles(d); } catch (e) { } }
+  if (LCDIR) { try { var d = await (await LCDIR.getDirectoryHandle('machinedb')).getDirectoryHandle('changelog'); saves = await readJsonFiles(d, 'machinedb/changelog'); } catch (e) { } }
   try { saves = saves.concat(JSON.parse(localStorage.getItem('mdb_chglog') || '[]')); } catch (e) { }
   CHG.saves = saves; CHG.loaded = true;
 }
@@ -5224,18 +5640,23 @@ async function closeCollect() {
   var groups = {}; rows.forEach(function (x) { groups[x.group] = 1; });
   return { per: list, totals: tot, groups: Object.keys(groups).sort(), nProps: (TS.props || []).length };
 }
-async function closedState() {
+async function closedState(prefetched) {
   if (!LCDIR) return { rec: null, changes: 0, final: false };
   PS.closed = await pReadDir(LCDIR, 'prep/closed');
   var rec = PS.closed.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })[0] || null;
   if (!rec) return { rec: null, changes: 0, final: false };
   var later = function (arr) { return arr.filter(function (x) { return String(x.at) > String(rec.at); }).length; };
-  var ch = later(await pReadDir(LCDIR, 'prep/reviews')) + later(await pReadDir(LCDIR, 'prep/proposals')) + later(await pReadDir(LCDIR, 'prep/notices'));
+  var lists = await Promise.all([
+    pReadDir(LCDIR, 'prep/reviews'),
+    prefetched && prefetched.props ? Promise.resolve(prefetched.props) : pReadDir(LCDIR, 'prep/proposals'),
+    prefetched && prefetched.notices ? Promise.resolve(prefetched.notices) : pReadDir(LCDIR, 'prep/notices')
+  ]);
+  var ch = later(lists[0]) + later(lists[1]) + later(lists[2]);
   return { rec: rec, changes: ch, final: ch === 0 };
 }
-async function paintClosedInfo() {
+async function paintClosedInfo(prefetched) {
   var el = $('pClosedInfo'); if (!el) return;
-  var s = await closedState();
+  var s = await closedState(prefetched);
   if (!s.rec) { el.className = 'small muted'; el.textContent = LCDIR ? t('cNone') : ''; return; }
   el.className = 'small ' + (s.final ? 'st-ok' : 'st-bad');
   el.textContent = t('cClosedInfo', [s.rec.by, stamp16(s.rec.at), s.rec.totals ? s.rec.totals.pending : '?', s.rec.totals ? s.rec.totals.notices : '?']) + (s.changes ? t('cChanged', [s.changes]) : '');
@@ -5276,8 +5697,11 @@ $('pCloseDo').onclick = async function () {
 // completions, notices and the close state are re-read whenever the shortage tab is opened (no reconnect needed)
 async function refreshPrepData() {
   if (!LCDIR) return;
-  try { PS.props = await pReadDir(LCDIR, 'prep/proposals'); PS.done = await pReadDir(LCDIR, 'prep/complete'); PS.notices = await pReadDir(LCDIR, 'prep/notices'); PS.noticeRes = await pReadDir(LCDIR, 'prep/noticeres'); } catch (e) { }
-  if (window.renderDoneC) renderDoneC(); if (window.renderNotices) renderNotices(); await paintClosedInfo();
+  try {
+    var res = await Promise.all([pReadDir(LCDIR, 'prep/proposals'), pReadDir(LCDIR, 'prep/complete'), pReadDir(LCDIR, 'prep/notices'), pReadDir(LCDIR, 'prep/noticeres')]);
+    PS.props = res[0]; PS.done = res[1]; PS.notices = res[2]; PS.noticeRes = res[3];
+  } catch (e) { }
+  if (window.renderDoneC) renderDoneC(); if (window.renderNotices) renderNotices(); await paintClosedInfo({ props: PS.props, notices: PS.notices });
 }
 window.refreshPrepData = refreshPrepData; window.closedState = closedState;
 
@@ -5330,7 +5754,8 @@ async function actLoad() {
   if (!LCDIR) { $('actEmpty').hidden = false; $('actCard').hidden = true; return; }
   $('actEmpty').hidden = true; $('actCard').hidden = false;
   var since = new Date(Date.now() - 90 * 864e5).toISOString();
-  await tLoadAll(LCDIR); RS.actionsRaw = await pReadDir(LCDIR, 'prep/actions'); var closed = await pReadDir(LCDIR, 'prep/closed'), dbap = await readDbApproved(LCDIR, since);
+  var res = await Promise.all([tLoadAll(LCDIR), pReadDir(LCDIR, 'prep/actions'), pReadDir(LCDIR, 'prep/closed'), readDbApproved(LCDIR, since)]);
+  RS.actionsRaw = res[1]; var closed = res[2], dbap = res[3];
   ACT.ev = buildEvents(closed, dbap); ACT.loaded = true;
   if (!$('aFrom').value) { var d0 = new Date(Date.now() - 30 * 864e5); $('aFrom').value = d0.toISOString().slice(0, 10); }
   fillActSelects(); renderActivity();
@@ -5405,16 +5830,21 @@ applyPh();
 var TAB = 'data';
 try { TAB = localStorage.getItem('mdb_tab') || 'data'; } catch (e) { }
 var PPC_TABS = ['data', 'plan', 'like', 'ops'];          // PPC (v7.40): connect the files, then read Plan / Similar layouts / Operation match only
+var PPC_ONLY_TABS = ['like', 'ops'];
 function setTab(tb) {
   if (ROLE === 'ppc' && PPC_TABS.indexOf(tb) < 0) tb = 'data';
+  if (ROLE !== 'ppc' && PPC_ONLY_TABS.indexOf(tb) >= 0) tb = 'data';
   TAB = tb; try { localStorage.setItem('mdb_tab', tb); } catch (e) { }
   [].forEach.call(document.querySelectorAll('[data-pane]'), function (p) { p.hidden = p.dataset.pane !== tb; });
-  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.classList.toggle('on', b.dataset.tab === tb); });
+  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) {
+    b.classList.toggle('on', b.dataset.tab === tb);
+    if (ROLE !== 'ppc' && PPC_ONLY_TABS.indexOf(b.dataset.tab) >= 0) b.hidden = true;
+  });
   $('savebar').hidden = !(tb === 'db' && RV && ROLE !== 'tech' && ROLE !== 'sup' && ROLE !== 'ppc');
   if (tb === 'resid' && window.rsOpen) rsOpen();
   if (tb === 'db' && window.chgRefresh) chgRefresh().catch(function (e) { $('chgC').textContent = e.message; });
   if (tb === 'plan' && window.gtOpen) gtOpen().catch(function (e) { $('gtC').textContent = e.message; });
-  if (tb === 'ops' && window.opxOpen) { try { opxOpen(); } catch (e) { $('opxC').textContent = e.message; } }
+  if (tb === 'ops' && window.opxOpen) { try { var _op = opxOpen(); if (_op && _op.catch) _op.catch(function (e) { $('opxC').textContent = e.message; }); } catch (e) { $('opxC').textContent = e.message; } }
   if (tb === 'like' && window.lkOpen) lkOpen().catch(function (e) { $('lkC').textContent = e.message; });
   if (tb === 'prep') { ensurePrep(); if (window.refreshPrepData) refreshPrepData(); }
   if (tb === 'activity') { applyPh(); actLoad(); if (window.pbiRender) pbiRender(); }
@@ -5447,7 +5877,10 @@ window.setTabMain = setTab; window.paintTabs = paintTabs;
 var _setRole = setRole;
 setRole = function (r) {
   _setRole(r); $('mainTabs').hidden = r === 'tech' || r === 'sup';
-  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) { b.hidden = r === 'ppc' && PPC_TABS.indexOf(b.dataset.tab) < 0; });
+  [].forEach.call(document.querySelectorAll('#mainTabs [data-tab]'), function (b) {
+    var tb = b.dataset.tab;
+    b.hidden = (r === 'ppc' && PPC_TABS.indexOf(tb) < 0) || (r !== 'ppc' && PPC_ONLY_TABS.indexOf(tb) >= 0);
+  });
   $('ppcBar').hidden = r !== 'ppc';
   if (r !== 'tech' && r !== 'sup') setTab(TAB);
 };
@@ -5457,12 +5890,13 @@ $('ppcScan').onclick = function () {          // PPC: read the layouts (needed f
 };
 setRole(ROLE);
 
-// one button in the header: read again every remembered file (MC Report, Master plan, layout folder, data folder) without choosing anything again
+// one button in the header: read again every remembered file (MC Report, Master plan, data folder) without re-walking the layout folder
+$('bRefresh').title = t('hdrRefreshNote');
 $('bRefresh').onclick = async function () {
   var b = this, have = (await KV.get('cmc')) || (await KV.get('cfiles') || []).length || (await KV.get('cdata'));
   if (!have) { alert(t('hdrRefreshNone')); return; }
   b.disabled = true; var old = b.textContent; b.textContent = '⏳ …';
-  try { await reconnect(true); REF.demand = null; setTab(TAB); } finally { b.disabled = false; b.textContent = old; }
+  try { await reconnect(true, { skipDir: true }); REF.demand = null; setTab(TAB); } finally { b.disabled = false; b.textContent = old; }
   $('remMsg').textContent = t('hdrRefreshDone', [new Date().toLocaleTimeString()]);
 };
 // ===== busy indicator (corner pill + thin top bar): shown while a file is read, a folder scanned, data loaded or an Excel file is made =====
