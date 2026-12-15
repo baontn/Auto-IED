@@ -9,7 +9,8 @@ Two **static, offline, single-file web tools** (Chrome/Edge only, File System Ac
 | Tool | File | Version | Who uses it |
 |---|---|---|---|
 | **Layout Check** (LC) | `layout-check/LayoutCheck.html` (+ `xlsx.full.min.js` next to it) | V4.5.2 | IE officers check a style's layout machine list against the MACHINE DATABASE; IE Báo cáo máy (consolidator) fixes the database; IE Tech fixes layouts; Supervisor tracks |
-| **IE Báo cáo máy** (IBM) | `ie-bao-cao-may/IE_BaoCaoMay.html` (built from `src/ie-bao-cao-may`) | v7.45 | (a) updates MACHINE DATABASE from scanned layouts + costing, (b) machine shortage analysis by day, (c) prep (changeover) machines: proposal -> IE Tech review -> close report, activity log |
+| **IE Báo cáo máy** (IBM) | `ie-bao-cao-may/IE_BaoCaoMay.html` (built from `src/ie-bao-cao-may`) | v7.46 | (a) updates MACHINE DATABASE from scanned layouts + costing, (b) machine shortage analysis by day, (c) prep (changeover) machines: proposal -> IE Tech review -> close report, activity log |
+| **PPC** | `ppc/PPC.html` (built from `src/ie-bao-cao-may` with `--ppc`) | v1.0 | PPC role split out of IBM: Data, Plan, Similar layouts, Operation match; read-only |
 
 Weekly process: layouts sit in share folders; `MC_report.xlsx` runs Power Query over `TransformedMasterPlan.xlsx` (sheet `MasterPlan-Full`) plus the MACHINE DATABASE (an Excel table that **must stay named `Table1`**) via MACHINE GROUP, producing MACHINE BY LINE and MISSING STYLES. Costing is used for styles with no layout. Only D lines run 48HC (the suffix is part of the style name).
 
@@ -20,6 +21,7 @@ Weekly process: layouts sit in share folders; `MC_report.xlsx` runs Power Query 
 ```
 layout-check/            LayoutCheck.html is edited DIRECTLY (single file, no build)
 ie-bao-cao-may/          IE_BaoCaoMay.html is GENERATED (do not hand-edit) + guides + PowerQuery/*.pq
+ppc/                    PPC.html is GENERATED (`build_ie_bao_cao_may.py --ppc`, do not hand-edit); PPC app = IBM sources, 4 tabs, read-only
 src/ie-bao-cao-may/      sources: core.js i18n.js worker.js logic.js prep.js app.js prepui.js techui.js residui.js poolui.js likeui.js chglog.js opsui.js pbi.js closeact.js tabs.js tpl.html VERSION
 vendor/                  SheetJS (reads xlsx), ExcelJS (writes coloured xlsx) + licences
 tools/build_ie_bao_cao_may.py   python3 tools/build_ie_bao_cao_may.py   -> regenerates the HTML (inlines libs, version tag)
@@ -53,7 +55,7 @@ Browser-side state: IBM keeps folder/file handles in IndexedDB `iebaocaomay` (KV
 
 **IBM** is plain ES5-style global functions concatenated into one HTML by `tools/build_ie_bao_cao_may.py` (no bundler/modules). `tpl.html` has `/*__NAME__*/` placeholders; `core.js` is also embedded as text to build the Web Worker (`worker.js`) that scans layout files in parallel.
 - `core.js` workbook extraction (layout machine tables, Man-Machine files, style name parsing, hidden sheets and sheets named like `F T S C`/`F-S-T-C` are skipped), `logic.js` review items/costing/Layout Check link (`loadLayoutCheck`, `applyLayoutCheck`, comparison **by machine group totals** `sameGroups`), `app.js` Data tab + scan + review UI + save/export + remembered connections, `prep.js` pure prep/demand logic (`buildDemand` = plan x MACHINE DATABASE per group, `rankGroups`, `buildPrep`, `applyReviews`, `groupGrid`, `shiftProduction`, line-end helpers), `prepui.js` Shortage & prep tab + Excel export (ExcelJS), `techui.js` IE Tech role (grid, drawer, layout viewer/finder, notices, completion), `residui.js` residual shortage after IE Tech's review (Consolidator tab "Thiếu máy còn lại" + read-only Supervisor role): summary per machine group, daily detail, action log, what-if delay (calculation = `groupModel`/`shortSummary`/`actionCover`/`delayModel` in `prep.js`, shared with the IE Tech grid), `closeact.js` close report + Activity tab, `tabs.js` tab controller, `resize.js` drag-to-resize table columns (text wraps; all tables; widths kept per table while the page is open), `i18n.js` dictionaries.
-- Role switch (Consolidator / IE Tech / Supervisor / **PPC**, v7.40) in the header; IE Tech sees only its screen. **PPC (v7.40, requested by the user)** uses the Consolidator's Data tab (connect MC Report, plan, layouts, data folder) plus its own scan button `#ppcScan` (clicks `#go`), and sees only the tabs in `PPC_TABS` (data, plan, like, ops; `setTab` falls back to data); read-only: no save bar, nothing written. Test `ppc_role_ui.py`.
+- Role switch (Consolidator / IE Tech / Supervisor) in the header; IE Tech sees only its screen. **PPC app (v1.0, split out of IBM in v7.46 "until further notice")**: `ppc/PPC.html` is GENERATED from the same sources by `python3 tools/build_ie_bao_cao_may.py --ppc` (version in `src/ie-bao-cao-may/PPC_VERSION`, extra texts in `ppcmode.js`, flag `window.APP_PPC`). It shows only the tabs in `PPC_TABS` (data, plan, like, ops) with the scan button `#ppcScan`, is read-only (no save bar), uses its own tab key `ppc_tab` and never writes `mdb_role`. IBM's build drops the PPC role button (the role code stays, a saved role `ppc` falls back to `cons`); to bring PPC back into IBM, stop removing the button in the build. Always rebuild BOTH files after editing `src/`. Test `ppc_app_ui.py`.
 - **i18n pitfall:** within a language block, a key defined later in the block overrides an earlier one; new keys were inserted at the top of the block, so never reuse an existing key name (grep first).
 - **Script-order pitfall:** the main script runs before DOM that appears after it; elements must be above the script or be initialised after load.
 
@@ -118,7 +120,7 @@ Browser-side state: IBM keeps folder/file handles in IndexedDB `iebaocaomay` (KV
 2. Alias table for non-standard style names (83 files had no parsable style).
 3. IE Tech loading date is now per changeover (v7.17); end-date edits are per line/style. The planned end date shown comes from the machine group being viewed.
 4. IBM re-reading a PDF-based LC check shows a "file not found" note when a scanned candidate exists for that style.
-5. Manuals describe v7.45 / V4.5.2 (Layout Sim manual: v2.13). After UI changes retake the screenshots (tools/manual_shots/README.md) and update the text in manual/*.html.
+5. Manuals describe v7.46 / V4.5.2 (Layout Sim manual: v2.13). After UI changes retake the screenshots (tools/manual_shots/README.md) and update the text in manual/*.html.
 6. Consider backing up the shared `data` folder (check history lives only there).
 7. Deferred by the user: consistency of IE Tech approvals after a mid-week plan change (Consolidator screen shows "Đã giữ, ngày thay đổi" while IE Tech's screen shows pending/overdue; "Hoàn tất duyệt" is not re-opened when a proposal is re-sent; close report counts differ). See the week simulation notes in the conversation history.
 8. Optional: automated version display on `index.html` and a CI smoke test (page loads without errors, `node --check` on sources).

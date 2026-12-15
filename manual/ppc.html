@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PPC: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>PPC v1.0: Hướng dẫn sử dụng</b><a href="ppc.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>PPC</h1>
+<p class="lead">Ứng dụng riêng cho PPC (tách từ IE Báo cáo máy v7.46, “cho đến khi có thông báo mới”): nối layout, MC Report và kế hoạch. Chỉ xem, không ghi gì vào MACHINE DATABASE hay thư mục data.</p></section>
+<section id="use"><h2>1. Cách dùng</h2>
+<ol>
+<li>Mở <code>ppc/PPC.html</code> từ trang chủ (Chrome hoặc Edge).</li>
+<li>Tab <b>Dữ liệu</b>: chọn <b>MC Report</b>, <b>Master plan</b>, <b>thư mục layout</b> (và thư mục <code>data</code> nếu muốn dùng kết quả quét đã lưu).</li>
+<li>Bấm <b>Quét layout</b> (cần cho hai tab so khớp).</li>
+</ol></section>
+<section id="tabs"><h2>2. Các tab</h2>
+<ul><li><b>Kế hoạch</b>: bảng Gantt kế hoạch theo chuyền.</li><li><b>Layout giống nhau</b>: các mã có layout giống nhau (mức EASY / COMPATIBLE…).</li><li><b>So khớp thao tác</b>: so từng công đoạn giữa hai mã.</li></ul>
+<p>Cách đọc chi tiết của ba tab giống IE Báo cáo máy: xem <a href="ie-bao-cao-may.html">hướng dẫn IE Báo cáo máy</a>.</p></section>
+<section id="notes"><h2>3. Lưu ý</h2>
+<ul><li>Ứng dụng này và IE Báo cáo máy dùng chung mã nguồn (<code>python3 tools/build_ie_bao_cao_may.py --ppc</code>); PPC có tab nhớ riêng và không đổi vai trò đã lưu của IE Báo cáo máy.</li>
+<li>Đây là cách hiển thị, không phải phân quyền: ai mở file IE Báo cáo máy vẫn thấy mọi tab khác.</li><li>Không có kết nối mạng.</li></ul></section>
+</main></div></body></html>
