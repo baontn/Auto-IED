@@ -2512,7 +2512,7 @@ function getXlWorker() {
   if (_xlW) return _xlW;
   try {
     var wCode = $('xlsxlib').textContent + '\n;\n' +
-      'function _aoa(ws,maxC){if(!ws)return[];var a=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});return maxC?a.map(function(r){return r.slice(0,maxC);}):a;}\n' +
+      'function _aoa(ws,maxCol){if(!ws||!ws["!ref"])return[];var maxR=0;Object.keys(ws).forEach(function(k){if(k[0]!=="!"){var r=XLSX.utils.decode_cell(k).r;if(r>maxR)maxR=r;}});var R=XLSX.utils.decode_range(ws["!ref"]);R.e.r=maxR;if(maxCol!=null)R.e.c=Math.min(R.e.c,maxCol);return XLSX.utils.sheet_to_json(ws,{header:1,range:R,defval:"",raw:true,blankrows:false});}\n' +
       'onmessage=function(e){var d=e.data,u8=new Uint8Array(d.buf);try{\n' +
       'var w0=XLSX.read(u8,{type:"array",bookSheets:true}),n=w0.SheetNames;\n' +
       'if(n.indexOf("SCAN STATE")>=0){var wb=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["SCAN STATE","LAYOUT DATA"]});postMessage({id:d.id,kind:"prev",ss:_aoa(wb.Sheets["SCAN STATE"]),ld:_aoa(wb.Sheets["LAYOUT DATA"])});return;}\n' +
@@ -2520,7 +2520,7 @@ function getXlWorker() {
       'if(n.indexOf("MACHINE GROUP")>=0){var wb3=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["MACHINE DATABASE","MACHINE GROUP","COSTING PROPOSAL","MACHINE BY LINE","PU LIST"]});\n' +
       'var hasSt=n.indexOf("MC STATUS")>=0,stAoa=null,stF=null;\n' +
       'if(hasSt){var wst=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:true,cellHTML:false,cellStyles:false,sheets:["MC STATUS"]}).Sheets["MC STATUS"];\n' +
-      'if(wst){stAoa=_aoa(wst,20);stF={};for(var r=0;r<40;r++){for(var c=0;c<20;c++){var ad=XLSX.utils.encode_cell({r:r,c:c});if(wst[ad]&&wst[ad].f)stF[ad]={f:wst[ad].f};}}}}\n' +
+      'if(wst){stAoa=_aoa(wst,20);stF={};for(var r=0;r<40;r++){for(var c=0;c<=20;c++){var ad=XLSX.utils.encode_cell({r:r,c:c});if(wst[ad]&&wst[ad].f)stF[ad]={f:wst[ad].f};}}}}\n' +
       'postMessage({id:d.id,kind:"mc",hasDb:!!wb3.Sheets["MACHINE DATABASE"],hasGrp:!!wb3.Sheets["MACHINE GROUP"],hasC:!!wb3.Sheets["COSTING PROPOSAL"],hasMbl:!!wb3.Sheets["MACHINE BY LINE"],hasPu:!!wb3.Sheets["PU LIST"],\n' +
       'grp:_aoa(wb3.Sheets["MACHINE GROUP"],1),db:_aoa(wb3.Sheets["MACHINE DATABASE"],15),cost:wb3.Sheets["COSTING PROPOSAL"]?_aoa(wb3.Sheets["COSTING PROPOSAL"],10):null,\n' +
       'mbl:wb3.Sheets["MACHINE BY LINE"]?_aoa(wb3.Sheets["MACHINE BY LINE"],5):null,st:stAoa,stF:stF,pu:wb3.Sheets["PU LIST"]?_aoa(wb3.Sheets["PU LIST"],2):null});return;}\n' +
