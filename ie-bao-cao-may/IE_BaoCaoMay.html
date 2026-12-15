@@ -676,10 +676,9 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
         <span class="conn-ic" id="icDir">➖</span>
         <div class="conn-meta">
           <div class="conn-lbl"><b data-t="inDir"></b>: <b id="nmDir"></b></div>
-          <div class="conn-sub"><span id="sDir"></span> · <span class="muted" data-t="dirRefreshHint"></span></div>
+          <div class="conn-sub"><span id="sDir"></span></div>
         </div>
         <div class="conn-acts">
-          <button id="bDirRefresh" type="button" data-t="dirRefreshBtn" hidden></button>
           <button id="bDir" type="button" data-t="btnChoose"></button>
         </div>
       </div>
@@ -2671,15 +2670,6 @@ $('bDir').onclick = async function () {
   try { var d = await window.showDirectoryPicker({ id: 'layroot', mode: 'read' }); await KV.set('cdir', d); await useLayoutDir(d); paintRemember(); }
   catch (e) { if (e.name !== 'AbortError') slot('sDir', 'lcErr', [e.message], 'bad'); }
 };
-if ($('bDirRefresh')) $('bDirRefresh').onclick = async function () {
-  try {
-    var d = LAYDIR || (await KV.get('cdir'));
-    if (!d) { $('bDir').click(); return; }
-    var p = await d.queryPermission({ mode: 'read' });
-    if (p !== 'granted') p = await d.requestPermission({ mode: 'read' });
-    if (p === 'granted') await useLayoutDir(d);
-  } catch (e) { if (e.name !== 'AbortError') slot('sDir', 'lcErr', [e.message], 'bad'); }
-};
 // remembered connections: MC Report, the other Excel files (plan, last week, CheckMc), layout folder, Layout Check data folder
 // They reconnect by themselves when the browser still allows it; otherwise the first click on the page (or the button) asks once.
 var XL_TYPES = [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }];
@@ -2705,7 +2695,6 @@ function paintConnCard() {
   setRow('icMc', 'nmMc', 'bMc', !!(REF.db && FILE_META.mc), FILE_META.mc ? FILE_META.mc.name + (FILE_META.mc.mtime ? ' · ' + fmtDT(FILE_META.mc.mtime) : '') : '');
   setRow('icPlan', 'nmPlan', 'bFiles', !!(REF.plan && FILE_META.plan), FILE_META.plan ? FILE_META.plan.name + (FILE_META.plan.mtime ? ' · ' + fmtDT(FILE_META.plan.mtime) : '') : '');
   setRow('icDir', 'nmDir', 'bDir', !!(LAYDIR || FILES.length), FILE_META.dir ? FILE_META.dir.name : (LAYDIR ? LAYDIR.name : ''), true);
-  if ($('bDirRefresh')) $('bDirRefresh').hidden = !(LAYDIR || FILE_META.dir);
 }
 window.paintConnCard = paintConnCard;
 async function paintRemember() {

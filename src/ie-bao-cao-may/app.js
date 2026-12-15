@@ -176,15 +176,6 @@ $('bDir').onclick = async function () {
   try { var d = await window.showDirectoryPicker({ id: 'layroot', mode: 'read' }); await KV.set('cdir', d); await useLayoutDir(d); paintRemember(); }
   catch (e) { if (e.name !== 'AbortError') slot('sDir', 'lcErr', [e.message], 'bad'); }
 };
-if ($('bDirRefresh')) $('bDirRefresh').onclick = async function () {
-  try {
-    var d = LAYDIR || (await KV.get('cdir'));
-    if (!d) { $('bDir').click(); return; }
-    var p = await d.queryPermission({ mode: 'read' });
-    if (p !== 'granted') p = await d.requestPermission({ mode: 'read' });
-    if (p === 'granted') await useLayoutDir(d);
-  } catch (e) { if (e.name !== 'AbortError') slot('sDir', 'lcErr', [e.message], 'bad'); }
-};
 // remembered connections: MC Report, the other Excel files (plan, last week, CheckMc), layout folder, Layout Check data folder
 // They reconnect by themselves when the browser still allows it; otherwise the first click on the page (or the button) asks once.
 var XL_TYPES = [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }];
@@ -210,7 +201,6 @@ function paintConnCard() {
   setRow('icMc', 'nmMc', 'bMc', !!(REF.db && FILE_META.mc), FILE_META.mc ? FILE_META.mc.name + (FILE_META.mc.mtime ? ' · ' + fmtDT(FILE_META.mc.mtime) : '') : '');
   setRow('icPlan', 'nmPlan', 'bFiles', !!(REF.plan && FILE_META.plan), FILE_META.plan ? FILE_META.plan.name + (FILE_META.plan.mtime ? ' · ' + fmtDT(FILE_META.plan.mtime) : '') : '');
   setRow('icDir', 'nmDir', 'bDir', !!(LAYDIR || FILES.length), FILE_META.dir ? FILE_META.dir.name : (LAYDIR ? LAYDIR.name : ''), true);
-  if ($('bDirRefresh')) $('bDirRefresh').hidden = !(LAYDIR || FILE_META.dir);
 }
 window.paintConnCard = paintConnCard;
 async function paintRemember() {
