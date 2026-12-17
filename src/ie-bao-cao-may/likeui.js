@@ -36,12 +36,13 @@ function lkCtxShared(host) {
 var LKC = null;                                                            // the context drawn last (used by the Excel button)
 async function lkOpen() {
   if (typeof LCDIR !== 'undefined' && LCDIR) { try { PS.shared = await pReadDir(LCDIR, 'prep/shared'); } catch (e) { } }       // the latest "same layout" confirmations of IE Tech
+  if (window.ensurePrevLoaded) await ensurePrevLoaded();
   lkRender(lkCtxCons());
 }
 // IE Tech / Supervisor: the card at the bottom of the screen (hidden until the button is pressed)
 async function lkOpenShared(host, root) {
   if (!root) { host.innerHTML = '<div class="empty">' + esc(t('prNeedConn')) + '</div>'; return; }
-  await tLoadAll(root); TS.scanFiles = await lkScanFrom(root); TS.simRows = null; TS.simSig = null;
+  await tLoadAll(root); TS.scanFiles = await lkScanFrom(root); TS.simRows = null; TS.simSig = null; LK._cache = null;
   lkRender(lkCtxShared(host));
 }
 function lkToggleShared(btn, host, rootFn) {
@@ -58,7 +59,14 @@ function lkProfiles(only) {
   });
   return out;
 }
-function lkRows(ctx) { return layoutLike(ctx.files(), ctx.shared(), ctx.plan(), { inPlan: LK.inPlan, pct: LK.pct }); }
+function lkRows(ctx) {
+  var files = ctx.files(), shared = ctx.shared();
+  var sig = (window.DATA_VER || 0) + '|' + LK.inPlan + '|' + LK.pct + '|' + files.length + '|' + shared.length + '|' + (ctx.host && ctx.host.id || '');
+  if (LK._cache && LK._cache.sig === sig) return LK._cache.rows;
+  var rows = layoutLike(files, shared, ctx.plan(), { inPlan: LK.inPlan, pct: LK.pct });
+  LK._cache = { sig: sig, rows: rows };
+  return rows;
+}
 function lkPuOf(r, ctx) { return r.lines.map(function (l) { return (ctx || LKC).puOf(l); }).filter(function (p, i, a) { return p && a.indexOf(p) === i; }); }
 function lkDay(ms) { return ms == null ? '' : new Date(ms).toISOString().slice(0, 10); }
 function lkSource(r) { return r.level === 'MATCH' ? r.source.split('+').map(function (x) { return t('lkSrc_' + x); }).join(' + ') : ''; }

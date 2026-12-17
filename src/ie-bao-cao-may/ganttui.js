@@ -5,7 +5,7 @@
 var GT = { from: '', weeks: 4, pu: '', q: '', st: '' };
 function gtBase() { if (!REF.demand && REF.planRows && REF.db) REF.demand = buildDemand(REF.planRows, effDb(), REF.groups || {}); return REF.demand || REF.mbl || null; }
 function gtClassifier() {
-  var rows = layoutLike(lkFiles(), PS.shared || [], lkPlan(), {}), mid = {};
+  var rows = layoutLike(lkFiles(), PS.shared || [], lkPlan(), { ops: false }), mid = {};
   rows.forEach(function (r) { if (r.matchId) mid[baseKey(r.style)] = r.matchId; });
   var idx = opSimIndex(lkFiles()), thr = LK.pct / 100;
   return function (a, b) {
@@ -17,6 +17,7 @@ function gtClassifier() {
 function gtStName(s) { return s === 'EMPTY' ? t('gtEMPTY') : s === 'NC' ? t('gtNC') : s === 'REPEAT' ? t('gtREPEAT') : s === 'EASY' ? t('gtEASY') : t('gtNEW'); }
 async function gtOpen() {
   if (typeof LCDIR !== 'undefined' && LCDIR) { try { PS.shared = await pReadDir(LCDIR, 'prep/shared'); } catch (e) { } }       // IE Tech's "same layout" confirmations
+  if (window.ensurePrevLoaded) await ensurePrevLoaded();
   gtRender();
 }
 function gtIso(ms) { return new Date(ms).toISOString().slice(0, 10); }

@@ -404,9 +404,10 @@ function buildExport(rv, ref, files, today) {
   return { db: out, changes: changes, exc: exc, layout: lay, newChanged: nc, scanState: st, nApproved: approved.length };
 }
 function scanStateJson(files, now) {
-  var out = { version: 2, savedAt: now.toISOString(), files: {} };
+  var out = { version: 3, savedAt: now.toISOString(), files: {} };
   files.forEach(function (f) {
-    out.files[f.path] = { hash: f.hash, content: f.content || '', oldContent: f.oldContent || '', workDate: f.workDate instanceof Date ? f.workDate.toISOString() : (f.workDate || ''),
+    out.files[f.path] = { hash: f.hash, size: f.size != null ? f.size : null, mtime: f.mtime != null ? f.mtime : null,
+      content: f.content || '', oldContent: f.oldContent || '', workDate: f.workDate instanceof Date ? f.workDate.toISOString() : (f.workDate || ''),
       change: f.change || '', mode: f.mode || '', type: f.type || '', obd: f.obd || 0, status: f.status, note: notesText(f.notes, 'en'),
       units: (f.units || []).map(function (u) { return { sheet: u.sheet, section: u.section, styleText: u.styleText, b3: u.b3 || '', d3: u.d3 || '', d4: u.d4 || '', j6: u.j6 || '', b11: u.b11 || '', rows: u.rows, op: u.op || null }; }) };
   });

@@ -27,11 +27,16 @@ function pDay(k, wd) { var d = new Date(k), p = function (x) { return String(x).
 function pIso(k) { var d = new Date(k); return d.toISOString().slice(0, 10); }
 async function pReadDir(root, path) {
   var d = root; try { for (var p of path.split('/')) d = await d.getDirectoryHandle(p); } catch (e) { return []; }
-  return readJsonFiles(d);
+  return readJsonFiles(d, path);
 }
 window.prepLoadLc = async function (root) {
-  PS.reviews = await pReadDir(root, 'prep/reviews'); PS.shared = await pReadDir(root, 'prep/shared');
-  try { var f = await (await (await root.getDirectoryHandle('prep')).getFileHandle('rules.json')).getFile(); var r = JSON.parse(await f.text()); if (r && r.ratios) PS.rules = r; } catch (e) { }
+  var res = await Promise.all([
+    pReadDir(root, 'prep/reviews'),
+    pReadDir(root, 'prep/shared'),
+    (async function () { try { var f = await (await (await root.getDirectoryHandle('prep')).getFileHandle('rules.json')).getFile(); return JSON.parse(await f.text()); } catch (e) { return null; } })()
+  ]);
+  PS.reviews = res[0]; PS.shared = res[1];
+  if (res[2] && res[2].ratios) PS.rules = res[2];
 };
 function pRange() {
   var v = $('pFrom').value, f = v ? Date.UTC(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) : SRC().dates[0];

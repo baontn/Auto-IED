@@ -1,92 +1,173 @@
 // ===================== APP =====================
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-function applyPuMap() { REF.pu = mergePuMaps(REF.puMc, REF.puLM); try { localStorage.setItem('mdb_pus', JSON.stringify([...new Set(Object.values(REF.pu || {}).filter(Boolean))])); } catch (e) { } }
-var REF = { groups: null, db: null, plan: null, costing: {} }, PREV = {}, FILES = [], DONE = [], RV = null, cancel = false;
-var LC = null, LCDIR = null;
+var DATA_VER = 0;
+function bumpDataVer() { DATA_VER++; }
+function applyPuMap() { REF.pu = mergePuMaps(REF.puMc, REF.puLM); try { localStorage.setItem('mdb_pus', JSON.stringify([...new Set(Object.values(REF.pu || {}).filter(Boolean))])); } catch (e) { } bumpDataVer(); }
+var REF = { groups: null, db: null, plan: null, costing: {} }, PREV = {}, PREV_SRC = '', FILES = [], DONE = [], RV = null, cancel = false;
+var LC = null, LCDIR = null, LAYDIR = null, DIR_LISTING = false;
+var FILE_META = { mc: null, plan: null, dir: null, lc: null };
 var SLOT = { sMc: null, sPlan: null, sPrev: null, sCk: null, sDir: null, sLc: null }, UNKNOWN = [], PROG = null, SAVED = null;
 var VIEW = 'review', CHIP = 'all', PENDING = 0;
 
 function readWb(file, opts) { return file.arrayBuffer().then(function (b) { return XLSX.read(new Uint8Array(b), Object.assign({ type: 'array', cellDates: true }, opts || {})); }); }
+// Background Excel parser worker: reads ArrayBuffer ONCE, parses only needed sheets off the main thread, preserves dates & MC STATUS formulas
+var _xlW = null, _xlSeq = 0, _xlPend = {};
+function getXlWorker() {
+  if (_xlW) return _xlW;
+  try {
+    var wCode = $('xlsxlib').textContent + '\n;\n' +
+      'function _aoa(ws,maxCol){if(!ws||!ws["!ref"])return[];var maxR=0;Object.keys(ws).forEach(function(k){if(k[0]!=="!"){var r=XLSX.utils.decode_cell(k).r;if(r>maxR)maxR=r;}});var R=XLSX.utils.decode_range(ws["!ref"]);R.e.r=maxR;if(maxCol!=null)R.e.c=Math.min(R.e.c,maxCol);return XLSX.utils.sheet_to_json(ws,{header:1,range:R,defval:"",raw:true,blankrows:false});}\n' +
+      'onmessage=function(e){var d=e.data,u8=new Uint8Array(d.buf);try{\n' +
+      'var w0=XLSX.read(u8,{type:"array",bookSheets:true}),n=w0.SheetNames;\n' +
+      'if(n.indexOf("SCAN STATE")>=0){var wb=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["SCAN STATE","LAYOUT DATA"]});postMessage({id:d.id,kind:"prev",ss:_aoa(wb.Sheets["SCAN STATE"]),ld:_aoa(wb.Sheets["LAYOUT DATA"])});return;}\n' +
+      'if(n.indexOf("ScanState")>=0&&n.indexOf("Data")>=0){var wb2=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["Data"]});postMessage({id:d.id,kind:"ck",data:_aoa(wb2.Sheets["Data"],18)});return;}\n' +
+      'if(n.indexOf("MACHINE GROUP")>=0){var wb3=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["MACHINE DATABASE","MACHINE GROUP","COSTING PROPOSAL","MACHINE BY LINE","PU LIST"]});\n' +
+      'var hasSt=n.indexOf("MC STATUS")>=0,stAoa=null,stF=null;\n' +
+      'if(hasSt){var wst=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:true,cellHTML:false,cellStyles:false,sheets:["MC STATUS"]}).Sheets["MC STATUS"];\n' +
+      'if(wst){stAoa=_aoa(wst,20);stF={};for(var r=0;r<40;r++){for(var c=0;c<=20;c++){var ad=XLSX.utils.encode_cell({r:r,c:c});if(wst[ad]&&wst[ad].f)stF[ad]={f:wst[ad].f};}}}}\n' +
+      'postMessage({id:d.id,kind:"mc",hasDb:!!wb3.Sheets["MACHINE DATABASE"],hasGrp:!!wb3.Sheets["MACHINE GROUP"],hasC:!!wb3.Sheets["COSTING PROPOSAL"],hasMbl:!!wb3.Sheets["MACHINE BY LINE"],hasPu:!!wb3.Sheets["PU LIST"],\n' +
+      'grp:_aoa(wb3.Sheets["MACHINE GROUP"],1),db:_aoa(wb3.Sheets["MACHINE DATABASE"],15),cost:wb3.Sheets["COSTING PROPOSAL"]?_aoa(wb3.Sheets["COSTING PROPOSAL"],10):null,\n' +
+      'mbl:wb3.Sheets["MACHINE BY LINE"]?_aoa(wb3.Sheets["MACHINE BY LINE"],5):null,st:stAoa,stF:stF,pu:wb3.Sheets["PU LIST"]?_aoa(wb3.Sheets["PU LIST"],2):null});return;}\n' +
+      'if(n.indexOf("MasterPlan-Full")>=0){var wb4=XLSX.read(u8,{type:"array",cellDates:true,cellFormula:false,cellHTML:false,cellStyles:false,sheets:["MasterPlan-Full"]});postMessage({id:d.id,kind:"plan",rows:_aoa(wb4.Sheets["MasterPlan-Full"],5)});return;}\n' +
+      'postMessage({id:d.id,kind:"unknown"});\n' +
+      '}catch(err){postMessage({id:d.id,err:String(err&&err.message||err)});}};';
+    _xlW = new Worker(URL.createObjectURL(new Blob([wCode], { type: 'text/javascript' })));
+    _xlW.onmessage = function (e) { var r = e.data, p = _xlPend[r.id]; if (!p) return; delete _xlPend[r.id]; if (r.err) p.rej(new Error(r.err)); else p.res(r); };
+    _xlW.onerror = function (ev) { Object.keys(_xlPend).forEach(function (k) { _xlPend[k].rej(new Error(ev.message || 'Worker error')); delete _xlPend[k]; }); _xlW = null; };
+    return _xlW;
+  } catch (e) { return null; }
+}
+function parseExcelOnce(file) {
+  return file.arrayBuffer().then(function (buf) {
+    var w = getXlWorker();
+    if (w) return new Promise(function (res, rej) { var id = ++_xlSeq; _xlPend[id] = { res: res, rej: rej }; w.postMessage({ id: id, buf: buf }, [buf]); });
+    var u8 = new Uint8Array(buf), w0 = XLSX.read(u8, { type: 'array', bookSheets: true }), n = w0.SheetNames;
+    if (n.indexOf('SCAN STATE') >= 0) { var wb = XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, sheets: ['SCAN STATE', 'LAYOUT DATA'] }); return { kind: 'prev', ss: sheetAoa(wb.Sheets['SCAN STATE']), ld: sheetAoa(wb.Sheets['LAYOUT DATA']) }; }
+    if (n.indexOf('ScanState') >= 0 && n.indexOf('Data') >= 0) { var wb2 = XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, sheets: ['Data'] }); return { kind: 'ck', data: sheetAoa(wb2.Sheets['Data'], 18) }; }
+    if (n.indexOf('MACHINE GROUP') >= 0) {
+      var wb3 = XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, sheets: ['MACHINE DATABASE', 'MACHINE GROUP', 'COSTING PROPOSAL', 'MACHINE BY LINE', 'PU LIST'] });
+      var wst = n.indexOf('MC STATUS') >= 0 ? XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: true, cellHTML: false, cellStyles: false, sheets: ['MC STATUS'] }).Sheets['MC STATUS'] : null;
+      return { kind: 'mc', hasDb: !!wb3.Sheets['MACHINE DATABASE'], hasGrp: !!wb3.Sheets['MACHINE GROUP'], hasC: !!wb3.Sheets['COSTING PROPOSAL'], hasMbl: !!wb3.Sheets['MACHINE BY LINE'], hasPu: !!wb3.Sheets['PU LIST'],
+        grp: sheetAoa(wb3.Sheets['MACHINE GROUP'], 1), db: sheetAoa(wb3.Sheets['MACHINE DATABASE'], 15), cost: wb3.Sheets['COSTING PROPOSAL'] ? sheetAoa(wb3.Sheets['COSTING PROPOSAL'], 10) : null,
+        mbl: wb3.Sheets['MACHINE BY LINE'] ? sheetAoa(wb3.Sheets['MACHINE BY LINE'], 5) : null, st: wst ? sheetAoa(wst, 20) : null, stF: wst, pu: wb3.Sheets['PU LIST'] ? sheetAoa(wb3.Sheets['PU LIST'], 2) : null };
+    }
+    if (n.indexOf('MasterPlan-Full') >= 0) { var wb4 = XLSX.read(u8, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, sheets: ['MasterPlan-Full'] }); return { kind: 'plan', rows: sheetAoa(wb4.Sheets['MasterPlan-Full'], 5) }; }
+    return { kind: 'unknown' };
+  });
+}
 function slot(id, key, args, cls) { SLOT[id] = { key: key, args: args || [], cls: cls }; renderSlots(); ready(); }
 function renderSlots() {
   Object.keys(SLOT).forEach(function (id) {
-    var s = SLOT[id], el = $(id);
+    var s = SLOT[id], el = $(id); if (!el) return;
     if (!s) { el.className = 'st-wait'; el.textContent = t('notLoaded'); return; }
     el.className = 'st-' + (s.cls || 'ok'); el.textContent = (s.cls === 'ok' ? '✓ ' : '') + t(s.key, s.args);
   });
-  $('sUnknown').textContent = UNKNOWN.map(function (n) { return t('unknownFile', [n]); }).join(' · ');
+  if ($('sUnknown')) $('sUnknown').textContent = UNKNOWN.map(function (n) { return t('unknownFile', [n]); }).join(' · ');
+  if (window.paintConnCard) paintConnCard();
 }
 function ready() {
-  var ok = REF.db && REF.plan && FILES.length && !PENDING;
+  var ok = REF.db && REF.plan && FILES.length && !PENDING && !DIR_LISTING;
   $('go').disabled = !ok;
-  if (!PROG) $('pt').textContent = ok ? '' : t('needInputs');
+  if ($('ppcScan')) $('ppcScan').disabled = !ok;
+  if (!PROG) $('pt').textContent = DIR_LISTING ? t('dirListingWait') : (ok ? '' : t('needInputs'));
 }
 
 // ---- 1. inputs: files are recognised by their sheets ----
 $('fFiles').onchange = function (e) { UNKNOWN = []; [].slice.call(e.target.files).forEach(processExcel); };
 function processExcel(f) {
-  {
-    PENDING++; ready();
-    readWb(f, { bookSheets: true }).then(function (w) {
-      var n = w.SheetNames;
-      if (n.indexOf('SCAN STATE') >= 0) {
-        return readWb(f, { sheets: ['SCAN STATE', 'LAYOUT DATA'] }).then(function (wb) {
-          PREV = loadIndex(wb); slot('sPrev', 'prevInfo', [Object.keys(PREV).length], 'ok');
-        });
-      }
-      if (n.indexOf('ScanState') >= 0 && n.indexOf('Data') >= 0) {
-        return readWb(f, { sheets: ['Data'] }).then(function (wb) { REF.ck = loadCheckMc(sheetAoa(wb.Sheets['Data'], 18)); slot('sCk', 'ckInfo', [REF.ck.n], 'ok'); });
-      }
-      if (n.indexOf('MACHINE GROUP') >= 0) {
-        slot('sMc', 'reading', [], 'wait');
-        return readWb(f, { sheets: ['MACHINE DATABASE', 'MACHINE GROUP', 'COSTING PROPOSAL', 'MACHINE BY LINE', 'MC STATUS', 'PU LIST'] }).then(function (wb) {
-          if (!wb.Sheets['MACHINE DATABASE'] || !wb.Sheets['MACHINE GROUP']) return slot('sMc', 'mcMissing', [], 'bad');
-          REF.groups = loadGroups(sheetAoa(wb.Sheets['MACHINE GROUP'], 1));
-          REF.db = loadDb(sheetAoa(wb.Sheets['MACHINE DATABASE'], 15));
-          var hasC = !!wb.Sheets['COSTING PROPOSAL'];
-          REF.costing = hasC ? loadCosting(sheetAoa(wb.Sheets['COSTING PROPOSAL'], 10)) : {};
-          REF.mbl = wb.Sheets['MACHINE BY LINE'] ? loadMbl(sheetAoa(wb.Sheets['MACHINE BY LINE'], 5)) : null;
-          REF.avail = wb.Sheets['MC STATUS'] ? loadAvail(sheetAoa(wb.Sheets['MC STATUS'], 20), REF.groups, wb.Sheets['MC STATUS']) : {};
-          REF.puMc = wb.Sheets['PU LIST'] ? loadPuList(sheetAoa(wb.Sheets['PU LIST'], 2)) : {}; applyPuMap();
-          SLOT.sMc = { key: 'mcInfo', args: [Object.keys(REF.db.byKey).length, Object.keys(REF.groups).length, hasC ? t('costingN', [Object.keys(REF.costing).length]) : t('noCosting')], cls: hasC ? 'ok' : 'bad' };
-          renderSlots(); ready();
-        });
-      }
-      if (n.indexOf('MasterPlan-Full') >= 0) {
-        slot('sPlan', 'reading', [], 'wait');
-        return readWb(f, { sheets: ['MasterPlan-Full'] }).then(function (wb) {
-          REF.planRows = sheetAoa(wb.Sheets['MasterPlan-Full'], 5); REF.plan = loadPlan(REF.planRows); REF.planFile = f.name; REF.planAt = new Date(); REF.demand = null;
-          slot('sPlan', 'planInfo', [Object.keys(REF.plan.names).length], 'ok');
-        });
-      }
-      UNKNOWN.push(f.name); renderSlots();
-    }).catch(function (err) { UNKNOWN.push(f.name + ' (' + err.message + ')'); renderSlots(); })
-      .then(function () { PENDING--; ready(); });
-  }
+  PENDING++; ready();
+  return parseExcelOnce(f).then(function (r) {
+    if (r.kind === 'prev') {
+      PREV = loadIndex({ Sheets: { 'SCAN STATE': XLSX.utils.aoa_to_sheet(r.ss), 'LAYOUT DATA': XLSX.utils.aoa_to_sheet(r.ld) } });
+      PREV_SRC = 'file:' + f.name;
+      bumpDataVer();
+      slot('sPrev', 'prevInfo', [Object.keys(PREV).length], 'ok');
+      return;
+    }
+    if (r.kind === 'ck') {
+      REF.ck = loadCheckMc(r.data);
+      slot('sCk', 'ckInfo', [REF.ck.n], 'ok');
+      return;
+    }
+    if (r.kind === 'mc') {
+      if (!r.hasDb || !r.hasGrp) return slot('sMc', 'mcMissing', [], 'bad');
+      REF.groups = loadGroups(r.grp);
+      REF.db = loadDb(r.db);
+      REF.costing = r.hasC && r.cost ? loadCosting(r.cost) : {};
+      REF.mbl = r.hasMbl && r.mbl ? loadMbl(r.mbl) : null;
+      REF.avail = r.st ? loadAvail(r.st, REF.groups, r.stF) : {};
+      REF.puMc = r.hasPu && r.pu ? loadPuList(r.pu) : {};
+      REF.demand = null; REF.fv = null; REF.dbOver = null;
+      if (window.PS) { PS.changes = null; PS.rows = null; }
+      FILE_META.mc = { name: f.name, mtime: f.lastModified || 0, size: f.size || 0 };
+      applyPuMap();
+      SLOT.sMc = { key: 'mcInfo', args: [Object.keys(REF.db.byKey).length, Object.keys(REF.groups).length, r.hasC ? t('costingN', [Object.keys(REF.costing).length]) : t('noCosting')], cls: r.hasC ? 'ok' : 'bad' };
+      renderSlots(); ready();
+      return;
+    }
+    if (r.kind === 'plan') {
+      REF.planRows = r.rows; REF.plan = loadPlan(REF.planRows); REF.planFile = f.name; REF.planAt = new Date();
+      REF.demand = null; REF.fv = null;
+      if (window.PS) { PS.changes = null; PS.rows = null; }
+      FILE_META.plan = { name: f.name, mtime: f.lastModified || 0, size: f.size || 0 };
+      bumpDataVer();
+      slot('sPlan', 'planInfo', [Object.keys(REF.plan.names).length], 'ok');
+      return;
+    }
+    UNKNOWN.push(f.name); renderSlots();
+  }).catch(function (err) { UNKNOWN.push(f.name + ' (' + err.message + ')'); renderSlots(); })
+    .then(function () { PENDING--; ready(); });
 }
 $('fDir').onchange = function (e) {
   FILES = [].slice.call(e.target.files).filter(function (f) {
     var p = (f.webkitRelativePath || f.name).toLowerCase();
     return /\.xls[xmb]?$/i.test(f.name) && f.name.indexOf('~$') !== 0 && !CFG.skipFolders.some(function (w) { return p.indexOf(w) >= 0; });
   });
+  FILE_META.dir = { name: (FILES[0] && FILES[0].webkitRelativePath ? FILES[0].webkitRelativePath.split('/')[0] : 'Layouts'), n: FILES.length };
   slot('sDir', 'dirInfo', [FILES.length], FILES.length ? 'ok' : 'bad');
 };
 async function filesFromDir(dir) {
   var out = [], n = 0, skip = function (p) { p = '/' + p.toLowerCase() + '/'; return CFG.skipFolders.some(function (w) { return p.indexOf(w.indexOf('/') < 0 ? '/' + w + '/' : w) >= 0; }); };
+  var fileJobs = [], CONC = 16;
   async function walk(d, path, depth) {
+    var subdirs = [];
     for await (var e of d.values()) {
-      if (e.kind === 'directory') { if (depth < 12 && !skip(path + e.name)) await walk(e, path + e.name + '/', depth + 1); continue; }
+      if (e.kind === 'directory') { if (depth < 12 && !skip(path + e.name)) subdirs.push([e, path + e.name + '/']); continue; }
       if (!/\.xls[xmb]?$/i.test(e.name) || e.name.indexOf('~$') === 0) continue;
-      var f = await e.getFile();
-      out.push({ name: f.name, size: f.size, lastModified: f.lastModified, webkitRelativePath: dir.name + '/' + path + e.name, arrayBuffer: f.arrayBuffer.bind(f) });
-      if (++n % 100 === 0) slot('sDir', 'dirListing', [n], 'wait');
+      fileJobs.push([e, dir.name + '/' + path + e.name]);
+    }
+    for (var i = 0; i < subdirs.length; i += 8) {
+      await Promise.all(subdirs.slice(i, i + 8).map(function (s) { return walk(s[0], s[1], depth + 1); }));
     }
   }
-  await walk(dir, '', 0); return out;
+  await walk(dir, '', 0);
+  var idx = 0;
+  async function worker() {
+    while (idx < fileJobs.length) {
+      var job = fileJobs[idx++];
+      try {
+        var f = await job[0].getFile();
+        out.push({ name: f.name, size: f.size, lastModified: f.lastModified, webkitRelativePath: job[1], arrayBuffer: f.arrayBuffer.bind(f) });
+        if (++n % 100 === 0) slot('sDir', 'dirListing', [n], 'wait');
+      } catch (e) { }
+    }
+  }
+  var workers = []; for (var k = 0; k < Math.min(CONC, Math.max(1, fileJobs.length)); k++) workers.push(worker());
+  await Promise.all(workers);
+  return out;
 }
-async function useLayoutDir(d) { slot('sDir', 'dirListing', [0], 'wait'); PENDING++; ready(); try { FILES = await filesFromDir(d); slot('sDir', 'dirInfo', [FILES.length], FILES.length ? 'ok' : 'bad'); } finally { PENDING--; ready(); } }
-async function useMcHandle(h) { var f = await h.getFile(); UNKNOWN = []; processExcel(f); }
+async function useLayoutDir(d) {
+  LAYDIR = d; FILE_META.dir = { name: d.name, n: 0 };
+  if (window.TS) TS.lay = d;
+  DIR_LISTING = true; slot('sDir', 'dirListing', [0], 'wait'); PENDING++; ready();
+  try {
+    FILES = await filesFromDir(d);
+    FILE_META.dir = { name: d.name, n: FILES.length };
+    slot('sDir', 'dirInfo', [FILES.length], FILES.length ? 'ok' : 'bad');
+  } finally { DIR_LISTING = false; PENDING--; ready(); }
+}
+async function useMcHandle(h) { var f = await h.getFile(); UNKNOWN = []; return processExcel(f); }
 $('bMc').onclick = async function () {
   try { var h = (await window.showOpenFilePicker({ id: 'mcreport', types: [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }] }))[0]; await KV.set('cmc', h); await useMcHandle(h); paintRemember(); }
   catch (e) { if (e.name !== 'AbortError') slot('sMc', 'lcErr', [e.message], 'bad'); }
@@ -98,7 +179,7 @@ $('bDir').onclick = async function () {
 // remembered connections: MC Report, the other Excel files (plan, last week, CheckMc), layout folder, Layout Check data folder
 // They reconnect by themselves when the browser still allows it; otherwise the first click on the page (or the button) asks once.
 var XL_TYPES = [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }];
-async function useFileHandle(h) { var f = await h.getFile(); processExcel(f); }
+async function useFileHandle(h) { var f = await h.getFile(); return processExcel(f); }
 $('bFiles').onclick = async function () {
   if (!window.showOpenFilePicker) { $('fFiles').click(); return; }
   try {
@@ -109,35 +190,69 @@ $('bFiles').onclick = async function () {
     paintRemember();
   } catch (e) { if (e.name !== 'AbortError') slot('sPlan', 'lcErr', [e.message], 'bad'); }
 };
+function paintConnCard() {
+  var setRow = function (okId, nameId, btnId, ok, name, opt) {
+    var o = $(okId), nm = $(nameId), b = $(btnId);
+    if (o) o.textContent = ok ? '✅' : (opt ? '➖' : '❌');
+    if (nm) nm.textContent = name || t('notLoaded');
+    if (b) b.textContent = ok ? t('btnChange') : t('btnChoose');
+  };
+  setRow('icLc', 'nmLc', 'bLc', !!LCDIR, LCDIR ? LCDIR.name : (FILE_META.lc && FILE_META.lc.name));
+  setRow('icMc', 'nmMc', 'bMc', !!(REF.db && FILE_META.mc), FILE_META.mc ? FILE_META.mc.name + (FILE_META.mc.mtime ? ' · ' + fmtDT(FILE_META.mc.mtime) : '') : '');
+  setRow('icPlan', 'nmPlan', 'bFiles', !!(REF.plan && FILE_META.plan), FILE_META.plan ? FILE_META.plan.name + (FILE_META.plan.mtime ? ' · ' + fmtDT(FILE_META.plan.mtime) : '') : '');
+  setRow('icDir', 'nmDir', 'bDir', !!(LAYDIR || FILES.length), FILE_META.dir ? FILE_META.dir.name : (LAYDIR ? LAYDIR.name : ''), true);
+}
+window.paintConnCard = paintConnCard;
 async function paintRemember() {
   var h = { mc: await KV.get('cmc'), files: (await KV.get('cfiles')) || [], dir: await KV.get('cdir'), lc: await KV.get('cdata') }, names = [];
+  if (h.mc && !FILE_META.mc) FILE_META.mc = { name: h.mc.name, mtime: 0, size: 0 };
+  if (h.dir && !FILE_META.dir) FILE_META.dir = { name: h.dir.name, n: 0 };
+  if (h.lc && !FILE_META.lc) FILE_META.lc = { name: h.lc.name };
   if (h.mc) names.push(t('inMc') + ': ' + h.mc.name); if (h.files.length) names.push(t('remFiles') + ': ' + h.files.map(function (x) { return x.name; }).join(', '));
   if (h.dir) names.push(t('inDir') + ': ' + h.dir.name); if (h.lc) names.push(t('lcTitle') + ': ' + h.lc.name);
-  $('remBar').hidden = !names.length; $('remList').textContent = names.join(' · ');
+  if ($('remBar')) { $('remBar').hidden = !names.length; $('remList').textContent = names.join(' · '); }
+  paintConnCard();
 }
 var RECON = false, RECON_ARMED = false;
-async function reconnect(ask) {
-  if (RECON) return; RECON = true;
-  var steps = [['cmc', 'read', useMcHandle], ['cfiles', 'read', useFileHandle], ['cdir', 'read', useLayoutDir], ['cdata', 'readwrite', function (d) { return connectLc(d); }]], miss = [], done = 0, mcName = '';
+async function reconnect(ask, opts) {
+  if (RECON) return; RECON = true; opts = opts || {};
+  var miss = [], done = 0;
   try {
-    for (var i = 0; i < steps.length; i++) {
-      var v = await KV.get(steps[i][0]); if (!v) continue;
-      var list = Array.isArray(v) ? v : [v], keep = [];
-      if (steps[i][0] === 'cmc') mcName = v.name;
-      UNKNOWN = steps[i][0] === 'cfiles' ? [] : UNKNOWN;
-      for (var j = 0; j < list.length; j++) {
-        var h = list[j]; if (steps[i][0] === 'cfiles' && h.name === mcName) { keep.push(h); continue; }
-        try {
-          var p = await h.queryPermission({ mode: steps[i][1] });
-          if (p !== 'granted' && ask) p = await h.requestPermission({ mode: steps[i][1] });
-          if (p !== 'granted') { miss.push(h.name); keep.push(h); continue; }
-          await steps[i][2](h); keep.push(h); done++;
-        } catch (e) { if (!(steps[i][0] === 'cfiles' && e && e.name === 'NotFoundError')) keep.push(h); miss.push(h.name); }       // a moved/deleted file is forgotten
-      }
-      if (Array.isArray(v) && keep.length !== v.length) await KV.set(steps[i][0], keep);
+    var vals = await Promise.all([KV.get('cmc'), KV.get('cfiles'), KV.get('cdir'), KV.get('cdata')]);
+    var hMc = vals[0], hFiles = Array.isArray(vals[1]) ? vals[1] : (vals[1] ? [vals[1]] : []), hDir = vals[2], hData = vals[3];
+    var mcName = hMc ? hMc.name : '';
+    async function checkPerm(h, mode) {
+      var p = await h.queryPermission({ mode: mode });
+      if (p !== 'granted' && ask) p = await h.requestPermission({ mode: mode });
+      return p === 'granted';
     }
+    var tasks = [];
+    if (hMc) tasks.push((async function () {
+      try { if (!(await checkPerm(hMc, 'read'))) { miss.push(hMc.name); return; } await useMcHandle(hMc); done++; }
+      catch (e) { miss.push(hMc.name); }
+    })());
+    if (hFiles.length) tasks.push((async function () {
+      UNKNOWN = []; var keep = [];
+      for (var j = 0; j < hFiles.length; j++) {
+        var h = hFiles[j]; if (h.name === mcName) { keep.push(h); continue; }
+        try {
+          if (!(await checkPerm(h, 'read'))) { miss.push(h.name); keep.push(h); continue; }
+          await useFileHandle(h); keep.push(h); done++;
+        } catch (e) { if (!(e && e.name === 'NotFoundError')) keep.push(h); miss.push(h.name); }
+      }
+      if (keep.length !== hFiles.length) await KV.set('cfiles', keep);
+    })());
+    if (hData) tasks.push((async function () {
+      try { if (!(await checkPerm(hData, 'readwrite'))) { miss.push(hData.name); return; } await connectLc(hData); done++; }
+      catch (e) { miss.push(hData.name); }
+    })());
+    if (hDir && !opts.skipDir) tasks.push((async function () {
+      try { if (!(await checkPerm(hDir, 'read'))) { miss.push(hDir.name); return; } await useLayoutDir(hDir); done++; }
+      catch (e) { miss.push(hDir.name); }
+    })());
+    await Promise.all(tasks);
   } finally { RECON = false; }
-  $('remMsg').textContent = miss.length ? (ask ? t('remAgain', [miss.join(', ')]) : '') : (done ? t('remOk') : '');
+  if ($('remMsg')) $('remMsg').textContent = miss.length ? (ask ? t('remAgain', [miss.join(', ')]) : '') : (done ? t('remOk') : '');
   if (miss.length && !ask && !RECON_ARMED) {                                         // ask once on the first click (a permission prompt needs a click)
     RECON_ARMED = true;
     document.addEventListener('pointerdown', function onFirst(ev) {
@@ -149,17 +264,55 @@ async function reconnect(ask) {
   paintRemember();
 }
 $('bReconnect').onclick = function () { reconnect(true); };
-// ---- Layout Check data folder (read + write) ----
-function readJsonFiles(dir) {
-  var out = [];
-  return (async function () {
-    for await (var entry of dir.values()) {
-      if (entry.kind !== 'file' || !/\.json$/i.test(entry.name)) continue;
-      try { out.push(JSON.parse(await (await entry.getFile()).text())); } catch (e) { }
+// ---- Layout Check data folder (read + write) with bounded-concurrency parallel reads + safe cache for immutable folders ----
+var JSON_CACHE = {}, JSON_CACHE_ROOT = null;
+function clearJsonCache() { JSON_CACHE = {}; }
+async function readJsonFiles(dir, cacheKey) {
+  var entries = [], CONC = 16;
+  for await (var entry of dir.values()) {
+    if (entry.kind === 'file' && /\.json$/i.test(entry.name)) entries.push(entry);
+  }
+  if (!entries.length) { if (cacheKey) JSON_CACHE[cacheKey] = {}; return []; }
+  var bag = cacheKey ? (JSON_CACHE[cacheKey] = JSON_CACHE[cacheKey] || {}) : null;
+  var present = {}, toRead = [], out = [];
+  for (var i = 0; i < entries.length; i++) {
+    var en = entries[i], nm = en.name; present[nm] = 1;
+    if (bag && Object.prototype.hasOwnProperty.call(bag, nm)) { if (bag[nm] !== null) out.push(bag[nm]); }
+    else toRead.push(en);
+  }
+  if (bag) Object.keys(bag).forEach(function (k) { if (!present[k]) delete bag[k]; });
+  var idx = 0;
+  async function worker() {
+    while (idx < toRead.length) {
+      var en2 = toRead[idx++];
+      try {
+        var obj = JSON.parse(await (await en2.getFile()).text());
+        if (bag) bag[en2.name] = obj;
+        out.push(obj);
+      } catch (e) { if (bag) bag[en2.name] = null; }
     }
-    return out;
-  })();
+  }
+  if (toRead.length) {
+    var ws = []; for (var k = 0; k < Math.min(CONC, toRead.length); k++) ws.push(worker());
+    await Promise.all(ws);
+  }
+  return out;
 }
+// Load scanstate.json on demand (when Scan, Plan Board, Similar Layouts, or Operation Match needs it)
+async function ensurePrevLoaded(dir) {
+  dir = dir || LCDIR;
+  if (!dir) return PREV;
+  if (PREV_SRC && PREV_SRC.indexOf('file:') === 0) return PREV;
+  if (PREV_SRC === 'data:' + dir.name && Object.keys(PREV).length) return PREV;
+  try {
+    var md = await dir.getDirectoryHandle('machinedb'), js = JSON.parse(await (await (await md.getFileHandle('scanstate.json')).getFile()).text());
+    PREV = loadScanStateJson(js); PREV_SRC = 'data:' + dir.name;
+    SLOT.sPrev = { key: 'prevLc', args: [Object.keys(PREV).length, fmtDate(new Date(js.savedAt))], cls: 'ok' };
+    bumpDataVer(); renderSlots();
+  } catch (e) { }
+  return PREV;
+}
+window.ensurePrevLoaded = ensurePrevLoaded;
 // ---------- "keep current data" confirmations (data\\machinedb\\keeps.json, or this browser when the data folder is not connected) ----------
 var KEEPS = {}, KEEPMSG = '';
 async function loadKeeps(d) {
@@ -192,19 +345,24 @@ $('bLc').onclick = async function () {
 async function connectLc(d) {
   try {
     PENDING++; slot('sLc', 'reading', [], 'wait');
+    if (JSON_CACHE_ROOT !== d) { clearJsonCache(); JSON_CACHE_ROOT = d; PREV_SRC = ''; }
     var sub = async function (n) { try { return await d.getDirectoryHandle(n); } catch (e) { return null; } };
-    var vd = await sub('validations'), ad = await sub('variations'), pd = await sub('approvals');
-    var vals = vd ? await readJsonFiles(vd) : [], acts = ad ? await readJsonFiles(ad) : [], apprs = pd ? await readJsonFiles(pd) : [];
+    var dirs = await Promise.all([sub('validations'), sub('variations'), sub('approvals')]);
+    var vd = dirs[0], ad = dirs[1], pd = dirs[2];
+    var reads = await Promise.all([
+      vd ? readJsonFiles(vd) : Promise.resolve([]),
+      ad ? readJsonFiles(ad) : Promise.resolve([]),
+      pd ? readJsonFiles(pd, 'approvals') : Promise.resolve([]),
+      (async function () { try { var lf = await (await d.getFileHandle('Linemapping.xlsx')).getFile(); var lw = await readWb(lf); return sheetAoa(lw.Sheets[lw.SheetNames[0]], 3); } catch (e) { return []; } })(),
+      loadKeeps(d)
+    ]);
+    var vals = reads[0], acts = reads[1], apprs = reads[2], lines = reads[3];
     var actsFlat = []; acts.forEach(function (a) { (a.keys && a.keys.length ? [a] : [a]).forEach(function (x) { actsFlat.push(x); }); });
-    var lines = [];
-    try { var lf = await (await d.getFileHandle('Linemapping.xlsx')).getFile(); var lw = await readWb(lf); lines = sheetAoa(lw.Sheets[lw.SheetNames[0]], 3); } catch (e) { }
     REF.puLM = loadPuMap(lines); applyPuMap();                                    // v7.33: the PU names of Linemapping.xlsx (as in Layout Check) win over PU LIST
-    LC = loadLayoutCheck(vals, actsFlat, lines, apprs); LCDIR = d; await loadKeeps(d);
+    LC = loadLayoutCheck(vals, actsFlat, lines, apprs); LCDIR = d; FILE_META.lc = { name: d.name };
     if (window.prepLoadLc) await prepLoadLc(d);
-    try {
-      var md = await d.getDirectoryHandle('machinedb'), js = JSON.parse(await (await (await md.getFileHandle('scanstate.json')).getFile()).text());
-      PREV = loadScanStateJson(js); SLOT.sPrev = { key: 'prevLc', args: [Object.keys(PREV).length, fmtDate(new Date(js.savedAt))], cls: 'ok' };
-    } catch (e) { }
+    if (window.syncRoleConn) window.syncRoleConn(d, LAYDIR);
+    bumpDataVer();
     slot('sLc', 'lcInfo', [LC.nVals, LC.nStyles, LC.nActs], 'ok');
   } catch (e) { if (e.name !== 'AbortError') slot('sLc', 'lcErr', [e.message], 'bad'); }
   finally { if (PENDING) PENDING--; ready(); }
@@ -214,15 +372,22 @@ $('uName').oninput = function () { try { localStorage.setItem('mdb_name', $('uNa
 $('nw').value = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));
 
 // ---- 2. scan, then costing for gaps ----
-$('go').onclick = function () {
+$('go').onclick = async function () {
+  if (DIR_LISTING) return;
   busyOn('scan', t('busyScan')); cancel = false; SAVED = null; $('go').disabled = true; $('stop').disabled = false; $('step3').hidden = true; $('savebar').hidden = true;
+  await ensurePrevLoaded(LCDIR);
+  var force = !!($('forceScan') && $('forceScan').checked);
   var t0 = performance.now(), src = $('xlsxlib').textContent + '\n;\n' + $('coresrc').textContent + '\n;\n' + $('wsrc').textContent;
   var url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
-  var n = Math.max(1, Math.min(8, +$('nw').value || 1)), next = 0, done = 0, active = n, recs = new Array(FILES.length), reused = 0;
+  var n = Math.max(1, Math.min(8, +$('nw').value || 1)), next = 0, done = 0, active = n, recs = new Array(FILES.length), reused = 0, finished = false;
   var today = new Date(); today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   PROG = { done: 0, total: FILES.length, sec: 0, reused: 0 };
   function rec(i) { var f = FILES[i]; return { path: f.webkitRelativePath || f.name, name: f.name, size: f.size, mtime: f.lastModified, notes: [] }; }
   function tick() { PROG = { done: done, total: FILES.length, sec: (performance.now() - t0) / 1000, reused: reused }; renderProg(); }
+  function canFastSkip(f, p) {
+    return !force && p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) &&
+      p.size != null && p.mtime != null && p.size === f.size && p.mtime === f.lastModified;
+  }
   function make() {
     var w = new Worker(url);
     w.onmessage = function (e) {
@@ -243,21 +408,33 @@ $('go').onclick = function () {
     return w;
   }
   function feed(w) {
-    if (cancel || next >= FILES.length) { w.terminate(); if (--active === 0) finish(); return; }
-    var i = next++, f = FILES[i], p = PREV[f.webkitRelativePath || f.name];
-    f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) ? p.hash : '' }, [buf]); })
-      .catch(function (err) { var x = rec(i); x.status = 'Failed'; x.notes = [['readErr', err.message]]; x.units = []; recs[i] = x; done++; tick(); feed(w); });
+    while (!cancel && next < FILES.length) {
+      var i = next++, f = FILES[i], p = PREV[f.webkitRelativePath || f.name];
+      if (canFastSkip(f, p)) {
+        var x = rec(i);
+        Object.assign(x, { hash: p.hash || '', ms: 0, mode: p.mode, type: p.type, obd: p.obd, status: p.status, units: p.units, bad: [], reused: true, content: p.content, change: 'Unchanged', workDate: p.workDate || today, oldContent: p.content || '' });
+        recs[i] = x; reused++; done++;
+        if (done % 50 === 0 || done === FILES.length) tick();
+        continue;
+      }
+      f.arrayBuffer().then(function (buf) { w.cur = i; w.postMessage({ id: i, buf: buf, knownHash: !force && p && p.status !== 'Failed' && (p.units || []).every(function (u) { return u.op; }) ? p.hash : '' }, [buf]); })
+        .catch(function (err) { var x2 = rec(i); x2.status = 'Failed'; x2.notes = [['readErr', err.message]]; x2.units = []; recs[i] = x2; done++; tick(); feed(w); });
+      return;
+    }
+    w.terminate(); if (--active === 0) finish();
   }
   for (var k = 0; k < n; k++) feed(make());
   function finish() {
+    if (finished) return; finished = true;
     URL.revokeObjectURL(url);
     DONE = recs.filter(Boolean); PROG.end = cancel ? 'cancelled' : 'done'; renderProg();
-    busyOff('scan'); $('stop').disabled = true; $('go').disabled = false;
+    busyOff('scan'); $('stop').disabled = true; $('go').disabled = false; if ($('ppcScan')) $('ppcScan').disabled = false;
+    bumpDataVer();
     RV = buildReview(DONE, REF); applyLayoutCheck(RV, LC, DONE);
     var staleKeeps = applyKeeps(RV, KEEPS);                                  // layout or database changed since the confirmation: clear it (the style is listed again)
     if (staleKeeps.length) { staleKeeps.forEach(function (k) { delete KEEPS[k]; }); persistKeeps().catch(function () { }); }
     if (REF.ck) compareCheckMc(DONE, REF.ck, RV.issues);
-    VIEW = 'review'; CHIP = 'all'; $('step3').hidden = false; renderAll(); if (window.setTabMain) setTabMain('db');
+    VIEW = 'review'; CHIP = 'all'; $('step3').hidden = false; renderAll(); if (window.setTabMain && ROLE !== 'ppc') setTabMain('db');
   }
 };
 $('stop').onclick = function () { cancel = true; $('stop').disabled = true; };
@@ -469,12 +646,17 @@ function saveDatabase() {
   confirmKeeps().then(function (r) { if (r && SAVED) SAVED.k = t('keepSaved', [r.n]) + (r.where === 'local' ? t('keepLocal') : ''); renderAll(); });
   if (!LCDIR) return;
   (async function () {
-    try {
-      var md = await LCDIR.getDirectoryHandle('machinedb', { create: true }), txt = JSON.stringify(scanStateJson(DONE, new Date()));
-      try { var old = await (await (await md.getFileHandle('scanstate.json')).getFile()).text(); var bh = await md.getFileHandle('scanstate.bak.json', { create: true }), bw = await bh.createWritable(); await bw.write(old); await bw.close(); } catch (e) { }
-      var sh = await md.getFileHandle('scanstate.json', { create: true }), sw = await sh.createWritable(); await sw.write(txt); await sw.close();
-      SAVED[3] = t('stateSaved');
-    } catch (e) { SAVED[3] = t('lcErr', [e.message]); }
+    var cancelled = !!(PROG && PROG.end === 'cancelled');
+    if (cancelled) {
+      SAVED[3] = t('scanCancelledNoState');
+    } else {
+      try {
+        var md = await LCDIR.getDirectoryHandle('machinedb', { create: true }), txt = JSON.stringify(scanStateJson(DONE, new Date()));
+        try { var old = await (await (await md.getFileHandle('scanstate.json')).getFile()).text(); var bh = await md.getFileHandle('scanstate.bak.json', { create: true }), bw = await bh.createWritable(); await bw.write(old); await bw.close(); } catch (e) { }
+        var sh = await md.getFileHandle('scanstate.json', { create: true }), sw = await sh.createWritable(); await sw.write(txt); await sw.close();
+        SAVED[3] = t('stateSaved');
+      } catch (e) { SAVED[3] = t('lcErr', [e.message]); }
+    }
     renderSave();
     try { if (apprNow.length) await chgSave(apprNow, user); } catch (e) { console.warn('chgSave', e); }
     if (!lcItems.length) return;
@@ -491,7 +673,7 @@ function saveDatabase() {
       var an = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate()) + '_' + user.replace(/[^\w\-]+/g, '_') + '.jsonl';
       var afh = await ad.getFileHandle(an, { create: true }), size = (await afh.getFile()).size, aw = await afh.createWritable({ keepExistingData: true });
       await aw.seek(size); await aw.write(log); await aw.close();
-      SAVED[3] = t('stateSaved') + ' ' + t('lcSaved', [lcItems.length]);
+      SAVED[3] = (cancelled ? t('scanCancelledNoState') : t('stateSaved')) + ' ' + t('lcSaved', [lcItems.length]);
     } catch (e) { SAVED[3] = t('lcErr', [e.message]); }
     renderSave();
   })();

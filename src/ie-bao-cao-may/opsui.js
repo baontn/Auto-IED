@@ -5,10 +5,15 @@ var OPX = { q: '', sel: '', inPlan: true, gate: true, top: 25 };
 function opxFmtDiff(a, b) { return machineDiff(a || {}, b || {}); }
 function opxSpecDiff(A, B) { var a = {}, b = {}; A.spec.forEach(function (k) { a[k] = 1; }); B.spec.forEach(function (k) { b[k] = 1; }); return { onlyA: A.spec.filter(function (k) { return !b[k]; }), onlyB: B.spec.filter(function (k) { return !a[k]; }) }; }
 function opxPct(v) { return v == null ? '–' : Math.round(v * 100); }
+function opxSig() { return (window.DATA_VER || 0) + '|' + OPX.gate + '|' + OPX.inPlan + '|' + JSON.stringify(opWeights()); }
 function opxData() {
-  var idx = opSimIndex(lkFiles(), { gate: OPX.gate }), S = idx.styles, plan = lkPlan(), keys = Object.keys(S).filter(function (k) { return S[k].op.n >= OP_MIN; });
-  var nFiles = lkFiles().filter(function (f) { return f.status === 'OK'; }).length;
-  return { idx: idx, S: S, plan: plan, keys: keys, nFiles: nFiles };
+  var sig = opxSig();
+  if (OPX._d && OPX._d.sig === sig) return OPX._d.val;
+  var files = lkFiles(), idx = opSimIndex(files, { gate: OPX.gate }), S = idx.styles, plan = lkPlan(), keys = Object.keys(S).filter(function (k) { return S[k].op.n >= OP_MIN; });
+  var nFiles = files.filter(function (f) { return f.status === 'OK'; }).length;
+  var val = { idx: idx, S: S, plan: plan, keys: keys, nFiles: nFiles };
+  OPX._d = { sig: sig, val: val };
+  return val;
 }
 function opxNeighbours(D, selKey) {
   var a = D.S[selKey], out = []; if (!a) return out;
@@ -24,9 +29,16 @@ function opxBest(D, k) {                                                       /
   return best;
 }
 function opxOverview(D) {
-  var ks = D.keys.filter(function (k) { return !OPX.inPlan || D.plan[k]; }), q = (OPX.q || '').trim().toUpperCase();
-  if (q) ks = ks.filter(function (k) { return D.S[k].name.toUpperCase().indexOf(q) >= 0; });
-  return ks.map(function (k) { return { key: k, best: opxBest(D, k) }; }).sort(function (a, b) { return ((b.best ? b.best.score : -1) - (a.best ? a.best.score : -1)) || a.key.localeCompare(b.key); });
+  var sig = opxSig(), list;
+  if (OPX._ov && OPX._ov.sig === sig) {
+    list = OPX._ov.val;
+  } else {
+    var ks = D.keys.filter(function (k) { return !OPX.inPlan || D.plan[k]; });
+    list = ks.map(function (k) { return { key: k, best: opxBest(D, k) }; }).sort(function (a, b) { return ((b.best ? b.best.score : -1) - (a.best ? a.best.score : -1)) || a.key.localeCompare(b.key); });
+    OPX._ov = { sig: sig, val: list };
+  }
+  var q = (OPX.q || '').trim().toUpperCase();
+  return q ? list.filter(function (x) { return D.S[x.key].name.toUpperCase().indexOf(q) >= 0; }) : list;
 }
 function opxRender() {
   var host = $('opxC'); if (!host) return; var D = opxData(), W = opWeights(), thr = LK.pct / 100;
@@ -96,5 +108,8 @@ async function opxExport() {
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   a.download = 'OPERATION_MATCH_' + d0.getFullYear() + p2(d0.getMonth() + 1) + p2(d0.getDate()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
 }
-function opxOpen() { opxRender(); }
+async function opxOpen() {
+  if (window.ensurePrevLoaded) await ensurePrevLoaded();
+  opxRender();
+}
 window.opxOpen = opxOpen;
