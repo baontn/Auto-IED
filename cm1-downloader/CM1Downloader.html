@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CM1 Downloader · Công cụ IE</title>
+<link rel="icon" href="../icon.png">
+<script src="xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f1f1ef;--panel:#fff;--text:#091d36;--muted:#5f6670;--line:#e2e2e2;--accent:#0058a0;--accent-tx:#fff;--brand-red:#ed1c24;--sel:#e3eef8;--ok:#157347;--ok-bg:#e6f4ea;--warn:#995c00;--warn-bg:#fff4e0;--err:#b02a37;--err-bg:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#06142a;--panel:#0d2140;--text:#e8edf3;--muted:#9fb0c4;--line:#1f3858;--accent:#5e9fe0;--accent-tx:#04101f;--brand-red:#ff5a5f;--sel:#15335a;--ok:#5ad695;--ok-bg:#0d3324;--warn:#f5b95b;--warn-bg:#38280d;--err:#ff8088;--err-bg:#3b141a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",Roboto,Arial,sans-serif}
+header{display:flex;gap:10px;align-items:center;padding:8px 16px;background:var(--panel);border-bottom:3px solid var(--accent);box-shadow:0 1px 0 var(--brand-red);position:sticky;top:0;z-index:10}
+header img{height:26px;width:auto;flex:none}
+header b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{background:var(--sel);color:var(--accent);border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;margin-left:6px}
+.navbtn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.navbtn:hover{border-color:var(--accent);color:var(--accent)}
+.lang{display:flex;gap:4px}.lang button{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
+.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+main{max-width:1080px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:21px;margin:0 0 4px}
+.muted{color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+.card h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-tx);font-size:13px;font-weight:700;flex:none}
+.dropzone{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.dropzone:hover,.dropzone.drag{border-color:var(--accent);background:var(--sel)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:200px}
+.field.sm{flex:0 0 160px;min-width:130px}
+label{font-size:12px;font-weight:600;color:var(--muted)}
+input[type=text],input[type=number],select,textarea{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:inherit}
+textarea{min-height:92px;font-family:Consolas,Menlo,monospace;font-size:13px;resize:vertical}
+button.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border:none;border-radius:8px;background:var(--accent);color:var(--accent-tx);font:inherit;font-weight:600;cursor:pointer}
+button.btn:hover{filter:brightness(1.06)}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+button.btn.sec{background:var(--sel);color:var(--accent)}
+button.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.err{background:var(--err-bg);color:var(--err)}
+.tbl-wrap{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{background:var(--sel);color:var(--accent);position:sticky;top:0}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;color:var(--accent);user-select:none}
+.banner{padding:10px 12px;border-radius:8px;margin-top:10px;font-size:13px;display:none}
+.banner.show{display:block}
+.banner.ok{background:var(--ok-bg);color:var(--ok)}
+.banner.warn{background:var(--warn-bg);color:var(--warn)}
+.banner.err{background:var(--err-bg);color:var(--err)}
+.diag-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font-size:12px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+ol.guide{margin:8px 0 0 20px;padding:0}
+ol.guide li{margin:4px 0}
+code{background:var(--sel);color:var(--accent);padding:1px 5px;border-radius:4px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <img src="../logo.png" alt="Crystal" onerror="this.remove()">
+  <b><span data-t="hdr">CM1 Downloader</span><span class="tag">v1.0</span></b>
+  <a class="navbtn" href="../index.html" data-t="home">🏠 Trang chủ</a>
+  <a class="navbtn" id="manLink" href="../manual/cm1-downloader.html" data-t="manual">📖 Hướng dẫn</a>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="vi">VI</button>
+    <button type="button" data-lang="en">EN</button>
+  </div>
+</header>
+
+<main>
+  <h1 data-t="h1">CM1 Style Bulletin - Comp. Downloader</h1>
+  <div class="muted" data-t="intro">Chuẩn bị danh sách mã hàng từ file Excel và xuất bộ script chạy tự động trên máy tính của bạn để tải hàng loạt file Excel đơn hàng từ Crystal Martin One (CM1). Dữ liệu không gửi đi đâu.</div>
+
+  <div class="card">
+    <h2><span class="step-num">1</span><span data-t="s1Title">Nạp danh sách mã hàng</span> <span id="cntPill" class="pill warn">0 mã</span></h2>
+    <div id="dropzone" class="dropzone">
+      <div style="font-weight:600" data-t="dropHint">Kéo thả file Style_name.xlsx (.xlsx / .csv / .txt) vào đây hoặc bấm để chọn file</div>
+      <div class="muted" style="font-size:12px;margin-top:4px" data-t="dropSub">Hỗ trợ nhiều sheet, chọn cột, tự loại bỏ dòng trống &amp; trùng lặp</div>
+      <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt" style="display:none">
+    </div>
+
+    <div id="sheetControls" class="row" style="display:none">
+      <div class="field sm">
+        <label for="selSheet" data-t="lblSheet">Sheet</label>
+        <select id="selSheet"></select>
+      </div>
+      <div class="field sm">
+        <label for="selCol" data-t="lblCol">Cột mã hàng</label>
+        <select id="selCol"></select>
+      </div>
+      <div class="field sm">
+        <label><input type="checkbox" id="chkSkipHeader"> <span data-t="lblSkipHdr">Bỏ dòng tiêu đề (dòng 1)</span></label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="txtStyles" data-t="lblPaste">Danh sách mã hàng (mỗi mã 1 dòng — có thể dán trực tiếp từ Excel hoặc chỉnh sửa)</label>
+        <textarea id="txtStyles" placeholder="HMM26-00134-4003(XX)&#10;HMM26-00200-1102(XX)"></textarea>
+      </div>
+    </div>
+
+    <div id="previewWrap" class="tbl-wrap" style="display:none">
+      <table>
+        <thead><tr><th style="width:52px">#</th><th data-t="thStyle">Mã hàng (Style Name)</th><th data-t="thFile">Tên file dự kiến</th></tr></thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-num">2</span><span data-t="s2Title">Cấu hình CM1</span></h2>
+    <div class="row">
+      <div class="field" style="min-width:300px">
+        <label for="cfgUrl" data-t="lblUrl">Địa chỉ đăng nhập CM1</label>
+        <input id="cfgUrl" type="text" value="https://webapp.zs.crystal-martin.com/cm1/Login.aspx?IsReturn=yes#page8">
+      </div>
+      <div class="field sm">
+        <label for="cfgBrowser" data-t="lblBrowser">Trình duyệt</label>
+        <select id="cfgBrowser">
+          <option value="auto">Auto (Edge / Chrome)</option>
+          <option value="msedge">Microsoft Edge</option>
+          <option value="chrome">Google Chrome</option>
+          <option value="chromium">Playwright Chromium</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="cfgParent" data-t="lblParent">Thư mục menu cha</label>
+        <input id="cfgParent" type="text" value="Style Bulletin">
+      </div>
+      <div class="field">
+        <label for="cfgItem" data-t="lblItem">Mục menu cần mở</label>
+        <input id="cfgItem" type="text" value="Style Bulletin - Comp.">
+      </div>
+      <div class="field sm">
+        <label for="cfgExcelBtn" data-t="lblExcelBtn">Tên nút tải</label>
+        <input id="cfgExcelBtn" type="text" value="Excel">
+      </div>
+    </div>
+
+    <details>
+      <summary data-t="advTitle">Cấu hình nâng cao (CSS Selectors &amp; đọc file chẩn đoán debug_*.json)</summary>
+      <div class="muted" style="font-size:12px;margin-top:6px" data-t="advDesc">Để trống để script tự dò tự động. Chỉ cần điền nếu giao diện CM1 thay đổi hoặc muốn cố định selector.</div>
+      <div class="row">
+        <div class="field"><label for="selSearch">search_input</label><input id="selSearch" type="text" placeholder="#txtStyleName"></div>
+        <div class="field"><label for="selSearchBtn">search_button</label><input id="selSearchBtn" type="text" placeholder="#btnSearch"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="selRowIcon">row_open_icon</label><input id="selRowIcon" type="text" placeholder="a:has(img)"></div>
+        <div class="field"><label for="selExcelBtn">excel_button</label><input id="selExcelBtn" type="text" placeholder="button:has-text('Excel')"></div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="diagInput" data-t="lblDiag">Nạp file debug_dom_*.json / debug_last_failure.json để chọn nhanh selector:</label>
+          <input id="diagInput" type="file" accept=".json">
+        </div>
+      </div>
+      <div id="diagResult" style="margin-top:8px"></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-num">3</span><span data-t="s3Title">Xuất bộ chạy tự động trên máy Windows</span></h2>
+    <div class="muted" data-t="s3Desc">Lưu toàn bộ 4 file (<code>cm1_download.py</code>, <code>run_cm1_download.bat</code>, <code>config.json</code>, <code>styles.txt</code>) vào một thư mục trên máy bạn, sau đó nháy đúp <code>run_cm1_download.bat</code> để chạy.</div>
+
+    <div class="acts">
+      <button type="button" class="btn" id="btnSaveFolder" data-t="btnSaveFolder">📁 Lưu cả bộ vào thư mục trên máy (Khuyên dùng)</button>
+      <button type="button" class="btn sec" id="btnDlBat" data-t="btnDlBat">⬇ Tải run_cm1_download.bat</button>
+      <button type="button" class="btn sec" id="btnDlPy" data-t="btnDlPy">⬇ Tải cm1_download.py</button>
+      <button type="button" class="btn ghost" id="btnDlCfg" data-t="btnDlCfg">⬇ Tải config.json</button>
+      <button type="button" class="btn ghost" id="btnDlStyles" data-t="btnDlStyles">⬇ Tải styles.txt</button>
+    </div>
+
+    <div id="statusBanner" class="banner"></div>
+
+    <ol class="guide">
+      <li data-t="g1">Mở thư mục vừa lưu và nháy đúp <code>run_cm1_download.bat</code> (lần đầu sẽ tự cài <code>playwright</code> nếu máy chưa có; yêu cầu Python 3.10+).</li>
+      <li data-t="g2">Trình duyệt sẽ mở trang đăng nhập CM1 — bạn đăng nhập bằng Domain User / Password hoặc quét QR.</li>
+      <li data-t="g3">Quay lại cửa sổ dòng lệnh và nhấn <b>ENTER</b>: script tự vào <b>Style Bulletin - Comp.</b>, mở từng đơn hàng (nút tờ giấy), bấm nút <b>Excel</b> và lưu vào thư mục <code>downloads\</code>.</li>
+    </ol>
+  </div>
+</main>
+
+<script type="text/plain" id="pySource">#!/usr/bin/env python3
+"""
+CM1 Style Bulletin - Comp. Batch Excel Downloader
+-------------------------------------------------
+Reads a list of style names from an Excel (.xlsx), CSV, or TXT file,
+opens Crystal Martin One (CM1) in a visible browser so you can sign in,
+navigates to "Style Bulletin - Comp.", opens each order via its document
+(paper) icon, and clicks the "Excel" button to download the file.
+
+Usage:
+  python cm1_download.py --input Style_name.xlsx
+  python cm1_download.py --input Style_name.xlsx --output ./downloads
+  python cm1_download.py --inspect   # inspect page frames/inputs/buttons after login
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+import time
+import xml.etree.ElementTree as ET
+import zipfile
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Optional
+
+DEFAULT_CONFIG_PATH = Path(__file__).with_name("config.json")
+
+
+def load_config(path: Path) -> dict[str, Any]:
+    defaults: dict[str, Any] = {
+        "login_url": "https://webapp.zs.crystal-martin.com/cm1/Login.aspx?IsReturn=yes#page8",
+        "menu_parent_text": "Style Bulletin",
+        "menu_item_text": "Style Bulletin - Comp.",
+        "excel_button_text": "Excel",
+        "browser": "auto",  # auto | msedge | chrome | chromium
+        "profile_dir": "browser_profile",
+        "output_dir": "downloads",
+        "timeout_ms": 20000,
+        "download_timeout_ms": 45000,
+        "delay_between_styles_sec": 0.8,
+        "strip_size_suffix_fallback": True,
+        "selectors": {
+            "search_input": "",
+            "search_button": "",
+            "row_open_icon": "",
+            "excel_button": "",
+        },
+    }
+    if path.exists():
+        try:
+            user_cfg = json.loads(path.read_text(encoding="utf-8"))
+            for k, v in user_cfg.items():
+                if k == "selectors" and isinstance(v, dict):
+                    defaults["selectors"].update(v)
+                else:
+                    defaults[k] = v
+        except Exception as exc:
+            print(f"[WARN] Could not parse {path}: {exc}. Using defaults.")
+    return defaults
+
+
+def sanitize_filename(name: str) -> str:
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name.strip())
+    return cleaned.strip(" .") or "order"
+
+
+def read_styles_from_xlsx_stdlib(xlsx_path: Path, column_index: int = 0) -> list[str]:
+    """Read first worksheet of an .xlsx file without requiring openpyxl."""
+    ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in zf.namelist():
+            root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            for si in root.findall("s:si", ns):
+                shared.append("".join(t.text or "" for t in si.findall(".//s:t", ns)))
+
+        sheet_name = "xl/worksheets/sheet1.xml"
+        if sheet_name not in zf.namelist():
+            candidates = sorted(
+                n for n in zf.namelist() if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")
+            )
+            if not candidates:
+                raise ValueError(f"No worksheet found in {xlsx_path}")
+            sheet_name = candidates[0]
+
+        root = ET.fromstring(zf.read(sheet_name))
+        styles: list[str] = []
+        for row in root.findall(".//s:sheetData/s:row", ns):
+            cells = row.findall("s:c", ns)
+            if not cells:
+                continue
+            row_vals: list[str] = []
+            for c in cells:
+                t = c.attrib.get("t")
+                v = c.find("s:v", ns)
+                val = ""
+                if v is not None and v.text is not None:
+                    val = shared[int(v.text)] if t == "s" else v.text
+                else:
+                    is_el = c.find("s:is", ns)
+                    if is_el is not None:
+                        val = "".join(x.text or "" for x in is_el.findall(".//s:t", ns))
+                row_vals.append(val.strip())
+            if column_index < len(row_vals) and row_vals[column_index]:
+                styles.append(row_vals[column_index])
+        return styles
+
+
+def read_styles(input_path: Path, column_index: int = 0) -> list[str]:
+    if not input_path.exists():
+        raise FileNotFoundError(f"Input file not found: {input_path}")
+
+    suffix = input_path.suffix.lower()
+    raw: list[str] = []
+
+    if suffix in (".xlsx", ".xlsm"):
+        try:
+            import openpyxl  # type: ignore
+
+            wb = openpyxl.load_workbook(input_path, read_only=True, data_only=True)
+            ws = wb.active
+            for row in ws.iter_rows(values_only=True):
+                if row and column_index < len(row) and row[column_index] is not None:
+                    val = str(row[column_index]).strip()
+                    if val:
+                        raw.append(val)
+            wb.close()
+        except ImportError:
+            raw = read_styles_from_xlsx_stdlib(input_path, column_index=column_index)
+    elif suffix == ".csv":
+        with input_path.open("r", encoding="utf-8-sig", newline="") as f:
+            for row in csv.reader(f):
+                if row and column_index < len(row) and row[column_index].strip():
+                    raw.append(row[column_index].strip())
+    else:
+        for line in input_path.read_text(encoding="utf-8-sig").splitlines():
+            if line.strip():
+                raw.append(line.strip())
+
+    # Drop common header labels if present on row 1
+    header_words = {
+        "style",
+        "style name",
+        "style_name",
+        "stylename",
+        "style no",
+        "style no.",
+        "order",
+        "ma hang",
+        "mã hàng",
+    }
+    if raw and raw[0].strip().lower() in header_words:
+        raw = raw[1:]
+
+    # Deduplicate while preserving order
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in raw:
+        if item not in seen:
+            seen.add(item)
+            result.append(item)
+    return result
+
+
+def pick_input_file_dialog() -> Optional[Path]:
+    """Open a native file picker on Windows/macOS/Linux when --input is omitted."""
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        selected = filedialog.askopenfilename(
+            title="Chon file Excel danh sach ma hang (Style_name.xlsx)",
+            filetypes=[
+                ("Excel / CSV / Text", "*.xlsx *.xlsm *.csv *.txt"),
+                ("All files", "*.*"),
+            ],
+        )
+        root.destroy()
+        return Path(selected) if selected else None
+    except Exception:
+        return None
+
+
+def all_frames(page: Any) -> list[Any]:
+    """Return page + all child frames, main frame first."""
+    frames = []
+    try:
+        for fr in page.frames:
+            frames.append(fr)
+    except Exception:
+        pass
+    return frames
+
+
+def dump_dom_diagnostics(page: Any, out_path: Path, label: str = "inspect") -> None:
+    """Save a sanitized snapshot of frames, inputs, buttons, and table headers for debugging."""
+    snapshot: dict[str, Any] = {
+        "captured_at": datetime.now().isoformat(),
+        "label": label,
+        "page_url": page.url,
+        "page_title": "",
+        "frames": [],
+    }
+    try:
+        snapshot["page_title"] = page.title()
+    except Exception:
+        pass
+
+    js_probe = """
+    () => {
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const st = window.getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
+      };
+      const inputs = Array.from(document.querySelectorAll('input, textarea, select'))
+        .filter(el => el.type !== 'password' && el.type !== 'hidden')
+        .slice(0, 60)
+        .map(el => ({
+          tag: el.tagName.toLowerCase(),
+          type: el.type || '',
+          id: el.id || '',
+          name: el.name || '',
+          placeholder: el.placeholder || '',
+          title: el.title || '',
+          className: (el.className || '').toString().slice(0, 80),
+          visible: vis(el),
+          label: el.labels && el.labels[0] ? el.labels[0].innerText.trim().slice(0, 60) : ''
+        }));
+      const buttons = Array.from(document.querySelectorAll('button, input[type=button], input[type=submit], a'))
+        .filter(el => vis(el))
+        .map(el => ({
+          tag: el.tagName.toLowerCase(),
+          id: el.id || '',
+          text: (el.innerText || el.value || el.title || '').trim().replace(/\\s+/g, ' ').slice(0, 80),
+          className: (el.className || '').toString().slice(0, 80),
+          onclick: (el.getAttribute('onclick') || '').slice(0, 120),
+          href: (el.getAttribute('href') || '').slice(0, 120)
+        }))
+        .filter(b => b.text || b.id)
+        .slice(0, 100);
+      const tables = Array.from(document.querySelectorAll('table'))
+        .filter(t => vis(t))
+        .slice(0, 15)
+        .map(t => ({
+          id: t.id || '',
+          className: (t.className || '').toString().slice(0, 80),
+          rows: t.rows.length,
+          headers: Array.from(t.querySelectorAll('th')).slice(0, 20).map(th => th.innerText.trim().slice(0, 50))
+        }));
+      return { url: location.href, title: document.title, inputs, buttons, tables };
+    }
+    """
+
+    for idx, fr in enumerate(all_frames(page)):
+        try:
+            info = fr.evaluate(js_probe)
+            info["frame_index"] = idx
+            info["frame_name"] = fr.name
+            snapshot["frames"].append(info)
+        except Exception as exc:
+            snapshot["frames"].append(
+                {"frame_index": idx, "frame_name": getattr(fr, "name", ""), "url": getattr(fr, "url", ""), "error": str(exc)}
+            )
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[DIAG] Saved DOM diagnostics to: {out_path}")
+
+
+def launch_browser_context(playwright: Any, cfg: dict[str, Any], base_dir: Path, headless: bool = False) -> Any:
+    profile_dir = base_dir / cfg["profile_dir"]
+    profile_dir.mkdir(parents=True, exist_ok=True)
+
+    browser_pref = (cfg.get("browser") or "auto").lower()
+    channels = (
+        ["msedge", "chrome", None]
+        if browser_pref == "auto"
+        else [None if browser_pref == "chromium" else browser_pref]
+    )
+
+    last_err: Optional[Exception] = None
+    for ch in channels:
+        try:
+            kwargs: dict[str, Any] = {
+                "user_data_dir": str(profile_dir),
+                "headless": headless,
+                "accept_downloads": True,
+                "viewport": None if not headless else {"width": 1440, "height": 900},
+                "args": [] if headless else ["--start-maximized"],
+            }
+            if ch:
+                kwargs["channel"] = ch
+            ctx = playwright.chromium.launch_persistent_context(**kwargs)
+            print(f"[INFO] Browser launched ({ch or 'playwright-chromium'}, headless={headless}).")
+            return ctx
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(
+        f"Failed to launch browser. Run `playwright install chromium` or install Edge/Chrome. Last error: {last_err}"
+    )
+
+
+def wait_for_login(page: Any, login_url: str) -> None:
+    print(f"[STEP] Opening CM1: {login_url}")
+    page.goto(login_url, wait_until="domcontentloaded", timeout=60000)
+
+    print("\n" + "=" * 68)
+    print("  HAY DANG NHAP CM1 TREN CUA SO TRINH DUYET VUA MO")
+    print("  (Nhap Domain User / Password hoac quet QR login)")
+    print("  Sau khi da vao man hinh chinh, quay lai day va nhan ENTER.")
+    print("=" * 68)
+    input(">>> Nhan ENTER sau khi dang nhap thanh cong: ")
+
+
+def find_and_click_menu(page: Any, parent_text: str, item_text: str, timeout_ms: int) -> bool:
+    """Locate and click 'Style Bulletin - Comp.' across main page and all frames."""
+    print(f"[STEP] Navigating to '{parent_text}' -> '{item_text}' ...")
+
+    def try_click_item() -> bool:
+        for fr in all_frames(page):
+            loc = fr.get_by_text(item_text, exact=False)
+            try:
+                count = loc.count()
+            except Exception:
+                count = 0
+            for i in range(count):
+                el = loc.nth(i)
+                try:
+                    if el.is_visible():
+                        el.click(timeout=5000)
+                        return True
+                except Exception:
+                    continue
+        return False
+
+    if try_click_item():
+        page.wait_for_timeout(1200)
+        return True
+
+    # Try expanding parent folder "Style Bulletin" first
+    for fr in all_frames(page):
+        loc = fr.get_by_text(parent_text, exact=False)
+        try:
+            count = loc.count()
+        except Exception:
+            count = 0
+        for i in range(count):
+            el = loc.nth(i)
+            try:
+                if el.is_visible():
+                    el.click(timeout=5000)
+                    page.wait_for_timeout(800)
+                    if try_click_item():
+                        page.wait_for_timeout(1200)
+                        return True
+            except Exception:
+                continue
+
+    # Poll briefly in case frames are still loading
+    deadline = time.time() + (timeout_ms / 1000.0)
+    while time.time() < deadline:
+        if try_click_item():
+            page.wait_for_timeout(1200)
+            return True
+        page.wait_for_timeout(500)
+
+    return False
+
+
+def find_search_input(page: Any, custom_selector: str) -> tuple[Optional[Any], Optional[Any]]:
+    """Return (frame, locator) for the style search input."""
+    frames = all_frames(page)
+
+    if custom_selector:
+        for fr in frames:
+            loc = fr.locator(custom_selector).first
+            try:
+                if loc.count() > 0 and loc.is_visible():
+                    return fr, loc
+            except Exception:
+                continue
+
+    # Heuristic selectors ordered from most specific to general
+    candidate_selectors = [
+        "input[id*='Style' i]:not([type='hidden']):not([type='checkbox']):not([type='radio'])",
+        "input[name*='Style' i]:not([type='hidden']):not([type='checkbox']):not([type='radio'])",
+        "input[placeholder*='Style' i]",
+        "input[id*='Search' i]:not([type='hidden']):not([type='button']):not([type='submit'])",
+        "input[name*='Search' i]:not([type='hidden']):not([type='button']):not([type='submit'])",
+        "input[placeholder*='Search' i]",
+        "input[id*='Filter' i]:not([type='hidden'])",
+        "input[type='search']",
+        "input[type='text']",
+    ]
+
+    # Prefer content frames (non-menu frames) first, then main frame
+    ordered_frames = sorted(
+        frames,
+        key=lambda f: (
+            0 if any(k in (f.url or "").lower() for k in ("bulletin", "comp", "style", "list", "main")) else 1,
+            0 if f != page.main_frame else 1,
+        ),
+    )
+
+    for sel in candidate_selectors:
+        for fr in ordered_frames:
+            try:
+                locs = fr.locator(sel)
+                cnt = min(locs.count(), 15)
+                for i in range(cnt):
+                    el = locs.nth(i)
+                    if el.is_visible() and el.is_enabled():
+                        return fr, el
+            except Exception:
+                continue
+
+    return None, None
+
+
+def trigger_search(frame: Any, input_loc: Any, style_name: str, custom_btn_selector: str) -> None:
+    input_loc.click()
+    input_loc.fill("")
+    input_loc.fill(style_name)
+
+    if custom_btn_selector:
+        btn = frame.locator(custom_btn_selector).first
+        if btn.count() > 0 and btn.is_visible():
+            btn.click()
+            return
+
+    # Try pressing Enter first; also click Search/Query/Find button if visible
+    input_loc.press("Enter")
+    frame.wait_for_timeout(400)
+
+    btn_candidates = [
+        "button:has-text('Search')",
+        "input[type='submit'][value*='Search' i]",
+        "input[type='button'][value*='Search' i]",
+        "button:has-text('Query')",
+        "input[value*='Query' i]",
+        "button:has-text('Find')",
+        "input[value*='Find' i]",
+        "button:has-text('Filter')",
+        "a:has-text('Search')",
+    ]
+    for sel in btn_candidates:
+        try:
+            btn = frame.locator(sel).first
+            if btn.count() > 0 and btn.is_visible():
+                btn.click()
+                return
+        except Exception:
+            continue
+
+
+def locate_style_row(page: Any, style_name: str, strip_suffix_fallback: bool) -> tuple[Optional[Any], Optional[Any], str]:
+    """Find the table row containing style_name across all frames."""
+    candidates = [style_name]
+    if strip_suffix_fallback:
+        base = re.sub(r"\([^)]*\)\s*$", "", style_name).strip()
+        if base and base != style_name:
+            candidates.append(base)
+
+    for target in candidates:
+        for fr in all_frames(page):
+            try:
+                rows = fr.locator("tr").filter(has_text=target)
+                cnt = rows.count()
+                for i in range(cnt):
+                    r = rows.nth(i)
+                    # Skip outer layout wrapper tables that contain nested tables
+                    if r.locator("table").count() > 0:
+                        continue
+                    if r.is_visible():
+                        return fr, r, target
+            except Exception:
+                continue
+    return None, None, style_name
+
+
+def click_paper_icon_in_row(
+    context: Any, page: Any, row_frame: Any, row_loc: Any, custom_icon_selector: str
+) -> tuple[Any, bool]:
+    """
+    Click the document/paper icon inside the order row.
+    Returns (target_page, opened_new_tab).
+    """
+    icon_loc = None
+
+    if custom_icon_selector:
+        cand = row_loc.locator(custom_icon_selector).first
+        if cand.count() > 0 and cand.is_visible():
+            icon_loc = cand
+
+    if icon_loc is None:
+        selectors = [
+            "a:has(img)",
+            "input[type='image']",
+            "button:has(img)",
+            "img[onclick]",
+            "img",
+            "a[title*='View' i]",
+            "a[title*='Detail' i]",
+            "a[title*='Open' i]",
+            "a[title*='Bulletin' i]",
+            "button[title*='View' i]",
+            "a",
+            "button",
+        ]
+        for sel in selectors:
+            try:
+                cands = row_loc.locator(sel)
+                cnt = min(cands.count(), 10)
+                for i in range(cnt):
+                    el = cands.nth(i)
+                    if el.is_visible():
+                        icon_loc = el
+                        break
+                if icon_loc is not None:
+                    break
+            except Exception:
+                continue
+
+    if icon_loc is None:
+        raise RuntimeError("Could not find the document/paper icon in the matched row.")
+
+    pages_before = len(context.pages)
+    try:
+        with context.expect_page(timeout=4000) as new_page_info:
+            icon_loc.click()
+        new_page = new_page_info.value
+        new_page.wait_for_load_state("domcontentloaded", timeout=20000)
+        new_page.wait_for_timeout(800)
+        return new_page, True
+    except Exception:
+        # Either it didn't open a new tab (same-page / modal / iframe) or popup opened slightly after
+        page.wait_for_timeout(1200)
+        if len(context.pages) > pages_before:
+            new_page = context.pages[-1]
+            new_page.wait_for_load_state("domcontentloaded", timeout=20000)
+            return new_page, True
+        return page, False
+
+
+def find_excel_button(target_page: Any, excel_text: str, custom_selector: str) -> Optional[Any]:
+    frames = all_frames(target_page)
+
+    if custom_selector:
+        for fr in frames:
+            try:
+                loc = fr.locator(custom_selector).first
+                if loc.count() > 0 and loc.is_visible():
+                    return loc
+            except Exception:
+                continue
+
+    selectors = [
+        f"button:has-text('{excel_text}')",
+        f"input[type='button'][value='{excel_text}']",
+        f"input[type='submit'][value='{excel_text}']",
+        f"input[value*='{excel_text}' i]",
+        f"a:has-text('{excel_text}')",
+        f"[role='button']:has-text('{excel_text}')",
+    ]
+    for sel in selectors:
+        for fr in frames:
+            try:
+                locs = fr.locator(sel)
+                cnt = min(locs.count(), 10)
+                for i in range(cnt):
+                    el = locs.nth(i)
+                    if el.is_visible():
+                        return el
+            except Exception:
+                continue
+    return None
+
+
+def close_or_return_to_list(target_page: Any, main_page: Any, opened_new_tab: bool) -> None:
+    if opened_new_tab:
+        try:
+            target_page.close()
+        except Exception:
+            pass
+        return
+
+    # Check if there is a modal close button first
+    close_selectors = [
+        "button:has-text('Close')",
+        "input[value='Close']",
+        "button[title='Close']",
+        ".ui-dialog-titlebar-close",
+        ".x-tool-close",
+        ".close",
+    ]
+    for fr in all_frames(main_page):
+        for sel in close_selectors:
+            try:
+                btn = fr.locator(sel).last
+                if btn.count() > 0 and btn.is_visible():
+                    btn.click()
+                    main_page.wait_for_timeout(500)
+                    return
+            except Exception:
+                continue
+
+    # Fallback: browser back
+    try:
+        main_page.go_back(wait_until="domcontentloaded", timeout=15000)
+        main_page.wait_for_timeout(800)
+    except Exception:
+        pass
+
+
+def download_single_style(
+    context: Any,
+    main_page: Any,
+    style_name: str,
+    output_dir: Path,
+    cfg: dict[str, Any],
+) -> tuple[bool, str]:
+    selectors = cfg.get("selectors", {})
+    timeout_ms = int(cfg.get("timeout_ms", 20000))
+    dl_timeout_ms = int(cfg.get("download_timeout_ms", 45000))
+
+    search_frame, search_input = find_search_input(main_page, selectors.get("search_input", ""))
+    if search_input is not None and search_frame is not None:
+        trigger_search(search_frame, search_input, style_name, selectors.get("search_button", ""))
+        main_page.wait_for_timeout(1200)
+    else:
+        print(f"  [WARN] Search input not found; scanning visible rows for '{style_name}'...")
+
+    # Wait for row to appear
+    row_frame = None
+    row_loc = None
+    matched_text = style_name
+    deadline = time.time() + (timeout_ms / 1000.0)
+    while time.time() < deadline:
+        row_frame, row_loc, matched_text = locate_style_row(
+            main_page, style_name, bool(cfg.get("strip_size_suffix_fallback", True))
+        )
+        if row_loc is not None:
+            break
+        main_page.wait_for_timeout(400)
+
+    if row_loc is None or row_frame is None:
+        return False, "NOT_FOUND_IN_LIST"
+
+    if matched_text != style_name:
+        print(f"  [INFO] Matched via base style '{matched_text}'")
+
+    target_page, opened_new_tab = click_paper_icon_in_row(
+        context, main_page, row_frame, row_loc, selectors.get("row_open_icon", "")
+    )
+
+    try:
+        excel_btn = None
+        deadline = time.time() + (timeout_ms / 1000.0)
+        while time.time() < deadline:
+            excel_btn = find_excel_button(
+                target_page, cfg.get("excel_button_text", "Excel"), selectors.get("excel_button", "")
+            )
+            if excel_btn is not None:
+                break
+            target_page.wait_for_timeout(400)
+
+        if excel_btn is None:
+            return False, "EXCEL_BUTTON_NOT_FOUND"
+
+        with target_page.expect_download(timeout=dl_timeout_ms) as dl_info:
+            excel_btn.click()
+        download = dl_info.value
+
+        suggested = download.suggested_filename or f"{sanitize_filename(style_name)}.xlsx"
+        ext = Path(suggested).suffix or ".xlsx"
+        dest_path = output_dir / f"{sanitize_filename(style_name)}{ext}"
+        if dest_path.exists():
+            ts = datetime.now().strftime("%H%M%S")
+            dest_path = output_dir / f"{sanitize_filename(style_name)}_{ts}{ext}"
+
+        download.save_as(str(dest_path))
+        return True, str(dest_path)
+    finally:
+        close_or_return_to_list(target_page, main_page, opened_new_tab)
+
+
+def write_summary_csv(results: list[dict[str, str]], output_dir: Path) -> Path:
+    report_path = output_dir / f"download_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    with report_path.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["style_name", "status", "detail"])
+        writer.writeheader()
+        writer.writerows(results)
+    return report_path
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="Batch download Style Bulletin - Comp. Excel files from CM1.")
+    p.add_argument("--input", "-i", type=Path, help="Path to Excel (.xlsx), CSV, or TXT file containing style names.")
+    p.add_argument("--column", "-c", type=int, default=0, help="0-based column index for style names (default: 0).")
+    p.add_argument("--output", "-o", type=Path, help="Output folder for downloaded Excel files.")
+    p.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to config.json.")
+    p.add_argument("--url", help="Override CM1 login URL.")
+    p.add_argument(
+        "--skip-menu",
+        action="store_true",
+        help="Skip clicking 'Style Bulletin - Comp.' (use if you already navigated there manually).",
+    )
+    p.add_argument(
+        "--inspect",
+        action="store_true",
+        help="After login, save a sanitized DOM snapshot (frames, inputs, buttons, tables) and exit.",
+    )
+    p.add_argument(
+        "--no-login-prompt",
+        action="store_true",
+        help="Do not pause for ENTER after opening the URL (useful for automated tests).",
+    )
+    p.add_argument(
+        "--headless",
+        action="store_true",
+        help="Run browser in headless mode (useful for automated tests).",
+    )
+    return p.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    base_dir = Path(__file__).resolve().parent
+    cfg = load_config(args.config)
+    if args.url:
+        cfg["login_url"] = args.url
+
+    output_dir = args.output.resolve() if args.output else (base_dir / cfg["output_dir"]).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    styles: list[str] = []
+    if not args.inspect:
+        input_path = args.input
+        if input_path is None:
+            input_path = pick_input_file_dialog()
+            if input_path is None:
+                print("[ERROR] No input file selected. Pass --input Style_name.xlsx")
+                return 2
+        styles = read_styles(input_path, column_index=args.column)
+        if not styles:
+            print(f"[ERROR] No style names found in {input_path}")
+            return 2
+        print(f"[INFO] Loaded {len(styles)} style(s) from {input_path}:")
+        for idx, s in enumerate(styles, 1):
+            print(f"  {idx}. {s}")
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("[ERROR] Playwright is not installed.")
+        print("Run:  pip install playwright")
+        print("Then: playwright install chromium")
+        return 1
+
+    with sync_playwright() as p:
+        context = launch_browser_context(p, cfg, base_dir, headless=args.headless)
+        page = context.pages[0] if context.pages else context.new_page()
+
+        try:
+            if args.no_login_prompt:
+                page.goto(cfg["login_url"], wait_until="domcontentloaded", timeout=60000)
+            else:
+                wait_for_login(page, cfg["login_url"])
+
+            if args.inspect:
+                diag_path = output_dir / f"debug_dom_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+                dump_dom_diagnostics(page, diag_path, label="manual_inspect")
+                print("[DONE] Inspect complete. You can share the JSON file to fine-tune selectors.")
+                return 0
+
+            if not args.skip_menu:
+                ok_menu = find_and_click_menu(
+                    page,
+                    cfg.get("menu_parent_text", "Style Bulletin"),
+                    cfg.get("menu_item_text", "Style Bulletin - Comp."),
+                    int(cfg.get("timeout_ms", 20000)),
+                )
+                if not ok_menu:
+                    diag_path = output_dir / "debug_menu_not_found.json"
+                    dump_dom_diagnostics(page, diag_path, label="menu_not_found")
+                    print(
+                        "[WARN] Could not auto-click 'Style Bulletin - Comp.'.\n"
+                        "       Please click 'Style Bulletin - Comp.' manually in the browser, then press ENTER."
+                    )
+                    if not args.no_login_prompt:
+                        input(">>> Nhan ENTER sau khi da mo trang Style Bulletin - Comp.: ")
+
+            results: list[dict[str, str]] = []
+            dumped_on_fail = False
+            for idx, style in enumerate(styles, 1):
+                print(f"\n[{idx}/{len(styles)}] Processing: {style}")
+                try:
+                    ok, detail = download_single_style(context, page, style, output_dir, cfg)
+                except Exception as exc:
+                    ok, detail = False, f"ERROR: {exc}"
+
+                status = "OK" if ok else "FAILED"
+                print(f"  -> {status}: {detail}")
+                results.append({"style_name": style, "status": status, "detail": detail})
+
+                if not ok and not dumped_on_fail:
+                    dump_dom_diagnostics(page, output_dir / "debug_last_failure.json", label=f"fail_{style}")
+                    dumped_on_fail = True
+
+                delay = float(cfg.get("delay_between_styles_sec", 0.8))
+                if delay > 0 and idx < len(styles):
+                    time.sleep(delay)
+
+            report_path = write_summary_csv(results, output_dir)
+            ok_count = sum(1 for r in results if r["status"] == "OK")
+            print("\n" + "=" * 68)
+            print(f"  HOAN TAT: {ok_count}/{len(results)} don hang da tai thanh cong.")
+            print(f"  Thu muc luu file : {output_dir}")
+            print(f"  Bao cao ket qua  : {report_path}")
+            print("=" * 68)
+            return 0 if ok_count == len(results) else 3
+        finally:
+            context.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+</script>
+<script>
+(function(){
+  var T = {
+    vi: {},
+    en: {
+      hdr: 'CM1 Downloader',
+      home: '🏠 Home',
+      manual: '📖 User guide',
+      h1: 'CM1 Style Bulletin - Comp. Downloader',
+      intro: 'Prepare your style list from Excel and export a ready-to-run local automation package for Windows to batch download order Excel files from Crystal Martin One (CM1). No data leaves your computer.',
+      s1Title: 'Load style list',
+      dropHint: 'Drop Style_name.xlsx (.xlsx / .csv / .txt) here or click to browse',
+      dropSub: 'Supports multiple sheets, column picker, automatic blank & duplicate removal',
+      lblSheet: 'Sheet',
+      lblCol: 'Style column',
+      lblSkipHdr: 'Skip header row (row 1)',
+      lblPaste: 'Style list (one per line — you can paste directly from Excel or edit)',
+      thStyle: 'Style Name',
+      thFile: 'Expected filename',
+      s2Title: 'CM1 configuration',
+      lblUrl: 'CM1 login URL',
+      lblBrowser: 'Browser',
+      lblParent: 'Parent menu folder',
+      lblItem: 'Target menu item',
+      lblExcelBtn: 'Download button text',
+      advTitle: 'Advanced settings (CSS Selectors & debug_*.json inspector)',
+      advDesc: 'Leave blank for automatic detection. Fill in only if CM1 changes or to pin exact selectors.',
+      lblDiag: 'Load debug_dom_*.json / debug_last_failure.json to pick selectors quickly:',
+      s3Title: 'Export local runner package for Windows',
+      s3Desc: 'Save all 4 files (<code>cm1_download.py</code>, <code>run_cm1_download.bat</code>, <code>config.json</code>, <code>styles.txt</code>) into a local folder, then double-click <code>run_cm1_download.bat</code>.',
+      btnSaveFolder: '📁 Save full package to a local folder (Recommended)',
+      btnDlBat: '⬇ Download run_cm1_download.bat',
+      btnDlPy: '⬇ Download cm1_download.py',
+      btnDlCfg: '⬇ Download config.json',
+      btnDlStyles: '⬇ Download styles.txt',
+      g1: 'Open the saved folder and double-click <code>run_cm1_download.bat</code> (auto-installs <code>playwright</code> on first run; requires Python 3.10+).',
+      g2: 'The browser opens the CM1 login page — sign in with Domain User / Password or QR.',
+      g3: 'Return to the terminal window and press <b>ENTER</b>: the script opens <b>Style Bulletin - Comp.</b>, opens each order (paper icon), clicks <b>Excel</b>, and saves files into <code>downloads\\</code>.',
+      title: 'CM1 Downloader · IE tools'
+    }
+  };
+  var els = [].slice.call(document.querySelectorAll('[data-t]'));
+  els.forEach(function(e){ T.vi[e.dataset.t] = e.innerHTML; });
+  T.vi.title = document.title;
+
+  var curLang = 'vi';
+  function getLang(){ try{ var l = localStorage.getItem('ie_site_lang'); if(l==='vi'||l==='en') return l; }catch(e){} return 'vi'; }
+  function setLang(l){
+    curLang = l;
+    try{ localStorage.setItem('ie_site_lang', l); }catch(e){}
+    els.forEach(function(e){ e.innerHTML = T[l][e.dataset.t]; });
+    document.title = T[l].title;
+    document.documentElement.lang = l;
+    document.getElementById('manLink').href = '../manual/cm1-downloader' + (l==='en'?'.en':'') + '.html';
+    [].forEach.call(document.querySelectorAll('.lang button'), function(b){ b.classList.toggle('on', b.dataset.lang===l); });
+    updatePreview();
+  }
+  [].forEach.call(document.querySelectorAll('.lang button'), function(b){ b.onclick = function(){ setLang(b.dataset.lang); }; });
+
+  // Persist simple config in localStorage
+  var CFG_FIELDS = ['cfgUrl','cfgBrowser','cfgParent','cfgItem','cfgExcelBtn','selSearch','selSearchBtn','selRowIcon','selExcelBtn'];
+  function loadSavedCfg(){
+    try{
+      var raw = localStorage.getItem('cm1_dl_cfg');
+      if(!raw) return;
+      var obj = JSON.parse(raw);
+      CFG_FIELDS.forEach(function(id){ if(obj[id] !== undefined) document.getElementById(id).value = obj[id]; });
+    }catch(e){}
+  }
+  function saveCfg(){
+    try{
+      var obj = {};
+      CFG_FIELDS.forEach(function(id){ obj[id] = document.getElementById(id).value; });
+      localStorage.setItem('cm1_dl_cfg', JSON.stringify(obj));
+    }catch(e){}
+  }
+  CFG_FIELDS.forEach(function(id){
+    var el = document.getElementById(id);
+    el.addEventListener('change', saveCfg);
+    el.addEventListener('input', saveCfg);
+  });
+  loadSavedCfg();
+
+  // Workbook parsing
+  var currentWb = null;
+  var txtStyles = document.getElementById('txtStyles');
+  var dropzone = document.getElementById('dropzone');
+  var fileInput = document.getElementById('fileInput');
+  var sheetControls = document.getElementById('sheetControls');
+  var selSheet = document.getElementById('selSheet');
+  var selCol = document.getElementById('selCol');
+  var chkSkipHeader = document.getElementById('chkSkipHeader');
+
+  var HEADER_WORDS = {'style':1,'style name':1,'style_name':1,'stylename':1,'style no':1,'style no.':1,'order':1,'ma hang':1,'mã hàng':1};
+
+  function colLabel(idx){
+    var s = '', n = idx + 1;
+    while(n > 0){ var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+
+  function extractFromSheet(){
+    if(!currentWb) return;
+    var name = selSheet.value || currentWb.SheetNames[0];
+    var ws = currentWb.Sheets[name];
+    var rows = XLSX.utils.sheet_to_json(ws, {header: 1, defval: ''});
+    var colIdx = parseInt(selCol.value, 10) || 0;
+    var start = chkSkipHeader.checked ? 1 : 0;
+    var out = [];
+    for(var i = start; i < rows.length; i++){
+      var r = rows[i];
+      if(!r || colIdx >= r.length) continue;
+      var v = String(r[colIdx] == null ? '' : r[colIdx]).trim();
+      if(v) out.push(v);
+    }
+    txtStyles.value = out.join('\n');
+    updatePreview();
+  }
+
+  function populateCols(){
+    if(!currentWb) return;
+    var ws = currentWb.Sheets[selSheet.value || currentWb.SheetNames[0]];
+    var rows = XLSX.utils.sheet_to_json(ws, {header: 1, defval: ''});
+    var maxCols = 1;
+    for(var i = 0; i < Math.min(rows.length, 30); i++){
+      if(rows[i] && rows[i].length > maxCols) maxCols = rows[i].length;
+    }
+    selCol.innerHTML = '';
+    for(var c = 0; c < maxCols; c++){
+      var sample = (rows[0] && rows[0][c] != null) ? String(rows[0][c]).trim().slice(0, 28) : '';
+      var opt = document.createElement('option');
+      opt.value = String(c);
+      opt.textContent = colLabel(c) + (sample ? ' — ' + sample : '');
+      selCol.appendChild(opt);
+    }
+    var firstVal = (rows[0] && rows[0][0] != null) ? String(rows[0][0]).trim().toLowerCase() : '';
+    chkSkipHeader.checked = !!HEADER_WORDS[firstVal];
+    extractFromSheet();
+  }
+
+  function handleFile(file){
+    if(!file) return;
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    if(ext === 'txt' || ext === 'csv'){
+      var reader = new FileReader();
+      reader.onload = function(){
+        currentWb = null;
+        sheetControls.style.display = 'none';
+        var lines = String(reader.result || '').split(/\r?\n/).map(function(l){
+          return ext === 'csv' ? l.split(',')[0].replace(/^"|"$/g,'').trim() : l.trim();
+        }).filter(Boolean);
+        if(lines.length && HEADER_WORDS[lines[0].toLowerCase()]) lines.shift();
+        txtStyles.value = lines.join('\n');
+        updatePreview();
+      };
+      reader.readAsText(file, 'utf-8');
+      return;
+    }
+    var r2 = new FileReader();
+    r2.onload = function(ev){
+      try{
+        currentWb = XLSX.read(new Uint8Array(ev.target.result), {type: 'array'});
+        selSheet.innerHTML = '';
+        currentWb.SheetNames.forEach(function(sn){
+          var opt = document.createElement('option');
+          opt.value = sn; opt.textContent = sn;
+          selSheet.appendChild(opt);
+        });
+        sheetControls.style.display = 'flex';
+        populateCols();
+      }catch(err){
+        showBanner('err', (curLang==='en' ? 'Failed to read Excel file: ' : 'Không đọc được file Excel: ') + err.message);
+      }
+    };
+    r2.readAsArrayBuffer(file);
+  }
+
+  dropzone.onclick = function(){ fileInput.click(); };
+  fileInput.onchange = function(){ if(fileInput.files[0]) handleFile(fileInput.files[0]); };
+  dropzone.ondragover = function(e){ e.preventDefault(); dropzone.classList.add('drag'); };
+  dropzone.ondragleave = function(){ dropzone.classList.remove('drag'); };
+  dropzone.ondrop = function(e){ e.preventDefault(); dropzone.classList.remove('drag'); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); };
+  selSheet.onchange = populateCols;
+  selCol.onchange = extractFromSheet;
+  chkSkipHeader.onchange = extractFromSheet;
+  txtStyles.addEventListener('input', updatePreview);
+
+  function getStyles(){
+    var seen = {}, out = [];
+    txtStyles.value.split(/\r?\n/).forEach(function(line){
+      var s = line.trim();
+      if(s && !seen[s]){ seen[s] = 1; out.push(s); }
+    });
+    return out;
+  }
+
+  function sanitizeFilename(s){
+    return s.replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/^[ .]+|[ .]+$/g, '') || 'order';
+  }
+
+  function updatePreview(){
+    var list = getStyles();
+    var pill = document.getElementById('cntPill');
+    pill.textContent = list.length + (curLang==='en' ? (list.length===1?' style':' styles') : ' mã');
+    pill.className = 'pill ' + (list.length > 0 ? 'ok' : 'warn');
+    var wrap = document.getElementById('previewWrap');
+    var body = document.getElementById('previewBody');
+    if(!list.length){ wrap.style.display = 'none'; body.innerHTML = ''; return; }
+    wrap.style.display = 'block';
+    body.innerHTML = list.map(function(s, i){
+      var esc = s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+      var fn = sanitizeFilename(s).replace(/&/g,'&amp;').replace(/</g,'&lt;') + '.xlsx';
+      return '<tr><td>' + (i+1) + '</td><td><code>' + esc + '</code></td><td class="muted">' + fn + '</td></tr>';
+    }).join('');
+  }
+
+  function buildConfigJson(){
+    return JSON.stringify({
+      login_url: document.getElementById('cfgUrl').value.trim(),
+      menu_parent_text: document.getElementById('cfgParent').value.trim() || 'Style Bulletin',
+      menu_item_text: document.getElementById('cfgItem').value.trim() || 'Style Bulletin - Comp.',
+      excel_button_text: document.getElementById('cfgExcelBtn').value.trim() || 'Excel',
+      browser: document.getElementById('cfgBrowser').value || 'auto',
+      profile_dir: 'browser_profile',
+      output_dir: 'downloads',
+      timeout_ms: 20000,
+      download_timeout_ms: 45000,
+      delay_between_styles_sec: 0.8,
+      strip_size_suffix_fallback: true,
+      selectors: {
+        search_input: document.getElementById('selSearch').value.trim(),
+        search_button: document.getElementById('selSearchBtn').value.trim(),
+        row_open_icon: document.getElementById('selRowIcon').value.trim(),
+        excel_button: document.getElementById('selExcelBtn').value.trim()
+      }
+    }, null, 2) + '\n';
+  }
+
+  function buildBatScript(){
+    return [
+      '@echo off',
+      'setlocal',
+      'cd /d "%~dp0"',
+      '',
+      'where python >nul 2>nul',
+      'if errorlevel 1 (',
+      '    echo [LOI] Khong tim thay Python. Hay cai dat Python 3.10+ va tich chon "Add Python to PATH".',
+      '    pause',
+      '    exit /b 1',
+      ')',
+      '',
+      'python -c "import playwright" >nul 2>nul',
+      'if errorlevel 1 (',
+      '    echo [CAI DAT] Dang cai dat thu vien playwright...',
+      '    python -m pip install --upgrade playwright',
+      '    if errorlevel 1 (',
+      '        echo [LOI] Khong cai duoc playwright. Kiem tra ket noi mang hoac quyen cai dat.',
+      '        pause',
+      '        exit /b 1',
+      '    )',
+      ')',
+      '',
+      'if not "%~1"=="" (',
+      '    echo Dang chay voi file: %~1',
+      '    python "%~dp0cm1_download.py" --input "%~1"',
+      ') else if exist "%~dp0styles.txt" (',
+      '    echo Dang chay voi danh sach da xuat: styles.txt',
+      '    python "%~dp0cm1_download.py" --input "%~dp0styles.txt"',
+      ') else (',
+      '    echo Dang mo hop thoai chon file Excel danh sach ma hang...',
+      '    python "%~dp0cm1_download.py"',
+      ')',
+      '',
+      'echo.',
+      'pause',
+      ''
+    ].join('\r\n');
+  }
+
+  function getPySource(){
+    return document.getElementById('pySource').textContent;
+  }
+
+  function downloadText(filename, text){
+    var blob = new Blob([text], {type: 'text/plain;charset=utf-8'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function showBanner(kind, html){
+    var b = document.getElementById('statusBanner');
+    b.className = 'banner show ' + kind;
+    b.innerHTML = html;
+  }
+
+  document.getElementById('btnDlBat').onclick = function(){ downloadText('run_cm1_download.bat', buildBatScript()); };
+  document.getElementById('btnDlPy').onclick = function(){ downloadText('cm1_download.py', getPySource()); };
+  document.getElementById('btnDlCfg').onclick = function(){ downloadText('config.json', buildConfigJson()); };
+  document.getElementById('btnDlStyles').onclick = function(){
+    var list = getStyles();
+    if(!list.length){
+      showBanner('warn', curLang==='en' ? 'Style list is empty. Load an Excel file or paste style names first.' : 'Danh sách mã hàng đang trống. Hãy nạp file Excel hoặc dán mã hàng trước.');
+      return;
+    }
+    downloadText('styles.txt', list.join('\n') + '\n');
+  };
+
+  document.getElementById('btnSaveFolder').onclick = async function(){
+    var list = getStyles();
+    if(!window.showDirectoryPicker){
+      showBanner('warn', curLang==='en'
+        ? 'Your browser does not support saving directly to a folder. Use Chrome/Edge or click the individual download buttons.'
+        : 'Trình duyệt này không hỗ trợ lưu trực tiếp vào thư mục. Hãy mở bằng Chrome/Edge hoặc dùng các nút tải lẻ bên cạnh.');
+      return;
+    }
+    try{
+      var dir = await window.showDirectoryPicker({mode: 'readwrite'});
+      var files = [
+        ['cm1_download.py', getPySource()],
+        ['run_cm1_download.bat', buildBatScript()],
+        ['config.json', buildConfigJson()]
+      ];
+      if(list.length) files.push(['styles.txt', list.join('\n') + '\n']);
+      for(var i = 0; i < files.length; i++){
+        var fh = await dir.getFileHandle(files[i][0], {create: true});
+        var wr = await fh.createWritable();
+        await wr.write(files[i][1]);
+        await wr.close();
+      }
+      var names = files.map(function(f){ return '<code>' + f[0] + '</code>'; }).join(', ');
+      showBanner('ok', (curLang==='en'
+        ? 'Saved ' + files.length + ' files into folder <b>' + dir.name + '</b>: ' + names + '. Double-click <code>run_cm1_download.bat</code> to start!'
+        : 'Đã lưu ' + files.length + ' file vào thư mục <b>' + dir.name + '</b>: ' + names + '. Hãy mở thư mục đó và nháy đúp <code>run_cm1_download.bat</code> để chạy!'));
+    }catch(err){
+      if(err && err.name === 'AbortError') return;
+      showBanner('err', (curLang==='en' ? 'Could not save files: ' : 'Không lưu được vào thư mục: ') + (err.message || err));
+    }
+  };
+
+  // Diagnostic JSON viewer
+  document.getElementById('diagInput').onchange = function(ev){
+    var f = ev.target.files[0];
+    if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try{
+        var data = JSON.parse(r.result);
+        var host = document.getElementById('diagResult');
+        host.innerHTML = '';
+        (data.frames || []).forEach(function(fr){
+          var box = document.createElement('div');
+          box.style.marginTop = '8px';
+          box.innerHTML = '<div style="font-weight:600;font-size:12px">Frame #' + fr.frame_index + ' (' + (fr.frame_name || 'main') + ') — ' + (fr.url || '') + '</div>';
+          var list = document.createElement('div');
+          list.className = 'diag-list';
+          (fr.inputs || []).filter(function(x){ return x.visible; }).slice(0, 15).forEach(function(inp){
+            var sel = inp.id ? ('#' + inp.id) : (inp.name ? ('input[name="' + inp.name + '"]') : '');
+            if(!sel) return;
+            var ch = document.createElement('button');
+            ch.type = 'button'; ch.className = 'chip';
+            ch.textContent = 'input: ' + sel + (inp.placeholder ? ' (' + inp.placeholder + ')' : '');
+            ch.onclick = function(){ document.getElementById('selSearch').value = sel; saveCfg(); };
+            list.appendChild(ch);
+          });
+          (fr.buttons || []).slice(0, 20).forEach(function(bt){
+            var sel = bt.id ? ('#' + bt.id) : (bt.text ? (bt.tag + ":has-text('" + bt.text.replace(/'/g, "\\'") + "')") : '');
+            if(!sel) return;
+            var ch = document.createElement('button');
+            ch.type = 'button'; ch.className = 'chip';
+            ch.textContent = bt.tag + ': ' + (bt.text || bt.id);
+            ch.onclick = function(){
+              var targetId = /excel/i.test(bt.text || bt.id) ? 'selExcelBtn' : 'selSearchBtn';
+              document.getElementById(targetId).value = sel;
+              saveCfg();
+            };
+            list.appendChild(ch);
+          });
+          if(list.children.length){ box.appendChild(list); host.appendChild(box); }
+        });
+      }catch(err){
+        showBanner('err', 'Invalid JSON: ' + err.message);
+      }
+    };
+    r.readAsText(f, 'utf-8');
+  };
+
+  setLang(getLang());
+})();
+</script>
+</body>
+</html>

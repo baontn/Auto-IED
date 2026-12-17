@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CM1 Downloader · Công cụ IE</title>
+<link rel="icon" href="../icon.png">
+<script src="xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f1f1ef;--panel:#fff;--text:#091d36;--muted:#5f6670;--line:#e2e2e2;--accent:#0058a0;--accent-tx:#fff;--brand-red:#ed1c24;--sel:#e3eef8;--ok:#157347;--ok-bg:#e6f4ea;--warn:#995c00;--warn-bg:#fff4e0;--err:#b02a37;--err-bg:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#06142a;--panel:#0d2140;--text:#e8edf3;--muted:#9fb0c4;--line:#1f3858;--accent:#5e9fe0;--accent-tx:#04101f;--brand-red:#ff5a5f;--sel:#15335a;--ok:#5ad695;--ok-bg:#0d3324;--warn:#f5b95b;--warn-bg:#38280d;--err:#ff8088;--err-bg:#3b141a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",Roboto,Arial,sans-serif}
+header{display:flex;gap:10px;align-items:center;padding:8px 16px;background:var(--panel);border-bottom:3px solid var(--accent);box-shadow:0 1px 0 var(--brand-red);position:sticky;top:0;z-index:10}
+header img{height:26px;width:auto;flex:none}
+header b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{background:var(--sel);color:var(--accent);border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;margin-left:6px}
+.navbtn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.navbtn:hover{border-color:var(--accent);color:var(--accent)}
+.lang{display:flex;gap:4px}.lang button{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
+.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+main{max-width:1080px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:21px;margin:0 0 4px}
+.muted{color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+.card h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-tx);font-size:13px;font-weight:700;flex:none}
+.dropzone{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.dropzone:hover,.dropzone.drag{border-color:var(--accent);background:var(--sel)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:200px}
+.field.sm{flex:0 0 160px;min-width:130px}
+label{font-size:12px;font-weight:600;color:var(--muted)}
+input[type=text],input[type=number],select,textarea{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:inherit}
+textarea{min-height:92px;font-family:Consolas,Menlo,monospace;font-size:13px;resize:vertical}
+button.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border:none;border-radius:8px;background:var(--accent);color:var(--accent-tx);font:inherit;font-weight:600;cursor:pointer}
+button.btn:hover{filter:brightness(1.06)}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+button.btn.sec{background:var(--sel);color:var(--accent)}
+button.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.err{background:var(--err-bg);color:var(--err)}
+.tbl-wrap{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{background:var(--sel);color:var(--accent);position:sticky;top:0}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;color:var(--accent);user-select:none}
+.banner{padding:10px 12px;border-radius:8px;margin-top:10px;font-size:13px;display:none}
+.banner.show{display:block}
+.banner.ok{background:var(--ok-bg);color:var(--ok)}
+.banner.warn{background:var(--warn-bg);color:var(--warn)}
+.banner.err{background:var(--err-bg);color:var(--err)}
+.diag-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font-size:12px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+ol.guide{margin:8px 0 0 20px;padding:0}
+ol.guide li{margin:4px 0}
+code{background:var(--sel);color:var(--accent);padding:1px 5px;border-radius:4px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <img src="../logo.png" alt="Crystal" onerror="this.remove()">
+  <b><span data-t="hdr">CM1 Downloader</span><span class="tag">v1.0</span></b>
+  <a class="navbtn" href="../index.html" data-t="home">🏠 Trang chủ</a>
+  <a class="navbtn" id="manLink" href="../manual/cm1-downloader.html" data-t="manual">📖 Hướng dẫn</a>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="vi">VI</button>
+    <button type="button" data-lang="en">EN</button>
+  </div>
+</header>
+
+<main>
+  <h1 data-t="h1">CM1 Style Bulletin - Comp. Downloader</h1>
+  <div class="muted" data-t="intro">Chuẩn bị danh sách mã hàng từ file Excel và xuất bộ script chạy tự động trên máy tính của bạn để tải hàng loạt file Excel đơn hàng từ Crystal Martin One (CM1). Dữ liệu không gửi đi đâu.</div>
+
+  <div class="card">
+    <h2><span class="step-num">1</span><span data-t="s1Title">Nạp danh sách mã hàng</span> <span id="cntPill" class="pill warn">0 mã</span></h2>
+    <div id="dropzone" class="dropzone">
+      <div style="font-weight:600" data-t="dropHint">Kéo thả file Style_name.xlsx (.xlsx / .csv / .txt) vào đây hoặc bấm để chọn file</div>
+      <div class="muted" style="font-size:12px;margin-top:4px" data-t="dropSub">Hỗ trợ nhiều sheet, chọn cột, tự loại bỏ dòng trống &amp; trùng lặp</div>
+      <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt" style="display:none">
+    </div>
+
+    <div id="sheetControls" class="row" style="display:none">
+      <div class="field sm">
+        <label for="selSheet" data-t="lblSheet">Sheet</label>
+        <select id="selSheet"></select>
+      </div>
+      <div class="field sm">
+        <label for="selCol" data-t="lblCol">Cột mã hàng</label>
+        <select id="selCol"></select>
+      </div>
+      <div class="field sm">
+        <label><input type="checkbox" id="chkSkipHeader"> <span data-t="lblSkipHdr">Bỏ dòng tiêu đề (dòng 1)</span></label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="txtStyles" data-t="lblPaste">Danh sách mã hàng (mỗi mã 1 dòng — có thể dán trực tiếp từ Excel hoặc chỉnh sửa)</label>
+        <textarea id="txtStyles" placeholder="HMM26-00134-4003(XX)&#10;HMM26-00200-1102(XX)"></textarea>
+      </div>
+    </div>
+
+    <div id="previewWrap" class="tbl-wrap" style="display:none">
+      <table>
+        <thead><tr><th style="width:52px">#</th><th data-t="thStyle">Mã hàng (Style Name)</th><th data-t="thFile">Tên file dự kiến</th></tr></thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-num">2</span><span data-t="s2Title">Cấu hình CM1</span></h2>
+    <div class="row">
+      <div class="field" style="min-width:300px">
+        <label for="cfgUrl" data-t="lblUrl">Địa chỉ đăng nhập CM1</label>
+        <input id="cfgUrl" type="text" value="https://webapp.zs.crystal-martin.com/cm1/Login.aspx?IsReturn=yes#page8">
+      </div>
+      <div class="field sm">
+        <label for="cfgBrowser" data-t="lblBrowser">Trình duyệt</label>
+        <select id="cfgBrowser">
+          <option value="auto">Auto (Edge / Chrome)</option>
+          <option value="msedge">Microsoft Edge</option>
+          <option value="chrome">Google Chrome</option>
+          <option value="chromium">Playwright Chromium</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="cfgParent" data-t="lblParent">Thư mục menu cha</label>
+        <input id="cfgParent" type="text" value="Style Bulletin">
+      </div>
+      <div class="field">
+        <label for="cfgItem" data-t="lblItem">Mục menu cần mở</label>
+        <input id="cfgItem" type="text" value="Style Bulletin - Comp.">
+      </div>
+      <div class="field sm">
+        <label for="cfgExcelBtn" data-t="lblExcelBtn">Tên nút tải</label>
+        <input id="cfgExcelBtn" type="text" value="Excel">
+      </div>
+    </div>
+
+    <details>
+      <summary data-t="advTitle">Cấu hình nâng cao (CSS Selectors &amp; đọc file chẩn đoán debug_*.json)</summary>
+      <div class="muted" style="font-size:12px;margin-top:6px" data-t="advDesc">Để trống để script tự dò tự động. Chỉ cần điền nếu giao diện CM1 thay đổi hoặc muốn cố định selector.</div>
+      <div class="row">
+        <div class="field"><label for="selSearch">search_input</label><input id="selSearch" type="text" placeholder="#txtStyleName"></div>
+        <div class="field"><label for="selSearchBtn">search_button</label><input id="selSearchBtn" type="text" placeholder="#btnSearch"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="selRowIcon">row_open_icon</label><input id="selRowIcon" type="text" placeholder="a:has(img)"></div>
+        <div class="field"><label for="selExcelBtn">excel_button</label><input id="selExcelBtn" type="text" placeholder="button:has-text('Excel')"></div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="diagInput" data-t="lblDiag">Nạp file debug_dom_*.json / debug_last_failure.json để chọn nhanh selector:</label>
+          <input id="diagInput" type="file" accept=".json">
+        </div>
+      </div>
+      <div id="diagResult" style="margin-top:8px"></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-num">3</span><span data-t="s3Title">Xuất bộ chạy tự động trên máy Windows</span></h2>
+    <div class="muted" data-t="s3Desc">Lưu toàn bộ 4 file (<code>cm1_download.py</code>, <code>run_cm1_download.bat</code>, <code>config.json</code>, <code>styles.txt</code>) vào một thư mục trên máy bạn, sau đó nháy đúp <code>run_cm1_download.bat</code> để chạy.</div>
+
+    <div class="acts">
+      <button type="button" class="btn" id="btnSaveFolder" data-t="btnSaveFolder">📁 Lưu cả bộ vào thư mục trên máy (Khuyên dùng)</button>
+      <button type="button" class="btn sec" id="btnDlBat" data-t="btnDlBat">⬇ Tải run_cm1_download.bat</button>
+      <button type="button" class="btn sec" id="btnDlPy" data-t="btnDlPy">⬇ Tải cm1_download.py</button>
+      <button type="button" class="btn ghost" id="btnDlCfg" data-t="btnDlCfg">⬇ Tải config.json</button>
+      <button type="button" class="btn ghost" id="btnDlStyles" data-t="btnDlStyles">⬇ Tải styles.txt</button>
+    </div>
+
+    <div id="statusBanner" class="banner"></div>
+
+    <ol class="guide">
+      <li data-t="g1">Mở thư mục vừa lưu và nháy đúp <code>run_cm1_download.bat</code> (lần đầu sẽ tự cài <code>playwright</code> nếu máy chưa có; yêu cầu Python 3.10+).</li>
+      <li data-t="g2">Trình duyệt sẽ mở trang đăng nhập CM1 — bạn đăng nhập bằng Domain User / Password hoặc quét QR.</li>
+      <li data-t="g3">Quay lại cửa sổ dòng lệnh và nhấn <b>ENTER</b>: script tự vào <b>Style Bulletin - Comp.</b>, mở từng đơn hàng (nút tờ giấy), bấm nút <b>Excel</b> và lưu vào thư mục <code>downloads\</code>.</li>
+    </ol>
+  </div>
+</main>
+
+<script type="text/plain" id="pySource">/*__PY_SOURCE__*/</script>
+<script>
+(function(){
+  var T = {
+    vi: {},
+    en: {
+      hdr: 'CM1 Downloader',
+      home: '🏠 Home',
+      manual: '📖 User guide',
+      h1: 'CM1 Style Bulletin - Comp. Downloader',
+      intro: 'Prepare your style list from Excel and export a ready-to-run local automation package for Windows to batch download order Excel files from Crystal Martin One (CM1). No data leaves your computer.',
+      s1Title: 'Load style list',
+      dropHint: 'Drop Style_name.xlsx (.xlsx / .csv / .txt) here or click to browse',
+      dropSub: 'Supports multiple sheets, column picker, automatic blank & duplicate removal',
+      lblSheet: 'Sheet',
+      lblCol: 'Style column',
+      lblSkipHdr: 'Skip header row (row 1)',
+      lblPaste: 'Style list (one per line — you can paste directly from Excel or edit)',
+      thStyle: 'Style Name',
+      thFile: 'Expected filename',
+      s2Title: 'CM1 configuration',
+      lblUrl: 'CM1 login URL',
+      lblBrowser: 'Browser',
+      lblParent: 'Parent menu folder',
+      lblItem: 'Target menu item',
+      lblExcelBtn: 'Download button text',
+      advTitle: 'Advanced settings (CSS Selectors & debug_*.json inspector)',
+      advDesc: 'Leave blank for automatic detection. Fill in only if CM1 changes or to pin exact selectors.',
+      lblDiag: 'Load debug_dom_*.json / debug_last_failure.json to pick selectors quickly:',
+      s3Title: 'Export local runner package for Windows',
+      s3Desc: 'Save all 4 files (<code>cm1_download.py</code>, <code>run_cm1_download.bat</code>, <code>config.json</code>, <code>styles.txt</code>) into a local folder, then double-click <code>run_cm1_download.bat</code>.',
+      btnSaveFolder: '📁 Save full package to a local folder (Recommended)',
+      btnDlBat: '⬇ Download run_cm1_download.bat',
+      btnDlPy: '⬇ Download cm1_download.py',
+      btnDlCfg: '⬇ Download config.json',
+      btnDlStyles: '⬇ Download styles.txt',
+      g1: 'Open the saved folder and double-click <code>run_cm1_download.bat</code> (auto-installs <code>playwright</code> on first run; requires Python 3.10+).',
+      g2: 'The browser opens the CM1 login page — sign in with Domain User / Password or QR.',
+      g3: 'Return to the terminal window and press <b>ENTER</b>: the script opens <b>Style Bulletin - Comp.</b>, opens each order (paper icon), clicks <b>Excel</b>, and saves files into <code>downloads\\</code>.',
+      title: 'CM1 Downloader · IE tools'
+    }
+  };
+  var els = [].slice.call(document.querySelectorAll('[data-t]'));
+  els.forEach(function(e){ T.vi[e.dataset.t] = e.innerHTML; });
+  T.vi.title = document.title;
+
+  var curLang = 'vi';
+  function getLang(){ try{ var l = localStorage.getItem('ie_site_lang'); if(l==='vi'||l==='en') return l; }catch(e){} return 'vi'; }
+  function setLang(l){
+    curLang = l;
+    try{ localStorage.setItem('ie_site_lang', l); }catch(e){}
+    els.forEach(function(e){ e.innerHTML = T[l][e.dataset.t]; });
+    document.title = T[l].title;
+    document.documentElement.lang = l;
+    document.getElementById('manLink').href = '../manual/cm1-downloader' + (l==='en'?'.en':'') + '.html';
+    [].forEach.call(document.querySelectorAll('.lang button'), function(b){ b.classList.toggle('on', b.dataset.lang===l); });
+    updatePreview();
+  }
+  [].forEach.call(document.querySelectorAll('.lang button'), function(b){ b.onclick = function(){ setLang(b.dataset.lang); }; });
+
+  // Persist simple config in localStorage
+  var CFG_FIELDS = ['cfgUrl','cfgBrowser','cfgParent','cfgItem','cfgExcelBtn','selSearch','selSearchBtn','selRowIcon','selExcelBtn'];
+  function loadSavedCfg(){
+    try{
+      var raw = localStorage.getItem('cm1_dl_cfg');
+      if(!raw) return;
+      var obj = JSON.parse(raw);
+      CFG_FIELDS.forEach(function(id){ if(obj[id] !== undefined) document.getElementById(id).value = obj[id]; });
+    }catch(e){}
+  }
+  function saveCfg(){
+    try{
+      var obj = {};
+      CFG_FIELDS.forEach(function(id){ obj[id] = document.getElementById(id).value; });
+      localStorage.setItem('cm1_dl_cfg', JSON.stringify(obj));
+    }catch(e){}
+  }
+  CFG_FIELDS.forEach(function(id){
+    var el = document.getElementById(id);
+    el.addEventListener('change', saveCfg);
+    el.addEventListener('input', saveCfg);
+  });
+  loadSavedCfg();
+
+  // Workbook parsing
+  var currentWb = null;
+  var txtStyles = document.getElementById('txtStyles');
+  var dropzone = document.getElementById('dropzone');
+  var fileInput = document.getElementById('fileInput');
+  var sheetControls = document.getElementById('sheetControls');
+  var selSheet = document.getElementById('selSheet');
+  var selCol = document.getElementById('selCol');
+  var chkSkipHeader = document.getElementById('chkSkipHeader');
+
+  var HEADER_WORDS = {'style':1,'style name':1,'style_name':1,'stylename':1,'style no':1,'style no.':1,'order':1,'ma hang':1,'mã hàng':1};
+
+  function colLabel(idx){
+    var s = '', n = idx + 1;
+    while(n > 0){ var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+
+  function extractFromSheet(){
+    if(!currentWb) return;
+    var name = selSheet.value || currentWb.SheetNames[0];
+    var ws = currentWb.Sheets[name];
+    var rows = XLSX.utils.sheet_to_json(ws, {header: 1, defval: ''});
+    var colIdx = parseInt(selCol.value, 10) || 0;
+    var start = chkSkipHeader.checked ? 1 : 0;
+    var out = [];
+    for(var i = start; i < rows.length; i++){
+      var r = rows[i];
+      if(!r || colIdx >= r.length) continue;
+      var v = String(r[colIdx] == null ? '' : r[colIdx]).trim();
+      if(v) out.push(v);
+    }
+    txtStyles.value = out.join('\n');
+    updatePreview();
+  }
+
+  function populateCols(){
+    if(!currentWb) return;
+    var ws = currentWb.Sheets[selSheet.value || currentWb.SheetNames[0]];
+    var rows = XLSX.utils.sheet_to_json(ws, {header: 1, defval: ''});
+    var maxCols = 1;
+    for(var i = 0; i < Math.min(rows.length, 30); i++){
+      if(rows[i] && rows[i].length > maxCols) maxCols = rows[i].length;
+    }
+    selCol.innerHTML = '';
+    for(var c = 0; c < maxCols; c++){
+      var sample = (rows[0] && rows[0][c] != null) ? String(rows[0][c]).trim().slice(0, 28) : '';
+      var opt = document.createElement('option');
+      opt.value = String(c);
+      opt.textContent = colLabel(c) + (sample ? ' — ' + sample : '');
+      selCol.appendChild(opt);
+    }
+    var firstVal = (rows[0] && rows[0][0] != null) ? String(rows[0][0]).trim().toLowerCase() : '';
+    chkSkipHeader.checked = !!HEADER_WORDS[firstVal];
+    extractFromSheet();
+  }
+
+  function handleFile(file){
+    if(!file) return;
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    if(ext === 'txt' || ext === 'csv'){
+      var reader = new FileReader();
+      reader.onload = function(){
+        currentWb = null;
+        sheetControls.style.display = 'none';
+        var lines = String(reader.result || '').split(/\r?\n/).map(function(l){
+          return ext === 'csv' ? l.split(',')[0].replace(/^"|"$/g,'').trim() : l.trim();
+        }).filter(Boolean);
+        if(lines.length && HEADER_WORDS[lines[0].toLowerCase()]) lines.shift();
+        txtStyles.value = lines.join('\n');
+        updatePreview();
+      };
+      reader.readAsText(file, 'utf-8');
+      return;
+    }
+    var r2 = new FileReader();
+    r2.onload = function(ev){
+      try{
+        currentWb = XLSX.read(new Uint8Array(ev.target.result), {type: 'array'});
+        selSheet.innerHTML = '';
+        currentWb.SheetNames.forEach(function(sn){
+          var opt = document.createElement('option');
+          opt.value = sn; opt.textContent = sn;
+          selSheet.appendChild(opt);
+        });
+        sheetControls.style.display = 'flex';
+        populateCols();
+      }catch(err){
+        showBanner('err', (curLang==='en' ? 'Failed to read Excel file: ' : 'Không đọc được file Excel: ') + err.message);
+      }
+    };
+    r2.readAsArrayBuffer(file);
+  }
+
+  dropzone.onclick = function(){ fileInput.click(); };
+  fileInput.onchange = function(){ if(fileInput.files[0]) handleFile(fileInput.files[0]); };
+  dropzone.ondragover = function(e){ e.preventDefault(); dropzone.classList.add('drag'); };
+  dropzone.ondragleave = function(){ dropzone.classList.remove('drag'); };
+  dropzone.ondrop = function(e){ e.preventDefault(); dropzone.classList.remove('drag'); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); };
+  selSheet.onchange = populateCols;
+  selCol.onchange = extractFromSheet;
+  chkSkipHeader.onchange = extractFromSheet;
+  txtStyles.addEventListener('input', updatePreview);
+
+  function getStyles(){
+    var seen = {}, out = [];
+    txtStyles.value.split(/\r?\n/).forEach(function(line){
+      var s = line.trim();
+      if(s && !seen[s]){ seen[s] = 1; out.push(s); }
+    });
+    return out;
+  }
+
+  function sanitizeFilename(s){
+    return s.replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/^[ .]+|[ .]+$/g, '') || 'order';
+  }
+
+  function updatePreview(){
+    var list = getStyles();
+    var pill = document.getElementById('cntPill');
+    pill.textContent = list.length + (curLang==='en' ? (list.length===1?' style':' styles') : ' mã');
+    pill.className = 'pill ' + (list.length > 0 ? 'ok' : 'warn');
+    var wrap = document.getElementById('previewWrap');
+    var body = document.getElementById('previewBody');
+    if(!list.length){ wrap.style.display = 'none'; body.innerHTML = ''; return; }
+    wrap.style.display = 'block';
+    body.innerHTML = list.map(function(s, i){
+      var esc = s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+      var fn = sanitizeFilename(s).replace(/&/g,'&amp;').replace(/</g,'&lt;') + '.xlsx';
+      return '<tr><td>' + (i+1) + '</td><td><code>' + esc + '</code></td><td class="muted">' + fn + '</td></tr>';
+    }).join('');
+  }
+
+  function buildConfigJson(){
+    return JSON.stringify({
+      login_url: document.getElementById('cfgUrl').value.trim(),
+      menu_parent_text: document.getElementById('cfgParent').value.trim() || 'Style Bulletin',
+      menu_item_text: document.getElementById('cfgItem').value.trim() || 'Style Bulletin - Comp.',
+      excel_button_text: document.getElementById('cfgExcelBtn').value.trim() || 'Excel',
+      browser: document.getElementById('cfgBrowser').value || 'auto',
+      profile_dir: 'browser_profile',
+      output_dir: 'downloads',
+      timeout_ms: 20000,
+      download_timeout_ms: 45000,
+      delay_between_styles_sec: 0.8,
+      strip_size_suffix_fallback: true,
+      selectors: {
+        search_input: document.getElementById('selSearch').value.trim(),
+        search_button: document.getElementById('selSearchBtn').value.trim(),
+        row_open_icon: document.getElementById('selRowIcon').value.trim(),
+        excel_button: document.getElementById('selExcelBtn').value.trim()
+      }
+    }, null, 2) + '\n';
+  }
+
+  function buildBatScript(){
+    return [
+      '@echo off',
+      'setlocal',
+      'cd /d "%~dp0"',
+      '',
+      'where python >nul 2>nul',
+      'if errorlevel 1 (',
+      '    echo [LOI] Khong tim thay Python. Hay cai dat Python 3.10+ va tich chon "Add Python to PATH".',
+      '    pause',
+      '    exit /b 1',
+      ')',
+      '',
+      'python -c "import playwright" >nul 2>nul',
+      'if errorlevel 1 (',
+      '    echo [CAI DAT] Dang cai dat thu vien playwright...',
+      '    python -m pip install --upgrade playwright',
+      '    if errorlevel 1 (',
+      '        echo [LOI] Khong cai duoc playwright. Kiem tra ket noi mang hoac quyen cai dat.',
+      '        pause',
+      '        exit /b 1',
+      '    )',
+      ')',
+      '',
+      'if not "%~1"=="" (',
+      '    echo Dang chay voi file: %~1',
+      '    python "%~dp0cm1_download.py" --input "%~1"',
+      ') else if exist "%~dp0styles.txt" (',
+      '    echo Dang chay voi danh sach da xuat: styles.txt',
+      '    python "%~dp0cm1_download.py" --input "%~dp0styles.txt"',
+      ') else (',
+      '    echo Dang mo hop thoai chon file Excel danh sach ma hang...',
+      '    python "%~dp0cm1_download.py"',
+      ')',
+      '',
+      'echo.',
+      'pause',
+      ''
+    ].join('\r\n');
+  }
+
+  function getPySource(){
+    return document.getElementById('pySource').textContent;
+  }
+
+  function downloadText(filename, text){
+    var blob = new Blob([text], {type: 'text/plain;charset=utf-8'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function showBanner(kind, html){
+    var b = document.getElementById('statusBanner');
+    b.className = 'banner show ' + kind;
+    b.innerHTML = html;
+  }
+
+  document.getElementById('btnDlBat').onclick = function(){ downloadText('run_cm1_download.bat', buildBatScript()); };
+  document.getElementById('btnDlPy').onclick = function(){ downloadText('cm1_download.py', getPySource()); };
+  document.getElementById('btnDlCfg').onclick = function(){ downloadText('config.json', buildConfigJson()); };
+  document.getElementById('btnDlStyles').onclick = function(){
+    var list = getStyles();
+    if(!list.length){
+      showBanner('warn', curLang==='en' ? 'Style list is empty. Load an Excel file or paste style names first.' : 'Danh sách mã hàng đang trống. Hãy nạp file Excel hoặc dán mã hàng trước.');
+      return;
+    }
+    downloadText('styles.txt', list.join('\n') + '\n');
+  };
+
+  document.getElementById('btnSaveFolder').onclick = async function(){
+    var list = getStyles();
+    if(!window.showDirectoryPicker){
+      showBanner('warn', curLang==='en'
+        ? 'Your browser does not support saving directly to a folder. Use Chrome/Edge or click the individual download buttons.'
+        : 'Trình duyệt này không hỗ trợ lưu trực tiếp vào thư mục. Hãy mở bằng Chrome/Edge hoặc dùng các nút tải lẻ bên cạnh.');
+      return;
+    }
+    try{
+      var dir = await window.showDirectoryPicker({mode: 'readwrite'});
+      var files = [
+        ['cm1_download.py', getPySource()],
+        ['run_cm1_download.bat', buildBatScript()],
+        ['config.json', buildConfigJson()]
+      ];
+      if(list.length) files.push(['styles.txt', list.join('\n') + '\n']);
+      for(var i = 0; i < files.length; i++){
+        var fh = await dir.getFileHandle(files[i][0], {create: true});
+        var wr = await fh.createWritable();
+        await wr.write(files[i][1]);
+        await wr.close();
+      }
+      var names = files.map(function(f){ return '<code>' + f[0] + '</code>'; }).join(', ');
+      showBanner('ok', (curLang==='en'
+        ? 'Saved ' + files.length + ' files into folder <b>' + dir.name + '</b>: ' + names + '. Double-click <code>run_cm1_download.bat</code> to start!'
+        : 'Đã lưu ' + files.length + ' file vào thư mục <b>' + dir.name + '</b>: ' + names + '. Hãy mở thư mục đó và nháy đúp <code>run_cm1_download.bat</code> để chạy!'));
+    }catch(err){
+      if(err && err.name === 'AbortError') return;
+      showBanner('err', (curLang==='en' ? 'Could not save files: ' : 'Không lưu được vào thư mục: ') + (err.message || err));
+    }
+  };
+
+  // Diagnostic JSON viewer
+  document.getElementById('diagInput').onchange = function(ev){
+    var f = ev.target.files[0];
+    if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try{
+        var data = JSON.parse(r.result);
+        var host = document.getElementById('diagResult');
+        host.innerHTML = '';
+        (data.frames || []).forEach(function(fr){
+          var box = document.createElement('div');
+          box.style.marginTop = '8px';
+          box.innerHTML = '<div style="font-weight:600;font-size:12px">Frame #' + fr.frame_index + ' (' + (fr.frame_name || 'main') + ') — ' + (fr.url || '') + '</div>';
+          var list = document.createElement('div');
+          list.className = 'diag-list';
+          (fr.inputs || []).filter(function(x){ return x.visible; }).slice(0, 15).forEach(function(inp){
+            var sel = inp.id ? ('#' + inp.id) : (inp.name ? ('input[name="' + inp.name + '"]') : '');
+            if(!sel) return;
+            var ch = document.createElement('button');
+            ch.type = 'button'; ch.className = 'chip';
+            ch.textContent = 'input: ' + sel + (inp.placeholder ? ' (' + inp.placeholder + ')' : '');
+            ch.onclick = function(){ document.getElementById('selSearch').value = sel; saveCfg(); };
+            list.appendChild(ch);
+          });
+          (fr.buttons || []).slice(0, 20).forEach(function(bt){
+            var sel = bt.id ? ('#' + bt.id) : (bt.text ? (bt.tag + ":has-text('" + bt.text.replace(/'/g, "\\'") + "')") : '');
+            if(!sel) return;
+            var ch = document.createElement('button');
+            ch.type = 'button'; ch.className = 'chip';
+            ch.textContent = bt.tag + ': ' + (bt.text || bt.id);
+            ch.onclick = function(){
+              var targetId = /excel/i.test(bt.text || bt.id) ? 'selExcelBtn' : 'selSearchBtn';
+              document.getElementById(targetId).value = sel;
+              saveCfg();
+            };
+            list.appendChild(ch);
+          });
+          if(list.children.length){ box.appendChild(list); host.appendChild(box); }
+        });
+      }catch(err){
+        showBanner('err', 'Invalid JSON: ' + err.message);
+      }
+    };
+    r.readAsText(f, 'utf-8');
+  };
+
+  setLang(getLang());
+})();
+</script>
+</body>
+</html>

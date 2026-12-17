@@ -1,0 +1,19 @@
+{
+  "login_url": "https://webapp.zs.crystal-martin.com/cm1/Login.aspx?IsReturn=yes#page8",
+  "menu_parent_text": "Style Bulletin",
+  "menu_item_text": "Style Bulletin - Comp.",
+  "excel_button_text": "Excel",
+  "browser": "auto",
+  "profile_dir": "browser_profile",
+  "output_dir": "downloads",
+  "timeout_ms": 20000,
+  "download_timeout_ms": 45000,
+  "delay_between_styles_sec": 0.8,
+  "strip_size_suffix_fallback": true,
+  "selectors": {
+    "search_input": "",
+    "search_button": "",
+    "row_open_icon": "",
+    "excel_button": ""
+  }
+}

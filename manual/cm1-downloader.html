@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CM1 Downloader: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>CM1 Downloader v1.0: Hướng dẫn sử dụng</b><a href="cm1-downloader.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>CM1 Downloader</h1>
+<p class="lead">Công cụ chuẩn bị danh sách mã hàng từ file Excel và xuất bộ chạy tự động trên máy Windows để tải hàng loạt file Excel đơn hàng từ <b>Crystal Martin One (CM1) → Style Bulletin - Comp.</b> Trang web không kết nối mạng và không gửi dữ liệu ra ngoài.</p></section>
+<section id="req"><h2>1. Yêu cầu trên máy tính (chỉ cài 1 lần)</h2>
+<ul>
+<li>Python 3.10 trở lên (khi cài tích chọn <b>Add Python to PATH</b>).</li>
+<li>Microsoft Edge hoặc Google Chrome đã có sẵn trên Windows.</li>
+<li>Thư viện <code>playwright</code> (file <code>run_cm1_download.bat</code> sẽ tự cài ở lần chạy đầu tiên nếu máy chưa có).</li>
+</ul></section>
+<section id="use"><h2>2. Cách dùng</h2>
+<ol>
+<li>Mở <code>cm1-downloader/CM1Downloader.html</code> từ trang chủ bằng Chrome hoặc Edge.</li>
+<li><b>Bước 1 — Nạp danh sách mã hàng:</b> kéo thả file Excel (ví dụ <code>Style_name.xlsx</code>) hoặc dán trực tiếp danh sách mã hàng. Chọn đúng sheet / cột mã hàng nếu file có nhiều cột.</li>
+<li><b>Bước 2 — Cấu hình CM1:</b> kiểm tra địa chỉ đăng nhập CM1, mục menu (<code>Style Bulletin</code> → <code>Style Bulletin - Comp.</code>) và trình duyệt.</li>
+<li><b>Bước 3 — Xuất bộ chạy:</b> bấm <b>📁 Lưu cả bộ vào thư mục trên máy</b> để ghi 4 file (<code>cm1_download.py</code>, <code>run_cm1_download.bat</code>, <code>config.json</code>, <code>styles.txt</code>) vào một thư mục.</li>
+<li>Mở thư mục đó và nháy đúp <code>run_cm1_download.bat</code>. Trình duyệt sẽ mở trang CM1 để bạn tự đăng nhập (Domain User/Password hoặc QR).</li>
+<li>Sau khi đăng nhập thành công, quay lại cửa sổ dòng lệnh nhấn <b>ENTER</b>: script tự mở <b>Style Bulletin - Comp.</b>, bấm biểu tượng tờ giấy vào từng đơn hàng, bấm nút <b>Excel</b> và lưu file vào <code>downloads\</code> kèm file báo cáo <code>download_report_*.csv</code>.</li>
+</ol></section>
+<section id="troubleshoot"><h2>3. Khi cần tinh chỉnh selector</h2>
+<p>Nếu lần chạy đầu có bước chưa bấm trúng ô tìm kiếm hoặc nút tờ giấy, script sẽ tạo file <code>downloads\debug_last_failure.json</code> (đã lược bỏ mật khẩu và cookie). Bạn có thể nạp file JSON đó vào mục <b>Cấu hình nâng cao</b> trên trang CM1 Downloader để bấm chọn selector rồi lưu lại <code>config.json</code>.</p></section>
+</main></div></body></html>

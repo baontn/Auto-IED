@@ -1,0 +1,7 @@
+downloads/
+browser_profile/
+debug_*.json
+*.xlsx
+*.xlsm
+*.xls
+*.csv

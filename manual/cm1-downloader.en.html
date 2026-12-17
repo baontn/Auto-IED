@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CM1 Downloader: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>CM1 Downloader v1.0: User guide</b><a href="cm1-downloader.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>CM1 Downloader</h1>
+<p class="lead">Prepare a list of styles from an Excel file and export a local Windows automation package to batch download order Excel files from <b>Crystal Martin One (CM1) → Style Bulletin - Comp.</b> The web page makes no network calls and keeps all data on your PC.</p></section>
+<section id="req"><h2>1. Requirements on your PC (one-time setup)</h2>
+<ul>
+<li>Python 3.10 or newer (check <b>Add Python to PATH</b> during installation).</li>
+<li>Microsoft Edge or Google Chrome installed on Windows.</li>
+<li><code>playwright</code> package (<code>run_cm1_download.bat</code> installs it automatically on first run if missing).</li>
+</ul></section>
+<section id="use"><h2>2. How to use</h2>
+<ol>
+<li>Open <code>cm1-downloader/CM1Downloader.html</code> from the home page in Chrome or Edge.</li>
+<li><b>Step 1 — Load style list:</b> drop your Excel file (e.g. <code>Style_name.xlsx</code>) or paste the style names directly. Pick the sheet and column if needed.</li>
+<li><b>Step 2 — CM1 configuration:</b> verify the CM1 login URL, menu path (<code>Style Bulletin</code> → <code>Style Bulletin - Comp.</code>), and browser preference.</li>
+<li><b>Step 3 — Export runner package:</b> click <b>📁 Save full package to a local folder</b> to write all 4 files (<code>cm1_download.py</code>, <code>run_cm1_download.bat</code>, <code>config.json</code>, <code>styles.txt</code>) into a folder on your computer.</li>
+<li>Open that folder and double-click <code>run_cm1_download.bat</code>. The browser opens the CM1 login page so you can sign in (Domain User/Password or QR).</li>
+<li>After signing in, return to the terminal window and press <b>ENTER</b>: the script opens <b>Style Bulletin - Comp.</b>, clicks the document/paper icon for each style, clicks <b>Excel</b>, and saves the files into <code>downloads\</code> along with a summary CSV <code>download_report_*.csv</code>.</li>
+</ol></section>
+<section id="troubleshoot"><h2>3. Fine-tuning selectors</h2>
+<p>If a control is not matched automatically on the first run, the script writes a sanitized snapshot <code>downloads\debug_last_failure.json</code> (passwords and cookies excluded). Load that JSON file in <b>Advanced settings</b> on the CM1 Downloader page to click-pick the exact CSS selectors and re-save <code>config.json</code>.</p></section>
+</main></div></body></html>
