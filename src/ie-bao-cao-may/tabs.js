@@ -69,11 +69,22 @@ setRole(window.APP_PPC ? 'ppc' : (ROLE === 'ppc' ? 'cons' : ROLE));
 // one button in the header: read again every remembered file (MC Report, Master plan, data folder) without re-walking the layout folder
 $('bRefresh').title = t('hdrRefreshNote');
 $('bRefresh').onclick = async function () {
-  var b = this, have = (await KV.get('cmc')) || (await KV.get('cfiles') || []).length || (await KV.get('cdata'));
+  var b = this, activeDir = (window.TS && TS.dir) || (window.RS && RS.root) || (typeof LCDIR !== 'undefined' && LCDIR) || null;
+  var have = activeDir || (await KV.get('cmc')) || (await KV.get('cfiles') || []).length || (await KV.get('cdata'));
   if (!have) { alert(t('hdrRefreshNone')); return; }
   b.disabled = true; var old = b.textContent; b.textContent = '⏳ …';
-  try { await reconnect(true, { skipDir: true }); REF.demand = null; setTab(TAB); } finally { b.disabled = false; b.textContent = old; }
-  $('remMsg').textContent = t('hdrRefreshDone', [new Date().toLocaleTimeString()]);
+  try {
+    if (ROLE === 'tech') {
+      var td = (window.TS && TS.dir) || (typeof LCDIR !== 'undefined' && LCDIR) || (window.RS && RS.root) || (await reuseDir('tdata', 'readwrite'));
+      if (td) await useDataDir(td);
+    } else if (ROLE === 'sup') {
+      var sd = (window.RS && RS.root) || (typeof LCDIR !== 'undefined' && LCDIR) || (window.TS && TS.dir) || (await reuseDir('tdata', 'read'));
+      if (sd && typeof supUse === 'function') await supUse(sd);
+    } else {
+      await reconnect(true, { skipDir: true }); REF.demand = null; setTab(TAB);
+    }
+  } finally { b.disabled = false; b.textContent = old; }
+  if ($('remMsg')) $('remMsg').textContent = t('hdrRefreshDone', [new Date().toLocaleTimeString()]);
 };
 // ===== busy indicator (corner pill + thin top bar): shown while a file is read, a folder scanned, data loaded or an Excel file is made =====
 var BUSY = { c: {}, lab: {}, order: [], since: 0, until: 0 };

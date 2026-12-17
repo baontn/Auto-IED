@@ -98,7 +98,8 @@ function processExcel(f) {
       REF.mbl = r.hasMbl && r.mbl ? loadMbl(r.mbl) : null;
       REF.avail = r.st ? loadAvail(r.st, REF.groups, r.stF) : {};
       REF.puMc = r.hasPu && r.pu ? loadPuList(r.pu) : {};
-      REF.demand = null; REF.fv = null; REF.dbOver = null;
+      var sameMc = FILE_META.mc && FILE_META.mc.name === f.name && FILE_META.mc.mtime && FILE_META.mc.mtime === (f.lastModified || 0) && FILE_META.mc.size === (f.size || 0);
+      REF.demand = null; REF.fv = null; if (!sameMc) REF.dbOver = null;
       if (window.PS) { PS.changes = null; PS.rows = null; }
       FILE_META.mc = { name: f.name, mtime: f.lastModified || 0, size: f.size || 0 };
       applyPuMap();

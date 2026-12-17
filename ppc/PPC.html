@@ -532,7 +532,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v1.1</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v1.2</span><span class="sub" data-t="subtitle"></span>
   <div id="roleSeg" style="margin-left:auto"></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -2598,7 +2598,8 @@ function processExcel(f) {
       REF.mbl = r.hasMbl && r.mbl ? loadMbl(r.mbl) : null;
       REF.avail = r.st ? loadAvail(r.st, REF.groups, r.stF) : {};
       REF.puMc = r.hasPu && r.pu ? loadPuList(r.pu) : {};
-      REF.demand = null; REF.fv = null; REF.dbOver = null;
+      var sameMc = FILE_META.mc && FILE_META.mc.name === f.name && FILE_META.mc.mtime && FILE_META.mc.mtime === (f.lastModified || 0) && FILE_META.mc.size === (f.size || 0);
+      REF.demand = null; REF.fv = null; if (!sameMc) REF.dbOver = null;
       if (window.PS) { PS.changes = null; PS.rows = null; }
       FILE_META.mc = { name: f.name, mtime: f.lastModified || 0, size: f.size || 0 };
       applyPuMap();
@@ -3596,14 +3597,14 @@ function setRole(r) {
   $('techView').hidden = r !== 'tech'; $('supView').hidden = r !== 'sup'; $('consView').hidden = !cons; $('consView2').hidden = !cons;
   if (r !== 'tech') $('tDrawer').hidden = true;
   if (r === 'tech') {
-    var dTech = (typeof LCDIR !== 'undefined' && LCDIR) || (window.RS && RS.root) || null;
+    var dTech = TS.dir || (typeof LCDIR !== 'undefined' && LCDIR) || (window.RS && RS.root) || null;
     var lTech = TS.lay || (typeof LAYDIR !== 'undefined' && LAYDIR) || null;
     if (lTech && (!TS.lay || (!TS.layIdx && !TS.layIndexing))) useLayDir(lTech);
-    if (!TS.dir && dTech) { TS.dir = dTech; useDataDir(dTech).catch(function () { }); }
+    if (dTech) { TS.dir = dTech; useDataDir(dTech).catch(function () { techRender(); }); }
     else techRender();
   } else if (r === 'sup') {
-    var dSup = (typeof LCDIR !== 'undefined' && LCDIR) || TS.dir || null;
-    if (window.RS && !RS.root && dSup && typeof supUse === 'function') supUse(dSup).catch(function () { });
+    var dSup = (window.RS && RS.root) || (typeof LCDIR !== 'undefined' && LCDIR) || TS.dir || null;
+    if (dSup && typeof supUse === 'function') supUse(dSup).catch(function () { if (window.supRender) supRender(); });
     else if (window.supRender) supRender();
   } else {
     var dCons = TS.dir || (window.RS && RS.root) || null;
@@ -5892,11 +5893,22 @@ setRole(window.APP_PPC ? 'ppc' : (ROLE === 'ppc' ? 'cons' : ROLE));
 // one button in the header: read again every remembered file (MC Report, Master plan, data folder) without re-walking the layout folder
 $('bRefresh').title = t('hdrRefreshNote');
 $('bRefresh').onclick = async function () {
-  var b = this, have = (await KV.get('cmc')) || (await KV.get('cfiles') || []).length || (await KV.get('cdata'));
+  var b = this, activeDir = (window.TS && TS.dir) || (window.RS && RS.root) || (typeof LCDIR !== 'undefined' && LCDIR) || null;
+  var have = activeDir || (await KV.get('cmc')) || (await KV.get('cfiles') || []).length || (await KV.get('cdata'));
   if (!have) { alert(t('hdrRefreshNone')); return; }
   b.disabled = true; var old = b.textContent; b.textContent = '⏳ …';
-  try { await reconnect(true, { skipDir: true }); REF.demand = null; setTab(TAB); } finally { b.disabled = false; b.textContent = old; }
-  $('remMsg').textContent = t('hdrRefreshDone', [new Date().toLocaleTimeString()]);
+  try {
+    if (ROLE === 'tech') {
+      var td = (window.TS && TS.dir) || (typeof LCDIR !== 'undefined' && LCDIR) || (window.RS && RS.root) || (await reuseDir('tdata', 'readwrite'));
+      if (td) await useDataDir(td);
+    } else if (ROLE === 'sup') {
+      var sd = (window.RS && RS.root) || (typeof LCDIR !== 'undefined' && LCDIR) || (window.TS && TS.dir) || (await reuseDir('tdata', 'read'));
+      if (sd && typeof supUse === 'function') await supUse(sd);
+    } else {
+      await reconnect(true, { skipDir: true }); REF.demand = null; setTab(TAB);
+    }
+  } finally { b.disabled = false; b.textContent = old; }
+  if ($('remMsg')) $('remMsg').textContent = t('hdrRefreshDone', [new Date().toLocaleTimeString()]);
 };
 // ===== busy indicator (corner pill + thin top bar): shown while a file is read, a folder scanned, data loaded or an Excel file is made =====
 var BUSY = { c: {}, lab: {}, order: [], since: 0, until: 0 };

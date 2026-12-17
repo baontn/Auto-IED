@@ -8,14 +8,14 @@ function setRole(r) {
   $('techView').hidden = r !== 'tech'; $('supView').hidden = r !== 'sup'; $('consView').hidden = !cons; $('consView2').hidden = !cons;
   if (r !== 'tech') $('tDrawer').hidden = true;
   if (r === 'tech') {
-    var dTech = (typeof LCDIR !== 'undefined' && LCDIR) || (window.RS && RS.root) || null;
+    var dTech = TS.dir || (typeof LCDIR !== 'undefined' && LCDIR) || (window.RS && RS.root) || null;
     var lTech = TS.lay || (typeof LAYDIR !== 'undefined' && LAYDIR) || null;
     if (lTech && (!TS.lay || (!TS.layIdx && !TS.layIndexing))) useLayDir(lTech);
-    if (!TS.dir && dTech) { TS.dir = dTech; useDataDir(dTech).catch(function () { }); }
+    if (dTech) { TS.dir = dTech; useDataDir(dTech).catch(function () { techRender(); }); }
     else techRender();
   } else if (r === 'sup') {
-    var dSup = (typeof LCDIR !== 'undefined' && LCDIR) || TS.dir || null;
-    if (window.RS && !RS.root && dSup && typeof supUse === 'function') supUse(dSup).catch(function () { });
+    var dSup = (window.RS && RS.root) || (typeof LCDIR !== 'undefined' && LCDIR) || TS.dir || null;
+    if (dSup && typeof supUse === 'function') supUse(dSup).catch(function () { if (window.supRender) supRender(); });
     else if (window.supRender) supRender();
   } else {
     var dCons = TS.dir || (window.RS && RS.root) || null;
