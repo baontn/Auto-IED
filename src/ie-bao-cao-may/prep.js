@@ -541,6 +541,27 @@ function msIso(ms) { return new Date(ms).toISOString().slice(0, 10); }
 function adjustLines(G0, rows, ends) {
   var days = G0.days, dms = days.map(isoMs), G = { lines: {} }, runInfo = {};
   Object.keys(G0.lines).forEach(function (l) { var st = {}; Object.keys(G0.lines[l].styles).forEach(function (s) { st[s] = Object.assign({}, G0.lines[l].styles[s]); }); G.lines[l] = Object.assign({}, G0.lines[l], { styles: st }); });
+  if (!G0.raw) {                                                               // v7.49: legacy proposals sent before v7.49 baked earlier IE Tech shifts into G0.lines; trim any stray baked-in cells of x.to before its effective loading date
+    rows.forEach(function (x) {
+      var L = G.lines[x.line], eff = x.loadActual || x.load;
+      if (!L || !x.to || !x.from || !eff || !L.styles[x.to]) return;
+      var iEff = days.indexOf(eff); if (iEff <= 0) return;
+      var froms = x.from.split(' + '), S = L.styles[x.to];
+      var fromStart = -1;
+      for (var fi = 0; fi < iEff && fromStart < 0; fi++) if (froms.some(function (A) { return L.styles[A] && L.styles[A][days[fi]] != null; })) fromStart = fi;
+      if (fromStart < 0) return;
+      var cut = [];
+      for (var k = iEff - 1; k >= fromStart && S[days[k]] != null; k--) cut.push(k);
+      if (!cut.length) return;
+      var A0 = froms[0], aq = null;
+      for (var j = cut[cut.length - 1] - 1; j >= 0 && aq == null; j--) if (L.styles[A0] && L.styles[A0][days[j]]) aq = L.styles[A0][days[j]];
+      cut.forEach(function (idx) {
+        var dk = days[idx]; delete S[dk];
+        if (aq != null && !froms.some(function (A) { return L.styles[A] && L.styles[A][dk] != null; })) (L.styles[A0] = L.styles[A0] || {})[dk] = aq;
+      });
+      if (!Object.keys(S).length) delete L.styles[x.to];
+    });
+  }
   Object.keys(G.lines).forEach(function (l) { ghostRows(G.lines[l].styles, rows.filter(function (x) { return x.line === l; }), l, CHG_DATES).forEach(function (x) { shiftProduction(G.lines[l].styles, x, isoMs(x.load), isoMs(x.loadActual), dms, msIso); }); });
   rows.forEach(function (x) { if (x.loadActual && G.lines[x.line]) shiftProduction(G.lines[x.line].styles, x, isoMs(x.load), isoMs(x.loadActual), dms, msIso); });
   rows.forEach(function (x) { if (x.qtyAct != null && G.lines[x.line]) applyLayoutQty(G.lines[x.line].styles, x, dms, msIso); });

@@ -134,6 +134,7 @@ function puTotals(G) {
 }
 function puNameC(p) { return !p || p === '?' ? t('noPu') : p; }
 function gridOf(g) { CHG_DATES = changeoverDates(PS.reviews); var r = pRange(); return groupGrid(SRC(), g, PS.rows, REF.avail || {}, r.from, r.to, REF.pu || {}, latestEnds(PS.ends)); }
+function rawGridOf(g) { var prev = CHG_DATES; CHG_DATES = {}; try { var r = pRange(); return groupGrid(SRC(), g, [], REF.avail || {}, r.from, r.to, REF.pu || {}, null); } finally { CHG_DATES = prev; } }
 function renderDetail() {
   var html = idleCtlHtml() + '<label class="small"><input type="checkbox" id="pOnly"' + (PS.onlyPrep ? ' checked' : '') + '> ' + esc(t('pgOnlyPrep')) + '</label>';
   PS.open.forEach(function (g) {
@@ -188,13 +189,13 @@ async function prepSend() {
     files: ((PS.styleFiles || {})[baseKey(x.to)] || []).slice(0, 3) }; });
   var grid = {};
   PS.open.forEach(function (g) {
-    var G = gridOf(g), lines = {};
+    var G = rawGridOf(g), lines = {};
     Object.keys(G.lines).forEach(function (l) {
       var st = {}; Object.keys(G.lines[l].styles).forEach(function (s) { var m = {}; Object.keys(G.lines[l].styles[s]).forEach(function (d) { m[pIso(+d)] = G.lines[l].styles[s][d]; }); st[s] = m; });
       var idl = {}, estm = {}; Object.keys(G.lines[l].idle || {}).forEach(function (d) { if (G.days.indexOf(+d) >= 0) idl[pIso(+d)] = G.lines[l].idle[d]; }); Object.keys(G.lines[l].est || {}).forEach(function (d) { if (G.days.indexOf(+d) >= 0) estm[pIso(+d)] = 1; });
       lines[l] = { pu: puOf(REF.pu || {}, l), styles: st, idle: idl, est: estm };
     });
-    grid[g] = { days: G.days.map(pIso), avail: G.avail == null ? null : G.avail, parts: availParts(g), lines: lines };
+    grid[g] = { raw: true, days: G.days.map(pIso), avail: G.avail == null ? null : G.avail, parts: availParts(g), lines: lines };
   });
   var d = await (await LCDIR.getDirectoryHandle('prep', { create: true })).getDirectoryHandle('proposals', { create: true });
   var h = await d.getFileHandle(st + '_' + user.replace(/[^\w\-]+/g, '_') + '.json', { create: true }), w = await h.createWritable();

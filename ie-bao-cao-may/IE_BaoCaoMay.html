@@ -531,7 +531,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.48</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.49</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -2322,6 +2322,27 @@ function msIso(ms) { return new Date(ms).toISOString().slice(0, 10); }
 function adjustLines(G0, rows, ends) {
   var days = G0.days, dms = days.map(isoMs), G = { lines: {} }, runInfo = {};
   Object.keys(G0.lines).forEach(function (l) { var st = {}; Object.keys(G0.lines[l].styles).forEach(function (s) { st[s] = Object.assign({}, G0.lines[l].styles[s]); }); G.lines[l] = Object.assign({}, G0.lines[l], { styles: st }); });
+  if (!G0.raw) {                                                               // v7.49: legacy proposals sent before v7.49 baked earlier IE Tech shifts into G0.lines; trim any stray baked-in cells of x.to before its effective loading date
+    rows.forEach(function (x) {
+      var L = G.lines[x.line], eff = x.loadActual || x.load;
+      if (!L || !x.to || !x.from || !eff || !L.styles[x.to]) return;
+      var iEff = days.indexOf(eff); if (iEff <= 0) return;
+      var froms = x.from.split(' + '), S = L.styles[x.to];
+      var fromStart = -1;
+      for (var fi = 0; fi < iEff && fromStart < 0; fi++) if (froms.some(function (A) { return L.styles[A] && L.styles[A][days[fi]] != null; })) fromStart = fi;
+      if (fromStart < 0) return;
+      var cut = [];
+      for (var k = iEff - 1; k >= fromStart && S[days[k]] != null; k--) cut.push(k);
+      if (!cut.length) return;
+      var A0 = froms[0], aq = null;
+      for (var j = cut[cut.length - 1] - 1; j >= 0 && aq == null; j--) if (L.styles[A0] && L.styles[A0][days[j]]) aq = L.styles[A0][days[j]];
+      cut.forEach(function (idx) {
+        var dk = days[idx]; delete S[dk];
+        if (aq != null && !froms.some(function (A) { return L.styles[A] && L.styles[A][dk] != null; })) (L.styles[A0] = L.styles[A0] || {})[dk] = aq;
+      });
+      if (!Object.keys(S).length) delete L.styles[x.to];
+    });
+  }
   Object.keys(G.lines).forEach(function (l) { ghostRows(G.lines[l].styles, rows.filter(function (x) { return x.line === l; }), l, CHG_DATES).forEach(function (x) { shiftProduction(G.lines[l].styles, x, isoMs(x.load), isoMs(x.loadActual), dms, msIso); }); });
   rows.forEach(function (x) { if (x.loadActual && G.lines[x.line]) shiftProduction(G.lines[x.line].styles, x, isoMs(x.load), isoMs(x.loadActual), dms, msIso); });
   rows.forEach(function (x) { if (x.qtyAct != null && G.lines[x.line]) applyLayoutQty(G.lines[x.line].styles, x, dms, msIso); });
@@ -3312,6 +3333,7 @@ function puTotals(G) {
 }
 function puNameC(p) { return !p || p === '?' ? t('noPu') : p; }
 function gridOf(g) { CHG_DATES = changeoverDates(PS.reviews); var r = pRange(); return groupGrid(SRC(), g, PS.rows, REF.avail || {}, r.from, r.to, REF.pu || {}, latestEnds(PS.ends)); }
+function rawGridOf(g) { var prev = CHG_DATES; CHG_DATES = {}; try { var r = pRange(); return groupGrid(SRC(), g, [], REF.avail || {}, r.from, r.to, REF.pu || {}, null); } finally { CHG_DATES = prev; } }
 function renderDetail() {
   var html = idleCtlHtml() + '<label class="small"><input type="checkbox" id="pOnly"' + (PS.onlyPrep ? ' checked' : '') + '> ' + esc(t('pgOnlyPrep')) + '</label>';
   PS.open.forEach(function (g) {
@@ -3366,13 +3388,13 @@ async function prepSend() {
     files: ((PS.styleFiles || {})[baseKey(x.to)] || []).slice(0, 3) }; });
   var grid = {};
   PS.open.forEach(function (g) {
-    var G = gridOf(g), lines = {};
+    var G = rawGridOf(g), lines = {};
     Object.keys(G.lines).forEach(function (l) {
       var st = {}; Object.keys(G.lines[l].styles).forEach(function (s) { var m = {}; Object.keys(G.lines[l].styles[s]).forEach(function (d) { m[pIso(+d)] = G.lines[l].styles[s][d]; }); st[s] = m; });
       var idl = {}, estm = {}; Object.keys(G.lines[l].idle || {}).forEach(function (d) { if (G.days.indexOf(+d) >= 0) idl[pIso(+d)] = G.lines[l].idle[d]; }); Object.keys(G.lines[l].est || {}).forEach(function (d) { if (G.days.indexOf(+d) >= 0) estm[pIso(+d)] = 1; });
       lines[l] = { pu: puOf(REF.pu || {}, l), styles: st, idle: idl, est: estm };
     });
-    grid[g] = { days: G.days.map(pIso), avail: G.avail == null ? null : G.avail, parts: availParts(g), lines: lines };
+    grid[g] = { raw: true, days: G.days.map(pIso), avail: G.avail == null ? null : G.avail, parts: availParts(g), lines: lines };
   });
   var d = await (await LCDIR.getDirectoryHandle('prep', { create: true })).getDirectoryHandle('proposals', { create: true });
   var h = await d.getFileHandle(st + '_' + user.replace(/[^\w\-]+/g, '_') + '.json', { create: true }), w = await h.createWritable();
