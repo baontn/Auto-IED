@@ -1,0 +1,1273 @@
+/* ============================================================================
+ * SAM Saving Web Application (Layout Check UI style)
+ * ============================================================================ */
+(function () {
+  'use strict';
+
+  const C = window.SAMCore;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const safe = s => String(s).replace(/[^\w\-]+/g, '_');
+  const fmtN = (v, d = 4) => (v === null || v === undefined || v === '') ? '—' : Number(v).toFixed(d);
+  const fmtPct = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(1) + '%';
+  const dtFmt = iso => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return C.pad(d.getDate()) + '/' + C.pad(d.getMonth() + 1) + ' ' + C.pad(d.getHours()) + ':' + C.pad(d.getMinutes());
+  };
+
+  let LANG = localStorage.getItem('ssLang') || 'en';
+  function t(k, ...args) {
+    let s = (I18N[LANG] && I18N[LANG][k]) || (I18N.en && I18N.en[k]) || k;
+    args.forEach((a, i) => { s = s.replace('{' + i + '}', a); });
+    return s;
+  }
+
+  function applyLang() {
+    document.documentElement.lang = LANG;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+    document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
+    updateSetupLabels();
+    if (S.user) renderAll();
+  }
+
+  function toast(text, kind = '') {
+    const d = document.createElement('div');
+    d.className = 'msg ' + kind;
+    d.textContent = text;
+    $('log').prepend(d);
+    setTimeout(() => d.remove(), kind === 'err' ? 12000 : 7000);
+  }
+
+  function setBusy(on) { $('busyBar').hidden = !on; }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return; } catch (e) {}
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+
+  /* ================= INDEXEDDB HANDLE STORE ================= */
+  const idb = {
+    open() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open('ss_handles_v1', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    },
+    async get(k) {
+      const db = await this.open();
+      return new Promise((res, rej) => {
+        const q = db.transaction('kv').objectStore('kv').get(k);
+        q.onsuccess = () => res(q.result);
+        q.onerror = () => rej(q.error);
+      });
+    },
+    async set(k, v) {
+      const db = await this.open();
+      return new Promise((res, rej) => {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(v, k);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+  };
+
+  async function ensurePerm(h, mode) {
+    if (!h) return false;
+    const o = { mode };
+    if (await h.queryPermission(o) === 'granted') return true;
+    try { return (await h.requestPermission(o)) === 'granted'; }
+    catch (e) { return false; }
+  }
+
+  async function readText(dir, name) {
+    try {
+      const fh = await dir.getFileHandle(name);
+      return await (await fh.getFile()).text();
+    } catch (e) {
+      if (e.name === 'NotFoundError') return null;
+      throw e;
+    }
+  }
+
+  async function writeText(dir, name, text) {
+    const fh = await dir.getFileHandle(name, { create: true });
+    const w = await fh.createWritable();
+    await w.write(text);
+    await w.close();
+  }
+
+  async function appendLine(dir, name, line) {
+    const fh = await dir.getFileHandle(name, { create: true });
+    const size = (await fh.getFile()).size;
+    const w = await fh.createWritable({ keepExistingData: true });
+    await w.seek(size);
+    await w.write(line + '\n');
+    await w.close();
+  }
+
+  /* ================= APPLICATION STATE ================= */
+  const S = {
+    user: null,
+    role: localStorage.getItem('ssRole') || 'IE',
+    localMode: false,
+    dataDir: null,
+    dbHandle: null,
+    dbFileObj: null,
+    dbName: '',
+    conso: { rows: [], byStyle: {}, styleCount: 0 },
+    importedStyles: {},    // styleKey -> { style, ops: [...] }
+    additions: [],         // manual IE library additions
+    coreLib: { map: {}, list: [], stats: { totalRows: 0, uniqueCodesInDb: 0, dbCoreCount: 0, manualNewCount: 0, manualOverrideCount: 0, totalCoreCount: 0 } },
+    sp: { styles: {}, loads: [], lineUnit: {} },
+    lineMap: {},           // line -> PU (from Linemapping.xlsx or Master Plan Unit)
+    savedStyles: {},       // styleKey -> saved style record
+    acts: [],              // activity log entries
+    wkS: C.weekStart(C.todaySerial()),
+    inclBase: localStorage.getItem('ssBase') !== 'N',
+    tab: 'check',
+    pu: '',
+    myLines: null,
+    sel: null,             // selected styleKey
+    draft: null,           // { styleKey, rows: [...] }
+    opsFilter: 'ALL',      // ALL | LIB | NEED | SAVED
+    opsDept: '',
+    opsSearch: '',
+    libLimit: 200
+  };
+
+  const VBA_SNIPPET = `' ============================================================
+' GetNewStyleVersionA (import sam-saving/GetNewStyleVerA.bas)
+' Fetches Version A operations from CrystalMartinReport for
+' new style(s) listed in sheet "New Styles" col A and appends
+' them to "Data Conso" without clearing existing styles.
+' ============================================================
+Sub GetNewStyleVersionA()
+    Dim srcWs As Worksheet, outWs As Worksheet
+    Dim conn As Object, rs As Object
+    Dim r As Long, lastRow As Long, outRow As Long, added As Long
+    Dim styleNo As String, sql As String
+
+    Set srcWs = ThisWorkbook.Sheets("New Styles")
+    Set outWs = ThisWorkbook.Sheets("Data Conso")
+    lastRow = srcWs.Cells(srcWs.Rows.Count, 1).End(xlUp).Row
+    outRow = outWs.Cells(outWs.Rows.Count, 1).End(xlUp).Row + 1
+
+    Set conn = CreateObject("ADODB.Connection")
+    conn.CommandTimeout = 300
+    conn.Open "DRIVER=SQL Server;SERVER=192.168.48.34;UID=etsrp;PWD=123456;DATABASE=CrystalMartinReport"
+
+    For r = 1 To lastRow
+        styleNo = Trim(CStr(srcWs.Cells(r, 1).Value))
+        If styleNo <> "" Then
+            sql = "SELECT t.StyleNo, d.GxNO, d.GxCode, d.GxName, d.VieKind, d.GxType, d.SamValue " & _
+                  "FROM tb_stylegxDetail d INNER JOIN (SELECT sid, StyleNo FROM (" & _
+                  "SELECT sid, StyleNo, Version, EffDate, ROW_NUMBER() OVER (PARTITION BY StyleNo, Version ORDER BY EffDate DESC, sid DESC) rn " & _
+                  "FROM tb_stylegxMain) x WHERE rn = 1 AND StyleNo = '" & Replace(styleNo, "'", "''") & "' AND Version = 'A') t ON d.cnid = t.sid ORDER BY d.GxNO"
+            Set rs = conn.Execute(sql)
+            Do While Not rs.EOF
+                outWs.Cells(outRow, 1).Value = styleNo
+                outWs.Cells(outRow, 2).Value = rs.Fields("GxNO").Value
+                outWs.Cells(outRow, 3).Value = rs.Fields("GxCode").Value
+                outWs.Cells(outRow, 4).Value = rs.Fields("GxName").Value
+                outWs.Cells(outRow, 5).Value = rs.Fields("VieKind").Value
+                outWs.Cells(outRow, 6).Value = rs.Fields("GxType").Value
+                outWs.Cells(outRow, 7).Value = GetDepartment(CStr(rs.Fields("GxType").Value))
+                outWs.Cells(outRow, 8).Value = rs.Fields("SamValue").Value
+                outRow = outRow + 1: added = added + 1
+                rs.MoveNext
+            Loop
+            rs.Close
+        End If
+    Next r
+    conn.Close
+    MsgBox "Done! Appended " & added & " Version A operation rows to Data Conso.", vbInformation
+End Sub`;
+
+  /* ================= EXCEL & SHARED FOLDER IO ================= */
+  async function readWbFromFile(file) {
+    const buf = await file.arrayBuffer();
+    return XLSX.read(buf, { type: 'array', cellDates: true });
+  }
+
+  function findSheetCI(wb, wanted) {
+    const norm = s => C.K(s).replace(/\s+/g, ' ');
+    return wb.SheetNames.find(n => norm(n) === norm(wanted)) || null;
+  }
+
+  async function loadCentralDb(file) {
+    const wb = await readWbFromFile(file);
+    const shName = findSheetCI(wb, 'Data Conso') || wb.SheetNames[0];
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[shName], { header: 1, raw: true, defval: null });
+    S.conso = C.parseDataConso(aoa);
+    S.dbName = file.name;
+    rebuildLibrary();
+    toast(t('dbLoaded', S.conso.styleCount, S.coreLib.stats.totalCoreCount), 'ok');
+  }
+
+  function rebuildLibrary() {
+    S.coreLib = C.buildCoreLibrary(S.conso, S.additions);
+    $('libBadge').textContent = S.coreLib.stats.totalCoreCount;
+  }
+
+  async function getSubDir(name) {
+    const root = await S.dataDir.getDirectoryHandle('sam_saving', { create: true });
+    return name ? await root.getDirectoryHandle(name, { create: true }) : root;
+  }
+
+  async function loadSharedData() {
+    if (S.localMode || !S.dataDir) {
+      // Load any localStorage additions/saved styles in Quick Test mode
+      try {
+        S.additions = JSON.parse(localStorage.getItem('ss_local_additions') || '[]');
+        S.savedStyles = JSON.parse(localStorage.getItem('ss_local_saved') || '{}');
+        S.acts = JSON.parse(localStorage.getItem('ss_local_acts') || '[]');
+      } catch (e) {}
+      rebuildLibrary();
+      return;
+    }
+
+    const ssDir = await getSubDir('');
+
+    // 1. Style plan: prefer sam_saving/style_plan.json, fallback to Layout Check's data/style_plan.json
+    let spTxt = await readText(ssDir, 'style_plan.json');
+    if (!spTxt) spTxt = await readText(S.dataDir, 'style_plan.json');
+    if (spTxt) {
+      try {
+        S.sp = JSON.parse(spTxt);
+        if (!S.sp.styles) S.sp.styles = {};
+        if (!S.sp.loads) S.sp.loads = [];
+        if (!S.sp.lineUnit) S.sp.lineUnit = {};
+      } catch (e) { console.warn('bad style_plan.json', e); }
+    }
+
+    // 2. Linemapping.xlsx (if present in shared data folder)
+    try {
+      const lmFh = await S.dataDir.getFileHandle('Linemapping.xlsx');
+      const lmWb = await readWbFromFile(await lmFh.getFile());
+      const rows = XLSX.utils.sheet_to_json(lmWb.Sheets[lmWb.SheetNames[0]], { header: 1, raw: true, defval: null });
+      const h = C.findHeader(rows, ['LINE', 'PU']) || C.findHeader(rows, ['LINE', 'UNIT']);
+      if (h) {
+        const cL = h.col['LINE'], cP = h.col['PU'] ?? h.col['UNIT'];
+        for (let i = h.row + 1; i < rows.length; i++) {
+          const ln = C.K(rows[i][cL]), pu = String(rows[i][cP] ?? '').trim();
+          if (ln && pu) S.lineMap[ln] = pu;
+        }
+      }
+    } catch (e) { /* optional */ }
+
+    // 3. Manual library additions
+    const addTxt = await readText(ssDir, 'library_additions.json');
+    if (addTxt) {
+      try { S.additions = JSON.parse(addTxt); } catch (e) { S.additions = []; }
+    } else {
+      S.additions = [];
+    }
+
+    // 4. Saved style records
+    const stDir = await getSubDir('styles');
+    S.savedStyles = {};
+    for await (const [fn, h] of stDir.entries()) {
+      if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
+        try {
+          const obj = JSON.parse(await (await h.getFile()).text());
+          if (obj && obj.styleKey) {
+            S.savedStyles[obj.styleKey] = obj;
+            if (obj.importedOps && obj.importedOps.length) {
+              S.importedStyles[obj.styleKey] = { style: obj.style, ops: obj.importedOps };
+            }
+          }
+        } catch (e) { console.warn('bad style file', fn); }
+      }
+    }
+
+    // 5. Activity logs
+    const actDir = await getSubDir('activity');
+    S.acts = [];
+    for await (const [fn, h] of actDir.entries()) {
+      if (h.kind === 'file' && fn.toLowerCase().endsWith('.jsonl')) {
+        try {
+          const txt = await (await h.getFile()).text();
+          txt.split(/\r?\n/).forEach(line => {
+            if (line.trim()) {
+              try { S.acts.push(JSON.parse(line)); } catch (e) {}
+            }
+          });
+        } catch (e) {}
+      }
+    }
+    S.acts.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+
+    rebuildLibrary();
+  }
+
+  async function logActivity(action, style, detail) {
+    const entry = {
+      at: new Date().toISOString(),
+      user: S.user ? S.user.name : '',
+      role: S.user ? S.user.role : '',
+      action,
+      style: style || '',
+      detail: detail || ''
+    };
+    S.acts.unshift(entry);
+    if (S.localMode || !S.dataDir) {
+      try { localStorage.setItem('ss_local_acts', JSON.stringify(S.acts.slice(0, 500))); } catch (e) {}
+      return;
+    }
+    const actDir = await getSubDir('activity');
+    const ym = entry.at.slice(0, 7);
+    await appendLine(actDir, ym + '.jsonl', JSON.stringify(entry));
+  }
+
+  /* ================= HELPERS FOR PU, LINES, STYLE LIST ================= */
+  function puOfLine(ln) {
+    const k = C.K(ln);
+    return S.lineMap[k] || (S.sp.lineUnit && S.sp.lineUnit[k]) || 'ALL';
+  }
+
+  function pusOfStyle(rec) {
+    const set = new Set();
+    (rec.firstLines || []).forEach(l => set.add(puOfLine(l)));
+    return set.size ? [...set] : ['ALL'];
+  }
+
+  function allPUs() {
+    const set = new Set();
+    Object.values(S.sp.styles || {}).forEach(r => pusOfStyle(r).forEach(p => set.add(p)));
+    return [...set].sort();
+  }
+
+  function allLinesInPU(pu) {
+    const set = new Set();
+    Object.values(S.sp.styles || {}).forEach(r => {
+      (r.firstLines || []).forEach(l => {
+        if (!pu || puOfLine(l) === pu) set.add(l);
+      });
+    });
+    return [...set].sort();
+  }
+
+  function getStyleOps(styleKey) {
+    if (S.conso.byStyle[styleKey] && S.conso.byStyle[styleKey].ops.length) {
+      return { source: 'Data Conso', ops: S.conso.byStyle[styleKey].ops };
+    }
+    if (S.importedStyles[styleKey] && S.importedStyles[styleKey].ops.length) {
+      return { source: 'Imported', ops: S.importedStyles[styleKey].ops };
+    }
+    return { source: 'NONE', ops: [] };
+  }
+
+  function getStyleStatus(styleKey) {
+    if (S.savedStyles[styleKey] && S.savedStyles[styleKey].savedAt) return 'SAVED';
+    const src = getStyleOps(styleKey);
+    return src.ops.length > 0 ? 'READY' : 'NEED_LOAD';
+  }
+
+  function getWeekStyles(puFilter) {
+    const wkE = S.wkS + 6;
+    const out = [];
+    for (const [sk, r] of Object.entries(S.sp.styles || {})) {
+      const pus = pusOfStyle(r);
+      if (puFilter && !pus.includes(puFilter)) continue;
+      if (r.firstDate > wkE) continue;
+      if (r.baseline && !S.inclBase) continue;
+      const status = getStyleStatus(sk);
+      const src = getStyleOps(sk);
+      let cmp = null;
+      if (src.ops.length) {
+        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
+      }
+      out.push({
+        key: sk,
+        style: r.style,
+        firstDate: r.firstDate,
+        firstLines: r.firstLines || [],
+        pus,
+        customer: r.customer || '',
+        qty: r.qty || 0,
+        status,
+        opsCount: src.ops.length,
+        inLibCount: cmp ? cmp.summary.inLibCount : 0,
+        needSavingCount: cmp ? cmp.summary.needSavingCount : 0,
+        totalVerA: cmp ? cmp.summary.totalVerA : null,
+        totalFinal: cmp ? cmp.summary.totalFinal : null,
+        totalSaving: cmp ? cmp.summary.totalSaving : 0,
+        potentialSaving: cmp ? cmp.summary.potentialTotalSaving : 0,
+        savingPct: cmp ? cmp.summary.savingPct : 0,
+        savedBy: S.savedStyles[sk] ? S.savedStyles[sk].savedBy : '',
+        savedAt: S.savedStyles[sk] ? S.savedStyles[sk].savedAt : ''
+      });
+    }
+    return out.sort((a, b) => a.firstDate - b.firstDate || a.style.localeCompare(b.style));
+  }
+
+  /* ================= RENDERING ================= */
+  function renderAll() {
+    $('wkText').textContent = C.weekText(S.wkS);
+    $('userChip').textContent = S.user ? (S.user.name + ' · ' + (S.user.role === 'Supervisor' ? t('roleSup') : t('roleIE'))) : '';
+    $('libBadge').textContent = S.coreLib.stats.totalCoreCount;
+    populatePUSelectors();
+    if (S.tab === 'check') { renderSidebar(); renderWork(); }
+    else if (S.tab === 'library') renderLibrary();
+    else if (S.tab === 'status') renderStatus();
+    else if (S.tab === 'activity') renderActivity();
+  }
+
+  function populatePUSelectors() {
+    const pus = allPUs();
+    const fill = (sel, current, allowAll) => {
+      const opts = (allowAll ? [`<option value="">${esc(t('allPU'))}</option>`] : [])
+        .concat(pus.map(p => `<option value="${esc(p)}">${esc(p)}</option>`));
+      sel.innerHTML = opts.join('');
+      if (current && pus.includes(current)) sel.value = current;
+      else if (!allowAll && pus.length) sel.value = pus[0];
+      else sel.value = '';
+    };
+    fill($('pu'), S.pu, true);
+    S.pu = $('pu').value;
+    fill($('fPU'), $('fPU').value, true);
+  }
+
+  function renderSidebar() {
+    const list = getWeekStyles(S.pu);
+    const lines = allLinesInPU(S.pu);
+    const activeLines = S.myLines ? lines.filter(l => S.myLines.has(l)) : lines;
+    $('btnLines').textContent = (!S.myLines || activeLines.length === lines.length) ? t('allLines') : activeLines.join(', ');
+
+    const q = C.K($('stSearch').value);
+    const sf = $('stFilter').value;
+    const filtered = list.filter(it => {
+      if (S.myLines && S.myLines.size && !it.firstLines.some(l => S.myLines.has(l))) return false;
+      if (sf && it.status !== sf) return false;
+      if (q && !C.K(it.style).includes(q) && !it.firstLines.some(l => C.K(l).includes(q))) return false;
+      return true;
+    });
+
+    $('listTitle').textContent = `${t('styles')} (${filtered.length})`;
+    if (!filtered.length) {
+      $('list').innerHTML = `<div class="muted small" style="padding:14px">${esc(t('noStyles'))}</div>`;
+      return;
+    }
+
+    $('list').innerHTML = filtered.map(it => {
+      const badge = it.status === 'SAVED'
+        ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
+        : it.status === 'READY'
+          ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
+          : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
+      const savTxt = it.status === 'SAVED' && it.totalSaving > 0
+        ? `<span class="tag t-ok">-${fmtN(it.totalSaving, 3)}</span>`
+        : (it.potentialSaving > 0 ? `<span class="muted small">pot. -${fmtN(it.potentialSaving, 3)}</span>` : '');
+      return `<div class="item${S.sel === it.key ? ' on' : ''}" data-sk="${esc(it.key)}">
+        <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span>${badge}</div>
+        <div class="row small muted" style="justify-content:space-between;margin-top:3px">
+          <span>${esc(C.fmtDate(it.firstDate))} · ${esc(it.firstLines.join(', '))}</span>
+          ${savTxt}
+        </div>
+      </div>`;
+    }).join('');
+
+    $('list').querySelectorAll('.item').forEach(el => {
+      el.onclick = () => selectStyle(el.dataset.sk);
+    });
+  }
+
+  function selectStyle(sk) {
+    S.sel = sk;
+    const src = getStyleOps(sk);
+    if (src.ops.length) {
+      const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
+      S.draft = { styleKey: sk, rows: cmp.rows, dirty: false };
+    } else {
+      S.draft = null;
+    }
+    renderSidebar();
+    renderWork();
+  }
+
+  function computeDraftSummary(rows) {
+    let totalVerA = 0, totalFinal = 0, inLib = 0, need = 0, applied = 0, manual = 0;
+    for (const r of rows) {
+      if (r.hasLibProposal) inLib++; else need++;
+      if (r.verA !== null) totalVerA += r.verA;
+      const eff = r.newSam !== null ? r.newSam : r.verA;
+      if (eff !== null) totalFinal += eff;
+      if (r.action === 'APPLY_LIB') applied++;
+      if (r.action === 'MANUAL_SAVING' && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
+    }
+    totalVerA = C.round4(totalVerA);
+    totalFinal = C.round4(totalFinal);
+    const totalSaving = C.round4(totalVerA - totalFinal);
+    const savingPct = totalVerA > 0 ? C.round4((totalSaving / totalVerA) * 100) : 0;
+    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, need, applied, manual };
+  }
+
+  function renderWork() {
+    const work = $('work');
+    if (!S.sel || !S.sp.styles[S.sel]) {
+      work.innerHTML = `<div class="card"><div class="muted">${esc(t('pickStyle'))}</div></div>`;
+      return;
+    }
+    const rec = S.sp.styles[S.sel];
+    const saved = S.savedStyles[S.sel];
+    const src = getStyleOps(S.sel);
+
+    let html = `<div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="title">${esc(rec.style)}</div>
+          <div class="muted small">${esc(t('firstDateCol'))}: <b>${esc(C.fmtDate(rec.firstDate))}</b> · ${esc(t('linesCol'))}: <b>${esc((rec.firstLines || []).join(', '))}</b>${rec.customer ? ' · ' + esc(rec.customer) : ''}${rec.qty ? ' · Qty ' + rec.qty.toLocaleString() : ''}</div>
+        </div>
+        <div class="row">
+          ${saved && saved.savedAt ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>` : ''}
+          <button class="sm" id="btnCopyOneVba">${esc(t('copyStyleVba'))}</button>
+          <button class="sm" id="btnShowVba">${esc(t('showVba'))}</button>
+          <button class="sm" id="btnImpStyle">${esc(t('importStyle'))}</button>
+        </div>
+      </div>
+    </div>`;
+
+    // Case 1: Style not in Data Conso yet
+    if (!src.ops.length || !S.draft) {
+      html += `<div class="card">
+        <h3><span class="num">1</span>${esc(t('notInDbTitle'))}</h3>
+        <div class="banner warn">${esc(t('notInDbDesc'))}</div>
+        <div class="row">
+          <button class="primary" id="btnCopyOneVba2">${esc(t('copyStyleVba'))}</button>
+          <button id="btnShowVba2">${esc(t('showVba'))}</button>
+          <button id="btnImpStyle2">${esc(t('importStyle'))}</button>
+        </div>
+      </div>`;
+      work.innerHTML = html;
+      bindWorkMissingButtons(rec.style);
+      return;
+    }
+
+    // Case 2: Style has operations -> KPIs + comparison table
+    const sum = computeDraftSummary(S.draft.rows);
+    const depts = [...new Set(S.draft.rows.map(r => r.dept).filter(Boolean))].sort();
+
+    html += `<div class="kpis" id="styleKpis">
+      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}</div><div class="big">${fmtN(sum.totalVerA, 3)}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiFinal'))}</div><div class="big">${fmtN(sum.totalFinal, 3)}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">${sum.totalSaving > 0 ? '-' : ''}${fmtN(sum.totalSaving, 3)} <span class="small">(${fmtPct(sum.savingPct)})</span></div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiInLib'))}</div><div class="big" style="color:var(--info)">${sum.inLib} / ${sum.totalOps}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiNeed'))}</div><div class="big" style="color:var(--warn)">${sum.need}</div></div>
+    </div>`;
+
+    html += `<div class="card">
+      <h3><span class="num">2</span>${esc(t('tabCheck'))} <span class="muted small">(${esc(src.source)} · ${sum.totalOps} ops)</span></h3>
+      <div class="row" style="margin-bottom:10px">
+        <button class="primary sm" id="btnApplyAll">${esc(t('applyAll'))} (${sum.inLib})</button>
+        <button class="sm" id="btnResetDraft">${esc(t('clearDraft'))}</button>
+        <div class="pills" style="margin-left:8px">
+          <button class="${S.opsFilter === 'ALL' ? 'on' : ''}" data-of="ALL">${esc(t('fOpsAll'))} (${sum.totalOps})</button>
+          <button class="${S.opsFilter === 'LIB' ? 'on' : ''}" data-of="LIB">${esc(t('fOpsLib'))} (${sum.inLib})</button>
+          <button class="${S.opsFilter === 'NEED' ? 'on' : ''}" data-of="NEED">${esc(t('fOpsNeed'))} (${sum.need})</button>
+          <button class="${S.opsFilter === 'SAVED' ? 'on' : ''}" data-of="SAVED">${esc(t('fOpsSaved'))}</button>
+        </div>
+        <select id="opsDeptSel" style="margin-left:auto">
+          <option value="">${esc(t('allDepts'))}</option>
+          ${depts.map(d => `<option value="${esc(d)}"${S.opsDept === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}
+        </select>
+        <input id="opsSearchIn" value="${esc(S.opsSearch)}" placeholder="Code / Opn / Machine…" size="18">
+      </div>
+      <div class="tablewrap" style="max-height:52vh">
+        <table>
+          <thead><tr>
+            <th>${esc(t('opNo'))}</th>
+            <th>${esc(t('gxCode'))}</th>
+            <th>${esc(t('opName'))}</th>
+            <th>${esc(t('machine'))}</th>
+            <th>${esc(t('dept'))}</th>
+            <th class="n">${esc(t('verA'))}</th>
+            <th>${esc(t('proposed'))}</th>
+            <th class="n">${esc(t('newSam'))}</th>
+            <th class="n">${esc(t('saving'))}</th>
+            <th>${esc(t('remark'))}</th>
+          </tr></thead>
+          <tbody id="opsTbody">${renderOpsRows(S.draft.rows)}</tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:12px;justify-content:flex-end">
+        <button id="btnExpStyle">${esc(t('exportStyle'))}</button>
+        <button class="okbtn" id="btnSaveStyle">${esc(t('saveStyle'))}</button>
+      </div>
+    </div>`;
+
+    work.innerHTML = html;
+    bindWorkMissingButtons(rec.style);
+    bindWorkTableEvents();
+  }
+
+  function renderOpsRows(rows) {
+    const q = C.K(S.opsSearch);
+    const vis = rows.filter(r => {
+      if (S.opsFilter === 'LIB' && !r.hasLibProposal) return false;
+      if (S.opsFilter === 'NEED' && r.hasLibProposal) return false;
+      if (S.opsFilter === 'SAVED' && !(r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9)) return false;
+      if (S.opsDept && r.dept !== S.opsDept) return false;
+      if (q && !C.K(r.code).includes(q) && !C.K(r.opName).includes(q) && !C.K(r.machine).includes(q)) return false;
+      return true;
+    });
+
+    if (!vis.length) {
+      return `<tr><td colspan="10" class="muted" style="text-align:center;padding:18px">No operations match the current filter.</td></tr>`;
+    }
+
+    return vis.map(r => {
+      const hasSav = r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9;
+      const isBad = r.newSam !== null && r.verA !== null && r.newSam > r.verA + 1e-9;
+      const savDelta = (r.newSam !== null && r.verA !== null) ? C.round4(r.verA - r.newSam) : null;
+      const rowCls = hasSav ? 'row-saved' : (r.hasLibProposal ? 'row-prop' : '');
+
+      let propHtml = '';
+      if (r.hasLibProposal && r.lib) {
+        propHtml = `<div class="row" style="gap:4px">
+          <span class="tag t-info"><b>${fmtN(r.proposedSam, 4)}</b></span>
+          <button class="sm btn-apply-one" data-idx="${r.idx}" title="Apply proposed MK026 SAM">✓</button>
+        </div>
+        <div class="small muted">${esc(r.lib.effDate || r.lib.savedDate)} · ${esc(r.lib.sourceStyle || r.lib.savedBy)}</div>`;
+      } else if (r.inLibrary && r.lib) {
+        propHtml = `<span class="tag">${esc(t('lowerTag'))} (${fmtN(r.lib.mk, 4)})</span>`;
+      } else {
+        propHtml = `<span class="tag t-warn">${esc(t('needTag'))}</span>`;
+      }
+
+      return `<tr class="${rowCls}" data-idx="${r.idx}">
+        <td>${esc(r.opNo)}</td>
+        <td><b>${esc(r.code)}</b></td>
+        <td>${esc(r.opName)}</td>
+        <td class="small">${esc(r.machine)}</td>
+        <td class="small">${esc(r.dept)}</td>
+        <td class="n">${fmtN(r.verA, 4)}</td>
+        <td>${propHtml}</td>
+        <td class="n"><input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${r.proposedSam !== null ? r.proposedSam : ''}"></td>
+        <td class="n sav-cell" style="${hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : '')}">${savDelta !== null ? (savDelta > 0 ? '-' : '+') + fmtN(Math.abs(savDelta), 4) : '—'}</td>
+        <td><input class="note-in" data-idx="${r.idx}" value="${esc(r.remark)}" placeholder="Kaizen / note…"></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function bindWorkMissingButtons(styleName) {
+    const copyOne = async () => { await copyText(styleName); toast(t('copied') + ' (' + styleName + ')', 'ok'); };
+    const showVba = () => { $('vbaCodeBox').textContent = VBA_SNIPPET; $('vbaModal').hidden = false; };
+    const impStyle = () => { $('hiddenImportInput').value = ''; $('hiddenImportInput').click(); };
+    if ($('btnCopyOneVba')) $('btnCopyOneVba').onclick = copyOne;
+    if ($('btnCopyOneVba2')) $('btnCopyOneVba2').onclick = copyOne;
+    if ($('btnShowVba')) $('btnShowVba').onclick = showVba;
+    if ($('btnShowVba2')) $('btnShowVba2').onclick = showVba;
+    if ($('btnImpStyle')) $('btnImpStyle').onclick = impStyle;
+    if ($('btnImpStyle2')) $('btnImpStyle2').onclick = impStyle;
+  }
+
+  function updateStyleKpisLive() {
+    if (!S.draft) return;
+    const sum = computeDraftSummary(S.draft.rows);
+    const k = $('styleKpis');
+    if (!k) return;
+    k.innerHTML = `
+      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}</div><div class="big">${fmtN(sum.totalVerA, 3)}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiFinal'))}</div><div class="big">${fmtN(sum.totalFinal, 3)}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">${sum.totalSaving > 0 ? '-' : ''}${fmtN(sum.totalSaving, 3)} <span class="small">(${fmtPct(sum.savingPct)})</span></div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiInLib'))}</div><div class="big" style="color:var(--info)">${sum.inLib} / ${sum.totalOps}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiNeed'))}</div><div class="big" style="color:var(--warn)">${sum.need}</div></div>`;
+  }
+
+  function bindWorkTableEvents() {
+    $('btnApplyAll').onclick = () => {
+      S.draft.rows.forEach(r => {
+        if (r.hasLibProposal && r.proposedSam !== null) {
+          r.newSam = r.proposedSam;
+          r.action = 'APPLY_LIB';
+        }
+      });
+      S.draft.dirty = true;
+      renderWork();
+    };
+    $('btnResetDraft').onclick = () => selectStyle(S.sel);
+    $('work').querySelectorAll('[data-of]').forEach(b => {
+      b.onclick = () => { S.opsFilter = b.dataset.of; renderWork(); };
+    });
+    $('opsDeptSel').onchange = e => { S.opsDept = e.target.value; renderWork(); };
+    $('opsSearchIn').oninput = e => {
+      S.opsSearch = e.target.value;
+      $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+      bindTbodyInputs();
+    };
+    $('btnSaveStyle').onclick = saveCurrentStyle;
+    $('btnExpStyle').onclick = exportCurrentStyle;
+    bindTbodyInputs();
+  }
+
+  function bindTbodyInputs() {
+    $('opsTbody').querySelectorAll('.btn-apply-one').forEach(b => {
+      b.onclick = () => {
+        const r = S.draft.rows[Number(b.dataset.idx)];
+        if (r && r.proposedSam !== null) {
+          r.newSam = r.proposedSam;
+          r.action = 'APPLY_LIB';
+          S.draft.dirty = true;
+          $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+          bindTbodyInputs();
+          updateStyleKpisLive();
+        }
+      };
+    });
+    $('opsTbody').querySelectorAll('.sam-in').forEach(inp => {
+      inp.oninput = () => {
+        const r = S.draft.rows[Number(inp.dataset.idx)];
+        const v = C.num(inp.value);
+        r.newSam = v !== null ? C.round4(v) : null;
+        if (r.newSam === null) r.action = r.hasLibProposal ? 'PROPOSED' : 'PENDING';
+        else if (r.proposedSam !== null && Math.abs(r.newSam - r.proposedSam) < 1e-6) r.action = 'APPLY_LIB';
+        else r.action = 'MANUAL_SAVING';
+        S.draft.dirty = true;
+
+        const tr = inp.closest('tr');
+        const hasSav = r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9;
+        const isBad = r.newSam !== null && r.verA !== null && r.newSam > r.verA + 1e-9;
+        inp.classList.toggle('saved', hasSav);
+        inp.classList.toggle('bad', isBad);
+        tr.classList.toggle('row-saved', hasSav);
+        const savCell = tr.querySelector('.sav-cell');
+        const d = (r.newSam !== null && r.verA !== null) ? C.round4(r.verA - r.newSam) : null;
+        savCell.textContent = d !== null ? (d > 0 ? '-' : '+') + fmtN(Math.abs(d), 4) : '—';
+        savCell.style.color = hasSav ? 'var(--ok)' : (isBad ? 'var(--bad)' : '');
+        savCell.style.fontWeight = hasSav ? '600' : '';
+        updateStyleKpisLive();
+      };
+    });
+    $('opsTbody').querySelectorAll('.note-in').forEach(inp => {
+      inp.oninput = () => {
+        const r = S.draft.rows[Number(inp.dataset.idx)];
+        r.remark = inp.value;
+        S.draft.dirty = true;
+      };
+    });
+  }
+
+  /* ================= SAVE STYLE & UPDATE CORE LIBRARY ================= */
+  async function saveCurrentStyle() {
+    if (!S.sel || !S.draft) return;
+    setBusy(true);
+    try {
+      const styleName = S.sp.styles[S.sel].style;
+      const todayIso = C.fmtIsoDate(C.todaySerial());
+      const nowIso = new Date().toISOString();
+
+      // 1. Extract new / improved codes for Core Library
+      const newAdds = C.extractNewLibraryAdditions(styleName, S.draft.rows, S.coreLib.map, S.user.name, todayIso);
+
+      // 2. Merge into S.additions (replace same codeKey if already in additions)
+      if (newAdds.length) {
+        const byKey = new Map(S.additions.map(a => [C.cleanGxCode(a.codeKey || a.code), a]));
+        newAdds.forEach(a => byKey.set(a.codeKey, a));
+        S.additions = [...byKey.values()];
+      }
+
+      // 3. Build saved style record
+      const sum = computeDraftSummary(S.draft.rows);
+      const savedRec = {
+        styleKey: S.sel,
+        style: styleName,
+        savedAt: nowIso,
+        savedDate: todayIso,
+        savedBy: S.user.name,
+        summary: sum,
+        importedOps: S.importedStyles[S.sel] ? S.importedStyles[S.sel].ops : null,
+        ops: S.draft.rows.map(r => ({
+          opNo: r.opNo,
+          code: r.code,
+          codeKey: r.codeKey,
+          opName: r.opName,
+          machine: r.machine,
+          type: r.type,
+          dept: r.dept,
+          verA: r.verA,
+          proposedSam: r.proposedSam,
+          newSam: r.newSam,
+          action: r.action,
+          remark: r.remark
+        }))
+      };
+      S.savedStyles[S.sel] = savedRec;
+
+      // 4. Persist to shared folder or localStorage
+      if (S.localMode || !S.dataDir) {
+        try {
+          localStorage.setItem('ss_local_additions', JSON.stringify(S.additions));
+          localStorage.setItem('ss_local_saved', JSON.stringify(S.savedStyles));
+        } catch (e) {}
+      } else {
+        const ssDir = await getSubDir('');
+        const stDir = await getSubDir('styles');
+        await writeText(stDir, safe(S.sel) + '.json', JSON.stringify(savedRec, null, 2));
+        if (newAdds.length) {
+          await writeText(ssDir, 'library_additions.json', JSON.stringify(S.additions, null, 2));
+        }
+      }
+
+      // 5. Rebuild Core Library & log activity
+      rebuildLibrary();
+      await logActivity('SAVE_STYLE', styleName, `VerA ${fmtN(sum.totalVerA, 3)} → ${fmtN(sum.totalFinal, 3)} (Saved -${fmtN(sum.totalSaving, 3)} / ${fmtPct(sum.savingPct)}), +${newAdds.length} code(s) to Library`);
+      if (newAdds.length) {
+        await logActivity('LIB_ADD', styleName, `Added/updated ${newAdds.length} code(s): ${newAdds.slice(0, 8).map(a => a.code).join(', ')}${newAdds.length > 8 ? '…' : ''}`);
+      }
+
+      toast(t('savedOk', S.draft.rows.filter(r => r.newSam !== null).length, newAdds.length), 'ok');
+      selectStyle(S.sel);
+    } catch (e) {
+      toast('Save error: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /* ================= TAB 2: CODE LIBRARY ================= */
+  function renderLibrary() {
+    const st = S.coreLib.stats;
+    const list = S.coreLib.list;
+    const avgPct = list.length ? list.reduce((a, b) => a + (b.savingPct || 0), 0) / list.length : 0;
+
+    $('libKpis').innerHTML = `
+      <div class="kpi"><div class="muted small">${esc(t('kpiLibTotal'))}</div><div class="big">${st.totalCoreCount.toLocaleString()}</div><div class="muted small">of ${st.uniqueCodesInDb.toLocaleString()} unique DB codes</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiLibDb'))}</div><div class="big" style="color:var(--info)">${st.dbCoreCount.toLocaleString()}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiLibIE'))}</div><div class="big" style="color:var(--ok)">${(st.manualNewCount + st.manualOverrideCount).toLocaleString()}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiLibAvg'))}</div><div class="big">${fmtPct(avgPct)}</div></div>`;
+
+    const depts = [...new Set(list.map(x => x.dept).filter(Boolean))].sort();
+    const curD = $('libDept').value;
+    $('libDept').innerHTML = `<option value="">${esc(t('allDepts'))}</option>` + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    if (depts.includes(curD)) $('libDept').value = curD;
+
+    const deptF = $('libDept').value;
+    const srcF = $('libSrc').value;
+    const q = C.K($('libSearch').value);
+    const filtered = list.filter(x => {
+      if (deptF && x.dept !== deptF) return false;
+      if (srcF && x.source !== srcF) return false;
+      if (q && !C.K(x.code).includes(q) && !C.K(x.opName).includes(q) && !C.K(x.machine).includes(q) && !C.K(x.sourceStyle).includes(q) && !C.K(x.savedBy).includes(q)) return false;
+      return true;
+    });
+
+    $('libCount').textContent = `${filtered.length.toLocaleString()} codes`;
+    const slice = filtered.slice(0, S.libLimit);
+
+    let html = `<table><thead><tr>
+      <th>${esc(t('gxCode'))}</th><th>${esc(t('opName'))}</th><th>${esc(t('machine'))}</th><th>${esc(t('type'))}</th><th>${esc(t('dept'))}</th>
+      <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('mkSam'))}</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th>
+      <th>${esc(t('effDate'))}</th><th>${esc(t('source'))}</th><th>${esc(t('savedBy'))}</th><th>${esc(t('sourceStyle'))}</th><th>${esc(t('remark'))}</th>
+    </tr></thead><tbody>`;
+
+    html += slice.map(x => `<tr>
+      <td><b>${esc(x.code)}</b></td>
+      <td>${esc(x.opName)}</td>
+      <td class="small">${esc(x.machine)}</td>
+      <td class="small">${esc(x.type)}</td>
+      <td class="small">${esc(x.dept)}</td>
+      <td class="n">${fmtN(x.verA, 4)}</td>
+      <td class="n" style="color:var(--ok);font-weight:600">${fmtN(x.mk, 4)}</td>
+      <td class="n" style="color:var(--ok)">-${fmtN(x.saving, 4)}</td>
+      <td class="n">${fmtPct(x.savingPct)}</td>
+      <td class="small">${esc(x.effDate || x.savedDate)}</td>
+      <td><span class="tag ${x.source === 'IE Saving' ? 't-ok' : 't-info'}">${esc(x.source)}</span></td>
+      <td class="small">${esc(x.savedBy)}</td>
+      <td class="small">${esc(x.sourceStyle)}</td>
+      <td class="small">${esc(x.remark)}</td>
+    </tr>`).join('');
+
+    html += `</tbody></table>`;
+    if (filtered.length > S.libLimit) {
+      html += `<div style="padding:10px;text-align:center"><button id="btnLibMore">${esc(t('loadMore'))} (${slice.length} / ${filtered.length})</button></div>`;
+    }
+    $('libTable').innerHTML = html;
+    if ($('btnLibMore')) $('btnLibMore').onclick = () => { S.libLimit += 300; renderLibrary(); };
+  }
+
+  /* ================= TAB 3: STATUS ================= */
+  function renderStatus() {
+    const all = getWeekStyles($('fPU').value);
+    const stF = $('fSt').value;
+    const q = C.K($('fSearch').value);
+    const rows = all.filter(it => {
+      if (stF && it.status !== stF) return false;
+      if (q && !C.K(it.style).includes(q)) return false;
+      return true;
+    });
+
+    const nSaved = all.filter(x => x.status === 'SAVED').length;
+    const nReady = all.filter(x => x.status === 'READY').length;
+    const nMiss = all.filter(x => x.status === 'NEED_LOAD').length;
+    const totSav = C.round4(all.reduce((a, b) => a + (b.totalSaving || 0), 0));
+
+    $('stKpis').innerHTML = `
+      <div class="kpi"><div class="muted small">${esc(t('styles'))}</div><div class="big">${all.length}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('stSaved'))}</div><div class="big" style="color:var(--ok)">${nSaved}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('stReady'))}</div><div class="big" style="color:var(--info)">${nReady}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('stNeedLoad'))}</div><div class="big" style="color:var(--warn)">${nMiss}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">-${fmtN(totSav, 3)}</div></div>`;
+
+    $('stCount').textContent = `${rows.length} / ${all.length}`;
+    $('stTable').innerHTML = `<table><thead><tr>
+      <th>Style No</th><th>${esc(t('firstDateCol'))}</th><th>${esc(t('linesCol'))}</th><th>${esc(t('statusCol'))}</th>
+      <th class="n">${esc(t('opsCol'))}</th><th class="n">${esc(t('matchedCol'))}</th><th class="n">${esc(t('needCol'))}</th>
+      <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('kpiFinal'))}</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th><th>${esc(t('savedBy'))}</th>
+    </tr></thead><tbody>` + rows.map(r => {
+      const tag = r.status === 'SAVED' ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
+        : r.status === 'READY' ? `<span class="tag t-info">${esc(t('stReady'))}</span>`
+        : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
+      return `<tr style="cursor:pointer" data-sk="${esc(r.key)}">
+        <td><b>${esc(r.style)}</b></td>
+        <td>${esc(C.fmtDate(r.firstDate))}</td>
+        <td class="small">${esc(r.firstLines.join(', '))}</td>
+        <td>${tag}</td>
+        <td class="n">${r.opsCount || '—'}</td>
+        <td class="n">${r.opsCount ? r.inLibCount : '—'}</td>
+        <td class="n">${r.opsCount ? r.needSavingCount : '—'}</td>
+        <td class="n">${fmtN(r.totalVerA, 3)}</td>
+        <td class="n">${fmtN(r.totalFinal, 3)}</td>
+        <td class="n" style="color:var(--ok)">${r.totalSaving > 0 ? '-' + fmtN(r.totalSaving, 3) : '—'}</td>
+        <td class="n">${r.totalSaving > 0 ? fmtPct(r.savingPct) : '—'}</td>
+        <td class="small">${esc(r.savedBy)}</td>
+      </tr>`;
+    }).join('') + `</tbody></table>`;
+
+    $('stTable').querySelectorAll('tbody tr').forEach(tr => {
+      tr.onclick = () => { switchTab('check'); selectStyle(tr.dataset.sk); };
+    });
+  }
+
+  /* ================= TAB 4: ACTIVITY ================= */
+  function renderActivity() {
+    const users = [...new Set(S.acts.map(a => a.user).filter(Boolean))].sort();
+    const acts = [...new Set(S.acts.map(a => a.action).filter(Boolean))].sort();
+    const curU = $('aUser').value, curA = $('aAct').value;
+    $('aUser').innerHTML = `<option value="">${esc(t('allUsers'))}</option>` + users.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+    $('aAct').innerHTML = `<option value="">${esc(t('allActs'))}</option>` + acts.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+    if (users.includes(curU)) $('aUser').value = curU;
+    if (acts.includes(curA)) $('aAct').value = curA;
+
+    const uF = $('aUser').value, aF = $('aAct').value, q = C.K($('aSearch').value);
+    const filtered = S.acts.filter(x => {
+      if (uF && x.user !== uF) return false;
+      if (aF && x.action !== aF) return false;
+      if (q && !C.K(x.style).includes(q) && !C.K(x.detail).includes(q)) return false;
+      return true;
+    });
+
+    $('aCount').textContent = `${filtered.length} entries`;
+    $('aTable').innerHTML = `<table><thead><tr>
+      <th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Style</th><th>Details</th>
+    </tr></thead><tbody>` + filtered.slice(0, 300).map(x => `<tr>
+      <td class="small">${esc(dtFmt(x.at))}</td>
+      <td><b>${esc(x.user)}</b></td>
+      <td class="small">${esc(x.role)}</td>
+      <td><span class="tag t-info">${esc(x.action)}</span></td>
+      <td>${esc(x.style)}</td>
+      <td class="small">${esc(x.detail)}</td>
+    </tr>`).join('') + `</tbody></table>`;
+  }
+
+  /* ================= EXPORTS ================= */
+  function exportAoa(sheetName, fileName, aoa) {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, fileName);
+  }
+
+  function exportCurrentStyle() {
+    if (!S.sel || !S.draft) return;
+    const styleName = S.sp.styles[S.sel].style;
+    const aoa = [['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'Version A SAM', 'Proposed MK026 SAM', 'New Saving SAM', 'Saving Delta', 'Action', 'Remark', 'Saved By', 'Saved Date']];
+    const todayIso = C.fmtIsoDate(C.todaySerial());
+    S.draft.rows.forEach(r => {
+      const delta = (r.verA !== null && r.newSam !== null) ? C.round4(r.verA - r.newSam) : '';
+      aoa.push([styleName, r.opNo, r.code, r.opName, r.machine, r.type, r.dept, r.verA, r.proposedSam ?? '', r.newSam ?? '', delta, r.action, r.remark, S.user ? S.user.name : '', todayIso]);
+    });
+    exportAoa('SAM Saving', `SAM_Saving_${safe(styleName)}.xlsx`, aoa);
+  }
+
+  function exportLibrary() {
+    const aoa = [['GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'MK026 Eff Date', 'Source', 'Saved By', 'Saved Date', 'Source Style', 'Remark']];
+    S.coreLib.list.forEach(x => {
+      aoa.push([x.code, x.opName, x.machine, x.type, x.dept, x.verA, x.mk, x.saving, x.savingPct, x.effDate, x.source, x.savedBy, x.savedDate, x.sourceStyle, x.remark]);
+    });
+    exportAoa('Core Library', `SAM_Core_Library_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
+  }
+
+  function exportStatus() {
+    const rows = getWeekStyles($('fPU').value);
+    const aoa = [['StyleNo', 'First Date', 'Lines', 'Status', 'Total Ops', 'In Library', 'Need Saving', 'Version A SAM', 'Final SAM', 'Total Saving', 'Saving %', 'Saved By']];
+    rows.forEach(r => {
+      aoa.push([r.style, C.fmtDate(r.firstDate), r.firstLines.join(', '), r.status, r.opsCount, r.inLibCount, r.needSavingCount, r.totalVerA ?? '', r.totalFinal ?? '', r.totalSaving, r.savingPct, r.savedBy]);
+    });
+    exportAoa('Week Status', `SAM_Saving_Status_${C.weekText(S.wkS).replace(/[^\w]+/g, '_')}.xlsx`, aoa);
+  }
+
+  function exportActivity() {
+    const aoa = [['Time', 'User', 'Role', 'Action', 'Style', 'Details']];
+    S.acts.forEach(x => aoa.push([x.at, x.user, x.role, x.action, x.style, x.detail]));
+    exportAoa('Activity', `SAM_Saving_Activity_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
+  }
+
+  /* ================= PLAN LOADING & STYLE IMPORT ================= */
+  async function handlePlanFile(file) {
+    setBusy(true);
+    try {
+      const wb = await readWbFromFile(file);
+      const preferred = findSheetCI(wb, 'MasterPlan-Full') || findSheetCI(wb, 'Report') || wb.SheetNames[0];
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[preferred], { header: 1, raw: true, defval: null });
+      const plan = C.parseMasterPlanRows(aoa);
+      const loadId = new Date().toISOString();
+      const res = C.updateStylePlan(S.sp, plan, loadId, { file: file.name, by: S.user ? S.user.name : '' });
+      S.sp = res.sp;
+
+      // Jump week selector to plan start if current week has no styles
+      if (plan.start && !getWeekStyles('').length) {
+        S.wkS = C.weekStart(plan.start);
+      }
+
+      if (!S.localMode && S.dataDir) {
+        const ssDir = await getSubDir('');
+        await writeText(ssDir, 'style_plan.json', JSON.stringify(S.sp));
+      }
+      await logActivity('LOAD_PLAN', '', `${file.name} (${Object.keys(plan.styles).length} styles, ${res.newStyles} new)`);
+      toast(t('planLoaded', Object.keys(plan.styles).length, res.newStyles), 'ok');
+      renderAll();
+    } catch (e) {
+      toast('Master Plan error: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStyleImportFile(file) {
+    setBusy(true);
+    try {
+      const wb = await readWbFromFile(file);
+      const sh = findSheetCI(wb, 'New Style Ops') || findSheetCI(wb, 'Data Conso') || wb.SheetNames[0];
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sh], { header: 1, raw: true, defval: null });
+      const fallback = S.sel && S.sp.styles[S.sel] ? S.sp.styles[S.sel].style : '';
+      const imported = C.parseStyleImportRows(aoa, fallback);
+      let totalOps = 0, stCount = 0;
+      for (const [sk, obj] of Object.entries(imported)) {
+        S.importedStyles[sk] = obj;
+        totalOps += obj.ops.length;
+        stCount++;
+      }
+      await logActivity('IMPORT_OPS', fallback, `${file.name}: ${totalOps} ops for ${stCount} style(s)`);
+      toast(t('importOk', totalOps, stCount), 'ok');
+      if (S.sel) selectStyle(S.sel);
+      renderSidebar();
+    } catch (e) {
+      toast('Import error: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /* ================= SETUP & LOGIN FLOW ================= */
+  function updateSetupLabels() {
+    const dirTxt = S.dataDir ? (t('dirSet') + S.dataDir.name) : t('dirNotSet');
+    const dbTxt = S.dbHandle ? (t('dbSet') + S.dbHandle.name) : (S.dbFileObj ? (t('dbSet') + S.dbFileObj.name) : t('dbNotSet'));
+    $('lgDir').textContent = dirTxt;
+    $('stDir').textContent = dirTxt;
+    $('lgDirBtn').textContent = S.dataDir ? t('change') : t('choose');
+    $('lgDb').textContent = dbTxt;
+    $('stDb').textContent = dbTxt;
+    $('lgDbBtn').textContent = (S.dbHandle || S.dbFileObj) ? t('change') : t('choose');
+  }
+
+  async function pickDataDir() {
+    if (!window.showDirectoryPicker) { toast('Please use Chrome or Edge for shared folder access.', 'err'); return; }
+    try {
+      const h = await window.showDirectoryPicker({ id: 'ssData', mode: 'readwrite' });
+      S.dataDir = h;
+      await idb.set('dataDir', h);
+      updateSetupLabels();
+    } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); }
+  }
+
+  async function pickCentralDb() {
+    if (window.showOpenFilePicker) {
+      try {
+        const [h] = await window.showOpenFilePicker({ id: 'ssDb', types: [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsm', '.xlsx', '.xlsb'] } }] });
+        S.dbHandle = h;
+        S.dbFileObj = null;
+        await idb.set('dbHandle', h);
+        updateSetupLabels();
+        if (S.user) { setBusy(true); await loadCentralDb(await h.getFile()); renderAll(); setBusy(false); }
+      } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); }
+    } else {
+      $('hiddenDbInput').value = '';
+      $('hiddenDbInput').click();
+    }
+  }
+
+  async function startSession(localQuick) {
+    const name = $('lgName').value.trim();
+    if (!name) { toast(t('enterName'), 'warn'); return; }
+    S.localMode = !!localQuick;
+
+    if (!S.localMode) {
+      if (!S.dataDir) { toast(t('pickDirOrLocal'), 'warn'); return; }
+      if (!S.dbHandle && !S.dbFileObj) { toast(t('pickDbFirst'), 'warn'); return; }
+      if (!(await ensurePerm(S.dataDir, 'readwrite'))) { toast('Permission denied for shared folder.', 'err'); return; }
+      if (S.dbHandle && !(await ensurePerm(S.dbHandle, 'read'))) { toast('Permission denied for SAM Saving Template.', 'err'); return; }
+    }
+
+    localStorage.setItem('ssName', name);
+    localStorage.setItem('ssRole', S.role);
+    S.user = { name, role: S.role };
+    $('login').hidden = true;
+
+    setBusy(true);
+    try {
+      await loadSharedData();
+      if (S.dbHandle) await loadCentralDb(await S.dbHandle.getFile());
+      else if (S.dbFileObj) await loadCentralDb(S.dbFileObj);
+      else if (S.localMode) toast('Quick Test ready! Click ⚙ to pick SAM Saving Template.xlsm and "📥 Load plan" to load Master Plan.', 'info');
+      renderAll();
+    } catch (e) {
+      toast('Load error: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function switchTab(tab) {
+    S.tab = tab;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    ['check', 'library', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
+    renderAll();
+  }
+
+  /* ================= LINE FILTER PANEL ================= */
+  function renderLinePanel() {
+    const lines = allLinesInPU(S.pu);
+    const q = C.K($('lineSearch').value);
+    const vis = lines.filter(l => !q || C.K(l).includes(q));
+    $('lineGrid').innerHTML = vis.map(l => {
+      const checked = !S.myLines || S.myLines.has(l);
+      return `<label><input type="checkbox" value="${esc(l)}"${checked ? ' checked' : ''}>${esc(l)}</label>`;
+    }).join('');
+    $('lineGrid').querySelectorAll('input').forEach(cb => {
+      cb.onchange = () => {
+        if (!S.myLines) S.myLines = new Set(lines);
+        if (cb.checked) S.myLines.add(cb.value); else S.myLines.delete(cb.value);
+        renderSidebar();
+      };
+    });
+  }
+
+  /* ================= BOOTSTRAP ================= */
+  async function init() {
+    $('lgName').value = localStorage.getItem('ssName') || '';
+    document.querySelectorAll('[data-role]').forEach(b => {
+      b.classList.toggle('on', b.dataset.role === S.role);
+      b.onclick = () => {
+        S.role = b.dataset.role;
+        document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x.dataset.role === S.role));
+      };
+    });
+
+    document.querySelectorAll('.lang button').forEach(b => {
+      b.onclick = () => { LANG = b.dataset.lang; localStorage.setItem('ssLang', LANG); applyLang(); };
+    });
+
+    // Restore saved handles from IndexedDB
+    try {
+      S.dataDir = await idb.get('dataDir') || null;
+      S.dbHandle = await idb.get('dbHandle') || null;
+    } catch (e) {}
+
+    $('lgDirBtn').onclick = pickDataDir;
+    $('stDirBtn').onclick = pickDataDir;
+    $('lgDbBtn').onclick = pickCentralDb;
+    $('stDbBtn').onclick = pickCentralDb;
+    $('lgStart').onclick = () => startSession(false);
+    $('lgQuick').onclick = () => startSession(true);
+
+    $('btnSettings').onclick = () => { $('stBase').checked = S.inclBase; updateSetupLabels(); $('settings').hidden = false; };
+    $('stClose').onclick = () => { $('settings').hidden = true; };
+    $('stBase').onchange = e => { S.inclBase = e.target.checked; localStorage.setItem('ssBase', S.inclBase ? 'Y' : 'N'); renderAll(); };
+    $('btnLogout').onclick = () => { S.user = null; $('login').hidden = false; };
+
+    $('vbaClose').onclick = () => { $('vbaModal').hidden = true; };
+    $('vbaCopy').onclick = async () => { await copyText(VBA_SNIPPET); toast(t('copied'), 'ok'); };
+
+    document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => switchTab(b.dataset.tab); });
+
+    $('wkPrev').onclick = () => { S.wkS -= 7; renderAll(); };
+    $('wkNext').onclick = () => { S.wkS += 7; renderAll(); };
+    $('wkToday').onclick = () => { S.wkS = C.weekStart(C.todaySerial()); renderAll(); };
+
+    $('btnReload').onclick = async () => {
+      setBusy(true);
+      try {
+        await loadSharedData();
+        if (S.dbHandle && await ensurePerm(S.dbHandle, 'read')) await loadCentralDb(await S.dbHandle.getFile());
+        else if (S.dbFileObj) await loadCentralDb(S.dbFileObj);
+        if (S.sel) selectStyle(S.sel);
+        renderAll();
+      } catch (e) { toast('Refresh error: ' + e.message, 'err'); }
+      finally { setBusy(false); }
+    };
+
+    $('btnPlan').onclick = () => { $('hiddenPlanInput').value = ''; $('hiddenPlanInput').click(); };
+    $('hiddenPlanInput').onchange = e => { if (e.target.files[0]) handlePlanFile(e.target.files[0]); };
+    $('hiddenDbInput').onchange = async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      S.dbFileObj = f; S.dbHandle = null;
+      updateSetupLabels();
+      if (S.user) { setBusy(true); await loadCentralDb(f); renderAll(); setBusy(false); }
+    };
+    $('hiddenImportInput').onchange = e => { if (e.target.files[0]) handleStyleImportFile(e.target.files[0]); };
+
+    $('pu').onchange = e => { S.pu = e.target.value; S.myLines = null; renderSidebar(); };
+    $('stSearch').oninput = renderSidebar;
+    $('stFilter').onchange = renderSidebar;
+    $('btnLines').onclick = () => { $('linePanel').hidden = !$('linePanel').hidden; if (!$('linePanel').hidden) renderLinePanel(); };
+    $('lineSearch').oninput = renderLinePanel;
+    $('lnAll').onclick = () => { S.myLines = null; renderLinePanel(); renderSidebar(); };
+    $('lnNone').onclick = () => { S.myLines = new Set(); renderLinePanel(); renderSidebar(); };
+    $('lnDone').onclick = () => { $('linePanel').hidden = true; };
+
+    $('libDept').onchange = () => { S.libLimit = 200; renderLibrary(); };
+    $('libSrc').onchange = () => { S.libLimit = 200; renderLibrary(); };
+    $('libSearch').oninput = () => { S.libLimit = 200; renderLibrary(); };
+    $('btnExpLib').onclick = exportLibrary;
+
+    $('fPU').onchange = renderStatus;
+    $('fSt').onchange = renderStatus;
+    $('fSearch').oninput = renderStatus;
+    $('btnExpStatus').onclick = exportStatus;
+    $('btnCopyMissAll').onclick = async () => {
+      const miss = getWeekStyles($('fPU').value).filter(x => x.status === 'NEED_LOAD').map(x => x.style);
+      if (!miss.length) { toast('No missing styles for this week!', 'ok'); return; }
+      await copyText(miss.join('\n'));
+      toast(t('copied') + ` (${miss.length} missing styles)`, 'ok');
+    };
+
+    $('aUser').onchange = renderActivity;
+    $('aAct').onchange = renderActivity;
+    $('aSearch').oninput = renderActivity;
+    $('btnExpAct').onclick = exportActivity;
+
+    applyLang();
+  }
+
+  init();
+})();

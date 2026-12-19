@@ -1,0 +1,732 @@
+/* ============================================================================
+ * SAM Saving Core Engine (pure JS — runs in both browser and Node.js tests)
+ * ============================================================================ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.SAMCore = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const IGNORE_STYLES = /^(FREE|HOLIDAY|EMPTY|CHANGE\s*OVER|TEST|OPEN|RESERVE|NO\s*PLAN|-|N\/A)$/i;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function K(s) { return String(s ?? '').trim().toUpperCase(); }
+  function cleanGxCode(s) { return String(s ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(); }
+
+  function num(v) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    const s = String(v).trim().replace(/,/g, '');
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function round4(v) {
+    return v === null || v === undefined ? null : Math.round(v * 10000) / 10000;
+  }
+
+  // Excel serial date (UTC day count since 1899-12-30)
+  function toSerial(v) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      if (v > 20000 && v < 80000) return Math.floor(v);
+      return null;
+    }
+    if (v instanceof Date && !isNaN(v.getTime())) {
+      const utc = Date.UTC(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate());
+      return Math.floor((utc - Date.UTC(1899, 11, 30)) / 86400000);
+    }
+    const s = String(v).trim();
+    if (!s) return null;
+    // dd/mm/yyyy or dd-mm-yyyy
+    let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) {
+      const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        return Math.floor((Date.UTC(y, mo - 1, d) - Date.UTC(1899, 11, 30)) / 86400000);
+      }
+    }
+    // yyyy-mm-dd (with optional time)
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        return Math.floor((Date.UTC(y, mo - 1, d) - Date.UTC(1899, 11, 30)) / 86400000);
+      }
+    }
+    const parsed = Date.parse(s);
+    if (!isNaN(parsed)) {
+      const dt = new Date(parsed);
+      return Math.floor((Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()) - Date.UTC(1899, 11, 30)) / 86400000);
+    }
+    return null;
+  }
+
+  function dateOf(serial) {
+    return new Date(Date.UTC(1899, 11, 30) + serial * 86400000);
+  }
+
+  function fmtDate(serial) {
+    if (serial === null || serial === undefined) return '';
+    const d = dateOf(serial);
+    return pad(d.getUTCDate()) + '/' + pad(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+  }
+
+  function fmtIsoDate(serial) {
+    if (serial === null || serial === undefined) return '';
+    const d = dateOf(serial);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  function todaySerial() {
+    const now = new Date();
+    return Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(1899, 11, 30)) / 86400000);
+  }
+
+  function weekStart(serial) {
+    const d = dateOf(serial);
+    const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
+    return serial - dow;
+  }
+
+  function isoWeekNum(serial) {
+    const d = dateOf(serial);
+    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil((((t - y0) / 86400000) + 1) / 7);
+  }
+
+  function weekText(wkS) {
+    const a = dateOf(wkS), b = dateOf(wkS + 6);
+    return 'W' + pad(isoWeekNum(wkS)) + ' (' + pad(a.getUTCDate()) + '/' + pad(a.getUTCMonth() + 1) + '–' + pad(b.getUTCDate()) + '/' + pad(b.getUTCMonth() + 1) + ')';
+  }
+
+  function mapDepartment(gxType) {
+    switch (K(gxType)) {
+      case 'S': case 'B': case 'S2': return 'Sewing';
+      case 'C': case 'C1': case 'C2': case 'C3': case 'C4': case 'H': case 'H1': case 'PP': return 'Cutting';
+      case 'M': case 'M1': case 'M2': return 'Moulding';
+      case 'I': return 'Quality';
+      case 'F': case 'F1': return 'Packing/Iron';
+      case 'PUR': case 'PUR2': return 'PUR';
+      case 'T': return 'Strap';
+      default: return '';
+    }
+  }
+
+  function findHeader(rows, requiredCols, maxScan) {
+    const limit = Math.min(rows.length, maxScan || 15);
+    for (let i = 0; i < limit; i++) {
+      const r = rows[i] || [];
+      const col = {};
+      for (let c = 0; c < r.length; c++) {
+        const k = K(r[c]).replace(/\s+/g, ' ');
+        if (k && !(k in col)) col[k] = c;
+      }
+      if (requiredCols.every(req => req in col)) {
+        return { row: i, col };
+      }
+    }
+    return null;
+  }
+
+  // Parse "Data Conso" sheet from SAM Saving Template.xlsm
+  // Expected layout from GetDataConso2:
+  //   Row 1: H1="Version A", I1="MK026"
+  //   Row 2: StyleNo | OperationNo | GxCode | Opn Name | Machine | Type | Department | BaseSAM | BaseSAM | MK026 Eff date
+  function parseDataConso(rows) {
+    if (!rows || !rows.length) {
+      throw new Error('Data Conso sheet is empty.');
+    }
+    // Find header row containing STYLENO and GXCODE
+    let hdrRow = -1;
+    let col = {};
+    let samCols = [];
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const r = rows[i] || [];
+      const map = {};
+      const sams = [];
+      for (let c = 0; c < r.length; c++) {
+        const h = K(r[c]).replace(/\s+/g, ' ');
+        if (!h) continue;
+        if (h === 'BASESAM' || h === 'BASE SAM' || h === 'SAM' || h === 'VERSION A SAM' || h === 'MK026 SAM') {
+          sams.push({ c, h });
+        }
+        if (!(h in map)) map[h] = c;
+      }
+      if (('STYLENO' in map || 'STYLE NO' in map) && ('GXCODE' in map || 'CODE' in map)) {
+        hdrRow = i;
+        col = map;
+        samCols = sams;
+        break;
+      }
+    }
+    if (hdrRow < 0) {
+      throw new Error('Cannot find header row (StyleNo / GxCode) in Data Conso sheet.');
+    }
+
+    const cStyle = col['STYLENO'] ?? col['STYLE NO'];
+    const cOpNo = col['OPERATIONNO'] ?? col['OPERATION NO'] ?? col['OPNO'] ?? 1;
+    const cCode = col['GXCODE'] ?? col['CODE'];
+    const cOpName = col['OPN NAME'] ?? col['OPERATIONNAME'] ?? col['OPERATION NAME'] ?? 3;
+    const cMachine = col['MACHINE'] ?? 4;
+    const cType = col['TYPE'] ?? 5;
+    const cDept = col['DEPARTMENT'] ?? col['DEPT'] ?? 6;
+    const cEff = col['MK026 EFF DATE'] ?? col['EFF DATE'] ?? col['EFFDATE'] ?? 9;
+
+    // Determine Version A SAM and MK026 SAM columns
+    let cVerA = col['VERSION A SAM'] ?? col['ORIGINAL SAM'] ?? null;
+    let cMK = col['MK026 SAM'] ?? null;
+    if (cVerA === null || cMK === null) {
+      // Check group header row above hdrRow (e.g. Row 1: "Version A", "MK026")
+      const grp = hdrRow > 0 ? (rows[hdrRow - 1] || []) : [];
+      for (const s of samCols) {
+        const g = K(grp[s.c]);
+        if (g.includes('VERSION A') || g.includes('ORIG')) cVerA = s.c;
+        else if (g.includes('MK026')) cMK = s.c;
+      }
+      if (cVerA === null && samCols.length >= 1) cVerA = samCols[0].c;
+      if (cMK === null && samCols.length >= 2) cMK = samCols[1].c;
+    }
+    if (cVerA === null) cVerA = 7;
+    if (cMK === null) cMK = 8;
+
+    const outRows = [];
+    const byStyle = {};
+
+    for (let i = hdrRow + 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r) continue;
+      const styleRaw = String(r[cStyle] ?? '').trim();
+      const codeRaw = String(r[cCode] ?? '').trim();
+      if (!styleRaw && !codeRaw) continue;
+      const codeKey = cleanGxCode(codeRaw);
+      const styleKey = K(styleRaw);
+      const opNoRaw = r[cOpNo];
+      const opNo = (opNoRaw !== null && opNoRaw !== undefined && String(opNoRaw).trim() !== '') ? String(opNoRaw).trim() : '';
+      const opName = String(r[cOpName] ?? '').trim();
+      const machine = String(r[cMachine] ?? '').trim();
+      const type = String(r[cType] ?? '').trim();
+      const dept = String(r[cDept] ?? '').trim() || mapDepartment(type);
+      const verA = round4(num(r[cVerA]));
+      const mk = round4(num(r[cMK]));
+      const effSerial = toSerial(r[cEff]);
+      const effDate = effSerial !== null ? fmtIsoDate(effSerial) : '';
+
+      const rec = {
+        style: styleRaw,
+        styleKey,
+        opNo,
+        code: codeRaw || codeKey,
+        codeKey,
+        opName,
+        machine,
+        type,
+        dept,
+        verA,
+        mk,
+        effSerial,
+        effDate
+      };
+      outRows.push(rec);
+
+      if (styleKey) {
+        if (!byStyle[styleKey]) byStyle[styleKey] = { style: styleRaw, ops: [] };
+        byStyle[styleKey].ops.push(rec);
+      }
+    }
+
+    return {
+      rows: outRows,
+      byStyle,
+      styleCount: Object.keys(byStyle).length
+    };
+  }
+
+  // Build Core Library from Data Conso + IE manual additions
+  // Rules:
+  //   1. Unique GxCode
+  //   2. If 1 code has multiple SAM values, pick the most recent based on MK026 Eff Date
+  //      (tie-breaker on same date: lower MK026 SAM)
+  //   3. Filter ONLY where MK026 SAM < Original SAM (Version A)
+  //   4. Merge manual IE additions (new codes or newer/improved savings)
+  function buildCoreLibrary(parsedConso, additions) {
+    const groups = new Map();
+    const rows = (parsedConso && parsedConso.rows) ? parsedConso.rows : [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.codeKey) continue;
+      let arr = groups.get(r.codeKey);
+      if (!arr) { arr = []; groups.set(r.codeKey, arr); }
+      arr.push(r);
+    }
+
+    const map = {};
+    let dbCoreCount = 0;
+
+    for (const [codeKey, arr] of groups.entries()) {
+      // Only rows that have both Version A SAM and MK026 SAM can be evaluated
+      const both = arr.filter(x => x.verA !== null && x.mk !== null);
+      if (!both.length) continue;
+
+      // Sort by most recent MK026 Eff Date desc, then lowest MK026 SAM asc
+      both.sort((a, b) => {
+        const da = a.effSerial !== null ? a.effSerial : -1;
+        const db = b.effSerial !== null ? b.effSerial : -1;
+        if (db !== da) return db - da;
+        return a.mk - b.mk;
+      });
+
+      const best = both[0];
+      // Rule 6: Only filter those where MK026 SAM < Original SAM
+      if (!(best.mk < best.verA - 1e-9)) continue;
+
+      // If opName is empty on best, try to grab a non-empty opName from another row of the same code
+      let opName = best.opName;
+      let machine = best.machine;
+      let type = best.type;
+      let dept = best.dept;
+      if (!opName || !machine) {
+        for (const x of arr) {
+          if (!opName && x.opName) opName = x.opName;
+          if (!machine && x.machine) machine = x.machine;
+          if (!type && x.type) type = x.type;
+          if (!dept && x.dept) dept = x.dept;
+        }
+      }
+
+      map[codeKey] = {
+        code: best.code || codeKey,
+        codeKey,
+        opName,
+        machine,
+        type,
+        dept: dept || mapDepartment(type),
+        verA: best.verA,
+        mk: best.mk,
+        saving: round4(best.verA - best.mk),
+        savingPct: best.verA > 0 ? round4(((best.verA - best.mk) / best.verA) * 100) : 0,
+        effSerial: best.effSerial,
+        effDate: best.effDate,
+        sourceStyle: best.style,
+        savedDate: best.effDate,
+        savedBy: 'MK026 DB',
+        source: 'Database',
+        remark: '',
+        historyCount: both.length
+      };
+      dbCoreCount++;
+    }
+
+    // Merge manual IE additions
+    let manualNewCount = 0;
+    let manualOverrideCount = 0;
+    const adds = Array.isArray(additions) ? additions : [];
+    for (const a of adds) {
+      if (!a) continue;
+      const codeKey = cleanGxCode(a.codeKey || a.code);
+      if (!codeKey) continue;
+      const verA = round4(num(a.verA));
+      const mk = round4(num(a.mk));
+      if (verA === null || mk === null || !(mk < verA - 1e-9)) continue;
+      const effSerial = a.effSerial !== undefined && a.effSerial !== null ? a.effSerial : toSerial(a.savedDate || a.effDate);
+      const effDate = effSerial !== null ? fmtIsoDate(effSerial) : (a.savedDate || a.effDate || '');
+
+      const entry = {
+        code: a.code || codeKey,
+        codeKey,
+        opName: String(a.opName || '').trim(),
+        machine: String(a.machine || '').trim(),
+        type: String(a.type || '').trim(),
+        dept: String(a.dept || '').trim() || mapDepartment(a.type),
+        verA,
+        mk,
+        saving: round4(verA - mk),
+        savingPct: verA > 0 ? round4(((verA - mk) / verA) * 100) : 0,
+        effSerial,
+        effDate,
+        sourceStyle: String(a.sourceStyle || '').trim(),
+        savedDate: String(a.savedDate || effDate || '').trim(),
+        savedBy: String(a.savedBy || '').trim(),
+        source: 'IE Saving',
+        remark: String(a.remark || '').trim(),
+        historyCount: 1
+      };
+
+      const prev = map[codeKey];
+      if (!prev) {
+        map[codeKey] = entry;
+        manualNewCount++;
+      } else {
+        const prevDate = prev.effSerial !== null ? prev.effSerial : -1;
+        const newDate = effSerial !== null ? effSerial : -1;
+        if (newDate > prevDate || (newDate === prevDate && mk < prev.mk - 1e-9)) {
+          entry.historyCount = (prev.historyCount || 1) + 1;
+          map[codeKey] = entry;
+          manualOverrideCount++;
+        }
+      }
+    }
+
+    const list = Object.values(map).sort((a, b) => {
+      if (a.dept !== b.dept) return a.dept.localeCompare(b.dept);
+      return a.codeKey.localeCompare(b.codeKey);
+    });
+
+    return {
+      map,
+      list,
+      stats: {
+        totalRows: rows.length,
+        uniqueCodesInDb: groups.size,
+        dbCoreCount,
+        manualNewCount,
+        manualOverrideCount,
+        totalCoreCount: list.length
+      }
+    };
+  }
+
+  // Parse Master Plan rows — supports BOTH:
+  //   Format A (Layout Check / MasterPlan-Full): Line | Style No | Date
+  //   Format B (Master Plan Report): Unit | Line | Style No | Sewing Start Date (or Loading date)
+  function parseMasterPlanRows(rows) {
+    // Try Format A first: LINE, STYLE NO, DATE
+    let h = findHeader(rows, ['LINE', 'STYLE NO', 'DATE']);
+    let mode = 'full';
+    let cDate = null;
+    if (h) {
+      cDate = h.col['DATE'];
+    } else {
+      // Try Format B: LINE, STYLE NO, SEWING START DATE or LOADING DATE
+      h = findHeader(rows, ['LINE', 'STYLE NO', 'SEWING START DATE']) ||
+          findHeader(rows, ['LINE', 'STYLE NO', 'LOADING DATE']);
+      if (h) {
+        mode = 'report';
+        cDate = h.col['SEWING START DATE'] ?? h.col['LOADING DATE'];
+      }
+    }
+    if (!h) {
+      throw new Error('Cannot find Master Plan headers (Line / Style No / Date or Sewing Start Date).');
+    }
+
+    const cLine = h.col['LINE'];
+    const cStyle = h.col['STYLE NO'];
+    const cUnit = h.col['UNIT'] ?? h.col['PU'] ?? null;
+    const cCust = h.col['CUSTOMER'] ?? h.col['BU'] ?? null;
+    const cQty = h.col['PLAN ORDER QTY'] ?? h.col['ORDER QTY'] ?? null;
+    const cSewSam = h.col['SEWING SAM'] ?? null;
+
+    const styles = {};
+    const disp = {};
+    const lineUnit = {};
+    const styleMeta = {};
+    let start = null, end = null, n = 0;
+
+    for (let i = h.row + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const ln = K(r[cLine]);
+      const stRaw = String(r[cStyle] ?? '').trim();
+      const sk = K(stRaw);
+      const d = toSerial(r[cDate]);
+      if (!ln || !sk || d === null || IGNORE_STYLES.test(sk)) continue;
+
+      if (!styles[sk]) { styles[sk] = {}; disp[sk] = stRaw; }
+      if (!(ln in styles[sk]) || d < styles[sk][ln]) styles[sk][ln] = d;
+
+      if (cUnit !== null) {
+        const u = String(r[cUnit] ?? '').trim();
+        if (u) lineUnit[ln] = u;
+      }
+      if (!styleMeta[sk]) {
+        styleMeta[sk] = {
+          customer: cCust !== null ? String(r[cCust] ?? '').trim() : '',
+          qty: 0,
+          sewSam: cSewSam !== null ? num(r[cSewSam]) : null
+        };
+      }
+      if (cQty !== null) {
+        const q = num(r[cQty]);
+        if (q) styleMeta[sk].qty += q;
+      }
+      if (start === null || d < start) start = d;
+      if (end === null || d > end) end = d;
+      n++;
+    }
+
+    if (!n) throw new Error('No valid plan rows found (Line / Style No / Date).');
+    return { mode, styles, disp, lineUnit, styleMeta, start, end, rows: n };
+  }
+
+  function updateStylePlan(sp, plan, loadId, meta) {
+    if (!sp || !sp.styles) sp = { styles: {}, loads: [], lineUnit: {} };
+    if (!sp.lineUnit) sp.lineUnit = {};
+    Object.assign(sp.lineUnit, plan.lineUnit || {});
+
+    const isFirst = Object.keys(sp.styles).length === 0;
+    let nNew = 0;
+    for (const [sk, lines] of Object.entries(plan.styles)) {
+      const arr = Object.entries(lines).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+      const minD = arr[0][1];
+      const firstLines = arr.filter(x => x[1] === minD).map(x => x[0]);
+      const others = arr.filter(x => x[1] !== minD);
+      const sm = (plan.styleMeta && plan.styleMeta[sk]) || {};
+      const rec = sp.styles[sk];
+      if (rec) {
+        if (rec.firstDate < plan.start) {
+          rec.otherLines = arr;
+        } else {
+          rec.firstDate = minD;
+          rec.firstLines = firstLines;
+          rec.otherLines = others;
+        }
+        if (sm.customer) rec.customer = sm.customer;
+        if (sm.qty) rec.qty = sm.qty;
+        if (sm.sewSam !== null && sm.sewSam !== undefined) rec.sewSam = sm.sewSam;
+        rec.lastLoad = loadId;
+      } else {
+        sp.styles[sk] = {
+          style: plan.disp[sk],
+          firstDate: minD,
+          firstLines,
+          otherLines: others,
+          baseline: isFirst && minD === plan.start,
+          customer: sm.customer || '',
+          qty: sm.qty || 0,
+          sewSam: sm.sewSam ?? null,
+          firstSeenLoad: loadId,
+          lastLoad: loadId
+        };
+        nNew++;
+      }
+    }
+    sp.loads.push(Object.assign({
+      loadId,
+      planStart: plan.start,
+      planEnd: plan.end,
+      planRows: plan.rows,
+      styles: Object.keys(plan.styles).length,
+      newStyles: nNew
+    }, meta || {}));
+    return { sp, newStyles: nNew };
+  }
+
+  // Parse imported single-style or multi-style Version A Excel sheet
+  function parseStyleImportRows(rows, fallbackStyle) {
+    let hdrRow = -1, col = {};
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const r = rows[i] || [];
+      const map = {};
+      for (let c = 0; c < r.length; c++) {
+        const h = K(r[c]).replace(/\s+/g, ' ');
+        if (h && !(h in map)) map[h] = c;
+      }
+      if (('GXCODE' in map || 'CODE' in map || 'OPN CODE' in map) &&
+          ('BASESAM' in map || 'BASE SAM' in map || 'SAM' in map || 'VERSION A' in map || 'ORIGINAL SAM' in map || 'SAMVALUE' in map)) {
+        hdrRow = i;
+        col = map;
+        break;
+      }
+    }
+    if (hdrRow < 0) {
+      throw new Error('Cannot find headers (GxCode / BaseSAM) in imported file.');
+    }
+    const cStyle = col['STYLENO'] ?? col['STYLE NO'] ?? col['STYLE'] ?? null;
+    const cOpNo = col['OPERATIONNO'] ?? col['OPERATION NO'] ?? col['GXNO'] ?? col['OPNO'] ?? col['OP#'] ?? null;
+    const cCode = col['GXCODE'] ?? col['CODE'] ?? col['OPN CODE'];
+    const cName = col['OPN NAME'] ?? col['OPERATIONNAME'] ?? col['OPERATION NAME'] ?? col['GXNAME'] ?? null;
+    const cMach = col['MACHINE'] ?? col['VIEKIND'] ?? null;
+    const cType = col['TYPE'] ?? col['GXTYPE'] ?? null;
+    const cDept = col['DEPARTMENT'] ?? col['DEPT'] ?? null;
+    const cSam = col['VERSION A'] ?? col['ORIGINAL SAM'] ?? col['BASESAM'] ?? col['BASE SAM'] ?? col['SAMVALUE'] ?? col['SAM'];
+
+    const byStyle = {};
+    for (let i = hdrRow + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const codeRaw = String(r[cCode] ?? '').trim();
+      const codeKey = cleanGxCode(codeRaw);
+      if (!codeKey) continue;
+      const stRaw = (cStyle !== null ? String(r[cStyle] ?? '').trim() : '') || String(fallbackStyle || '').trim();
+      const sk = K(stRaw);
+      if (!sk) continue;
+      const type = cType !== null ? String(r[cType] ?? '').trim() : '';
+      const dept = (cDept !== null ? String(r[cDept] ?? '').trim() : '') || mapDepartment(type);
+      const verA = round4(num(r[cSam]));
+      if (!byStyle[sk]) byStyle[sk] = { style: stRaw, ops: [] };
+      byStyle[sk].ops.push({
+        style: stRaw,
+        styleKey: sk,
+        opNo: cOpNo !== null ? String(r[cOpNo] ?? '').trim() : String(byStyle[sk].ops.length + 1),
+        code: codeRaw || codeKey,
+        codeKey,
+        opName: cName !== null ? String(r[cName] ?? '').trim() : '',
+        machine: cMach !== null ? String(r[cMach] ?? '').trim() : '',
+        type,
+        dept,
+        verA,
+        mk: null,
+        effSerial: null,
+        effDate: ''
+      });
+    }
+    return byStyle;
+  }
+
+  // Compare a style's operations against the Core Library + any previously saved IE decisions
+  function compareStyleWithLibrary(styleOps, coreLibMap, savedRec) {
+    const savedByKey = {};
+    if (savedRec && Array.isArray(savedRec.ops)) {
+      for (const s of savedRec.ops) {
+        const k = (s.opNo || '') + '|' + cleanGxCode(s.codeKey || s.code);
+        savedByKey[k] = s;
+      }
+    }
+
+    const rows = [];
+    let totalVerA = 0;
+    let totalFinal = 0;
+    let totalProposed = 0;
+    let inLibCount = 0;
+    let needSavingCount = 0;
+    let appliedCount = 0;
+    let manualSavedCount = 0;
+
+    for (let i = 0; i < styleOps.length; i++) {
+      const op = styleOps[i];
+      const codeKey = cleanGxCode(op.codeKey || op.code);
+      const verA = round4(num(op.verA));
+      const lib = codeKey && coreLibMap ? coreLibMap[codeKey] : null;
+      const rowKey = (op.opNo || '') + '|' + codeKey;
+      const prev = savedByKey[rowKey] || null;
+
+      // Determine library proposal (only propose if lib.mk < verA)
+      const hasLibProposal = !!(lib && verA !== null && lib.mk < verA - 1e-9);
+      const proposedSam = hasLibProposal ? lib.mk : null;
+
+      if (hasLibProposal) inLibCount++;
+      else needSavingCount++;
+
+      // Effective IE decision
+      let action = prev ? prev.action : (hasLibProposal ? 'PROPOSED' : 'PENDING');
+      let newSam = prev && prev.newSam !== null && prev.newSam !== undefined ? round4(num(prev.newSam)) : null;
+      let remark = prev ? String(prev.remark || '') : '';
+
+      // If applied proposed, use proposedSam unless overridden
+      if (action === 'APPLY_LIB' && newSam === null && proposedSam !== null) {
+        newSam = proposedSam;
+      }
+
+      if (action === 'APPLY_LIB') appliedCount++;
+      if (action === 'MANUAL_SAVING' && newSam !== null && verA !== null && newSam < verA - 1e-9) manualSavedCount++;
+
+      const effectiveSam = (newSam !== null) ? newSam : (proposedSam !== null ? proposedSam : verA);
+      const saving = (verA !== null && newSam !== null) ? round4(verA - newSam) : 0;
+      const potentialSaving = (verA !== null && proposedSam !== null) ? round4(verA - proposedSam) : 0;
+
+      if (verA !== null) totalVerA += verA;
+      if (effectiveSam !== null) totalProposed += effectiveSam;
+      if (newSam !== null) totalFinal += newSam;
+      else if (verA !== null) totalFinal += verA;
+
+      rows.push({
+        idx: i,
+        rowKey,
+        opNo: op.opNo,
+        code: op.code || codeKey,
+        codeKey,
+        opName: op.opName || (lib ? lib.opName : ''),
+        machine: op.machine || (lib ? lib.machine : ''),
+        type: op.type || (lib ? lib.type : ''),
+        dept: op.dept || (lib ? lib.dept : '') || mapDepartment(op.type),
+        verA,
+        dbMk: op.mk ?? null,
+        hasLibProposal,
+        inLibrary: !!lib,
+        lib,
+        proposedSam,
+        potentialSaving,
+        action,
+        newSam,
+        saving,
+        remark
+      });
+    }
+
+    totalVerA = round4(totalVerA);
+    totalFinal = round4(totalFinal);
+    totalProposed = round4(totalProposed);
+    const totalSaving = round4(totalVerA - totalFinal);
+    const savingPct = totalVerA > 0 ? round4((totalSaving / totalVerA) * 100) : 0;
+    const potentialTotalSaving = round4(totalVerA - totalProposed);
+
+    return {
+      rows,
+      summary: {
+        totalOps: rows.length,
+        inLibCount,
+        needSavingCount,
+        appliedCount,
+        manualSavedCount,
+        totalVerA,
+        totalFinal,
+        totalSaving,
+        savingPct,
+        potentialTotalSaving
+      }
+    };
+  }
+
+  // Extract new or improved codes from saved style decisions to add to the Core Library
+  function extractNewLibraryAdditions(styleName, comparedRows, coreLibMap, userName, dateIso) {
+    const out = [];
+    const effSerial = toSerial(dateIso) ?? todaySerial();
+    const savedDate = dateIso || fmtIsoDate(effSerial);
+
+    for (const r of comparedRows) {
+      if (!r.codeKey || r.verA === null || r.newSam === null) continue;
+      if (!(r.newSam < r.verA - 1e-9)) continue; // Only save when new SAM < Original SAM
+
+      const existing = coreLibMap ? coreLibMap[r.codeKey] : null;
+      const isNewCode = !existing;
+      const isBetter = existing && (r.newSam < existing.mk - 1e-9);
+
+      if (isNewCode || isBetter) {
+        out.push({
+          code: r.code || r.codeKey,
+          codeKey: r.codeKey,
+          opName: r.opName || '',
+          machine: r.machine || '',
+          type: r.type || '',
+          dept: r.dept || '',
+          verA: r.verA,
+          mk: r.newSam,
+          effSerial,
+          effDate: savedDate,
+          savedDate,
+          savedBy: userName || '',
+          sourceStyle: styleName || '',
+          remark: r.remark || '',
+          source: 'IE Saving',
+          reason: isNewCode ? 'NEW_CODE' : 'IMPROVED'
+        });
+      }
+    }
+    return out;
+  }
+
+  return {
+    IGNORE_STYLES,
+    pad, K, cleanGxCode, num, round4,
+    toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
+    mapDepartment, findHeader,
+    parseDataConso, buildCoreLibrary,
+    parseMasterPlanRows, updateStylePlan,
+    parseStyleImportRows, compareStyleWithLibrary, extractNewLibraryAdditions
+  };
+});
