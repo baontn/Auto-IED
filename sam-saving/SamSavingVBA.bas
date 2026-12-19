@@ -349,6 +349,219 @@ Fail:
 End Sub
 
 ' ============================================================
+' Step 3 (Daily Fast Sync): RefreshMK026_Recent
+'   Queries ETSDB_CAVLM (MK026) ONLY for styles whose EffDate
+'   changed in the last N days (default 14), fetches their
+'   matching Version A from CrystalMartinReport, and updates
+'   only those styles in "Data Conso" (~2-5 seconds).
+' ============================================================
+Sub RefreshMK026_Recent()
+    Dim daysStr As String, lookbackDays As Long
+    Dim conn3 As Object, conn1 As Object, rs As Object
+    Dim sql As String
+    Dim changedStyles As Object, dict As Object
+    Dim st As String, sk As String, opNo As String, gxCode As String, gxName As String
+    Dim mach As String, gxType As String, k As String, base As String
+    Dim rec As Variant, newRec(0 To 9) As Variant
+    Dim consoWs As Worksheet
+    Dim lastRow As Long, r As Long, keepCount As Long, newCount As Long, totalOut As Long
+    Dim oldArr As Variant, outArr() As Variant
+    Dim styleArr() As String, nStyles As Long, i As Long, j As Long, n As Long
+    Dim inList As String, keys As Variant, key As Variant
+
+    On Error GoTo Fail
+
+    daysStr = InputBox("Refresh MK026 styles modified in the last how many days?", "RefreshMK026_Recent", "14")
+    If Trim(daysStr) = "" Then Exit Sub
+    lookbackDays = CLng(Val(daysStr))
+    If lookbackDays <= 0 Then lookbackDays = 14
+
+    Application.ScreenUpdating = False
+    Application.StatusBar = "Querying MK026 styles updated in last " & lookbackDays & " days..."
+
+    Set changedStyles = CreateObject("Scripting.Dictionary")
+    Set dict = CreateObject("Scripting.Dictionary")
+
+    ' ---- 1. Pull recently modified MK026 rows from ETSDB_CAVLM ----
+    Set conn3 = OpenMainConn(DB3_NAME)
+    sql = _
+    "SELECT t.StyleNo, t.EffDate, e1.GxNO, e1.GxCode, e1.SamValue, e1.VieKind, e1.GxType " & _
+    "FROM tbSczzdGxDetail e1 " & _
+    "INNER JOIN ( " & _
+    "  SELECT StyleNo, EffDate, sid FROM ( " & _
+    "    SELECT e.StyleNo, e.EffDate, e.sid, " & _
+    "           ROW_NUMBER() OVER (PARTITION BY e.StyleNo ORDER BY e.EffDate DESC, e.sid DESC) AS rs " & _
+    "    FROM tbSczzdGxMain e " & _
+    "  ) x WHERE x.rs = 1 AND x.EffDate >= DATEADD(DAY, -" & lookbackDays & ", CAST(GETDATE() AS DATE)) " & _
+    ") t ON e1.cnid = t.sid " & _
+    "ORDER BY t.StyleNo, e1.GxNO"
+
+    Set rs = conn3.Execute(sql)
+    Do While Not rs.EOF
+        st = Trim(NzStrSS(rs.Fields("StyleNo").Value))
+        opNo = NzStrSS(rs.Fields("GxNO").Value)
+        gxCode = NzStrSS(rs.Fields("GxCode").Value)
+        If st <> "" And Not IsExcludedOpSS(opNo, gxCode) Then
+            sk = UCase(st)
+            If Not changedStyles.Exists(sk) Then changedStyles.Add sk, st
+            gxCode = CleanGxCodeSS(gxCode)
+            mach = Trim(NzStrSS(rs.Fields("VieKind").Value))
+            gxType = Trim(NzStrSS(rs.Fields("GxType").Value))
+
+            base = sk & "|" & Trim(opNo) & "|" & gxCode
+            k = base: n = 1
+            Do While dict.Exists(k)
+                rec = dict(k)
+                If IsEmpty(rec(8)) Or rec(8) = "" Then Exit Do
+                n = n + 1: k = base & "#" & n
+            Loop
+            If Not dict.Exists(k) Then
+                newRec(0) = st: newRec(1) = OpNoValSS(opNo): newRec(2) = gxCode: newRec(3) = ""
+                newRec(4) = mach: newRec(5) = gxType: newRec(6) = GetDeptSS(gxType)
+                newRec(7) = "": newRec(8) = "": newRec(9) = ""
+                dict.Add k, newRec
+            End If
+            rec = dict(k)
+            If Not IsNull(rs.Fields("SamValue").Value) Then rec(8) = rs.Fields("SamValue").Value
+            If Not IsNull(rs.Fields("EffDate").Value) Then rec(9) = rs.Fields("EffDate").Value
+            dict(k) = rec
+        End If
+        rs.MoveNext
+    Loop
+    rs.Close
+    conn3.Close
+
+    nStyles = changedStyles.Count
+    If nStyles = 0 Then
+        Application.StatusBar = False
+        Application.ScreenUpdating = True
+        MsgBox "No MK026 styles changed in the last " & lookbackDays & " days.", vbInformation
+        Exit Sub
+    End If
+
+    ' ---- 2. Pull matching Version A rows from CrystalMartinReport ----
+    Application.StatusBar = "Fetching Version A for " & nStyles & " updated MK026 styles..."
+    ReDim styleArr(1 To nStyles)
+    i = 0
+    For Each key In changedStyles.Keys
+        i = i + 1
+        styleArr(i) = changedStyles(key)
+    Next key
+
+    Set conn1 = OpenMainConn(DB1_NAME)
+    For i = 1 To nStyles Step 80
+        j = IIf(i + 79 <= nStyles, i + 79, nStyles)
+        inList = BuildInList(styleArr, i, j)
+        sql = _
+        "SELECT t.StyleNo, d.GxNO, d.GxCode, d.GxName, d.VieKind, d.GxType, d.SamValue " & _
+        "FROM tb_stylegxDetail d " & _
+        "INNER JOIN ( " & _
+        "  SELECT sid, StyleNo FROM ( " & _
+        "    SELECT sid, StyleNo, Version, EffDate, " & _
+        "           ROW_NUMBER() OVER (PARTITION BY StyleNo, Version ORDER BY EffDate DESC, sid DESC) rn " & _
+        "    FROM tb_stylegxMain WHERE StyleNo IN (" & inList & ") AND Version = 'A' " & _
+        "  ) x WHERE rn = 1 " & _
+        ") t ON d.cnid = t.sid " & _
+        "ORDER BY t.StyleNo, d.GxNO"
+        Set rs = conn1.Execute(sql)
+        Do While Not rs.EOF
+            st = Trim(NzStrSS(rs.Fields("StyleNo").Value))
+            opNo = NzStrSS(rs.Fields("GxNO").Value)
+            gxCode = NzStrSS(rs.Fields("GxCode").Value)
+            If st <> "" And Not IsExcludedOpSS(opNo, gxCode) Then
+                sk = UCase(st)
+                gxCode = CleanGxCodeSS(gxCode)
+                gxName = CleanOpNameSS(NzStrSS(rs.Fields("GxName").Value))
+                mach = Trim(NzStrSS(rs.Fields("VieKind").Value))
+                gxType = Trim(NzStrSS(rs.Fields("GxType").Value))
+
+                base = sk & "|" & Trim(opNo) & "|" & gxCode
+                k = base: n = 1
+                Do While dict.Exists(k)
+                    rec = dict(k)
+                    If IsEmpty(rec(7)) Or rec(7) = "" Then Exit Do
+                    n = n + 1: k = base & "#" & n
+                Loop
+                If Not dict.Exists(k) Then
+                    newRec(0) = st: newRec(1) = OpNoValSS(opNo): newRec(2) = gxCode: newRec(3) = gxName
+                    newRec(4) = mach: newRec(5) = gxType: newRec(6) = GetDeptSS(gxType)
+                    newRec(7) = "": newRec(8) = "": newRec(9) = ""
+                    dict.Add k, newRec
+                End If
+                rec = dict(k)
+                If rec(3) = "" Then rec(3) = gxName
+                If rec(4) = "" Then rec(4) = mach
+                If rec(5) = "" Then rec(5) = gxType
+                If rec(6) = "" Then rec(6) = GetDeptSS(gxType)
+                If Not IsNull(rs.Fields("SamValue").Value) Then rec(7) = rs.Fields("SamValue").Value
+                dict(k) = rec
+            End If
+            rs.MoveNext
+        Loop
+        rs.Close
+        DoEvents
+    Next i
+    conn1.Close
+
+    ' ---- 3. Replace only those styles in "Data Conso" ----
+    Application.StatusBar = "Updating Data Conso..."
+    Set consoWs = GetOrCreateWs("Data Conso")
+    lastRow = consoWs.Cells(consoWs.Rows.Count, 1).End(xlUp).Row
+    keepCount = 0
+    If lastRow >= 3 Then
+        oldArr = consoWs.Range(consoWs.Cells(3, 1), consoWs.Cells(lastRow, 10)).Value
+        For r = 1 To UBound(oldArr, 1)
+            sk = UCase(Trim(NzStrSS(oldArr(r, 1))))
+            If sk <> "" And Not changedStyles.Exists(sk) Then keepCount = keepCount + 1
+        Next r
+    End If
+
+    newCount = dict.Count
+    totalOut = keepCount + newCount
+    ReDim outArr(1 To totalOut, 1 To 10)
+
+    i = 0
+    If lastRow >= 3 Then
+        For r = 1 To UBound(oldArr, 1)
+            sk = UCase(Trim(NzStrSS(oldArr(r, 1))))
+            If sk <> "" And Not changedStyles.Exists(sk) Then
+                i = i + 1
+                For j = 1 To 10: outArr(i, j) = oldArr(r, j): Next j
+            End If
+        Next r
+    End If
+
+    keys = dict.Keys
+    For r = 0 To newCount - 1
+        rec = dict(keys(r))
+        i = i + 1
+        For j = 1 To 10: outArr(i, j) = rec(j - 1): Next j
+    Next r
+
+    If lastRow >= 3 Then consoWs.Range(consoWs.Cells(3, 1), consoWs.Cells(lastRow, 10)).ClearContents
+    If totalOut > 0 Then
+        consoWs.Range(consoWs.Cells(3, 1), consoWs.Cells(totalOut + 2, 10)).Value = outArr
+        consoWs.Range(consoWs.Cells(3, 10), consoWs.Cells(totalOut + 2, 10)).NumberFormat = "dd/mm/yyyy"
+    End If
+
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    MsgBox "RefreshMK026_Recent Complete!" & vbCrLf & _
+           "- Updated " & nStyles & " style(s) (" & newCount & " operation rows) from last " & lookbackDays & " days." & vbCrLf & _
+           "Save this workbook and click Refresh in the SAM Saving web tool.", vbInformation
+    Exit Sub
+
+Fail:
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    On Error Resume Next
+    If Not rs Is Nothing Then If rs.State = 1 Then rs.Close
+    If Not conn3 Is Nothing Then If conn3.State = 1 Then conn3.Close
+    If Not conn1 Is Nothing Then If conn1.State = 1 Then conn1.Close
+    MsgBox "RefreshMK026_Recent failed: " & Err.Description, vbCritical
+End Sub
+
+' ============================================================
 ' Batched DB3 check (only needs StyleNo presence in MK026)
 ' ============================================================
 Private Sub CheckDB3(conn As Object, styles() As String, nStyles As Long, foundDB3 As Object)
