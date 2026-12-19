@@ -36,6 +36,7 @@ header h1{font-size:16px;margin:0 4px 0 0}
 .tabs button{border:none;border-radius:8px}
 .tabs button.on{background:var(--sel);color:var(--accent);font-weight:600}
 .tabs .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--sel);color:var(--accent);font-size:11px;font-weight:600}
+.tabs .cnt.bad{background:var(--bad);color:#fff}
 .week{display:flex;gap:4px;align-items:center;margin-left:auto}
 .week b{min-width:165px;text-align:center}
 .user{display:flex;gap:6px;align-items:center}
@@ -79,6 +80,8 @@ header h1{font-size:16px;margin:0 4px 0 0}
 tr.row-prop td{background:color-mix(in srgb,var(--infobg) 35%,transparent)}
 tr.row-rule td{background:color-mix(in srgb,var(--warnbg) 35%,transparent)}
 tr.row-saved td{background:color-mix(in srgb,var(--okbg) 45%,transparent)}
+tr.row-urgent td{background:color-mix(in srgb,var(--badbg) 78%,transparent)}
+tr.row-soon td{background:color-mix(in srgb,var(--warnbg) 55%,transparent)}
 tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;background:var(--sel)}
 /* pages & kpis */
 .page{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
@@ -91,7 +94,8 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 .gauge-card h4{margin:0 0 4px;font-size:13px;color:var(--muted);font-weight:600}
 .gauge-svg{width:210px;height:122px;display:block}
 .gauge-sub{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
-.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}
+.dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.dash-grid{grid-template-columns:1fr}}
 .chart-svg{width:100%;height:260px;display:block}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-bottom:6px}
 .legend span{display:inline-flex;align-items:center;gap:5px}
@@ -172,6 +176,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <button data-tab="check" class="on"><span data-i18n="tabCheck"></span></button>
     <button data-tab="library"><span data-i18n="tabLib"></span><span class="cnt" id="libBadge">0</span></button>
     <button data-tab="dashboard"><span data-i18n="tabDash"></span></button>
+    <button data-tab="costing"><span data-i18n="tabCosting"></span><span class="cnt bad" id="costBadge" hidden>0</span></button>
     <button data-tab="detail"><span data-i18n="tabDetail"></span></button>
     <button data-tab="status"><span data-i18n="tabStatus"></span></button>
     <button data-tab="activity"><span data-i18n="tabAct"></span></button>
@@ -241,6 +246,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 <section id="tab-dashboard" class="page" hidden>
   <div class="row">
     <select id="dPU"></select>
+    <select id="dDept"></select>
     <select id="dGroup">
       <option value="ALL">All Plan (MK026 + New Styles)</option>
       <option value="MK026">MK026 Done Only</option>
@@ -261,13 +267,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   <div class="dash-grid">
     <div class="card"><h3 data-i18n="dashByMonth"></h3><div id="dashMonthBars"></div></div>
     <div class="card"><h3 data-i18n="dashByDept"></h3><div id="dashDeptBars"></div></div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <h3 style="margin:0" data-i18n="dashByPu"></h3>
-        <select id="dPuDept" class="sm" style="padding:3px 6px;font-size:12px"></select>
-      </div>
-      <div id="dashPuBars"></div>
-    </div>
+    <div class="card"><h3 data-i18n="dashByPu"></h3><div id="dashPuBars"></div></div>
     <div class="card"><h3 data-i18n="dashByCust"></h3><div id="dashCustBars"></div></div>
   </div>
   <div class="card">
@@ -276,7 +276,30 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   </div>
 </section>
 
-<!-- ============ TAB 4: STYLE DETAIL ============ -->
+<!-- ============ TAB 4: COSTING STATUS (CLOSE TO LOADING) ============ -->
+<section id="tab-costing" class="page" hidden>
+  <div class="kpis" id="costKpis"></div>
+  <div class="row">
+    <select id="cPU"></select>
+    <select id="cStage">
+      <option value="COSTING_ONLY">Costing Stage Only (DB2)</option>
+      <option value="ALL_NEED">All Pending Saving (DB2 Costing + DB1 MK023)</option>
+    </select>
+    <select id="cMaxDays">
+      <option value="">All Loading Dates</option>
+      <option value="3">Urgent (≤ 3 days)</option>
+      <option value="7">Within 7 days</option>
+      <option value="14">Within 14 days</option>
+      <option value="30">Within 30 days</option>
+    </select>
+    <input id="cSearch" placeholder="Search Style / Line / Customer…" size="24" autocomplete="off">
+    <span class="muted small" id="costCount"></span>
+    <button id="btnExpCost" style="margin-left:auto" data-i18n="exportXl"></button>
+  </div>
+  <div class="tablewrap" id="costTable"></div>
+</section>
+
+<!-- ============ TAB 5: STYLE DETAIL ============ -->
 <section id="tab-detail" class="page" hidden>
   <div class="kpis" id="detKpis"></div>
   <div class="row">

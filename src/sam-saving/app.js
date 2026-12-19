@@ -538,14 +538,26 @@
   }
 
   /* ================= RENDERING ================= */
+  function updateCostingBadge() {
+    const rows = C.buildCostingStatusRows(S.sp.styles, S.newStylesMeta, S.savedStyles, sk => getStyleOps(sk).ops, pusOfStyle, C.todaySerial(), { stage: 'COSTING_ONLY' });
+    const urg = rows.filter(r => r.daysRemain <= 3).length;
+    const b = $('costBadge');
+    if (b) {
+      b.textContent = urg;
+      b.hidden = urg === 0;
+    }
+  }
+
   function renderAll() {
     $('wkText').textContent = C.weekText(S.wkS);
     $('userChip').textContent = S.user ? (S.user.name + ' · ' + (S.user.role === 'Supervisor' ? t('roleSup') : t('roleIE'))) : '';
     $('libBadge').textContent = S.coreLib.stats.totalCoreCount;
+    updateCostingBadge();
     populatePUSelectors();
     if (S.tab === 'check') { renderSidebar(); renderWork(); }
     else if (S.tab === 'library') renderLibrary();
     else if (S.tab === 'dashboard') renderDashboard();
+    else if (S.tab === 'costing') renderCostingStatus();
     else if (S.tab === 'detail') renderStyleDetail();
     else if (S.tab === 'status') renderStatus();
     else if (S.tab === 'activity') renderActivity();
@@ -565,6 +577,7 @@
     S.pu = $('pu').value;
     fill($('fPU'), $('fPU').value, true);
     fill($('dPU'), $('dPU').value, true);
+    fill($('cPU'), $('cPU').value, true);
     fill($('detPU'), $('detPU').value, true);
   }
 
@@ -1272,7 +1285,7 @@
     linePts.forEach(pt => {
       lineSvg += `<circle cx="${pt.cx.toFixed(1)}" cy="${pt.py.toFixed(1)}" r="4" fill="#e11d48" stroke="var(--panel)" stroke-width="1.5"><title>${esc(pt.label)} · % Saved: ${pt.pctVal.toFixed(1)}%</title></circle>`;
       const lblY = pt.py > padT + 14 ? pt.py - 8 : pt.py + 15;
-      lineSvg += `<text x="${pt.cx.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#e11d48">${pt.pctVal.toFixed(1)}%</text>`;
+      lineSvg += `<text x="${pt.cx.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#e11d48" style="paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round">${pt.pctVal.toFixed(1)}%</text>`;
     });
 
     const leg = useSah
@@ -1284,15 +1297,15 @@
 
   function renderDashboard() {
     const puF = $('dPU').value;
+    const deptF = $('dDept').value || '';
     const group = $('dGroup').value || 'ALL';
     const scope = $('dScope').value || 'ALL';
     const mode = $('dMode').value || 'ACTUAL_AND_PROPOSED';
-    const puDept = $('dPuDept').value || '';
 
     const items = getDashboardStyles(puF, scope, group);
     const dash = C.computeDashboardData(items, sk => getStyleOps(sk).ops, S.coreLib.map, S.savedStyles, mode, {
       dailyHistory: S.dailyHistory,
-      puChartDept: puDept,
+      deptFilter: deptF,
       puFilter: puF,
       scope,
       wkS: S.wkS
@@ -1300,10 +1313,10 @@
     S._lastDash = dash;
     const tot = dash.totals;
 
-    // Populate Department dropdown on Savings by PU card
-    const allDepts = dash.byDept.map(d => d.dept).filter(Boolean).sort();
-    $('dPuDept').innerHTML = `<option value="">${esc(t('allDepts'))}</option>` + allDepts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-    if (allDepts.includes(puDept)) $('dPuDept').value = puDept;
+    // Populate GLOBAL Department dropdown on Dashboard toolbar
+    const allDepts = dash.allDepts || dash.byDept.map(d => d.dept).filter(Boolean).sort();
+    $('dDept').innerHTML = `<option value="">${esc(t('allDepts'))}</option>` + allDepts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    if (allDepts.includes(deptF)) $('dDept').value = deptF;
 
     // Show frozen daily plan history badge
     const dh = S.dailyHistory || {};
@@ -1413,7 +1426,92 @@
     XLSX.writeFile(wb, `SAM_Saving_Dashboard_${C.fmtIsoDate(C.todaySerial())}.xlsx`);
   }
 
-  /* ================= TAB 4: STYLE DETAIL (SEARCH BY STYLE, OP CODE/NAME, DEPT) ================= */
+  /* ================= TAB 4: COSTING STATUS (CLOSE TO LOADING, <= 3 DAYS URGENT) ================= */
+  function renderCostingStatus() {
+    const puF = $('cPU').value;
+    const stage = $('cStage').value || 'COSTING_ONLY';
+    const maxDays = $('cMaxDays').value;
+    const q = C.K($('cSearch').value);
+
+    const baseRows = C.buildCostingStatusRows(
+      S.sp.styles, S.newStylesMeta, S.savedStyles,
+      sk => getStyleOps(sk).ops, pusOfStyle, C.todaySerial(),
+      { stage, puFilter: puF, maxDays: maxDays === '' ? null : Number(maxDays) }
+    );
+
+    const rows = baseRows.filter(r => {
+      if (q && !C.K(r.style).includes(q) && !C.K(r.lines).includes(q) && !C.K(r.customer).includes(q)) return false;
+      return true;
+    });
+    S._lastCosting = rows;
+
+    const nUrgent = rows.filter(r => r.daysRemain <= 3).length;
+    const nSoon = rows.filter(r => r.daysRemain > 3 && r.daysRemain <= 7).length;
+    const urgQty = rows.filter(r => r.daysRemain <= 3).reduce((a, b) => a + b.qty, 0);
+    const totQty = rows.reduce((a, b) => a + b.qty, 0);
+
+    $('costKpis').innerHTML = `
+      <div class="kpi" style="${nUrgent > 0 ? 'border-color:var(--bad)' : ''}"><div class="muted small">🔴 Urgent (≤ 3 days)</div><div class="big" style="color:var(--bad)">${nUrgent}</div><div class="muted small">Qty: ${urgQty.toLocaleString()} pcs</div></div>
+      <div class="kpi"><div class="muted small">🟠 Soon (4–7 days)</div><div class="big" style="color:var(--warn)">${nSoon}</div></div>
+      <div class="kpi"><div class="muted small">Total Costing Orders</div><div class="big">${rows.length}</div></div>
+      <div class="kpi"><div class="muted small">Total Plan Qty</div><div class="big">${totQty.toLocaleString()}</div></div>`;
+
+    $('costCount').textContent = `${rows.length} style(s)`;
+
+    if (!rows.length) {
+      $('costTable').innerHTML = `<div class="muted small" style="padding:16px">No orders currently in Costing stage matching this filter.</div>`;
+      return;
+    }
+
+    $('costTable').innerHTML = `<table><thead><tr>
+      <th class="n">#</th><th>Urgency</th><th class="n">Days Left</th><th>Loading Date</th>
+      <th>Style No</th><th>PU</th><th>Lines</th><th>Customer</th>
+      <th class="n">Plan Qty</th><th>Stage / Source</th><th class="n">Ops</th><th>Saving Status</th>
+    </tr></thead><tbody>` + rows.map(r => {
+      const isUrg = r.daysRemain <= 3;
+      const isSoon = r.daysRemain > 3 && r.daysRemain <= 7;
+      const trCls = isUrg ? 'row-urgent' : (isSoon ? 'row-soon' : '');
+      const urgTag = r.daysRemain < 0
+        ? `<span class="tag t-bad">🔴 OVERDUE (${r.daysRemain}d)</span>`
+        : isUrg
+          ? `<span class="tag t-bad">🔴 URGENT (${r.daysRemain}d)</span>`
+          : isSoon
+            ? `<span class="tag t-warn">🟠 SOON (${r.daysRemain}d)</span>`
+            : `<span class="tag t-info">Upcoming (${r.daysRemain}d)</span>`;
+      const daysTxt = r.daysRemain < 0 ? `${r.daysRemain}d` : (r.daysRemain === 0 ? 'TODAY' : `${r.daysRemain}d`);
+      const savTag = r.savingStatus === 'IE Saved'
+        ? `<span class="tag t-ok">IE Saved (${esc(r.savedBy)})</span>`
+        : `<span class="tag t-warn">Pending Saving</span>`;
+      return `<tr class="${trCls}" style="cursor:pointer" data-sk="${esc(r.styleKey)}">
+        <td class="n"><b>${r.rank}</b></td>
+        <td>${urgTag}</td>
+        <td class="n" style="${isUrg ? 'color:var(--bad);font-weight:700;font-size:15px' : (isSoon ? 'color:var(--warn);font-weight:700' : '')}">${daysTxt}</td>
+        <td><b>${esc(r.loadingDateFmt)}</b></td>
+        <td><b>${esc(r.style)}</b></td>
+        <td class="small">${esc(r.pu)}</td>
+        <td class="small">${esc(r.lines)}</td>
+        <td class="small">${esc(r.customer)}</td>
+        <td class="n">${r.qty ? r.qty.toLocaleString() : '—'}</td>
+        <td><span class="tag t-warn">${esc(r.dataSource)}</span></td>
+        <td class="n">${r.opsCount || '—'}</td>
+        <td>${savTag}</td>
+      </tr>`;
+    }).join('') + `</tbody></table>`;
+
+    $('costTable').querySelectorAll('tbody tr').forEach(tr => {
+      tr.onclick = () => { switchTab('check'); selectStyle(tr.dataset.sk); };
+    });
+  }
+
+  function exportCostingStatus() {
+    const rows = S._lastCosting || [];
+    if (!rows.length) { toast('No Costing Status rows to export.', 'warn'); return; }
+    const aoa = [['Rank', 'Urgency', 'Days Remaining', 'Loading Date', 'Style No', 'PU', 'Lines', 'Customer', 'Plan Qty', 'Stage / Source', 'Ops', 'Saving Status', 'Saved By']];
+    rows.forEach(r => aoa.push([r.rank, r.urgency, r.daysRemain, r.loadingDateFmt, r.style, r.pu, r.lines, r.customer, r.qty, r.dataSource, r.opsCount, r.savingStatus, r.savedBy]));
+    exportAoa('Costing Status', `Costing_Status_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
+  }
+
+  /* ================= TAB 5: STYLE DETAIL (SEARCH BY STYLE, OP CODE/NAME, DEPT) ================= */
   function getHistQtyMap() {
     const m = {};
     if (S.dailyHistory && S.dailyHistory.days) {
@@ -1776,7 +1874,7 @@
   function switchTab(tab) {
     S.tab = tab;
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    ['check', 'library', 'dashboard', 'detail', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
+    ['check', 'library', 'dashboard', 'costing', 'detail', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
     renderAll();
   }
 
@@ -1880,11 +1978,17 @@
     $('btnExpIeAdds').onclick = exportIeAdditions;
 
     $('dPU').onchange = renderDashboard;
+    $('dDept').onchange = renderDashboard;
     $('dGroup').onchange = renderDashboard;
     $('dScope').onchange = renderDashboard;
     $('dMode').onchange = renderDashboard;
-    $('dPuDept').onchange = renderDashboard;
     $('btnExpDash').onclick = exportDashboard;
+
+    $('cPU').onchange = renderCostingStatus;
+    $('cStage').onchange = renderCostingStatus;
+    $('cMaxDays').onchange = renderCostingStatus;
+    $('cSearch').oninput = renderCostingStatus;
+    $('btnExpCost').onclick = exportCostingStatus;
 
     $('detStyle').oninput = () => { S.detLimit = 250; renderStyleDetail(); };
     $('detOp').oninput = () => { S.detLimit = 250; renderStyleDetail(); };

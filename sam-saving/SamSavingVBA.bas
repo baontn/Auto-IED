@@ -129,9 +129,9 @@ Sub Step2_CheckDB_NewStyles()
     Dim planWs As Worksheet, newWs As Worksheet, opsWs As Worksheet, missWs As Worksheet, statWs As Worksheet
     Dim lastRow As Long, r As Long, i As Long
     Dim styleMeta As Object   ' UCase(style) -> Array(origStyle, firstDate, linesCsv, totalQty)
-    Dim foundDB3 As Object, foundDB1 As Object, foundDB2 As Object
-    Dim allStyles() As String, remDB1() As String, remDB2() As String
-    Dim nAll As Long, nRem1 As Long, nRem2 As Long
+    Dim foundDB3 As Object, foundDB1 As Object, foundDB2 As Object, inConso As Object
+    Dim allStyles() As String, remDB1() As String, remDB2() As String, missDB3() As String
+    Dim nAll As Long, nRem1 As Long, nRem2 As Long, nMissDB3 As Long, nBackfillRows As Long
     Dim sk As String, st As String, ln As String, dtVal As Variant, qtyVal As Double
     Dim meta As Variant
     Dim opsColl As Collection
@@ -139,6 +139,7 @@ Sub Step2_CheckDB_NewStyles()
     Dim outNew() As Variant, outOps() As Variant, outStat() As Variant
     Dim nNew As Long, nOps As Long, nMiss As Long, mRow As Long
     Dim rec As Variant, key As Variant
+    Dim consoWs As Worksheet, cLast As Long, cArr As Variant
 
     On Error GoTo Fail
     Application.ScreenUpdating = False
@@ -191,6 +192,34 @@ Sub Step2_CheckDB_NewStyles()
     Set conn3 = OpenMainConn(DB3_NAME)
     CheckDB3 conn3, allStyles, nAll, foundDB3
     conn3.Close
+
+    ' ---- 2b. Backfill any DB3 (MK026) Plan styles not yet in Data Conso (with MK023 Ver A + MK026 + EffDate) ----
+    Set inConso = CreateObject("Scripting.Dictionary")
+    Set consoWs = GetOrCreateWs("Data Conso")
+    cLast = consoWs.Cells(consoWs.Rows.Count, 1).End(xlUp).Row
+    If cLast >= 3 Then
+        cArr = consoWs.Range(consoWs.Cells(3, 1), consoWs.Cells(cLast, 9)).Value
+        For r = 1 To UBound(cArr, 1)
+            sk = UCase(Trim(NzStrSS(cArr(r, 1))))
+            If sk <> "" And Trim(NzStrSS(cArr(r, 9))) <> "" Then inConso(sk) = True
+        Next r
+    End If
+
+    nMissDB3 = 0
+    For i = 1 To nAll
+        sk = UCase(allStyles(i))
+        If foundDB3.Exists(sk) And Not inConso.Exists(sk) Then
+            nMissDB3 = nMissDB3 + 1
+            ReDim Preserve missDB3(1 To nMissDB3)
+            missDB3(nMissDB3) = allStyles(i)
+        End If
+    Next i
+
+    nBackfillRows = 0
+    If nMissDB3 > 0 Then
+        Application.StatusBar = "Step 2: Pulling MK023 (Ver A) + MK026 for " & nMissDB3 & " DB3 styles into Data Conso..."
+        nBackfillRows = BackfillDB3IntoDataConso(missDB3, nMissDB3)
+    End If
 
     ' ---- 3. Styles NOT in DB3 -> Check DB1 (MK023 = CrystalMartinReport) ----
     nRem1 = 0
@@ -327,7 +356,8 @@ Sub Step2_CheckDB_NewStyles()
 
     MsgBox "Step 2 Complete!" & vbCrLf & _
            "- Plan styles checked: " & nAll & vbCrLf & _
-           "- DB3 (MK026 - Already done): " & foundDB3.Count & vbCrLf & _
+           "- DB3 (MK026 - Already done): " & foundDB3.Count & _
+           IIf(nMissDB3 > 0, " (backfilled " & nMissDB3 & " style(s) / " & nBackfillRows & " rows into Data Conso)", " (all already in Data Conso)") & vbCrLf & _
            "- DB1 (MK023 - Need saving): " & foundDB1.Count & vbCrLf & _
            "- DB2 (Costing - Need saving): " & foundDB2.Count & vbCrLf & _
            "- Missing: " & nMiss & vbCrLf & vbCrLf & _
@@ -347,6 +377,191 @@ Fail:
     If Not conn1 Is Nothing Then If conn1.State = 1 Then conn1.Close
     MsgBox "Step 2 failed: " & Err.Description, vbCritical
 End Sub
+
+' ============================================================
+' Helper: Ensure Data Conso sheet has standard 2-row header
+' ============================================================
+Private Sub EnsureDataConsoHeaders(ByVal consoWs As Worksheet)
+    If Trim(NzStrSS(consoWs.Cells(2, 1).Value)) = "" Then
+        consoWs.Range("H1").Value = "Version A"
+        consoWs.Range("I1").Value = "MK026"
+        With consoWs.Range("H1:I1")
+            .Font.Bold = True
+            .Interior.Color = RGB(221, 235, 247)
+            .HorizontalAlignment = xlCenter
+        End With
+        consoWs.Range("A2:J2").Value = Array("StyleNo", "OperationNo", "GxCode", "Opn Name", "Machine", "Type", "Department", "BaseSAM", "BaseSAM", "MK026 Eff date")
+        consoWs.Range("A2:J2").Font.Bold = True
+    End If
+End Sub
+
+' ============================================================
+' Helper: Pull MK026 (ETSDB_CAVLM) + Version A (CrystalMartinReport)
+'   for a list of DB3 styles and merge/replace into "Data Conso"
+' ============================================================
+Private Function BackfillDB3IntoDataConso(styles() As String, ByVal nStyles As Long) As Long
+    Dim conn3 As Object, conn1 As Object, rs As Object
+    Dim dict As Object, targetSet As Object
+    Dim i As Long, j As Long, r As Long, n As Long
+    Dim inList As String, sql As String
+    Dim st As String, sk As String, opNo As String, gxCode As String, gxName As String
+    Dim mach As String, gxType As String, k As String, base As String
+    Dim rec As Variant, newRec(0 To 9) As Variant
+    Dim consoWs As Worksheet, lastRow As Long, keepCount As Long, newCount As Long, totalOut As Long
+    Dim oldArr As Variant, outArr() As Variant, keys As Variant
+
+    Set dict = CreateObject("Scripting.Dictionary")
+    Set targetSet = CreateObject("Scripting.Dictionary")
+    For i = 1 To nStyles
+        targetSet(UCase(Trim(styles(i)))) = True
+    Next i
+
+    ' 1. Pull MK026 SAM + EffDate from ETSDB_CAVLM
+    Set conn3 = OpenMainConn(DB3_NAME)
+    For i = 1 To nStyles Step 80
+        j = IIf(i + 79 <= nStyles, i + 79, nStyles)
+        inList = BuildInList(styles, i, j)
+        sql = _
+        "SELECT t.StyleNo, t.EffDate, e1.GxNO, e1.GxCode, e1.SamValue, e1.VieKind, e1.GxType " & _
+        "FROM tbSczzdGxDetail e1 " & _
+        "INNER JOIN ( " & _
+        "  SELECT StyleNo, EffDate, sid FROM ( " & _
+        "    SELECT e.StyleNo, e.EffDate, e.sid, " & _
+        "           ROW_NUMBER() OVER (PARTITION BY e.StyleNo ORDER BY e.EffDate DESC, e.sid DESC) AS rs " & _
+        "    FROM tbSczzdGxMain e WHERE e.StyleNo IN (" & inList & ") " & _
+        "  ) x WHERE x.rs = 1 " & _
+        ") t ON e1.cnid = t.sid " & _
+        "ORDER BY t.StyleNo, e1.GxNO"
+        Set rs = conn3.Execute(sql)
+        Do While Not rs.EOF
+            st = Trim(NzStrSS(rs.Fields("StyleNo").Value))
+            opNo = NzStrSS(rs.Fields("GxNO").Value)
+            gxCode = NzStrSS(rs.Fields("GxCode").Value)
+            If st <> "" And Not IsExcludedOpSS(opNo, gxCode) Then
+                sk = UCase(st)
+                gxCode = CleanGxCodeSS(gxCode)
+                mach = Trim(NzStrSS(rs.Fields("VieKind").Value))
+                gxType = Trim(NzStrSS(rs.Fields("GxType").Value))
+                base = sk & "|" & Trim(opNo) & "|" & gxCode
+                k = base: n = 1
+                Do While dict.Exists(k)
+                    rec = dict(k)
+                    If IsEmpty(rec(8)) Or rec(8) = "" Then Exit Do
+                    n = n + 1: k = base & "#" & n
+                Loop
+                If Not dict.Exists(k) Then
+                    newRec(0) = st: newRec(1) = OpNoValSS(opNo): newRec(2) = gxCode: newRec(3) = ""
+                    newRec(4) = mach: newRec(5) = gxType: newRec(6) = GetDeptSS(gxType)
+                    newRec(7) = "": newRec(8) = "": newRec(9) = ""
+                    dict.Add k, newRec
+                End If
+                rec = dict(k)
+                If Not IsNull(rs.Fields("SamValue").Value) Then rec(8) = rs.Fields("SamValue").Value
+                If Not IsNull(rs.Fields("EffDate").Value) Then rec(9) = rs.Fields("EffDate").Value
+                dict(k) = rec
+            End If
+            rs.MoveNext
+        Loop
+        rs.Close
+        DoEvents
+    Next i
+    conn3.Close
+
+    ' 2. Pull matching Version A (MK023) SAM from CrystalMartinReport
+    Set conn1 = OpenMainConn(DB1_NAME)
+    For i = 1 To nStyles Step 80
+        j = IIf(i + 79 <= nStyles, i + 79, nStyles)
+        inList = BuildInList(styles, i, j)
+        sql = _
+        "SELECT t.StyleNo, d.GxNO, d.GxCode, d.GxName, d.VieKind, d.GxType, d.SamValue " & _
+        "FROM tb_stylegxDetail d " & _
+        "INNER JOIN ( " & _
+        "  SELECT sid, StyleNo FROM ( " & _
+        "    SELECT sid, StyleNo, Version, EffDate, " & _
+        "           ROW_NUMBER() OVER (PARTITION BY StyleNo, Version ORDER BY EffDate DESC, sid DESC) rn " & _
+        "    FROM tb_stylegxMain WHERE StyleNo IN (" & inList & ") AND Version = 'A' " & _
+        "  ) x WHERE rn = 1 " & _
+        ") t ON d.cnid = t.sid " & _
+        "ORDER BY t.StyleNo, d.GxNO"
+        Set rs = conn1.Execute(sql)
+        Do While Not rs.EOF
+            st = Trim(NzStrSS(rs.Fields("StyleNo").Value))
+            opNo = NzStrSS(rs.Fields("GxNO").Value)
+            gxCode = NzStrSS(rs.Fields("GxCode").Value)
+            If st <> "" And Not IsExcludedOpSS(opNo, gxCode) Then
+                sk = UCase(st)
+                gxCode = CleanGxCodeSS(gxCode)
+                gxName = CleanOpNameSS(NzStrSS(rs.Fields("GxName").Value))
+                mach = Trim(NzStrSS(rs.Fields("VieKind").Value))
+                gxType = Trim(NzStrSS(rs.Fields("GxType").Value))
+                base = sk & "|" & Trim(opNo) & "|" & gxCode
+                k = base: n = 1
+                Do While dict.Exists(k)
+                    rec = dict(k)
+                    If IsEmpty(rec(7)) Or rec(7) = "" Then Exit Do
+                    n = n + 1: k = base & "#" & n
+                Loop
+                If Not dict.Exists(k) Then
+                    newRec(0) = st: newRec(1) = OpNoValSS(opNo): newRec(2) = gxCode: newRec(3) = gxName
+                    newRec(4) = mach: newRec(5) = gxType: newRec(6) = GetDeptSS(gxType)
+                    newRec(7) = "": newRec(8) = "": newRec(9) = ""
+                    dict.Add k, newRec
+                End If
+                rec = dict(k)
+                If rec(3) = "" Then rec(3) = gxName
+                If rec(4) = "" Then rec(4) = mach
+                If rec(5) = "" Then rec(5) = gxType
+                If rec(6) = "" Then rec(6) = GetDeptSS(gxType)
+                If Not IsNull(rs.Fields("SamValue").Value) Then rec(7) = rs.Fields("SamValue").Value
+                dict(k) = rec
+            End If
+            rs.MoveNext
+        Loop
+        rs.Close
+        DoEvents
+    Next i
+    conn1.Close
+
+    ' 3. Merge into Data Conso (replacing any partial rows for those styles)
+    Set consoWs = GetOrCreateWs("Data Conso")
+    EnsureDataConsoHeaders consoWs
+    lastRow = consoWs.Cells(consoWs.Rows.Count, 1).End(xlUp).Row
+    keepCount = 0
+    If lastRow >= 3 Then
+        oldArr = consoWs.Range(consoWs.Cells(3, 1), consoWs.Cells(lastRow, 10)).Value
+        For r = 1 To UBound(oldArr, 1)
+            sk = UCase(Trim(NzStrSS(oldArr(r, 1))))
+            If sk <> "" And Not targetSet.Exists(sk) Then keepCount = keepCount + 1
+        Next r
+    End If
+
+    newCount = dict.Count
+    totalOut = keepCount + newCount
+    If totalOut > 0 Then
+        ReDim outArr(1 To totalOut, 1 To 10)
+        i = 0
+        If lastRow >= 3 Then
+            For r = 1 To UBound(oldArr, 1)
+                sk = UCase(Trim(NzStrSS(oldArr(r, 1))))
+                If sk <> "" And Not targetSet.Exists(sk) Then
+                    i = i + 1
+                    For j = 1 To 10: outArr(i, j) = oldArr(r, j): Next j
+                End If
+            Next r
+        End If
+        keys = dict.Keys
+        For r = 0 To newCount - 1
+            rec = dict(keys(r))
+            i = i + 1
+            For j = 1 To 10: outArr(i, j) = rec(j - 1): Next j
+        Next r
+        If lastRow >= 3 Then consoWs.Range(consoWs.Cells(3, 1), consoWs.Cells(lastRow, 10)).ClearContents
+        consoWs.Range(consoWs.Cells(3, 1), consoWs.Cells(totalOut + 2, 10)).Value = outArr
+        consoWs.Range(consoWs.Cells(3, 10), consoWs.Cells(totalOut + 2, 10)).NumberFormat = "dd/mm/yyyy"
+    End If
+
+    BackfillDB3IntoDataConso = newCount
+End Function
 
 ' ============================================================
 ' Step 3 (Daily Fast Sync): RefreshMK026_Recent
@@ -506,6 +721,7 @@ Sub RefreshMK026_Recent()
     ' ---- 3. Replace only those styles in "Data Conso" ----
     Application.StatusBar = "Updating Data Conso..."
     Set consoWs = GetOrCreateWs("Data Conso")
+    EnsureDataConsoHeaders consoWs
     lastRow = consoWs.Cells(consoWs.Rows.Count, 1).End(xlUp).Row
     keepCount = 0
     If lastRow >= 3 Then

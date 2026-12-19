@@ -265,4 +265,49 @@ test('mergeDailyPlanHistory freezes past days (< today) and updates today/future
   assert.strictEqual(dash.byCustomer[0].sahSaved, 14);
 });
 
+test('computeDashboardData global deptFilter filters totals, byMonth, byPU, byCustomer, and returns allDepts', () => {
+  const opsByStyle = {
+    ST1: [
+      { opNo: '1', code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.8 },
+      { opNo: '2', code: 'C2', codeKey: 'C2', opName: 'Cut', machine: 'CACM', type: 'C', dept: 'Cutting', verA: 0.5, mk: 0.35 }
+    ]
+  };
+  const items = [{ key: 'ST1', style: 'ST1', pus: ['PU1'], customer: 'H&M', qty: 600 }];
+  const dashCut = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY', { deptFilter: 'Cutting' });
+  assert.deepStrictEqual(dashCut.allDepts, ['Cutting', 'Sewing']);
+  assert.strictEqual(dashCut.totals.totalVerA, 0.5);
+  assert.strictEqual(dashCut.totals.totalSavedSam, 0.15);
+  assert.strictEqual(dashCut.totals.totalSahSaved, 1.5);
+  assert.strictEqual(dashCut.byPU[0].sahSaved, 1.5);
+  assert.strictEqual(dashCut.byCustomer[0].sahSaved, 1.5);
+  assert.strictEqual(dashCut.byDept.length, 1);
+  assert.strictEqual(dashCut.byDept[0].dept, 'Cutting');
+});
+
+test('buildCostingStatusRows ranks DB2 Costing styles by days remaining and flags <= 3 days as URGENT', () => {
+  const today = C.toSerial('2026-12-19');
+  const spStyles = {
+    ST_URG: { style: 'ST_URG', firstDate: today + 2, firstLines: ['G01'], customer: 'M&S', qty: 1200 },
+    ST_OVER: { style: 'ST_OVER', firstDate: today - 1, firstLines: ['G02'], customer: 'H&M', qty: 800 },
+    ST_SOON: { style: 'ST_SOON', firstDate: today + 6, firstLines: ['G03'], customer: 'NIKE', qty: 1500 },
+    ST_MK023: { style: 'ST_MK023', firstDate: today + 1, firstLines: ['G04'], customer: 'ADIDAS', qty: 900 }
+  };
+  const nsMeta = {
+    ST_URG: { style: 'ST_URG', dataSource: 'DB2 (Costing)', opCount: 40 },
+    ST_OVER: { style: 'ST_OVER', dataSource: 'DB2 (Costing)', opCount: 32 },
+    ST_SOON: { style: 'ST_SOON', dataSource: 'DB2 (Costing)', opCount: 55 },
+    ST_MK023: { style: 'ST_MK023', dataSource: 'DB1 (MK023)', opCount: 45 }
+  };
+  const rows = C.buildCostingStatusRows(spStyles, nsMeta, {}, () => [], () => ['PU2 INT'], today, { stage: 'COSTING_ONLY' });
+  assert.strictEqual(rows.length, 3);
+  assert.strictEqual(rows[0].style, 'ST_OVER');
+  assert.strictEqual(rows[0].urgency, 'OVERDUE');
+  assert.strictEqual(rows[0].rank, 1);
+  assert.strictEqual(rows[1].style, 'ST_URG');
+  assert.strictEqual(rows[1].daysRemain, 2);
+  assert.strictEqual(rows[1].urgency, 'URGENT');
+  assert.strictEqual(rows[2].style, 'ST_SOON');
+  assert.strictEqual(rows[2].urgency, 'SOON');
+});
+
 console.log(`All ${passed} tests passed!`);
