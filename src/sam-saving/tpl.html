@@ -74,7 +74,10 @@ header h1{font-size:16px;margin:0 4px 0 0}
 .sam-in.saved{border-color:var(--ok);background:var(--okbg);color:var(--ok);font-weight:600}
 .sam-in.bad{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
 .note-in{width:140px;padding:4px 6px;font-size:12px}
+.pct-sel{padding:3px 4px;font-size:12px;width:62px}
+.sam-wrap{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end}
 tr.row-prop td{background:color-mix(in srgb,var(--infobg) 35%,transparent)}
+tr.row-rule td{background:color-mix(in srgb,var(--warnbg) 35%,transparent)}
 tr.row-saved td{background:color-mix(in srgb,var(--okbg) 45%,transparent)}
 tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;background:var(--sel)}
 /* pages & kpis */
@@ -138,6 +141,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
       <div><span id="stDb" class="small"></span><button id="stDbBtn" class="sm" data-i18n="change"></button></div>
     </div>
     <label style="flex-direction:row;align-items:center;font-weight:normal;gap:6px"><input type="checkbox" id="stBase"><span data-i18n="inclBase"></span></label>
+    <label style="flex-direction:row;align-items:center;font-weight:normal;gap:6px"><input type="checkbox" id="stOnlyNew"><span data-i18n="onlyNewStyles"></span></label>
     <button class="primary" id="stClose" data-i18n="close"></button>
   </div>
 </div>
@@ -146,7 +150,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 <div class="overlay" id="vbaModal" hidden>
   <div class="modal wide">
     <div class="row"><h2 data-i18n="vbaModalTitle"></h2><button id="vbaCopy" class="primary sm" style="margin-left:auto" data-i18n="copyVba"></button><button id="vbaClose" class="sm">✕</button></div>
-    <div class="muted small">Import <code>GetNewStyleVerA.bas</code> into <code>SAM Saving Template.xlsm</code> (Alt+F11 → File → Import File), paste missing style(s) into sheet <b>New Styles</b> column A, run <code>GetNewStyleVersionA</code>, save, then click <b>⟳ Refresh</b> here.</div>
+    <div class="muted small">Import <code>sam-saving/SamSavingVBA.bas</code> into <code>SAM Saving Template.xlsm</code> (Alt+F11 → File → Import File). Run <b>RunAll_PlanAndNewStyles</b> (or <b>Step1_GetPlan</b> then <b>Step2_CheckDB_NewStyles</b>), save the file, then click <b>⟳ Refresh</b> here.</div>
     <pre class="codebox" id="vbaCodeBox"></pre>
   </div>
 </div>

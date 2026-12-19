@@ -393,34 +393,44 @@
     };
   }
 
-  // Parse Master Plan rows — supports BOTH:
+  // Parse Master Plan rows — supports 3 formats:
   //   Format A (Layout Check / MasterPlan-Full): Line | Style No | Date
   //   Format B (Master Plan Report): Unit | Line | Style No | Sewing Start Date (or Loading date)
+  //   Format C (Plan sheet from V_PlanDaily / VBA): Unit | Line | cust_name_short | Plan_Date | Style_Code | Plan_Qty
   function parseMasterPlanRows(rows) {
-    // Try Format A first: LINE, STYLE NO, DATE
     let h = findHeader(rows, ['LINE', 'STYLE NO', 'DATE']);
     let mode = 'full';
-    let cDate = null;
+    let cDate = null, cStyle = null, cCust = null, cQty = null;
+
     if (h) {
       cDate = h.col['DATE'];
+      cStyle = h.col['STYLE NO'];
     } else {
-      // Try Format B: LINE, STYLE NO, SEWING START DATE or LOADING DATE
-      h = findHeader(rows, ['LINE', 'STYLE NO', 'SEWING START DATE']) ||
-          findHeader(rows, ['LINE', 'STYLE NO', 'LOADING DATE']);
+      h = findHeader(rows, ['LINE', 'STYLE_CODE', 'PLAN_DATE']);
       if (h) {
-        mode = 'report';
-        cDate = h.col['SEWING START DATE'] ?? h.col['LOADING DATE'];
+        mode = 'plan';
+        cDate = h.col['PLAN_DATE'];
+        cStyle = h.col['STYLE_CODE'];
+        cCust = h.col['CUST_NAME_SHORT'] ?? null;
+        cQty = h.col['PLAN_QTY'] ?? null;
+      } else {
+        h = findHeader(rows, ['LINE', 'STYLE NO', 'SEWING START DATE']) ||
+            findHeader(rows, ['LINE', 'STYLE NO', 'LOADING DATE']);
+        if (h) {
+          mode = 'report';
+          cDate = h.col['SEWING START DATE'] ?? h.col['LOADING DATE'];
+          cStyle = h.col['STYLE NO'];
+        }
       }
     }
     if (!h) {
-      throw new Error('Cannot find Master Plan headers (Line / Style No / Date or Sewing Start Date).');
+      throw new Error('Cannot find Master Plan headers (Line / Style No / Date, Report, or Plan_Date / Style_Code).');
     }
 
     const cLine = h.col['LINE'];
-    const cStyle = h.col['STYLE NO'];
     const cUnit = h.col['UNIT'] ?? h.col['PU'] ?? null;
-    const cCust = h.col['CUSTOMER'] ?? h.col['BU'] ?? null;
-    const cQty = h.col['PLAN ORDER QTY'] ?? h.col['ORDER QTY'] ?? null;
+    if (cCust === null) cCust = h.col['CUSTOMER'] ?? h.col['BU'] ?? null;
+    if (cQty === null) cQty = h.col['PLAN ORDER QTY'] ?? h.col['ORDER QTY'] ?? null;
     const cSewSam = h.col['SEWING SAM'] ?? null;
 
     const styles = {};
@@ -462,6 +472,126 @@
 
     if (!n) throw new Error('No valid plan rows found (Line / Style No / Date).');
     return { mode, styles, disp, lineUnit, styleMeta, start, end, rows: n };
+  }
+
+  // Parse "New Styles" sheet (styles from DB1/DB2 that need IE saving)
+  function parseNewStylesSheet(rows) {
+    if (!rows || !rows.length) return { set: new Set(), meta: {} };
+    let startRow = 0;
+    let cStyle = 0, cSrc = null, cOps = null, cDate = null, cLines = null, cQty = null;
+
+    const h = findHeader(rows, ['STYLENO'], 5) || findHeader(rows, ['STYLE NO'], 5) || findHeader(rows, ['STYLE_CODE'], 5);
+    if (h) {
+      startRow = h.row + 1;
+      cStyle = h.col['STYLENO'] ?? h.col['STYLE NO'] ?? h.col['STYLE_CODE'];
+      cSrc = h.col['DATASOURCE'] ?? h.col['SOURCE'] ?? null;
+      cOps = h.col['OPCOUNT'] ?? null;
+      cDate = h.col['PLANFIRSTDATE'] ?? h.col['FIRST DATE'] ?? null;
+      cLines = h.col['LINES'] ?? null;
+      cQty = h.col['TOTALPLANQTY'] ?? h.col['PLAN QTY'] ?? null;
+    }
+
+    const set = new Set();
+    const meta = {};
+    for (let i = startRow; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const st = String(r[cStyle] ?? '').trim();
+      const sk = K(st);
+      if (!sk || sk === 'STYLENO' || sk === 'STYLE NO') continue;
+      set.add(sk);
+      meta[sk] = {
+        style: st,
+        dataSource: cSrc !== null ? String(r[cSrc] ?? '').trim() : '',
+        opCount: cOps !== null ? (num(r[cOps]) || 0) : 0,
+        firstDate: cDate !== null ? toSerial(r[cDate]) : null,
+        lines: cLines !== null ? String(r[cLines] ?? '').split(',').map(x => K(x)).filter(Boolean) : [],
+        qty: cQty !== null ? (num(r[cQty]) || 0) : 0
+      };
+    }
+    return { set, meta };
+  }
+
+  // Standard Factory SAM Saving Rules:
+  //   % saving:
+  //     - Spread fabric: 30%
+  //     - Cutting auto:  30%
+  //     - Cutting:       10%
+  //     - Endline inspection: 15%
+  //   Fixed SAM saving:
+  //     - Packing 110: -0.0141
+  //     - Packing 120: -0.0034
+  //     - Strap:       -0.0050
+  const STANDARD_SAVING_RULES = [
+    { id: 'SPREAD_FABRIC', label: 'Spread fabric (-30%)', kind: 'pct', value: 30 },
+    { id: 'CUTTING_AUTO',  label: 'Cutting auto (-30%)',  kind: 'pct', value: 30 },
+    { id: 'CUTTING',       label: 'Cutting (-10%)',       kind: 'pct', value: 10 },
+    { id: 'ENDLINE_INSP',  label: 'Endline inspection (-15%)', kind: 'pct', value: 15 },
+    { id: 'PACKING_110',   label: 'Packing 110 (-0.0141)', kind: 'sam', value: 0.0141 },
+    { id: 'PACKING_120',   label: 'Packing 120 (-0.0034)', kind: 'sam', value: 0.0034 },
+    { id: 'STRAP',         label: 'Strap (-0.0050)',      kind: 'sam', value: 0.0050 }
+  ];
+
+  function applyPctDeduct(verA, pct) {
+    const v = num(verA);
+    const p = num(pct);
+    if (v === null || p === null) return null;
+    return round4(Math.max(0, v * (1 - p / 100)));
+  }
+
+  function matchStandardSavingRule(op) {
+    if (!op) return null;
+    const verA = num(op.verA);
+    if (verA === null || verA <= 0) return null;
+
+    const opNo = String(op.opNo ?? '').trim();
+    const name = String(op.opName ?? '').trim();
+    const mach = K(op.machine);
+    const typ = K(op.type);
+    const dept = String(op.dept ?? '').trim() || mapDepartment(typ);
+
+    let rule = null;
+
+    // 1. Packing 110 / 120 (fixed SAM)
+    if (opNo === '110' || /\bpacking\s*110\b/i.test(name)) {
+      rule = STANDARD_SAVING_RULES[4];
+    } else if (opNo === '120' || /\bpacking\s*120\b/i.test(name)) {
+      rule = STANDARD_SAVING_RULES[5];
+    }
+    // 2. Strap (fixed SAM)
+    else if (dept === 'Strap' || typ === 'T') {
+      rule = STANDARD_SAVING_RULES[6];
+    }
+    // 3. Spread fabric (30%)
+    else if (mach === 'ASDM' || (dept === 'Cutting' && /\b(spread|spead)/i.test(name))) {
+      rule = STANDARD_SAVING_RULES[0];
+    }
+    // 4. Cutting auto (30%)
+    else if (mach === 'CACM' || (dept === 'Cutting' && /auto/i.test(name) && /cut/i.test(name))) {
+      rule = STANDARD_SAVING_RULES[1];
+    }
+    // 5. General Cutting (10%)
+    else if (dept === 'Cutting' || ['C', 'C1', 'C2', 'C3', 'C4', 'H', 'H1', 'PP'].includes(typ)) {
+      rule = STANDARD_SAVING_RULES[2];
+    }
+    // 6. Endline inspection / Quality (15%)
+    else if (dept === 'Quality' || typ === 'I' || /endline\s*inspect/i.test(name)) {
+      rule = STANDARD_SAVING_RULES[3];
+    }
+
+    if (!rule) return null;
+    const proposedSam = rule.kind === 'pct'
+      ? applyPctDeduct(verA, rule.value)
+      : round4(Math.max(0, verA - rule.value));
+    if (proposedSam === null || !(proposedSam < verA - 1e-9)) return null;
+
+    return {
+      id: rule.id,
+      label: rule.label,
+      kind: rule.kind,
+      value: rule.value,
+      proposedSam,
+      saving: round4(verA - proposedSam)
+    };
   }
 
   function updateStylePlan(sp, plan, loadId, meta) {
@@ -578,7 +708,7 @@
     return byStyle;
   }
 
-  // Compare a style's operations against the Core Library + any previously saved IE decisions
+  // Compare a style's operations against the Core Library + Standard Saving Rules + saved IE decisions
   function compareStyleWithLibrary(styleOps, coreLibMap, savedRec) {
     const savedByKey = {};
     if (savedRec && Array.isArray(savedRec.ops)) {
@@ -593,6 +723,7 @@
     let totalFinal = 0;
     let totalProposed = 0;
     let inLibCount = 0;
+    let stdRuleCount = 0;
     let needSavingCount = 0;
     let appliedCount = 0;
     let manualSavedCount = 0;
@@ -605,25 +736,33 @@
       const rowKey = (op.opNo || '') + '|' + codeKey;
       const prev = savedByKey[rowKey] || null;
 
-      // Determine library proposal (only propose if lib.mk < verA)
       const hasLibProposal = !!(lib && verA !== null && lib.mk < verA - 1e-9);
       const proposedSam = hasLibProposal ? lib.mk : null;
+      const stdRule = matchStandardSavingRule({
+        opNo: op.opNo,
+        opName: op.opName || (lib ? lib.opName : ''),
+        machine: op.machine || (lib ? lib.machine : ''),
+        type: op.type || (lib ? lib.type : ''),
+        dept: op.dept || (lib ? lib.dept : '') || mapDepartment(op.type),
+        verA
+      });
 
       if (hasLibProposal) inLibCount++;
-      else needSavingCount++;
+      else {
+        needSavingCount++;
+        if (stdRule) stdRuleCount++;
+      }
 
-      // Effective IE decision
       let action = prev ? prev.action : (hasLibProposal ? 'PROPOSED' : 'PENDING');
       let newSam = prev && prev.newSam !== null && prev.newSam !== undefined ? round4(num(prev.newSam)) : null;
       let remark = prev ? String(prev.remark || '') : '';
 
-      // If applied proposed, use proposedSam unless overridden
       if (action === 'APPLY_LIB' && newSam === null && proposedSam !== null) {
         newSam = proposedSam;
       }
 
       if (action === 'APPLY_LIB') appliedCount++;
-      if (action === 'MANUAL_SAVING' && newSam !== null && verA !== null && newSam < verA - 1e-9) manualSavedCount++;
+      if ((action === 'MANUAL_SAVING' || action === 'STD_RULE' || action === 'PCT_DEDUCT') && newSam !== null && verA !== null && newSam < verA - 1e-9) manualSavedCount++;
 
       const effectiveSam = (newSam !== null) ? newSam : (proposedSam !== null ? proposedSam : verA);
       const saving = (verA !== null && newSam !== null) ? round4(verA - newSam) : 0;
@@ -650,6 +789,7 @@
         inLibrary: !!lib,
         lib,
         proposedSam,
+        stdRule,
         potentialSaving,
         action,
         newSam,
@@ -670,6 +810,7 @@
       summary: {
         totalOps: rows.length,
         inLibCount,
+        stdRuleCount,
         needSavingCount,
         appliedCount,
         manualSavedCount,
@@ -690,7 +831,7 @@
 
     for (const r of comparedRows) {
       if (!r.codeKey || r.verA === null || r.newSam === null) continue;
-      if (!(r.newSam < r.verA - 1e-9)) continue; // Only save when new SAM < Original SAM
+      if (!(r.newSam < r.verA - 1e-9)) continue;
 
       const existing = coreLibMap ? coreLibMap[r.codeKey] : null;
       const isNewCode = !existing;
@@ -722,11 +863,13 @@
 
   return {
     IGNORE_STYLES,
+    STANDARD_SAVING_RULES,
     pad, K, cleanGxCode, num, round4,
     toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
     mapDepartment, findHeader,
     parseDataConso, buildCoreLibrary,
-    parseMasterPlanRows, updateStylePlan,
-    parseStyleImportRows, compareStyleWithLibrary, extractNewLibraryAdditions
+    parseMasterPlanRows, parseNewStylesSheet, updateStylePlan,
+    parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,
+    compareStyleWithLibrary, extractNewLibraryAdditions
   };
 });

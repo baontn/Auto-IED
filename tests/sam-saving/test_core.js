@@ -113,6 +113,69 @@ test('parseMasterPlanRows supports both MasterPlan-Full and Report formats', () 
   assert.strictEqual(p2.mode, 'report');
   assert.strictEqual(p2.lineUnit['G01'], 'PU2 INT');
   assert.strictEqual(Object.keys(p2.styles).length, 2);
+
+  const planRows = [
+    ['Unit', 'Line', 'cust_name_short', 'Plan_Date', 'Style_Code', 'Plan_Qty'],
+    ['CMVN2', 'X01', 'H&M', new Date('2026-12-14T00:00:00Z'), 'HMM26-00100-1108(M1)', 589],
+    ['CMVN2', 'X01', 'H&M', new Date('2026-12-15T00:00:00Z'), 'HMM26-00100-1108(M1)', 637]
+  ];
+  const p3 = C.parseMasterPlanRows(planRows);
+  assert.strictEqual(p3.mode, 'plan');
+  assert.strictEqual(p3.lineUnit['X01'], 'CMVN2');
+  assert.strictEqual(p3.styleMeta['HMM26-00100-1108(M1)'].qty, 1226);
+});
+
+test('parseNewStylesSheet reads StyleNo and DataSource', () => {
+  const rows = [
+    ['StyleNo', 'DataSource', 'OpCount', 'PlanFirstDate', 'Lines', 'TotalPlanQty'],
+    ['ST-DB1', 'DB1 (MK023)', 45, '2026-12-18', 'G01,G02', 1500],
+    ['ST-DB2', 'DB2 (Costing)', 38, '2026-12-20', 'G03', 800]
+  ];
+  const res = C.parseNewStylesSheet(rows);
+  assert.strictEqual(res.set.size, 2);
+  assert.strictEqual(res.set.has('ST-DB1'), true);
+  assert.strictEqual(res.meta['ST-DB2'].dataSource, 'DB2 (Costing)');
+});
+
+test('matchStandardSavingRule matches all 7 factory saving rules and applyPctDeduct works', () => {
+  // 1. Spread fabric (-30%)
+  const rSpread = C.matchStandardSavingRule({ opNo: '1', opName: 'Automatically spread fabric', machine: 'ASDM', type: 'C', dept: 'Cutting', verA: 0.2000 });
+  assert.strictEqual(rSpread.id, 'SPREAD_FABRIC');
+  assert.strictEqual(rSpread.proposedSam, 0.14);
+
+  // 2. Cutting auto (-30%)
+  const rAutoCut = C.matchStandardSavingRule({ opNo: '5', opName: 'Automatic cutting machines', machine: 'CACM', type: 'C', dept: 'Cutting', verA: 0.2000 });
+  assert.strictEqual(rAutoCut.id, 'CUTTING_AUTO');
+  assert.strictEqual(rAutoCut.proposedSam, 0.14);
+
+  // 3. Cutting (-10%)
+  const rCut = C.matchStandardSavingRule({ opNo: '381', opName: 'Bundle cut panel', machine: 'MNHD', type: 'C', dept: 'Cutting', verA: 0.2000 });
+  assert.strictEqual(rCut.id, 'CUTTING');
+  assert.strictEqual(rCut.proposedSam, 0.18);
+
+  // 4. Endline inspection (-15%)
+  const rInsp = C.matchStandardSavingRule({ opNo: '104', opName: 'GMT INLINE INSPECTION', machine: 'MNHD', type: 'I', dept: 'Quality', verA: 1.0000 });
+  assert.strictEqual(rInsp.id, 'ENDLINE_INSP');
+  assert.strictEqual(rInsp.proposedSam, 0.85);
+
+  // 5. Packing 110 (-0.0141)
+  const rP110 = C.matchStandardSavingRule({ opNo: '110', opName: 'Packing', machine: 'MNHD', type: 'F', dept: 'Packing/Iron', verA: 0.5000 });
+  assert.strictEqual(rP110.id, 'PACKING_110');
+  assert.strictEqual(rP110.proposedSam, 0.4859);
+
+  // 6. Packing 120 (-0.0034)
+  const rP120 = C.matchStandardSavingRule({ opNo: '120', opName: 'CATTONING', machine: 'MNHD', type: 'F', dept: 'Packing/Iron', verA: 0.2000 });
+  assert.strictEqual(rP120.id, 'PACKING_120');
+  assert.strictEqual(rP120.proposedSam, 0.1966);
+
+  // 7. Strap (-0.0050)
+  const rStrap = C.matchStandardSavingRule({ opNo: '500', opName: 'Measure and cut strap', machine: 'CRKM', type: 'T', dept: 'Strap', verA: 0.1500 });
+  assert.strictEqual(rStrap.id, 'STRAP');
+  assert.strictEqual(rStrap.proposedSam, 0.145);
+
+  // Preset % deduct
+  assert.strictEqual(C.applyPctDeduct(1.0, 5), 0.95);
+  assert.strictEqual(C.applyPctDeduct(1.0, 10), 0.9);
 });
 
 console.log(`All ${passed} tests passed!`);

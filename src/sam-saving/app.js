@@ -125,6 +125,9 @@
     dbName: '',
     conso: { rows: [], byStyle: {}, styleCount: 0 },
     importedStyles: {},    // styleKey -> { style, ops: [...] }
+    newStylesSet: null,    // Set of styleKeys from "New Styles" sheet (DB1/DB2)
+    newStylesMeta: {},     // styleKey -> { style, dataSource, opCount, firstDate, lines, qty }
+    onlyNewStyles: localStorage.getItem('ssOnlyNew') !== 'N',
     additions: [],         // manual IE library additions
     coreLib: { map: {}, list: [], stats: { totalRows: 0, uniqueCodesInDb: 0, dbCoreCount: 0, manualNewCount: 0, manualOverrideCount: 0, totalCoreCount: 0 } },
     sp: { styles: {}, loads: [], lineUnit: {} },
@@ -141,56 +144,23 @@
     opsFilter: 'ALL',      // ALL | LIB | NEED | SAVED
     opsDept: '',
     opsSearch: '',
+    bulkPct: 5,
     libLimit: 200
   };
 
-  const VBA_SNIPPET = `' ============================================================
-' GetNewStyleVersionA (import sam-saving/GetNewStyleVerA.bas)
-' Fetches Version A operations from CrystalMartinReport for
-' new style(s) listed in sheet "New Styles" col A and appends
-' them to "Data Conso" without clearing existing styles.
-' ============================================================
-Sub GetNewStyleVersionA()
-    Dim srcWs As Worksheet, outWs As Worksheet
-    Dim conn As Object, rs As Object
-    Dim r As Long, lastRow As Long, outRow As Long, added As Long
-    Dim styleNo As String, sql As String
-
-    Set srcWs = ThisWorkbook.Sheets("New Styles")
-    Set outWs = ThisWorkbook.Sheets("Data Conso")
-    lastRow = srcWs.Cells(srcWs.Rows.Count, 1).End(xlUp).Row
-    outRow = outWs.Cells(outWs.Rows.Count, 1).End(xlUp).Row + 1
-
-    Set conn = CreateObject("ADODB.Connection")
-    conn.CommandTimeout = 300
-    conn.Open "DRIVER=SQL Server;SERVER=192.168.48.34;UID=etsrp;PWD=123456;DATABASE=CrystalMartinReport"
-
-    For r = 1 To lastRow
-        styleNo = Trim(CStr(srcWs.Cells(r, 1).Value))
-        If styleNo <> "" Then
-            sql = "SELECT t.StyleNo, d.GxNO, d.GxCode, d.GxName, d.VieKind, d.GxType, d.SamValue " & _
-                  "FROM tb_stylegxDetail d INNER JOIN (SELECT sid, StyleNo FROM (" & _
-                  "SELECT sid, StyleNo, Version, EffDate, ROW_NUMBER() OVER (PARTITION BY StyleNo, Version ORDER BY EffDate DESC, sid DESC) rn " & _
-                  "FROM tb_stylegxMain) x WHERE rn = 1 AND StyleNo = '" & Replace(styleNo, "'", "''") & "' AND Version = 'A') t ON d.cnid = t.sid ORDER BY d.GxNO"
-            Set rs = conn.Execute(sql)
-            Do While Not rs.EOF
-                outWs.Cells(outRow, 1).Value = styleNo
-                outWs.Cells(outRow, 2).Value = rs.Fields("GxNO").Value
-                outWs.Cells(outRow, 3).Value = rs.Fields("GxCode").Value
-                outWs.Cells(outRow, 4).Value = rs.Fields("GxName").Value
-                outWs.Cells(outRow, 5).Value = rs.Fields("VieKind").Value
-                outWs.Cells(outRow, 6).Value = rs.Fields("GxType").Value
-                outWs.Cells(outRow, 7).Value = GetDepartment(CStr(rs.Fields("GxType").Value))
-                outWs.Cells(outRow, 8).Value = rs.Fields("SamValue").Value
-                outRow = outRow + 1: added = added + 1
-                rs.MoveNext
-            Loop
-            rs.Close
-        End If
-    Next r
-    conn.Close
-    MsgBox "Done! Appended " & added & " Version A operation rows to Data Conso.", vbInformation
-End Sub`;
+  const VBA_SNIPPET = `' Import the full module file: sam-saving/SamSavingVBA.bas
+' into SAM Saving Template.xlsm (Alt+F11 -> File -> Import File)
+'
+' Macros included in SamSavingVBA.bas:
+'   1. Step1_GetPlan            -> Pulls V_PlanDaily (192.168.46.243 / CAPS_CMVN) into sheet "Plan"
+'   2. Step2_CheckDB_NewStyles  -> Checks Plan styles in DB3 (MK026) -> DB1 (MK023) -> DB2 (Costing):
+'                                  - DB3 = Already done saving
+'                                  - DB1 & DB2 = Sent to "New Styles" + operations to "New Style Ops"
+'                                  - None = Sent to "Missing Styles"
+'   3. RunAll_PlanAndNewStyles  -> Runs Step 1 + Step 2 in one click!
+'
+' Note: Your existing GetDataConso2 macro & "Data Conso" sheet remain untouched
+'       to power the Core Library (MK026 < Version A).`;
 
   /* ================= EXCEL & SHARED FOLDER IO ================= */
   async function readWbFromFile(file) {
@@ -209,8 +179,64 @@ End Sub`;
     const aoa = XLSX.utils.sheet_to_json(wb.Sheets[shName], { header: 1, raw: true, defval: null });
     S.conso = C.parseDataConso(aoa);
     S.dbName = file.name;
+
+    // Auto-read "New Styles" sheet (DB1/DB2 styles needing saving)
+    const nsName = findSheetCI(wb, 'New Styles');
+    if (nsName) {
+      const nsAoa = XLSX.utils.sheet_to_json(wb.Sheets[nsName], { header: 1, raw: true, defval: null });
+      const parsedNs = C.parseNewStylesSheet(nsAoa);
+      S.newStylesSet = parsedNs.set.size ? parsedNs.set : null;
+      S.newStylesMeta = parsedNs.meta;
+    } else {
+      S.newStylesSet = null;
+      S.newStylesMeta = {};
+    }
+
+    // Auto-read "New Style Ops" sheet (operations of DB1/DB2 styles pulled by VBA)
+    const nsoName = findSheetCI(wb, 'New Style Ops');
+    if (nsoName) {
+      try {
+        const nsoAoa = XLSX.utils.sheet_to_json(wb.Sheets[nsoName], { header: 1, raw: true, defval: null });
+        const imp = C.parseStyleImportRows(nsoAoa, '');
+        Object.assign(S.importedStyles, imp);
+      } catch (e) { console.warn('New Style Ops parse skipped:', e.message); }
+    }
+
+    // Auto-read "Plan" sheet if present in SAM Saving Template.xlsm
+    const planName = findSheetCI(wb, 'Plan');
+    if (planName) {
+      try {
+        const planAoa = XLSX.utils.sheet_to_json(wb.Sheets[planName], { header: 1, raw: true, defval: null });
+        const plan = C.parseMasterPlanRows(planAoa);
+        const res = C.updateStylePlan(S.sp, plan, new Date().toISOString(), { file: file.name + ' (Plan)', by: S.user ? S.user.name : '' });
+        S.sp = res.sp;
+        if (plan.start && !getWeekStyles('').length) {
+          S.wkS = C.weekStart(plan.start);
+        }
+      } catch (e) { console.warn('Plan sheet parse skipped:', e.message); }
+    }
+
+    // Ensure any New Styles with dates are in S.sp even if Plan sheet wasn't loaded
+    if (S.newStylesSet && S.newStylesSet.size) {
+      for (const [sk, m] of Object.entries(S.newStylesMeta)) {
+        if (!S.sp.styles[sk]) {
+          S.sp.styles[sk] = {
+            style: m.style,
+            firstDate: m.firstDate ?? C.todaySerial(),
+            firstLines: m.lines && m.lines.length ? m.lines : ['—'],
+            otherLines: [],
+            baseline: false,
+            customer: '',
+            qty: m.qty || 0,
+            sewSam: null
+          };
+        }
+      }
+    }
+
     rebuildLibrary();
-    toast(t('dbLoaded', S.conso.styleCount, S.coreLib.stats.totalCoreCount), 'ok');
+    const extra = S.newStylesSet ? `, ${S.newStylesSet.size} New Styles (DB1/DB2)` : '';
+    toast(t('dbLoaded', S.conso.styleCount, S.coreLib.stats.totalCoreCount) + extra, 'ok');
   }
 
   function rebuildLibrary() {
@@ -375,13 +401,16 @@ End Sub`;
   function getWeekStyles(puFilter) {
     const wkE = S.wkS + 6;
     const out = [];
+    const useNewFilter = S.onlyNewStyles && S.newStylesSet && S.newStylesSet.size > 0;
     for (const [sk, r] of Object.entries(S.sp.styles || {})) {
+      if (useNewFilter && !S.newStylesSet.has(sk)) continue;
       const pus = pusOfStyle(r);
       if (puFilter && !pus.includes(puFilter)) continue;
       if (r.firstDate > wkE) continue;
       if (r.baseline && !S.inclBase) continue;
       const status = getStyleStatus(sk);
       const src = getStyleOps(sk);
+      const nsMeta = S.newStylesMeta[sk] || null;
       let cmp = null;
       if (src.ops.length) {
         cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
@@ -394,9 +423,11 @@ End Sub`;
         pus,
         customer: r.customer || '',
         qty: r.qty || 0,
+        dataSource: nsMeta ? nsMeta.dataSource : '',
         status,
         opsCount: src.ops.length,
         inLibCount: cmp ? cmp.summary.inLibCount : 0,
+        stdRuleCount: cmp ? cmp.summary.stdRuleCount : 0,
         needSavingCount: cmp ? cmp.summary.needSavingCount : 0,
         totalVerA: cmp ? cmp.summary.totalVerA : null,
         totalFinal: cmp ? cmp.summary.totalFinal : null,
@@ -452,7 +483,8 @@ End Sub`;
       return true;
     });
 
-    $('listTitle').textContent = `${t('styles')} (${filtered.length})`;
+    const nsTag = (S.onlyNewStyles && S.newStylesSet && S.newStylesSet.size) ? ` <span class="tag t-warn">${esc(t('newStylesBadge'))}</span>` : '';
+    $('listTitle').innerHTML = `${esc(t('styles'))} (${filtered.length})${nsTag}`;
     if (!filtered.length) {
       $('list').innerHTML = `<div class="muted small" style="padding:14px">${esc(t('noStyles'))}</div>`;
       return;
@@ -464,13 +496,14 @@ End Sub`;
         : it.status === 'READY'
           ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
           : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
+      const srcTag = it.dataSource ? `<span class="small muted"> · ${esc(it.dataSource)}</span>` : '';
       const savTxt = it.status === 'SAVED' && it.totalSaving > 0
         ? `<span class="tag t-ok">-${fmtN(it.totalSaving, 3)}</span>`
         : (it.potentialSaving > 0 ? `<span class="muted small">pot. -${fmtN(it.potentialSaving, 3)}</span>` : '');
       return `<div class="item${S.sel === it.key ? ' on' : ''}" data-sk="${esc(it.key)}">
         <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span>${badge}</div>
         <div class="row small muted" style="justify-content:space-between;margin-top:3px">
-          <span>${esc(C.fmtDate(it.firstDate))} · ${esc(it.firstLines.join(', '))}</span>
+          <span>${esc(C.fmtDate(it.firstDate))} · ${esc(it.firstLines.join(', '))}${srcTag}</span>
           ${savTxt}
         </div>
       </div>`;
@@ -495,20 +528,24 @@ End Sub`;
   }
 
   function computeDraftSummary(rows) {
-    let totalVerA = 0, totalFinal = 0, inLib = 0, need = 0, applied = 0, manual = 0;
+    let totalVerA = 0, totalFinal = 0, inLib = 0, stdRule = 0, need = 0, applied = 0, manual = 0;
     for (const r of rows) {
-      if (r.hasLibProposal) inLib++; else need++;
+      if (r.hasLibProposal) inLib++;
+      else {
+        need++;
+        if (r.stdRule) stdRule++;
+      }
       if (r.verA !== null) totalVerA += r.verA;
       const eff = r.newSam !== null ? r.newSam : r.verA;
       if (eff !== null) totalFinal += eff;
       if (r.action === 'APPLY_LIB') applied++;
-      if (r.action === 'MANUAL_SAVING' && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
+      if ((r.action === 'MANUAL_SAVING' || r.action === 'STD_RULE' || r.action === 'PCT_DEDUCT') && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
     }
     totalVerA = C.round4(totalVerA);
     totalFinal = C.round4(totalFinal);
     const totalSaving = C.round4(totalVerA - totalFinal);
     const savingPct = totalVerA > 0 ? C.round4((totalSaving / totalVerA) * 100) : 0;
-    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, need, applied, manual };
+    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, stdRule, need, applied, manual };
   }
 
   function renderWork() {
@@ -519,12 +556,13 @@ End Sub`;
     }
     const rec = S.sp.styles[S.sel];
     const saved = S.savedStyles[S.sel];
+    const nsMeta = S.newStylesMeta[S.sel] || null;
     const src = getStyleOps(S.sel);
 
     let html = `<div class="card">
       <div class="row" style="justify-content:space-between">
         <div>
-          <div class="title">${esc(rec.style)}</div>
+          <div class="title">${esc(rec.style)} ${nsMeta && nsMeta.dataSource ? `<span class="tag t-warn">${esc(nsMeta.dataSource)}</span>` : ''}</div>
           <div class="muted small">${esc(t('firstDateCol'))}: <b>${esc(C.fmtDate(rec.firstDate))}</b> · ${esc(t('linesCol'))}: <b>${esc((rec.firstLines || []).join(', '))}</b>${rec.customer ? ' · ' + esc(rec.customer) : ''}${rec.qty ? ' · Qty ' + rec.qty.toLocaleString() : ''}</div>
         </div>
         <div class="row">
@@ -536,7 +574,6 @@ End Sub`;
       </div>
     </div>`;
 
-    // Case 1: Style not in Data Conso yet
     if (!src.ops.length || !S.draft) {
       html += `<div class="card">
         <h3><span class="num">1</span>${esc(t('notInDbTitle'))}</h3>
@@ -552,7 +589,6 @@ End Sub`;
       return;
     }
 
-    // Case 2: Style has operations -> KPIs + comparison table
     const sum = computeDraftSummary(S.draft.rows);
     const depts = [...new Set(S.draft.rows.map(r => r.dept).filter(Boolean))].sort();
 
@@ -566,10 +602,23 @@ End Sub`;
 
     html += `<div class="card">
       <h3><span class="num">2</span>${esc(t('tabCheck'))} <span class="muted small">(${esc(src.source)} · ${sum.totalOps} ops)</span></h3>
-      <div class="row" style="margin-bottom:10px">
+      <div class="row" style="margin-bottom:8px">
         <button class="primary sm" id="btnApplyAll">${esc(t('applyAll'))} (${sum.inLib})</button>
+        <button class="sm" id="btnApplyStd" style="border-color:var(--warn);color:var(--warn)">${esc(t('applyStdRules'))} (${sum.stdRule})</button>
+        <span class="row" style="gap:4px">
+          <select id="bulkPctSel" class="sm" style="padding:4px 6px">
+            <option value="5"${S.bulkPct === 5 ? ' selected' : ''}>-5%</option>
+            <option value="10"${S.bulkPct === 10 ? ' selected' : ''}>-10%</option>
+            <option value="15"${S.bulkPct === 15 ? ' selected' : ''}>-15%</option>
+            <option value="20"${S.bulkPct === 20 ? ' selected' : ''}>-20%</option>
+            <option value="30"${S.bulkPct === 30 ? ' selected' : ''}>-30%</option>
+          </select>
+          <button class="sm" id="btnApplyPct">${esc(t('applyPctBtn'))}</button>
+        </span>
         <button class="sm" id="btnResetDraft">${esc(t('clearDraft'))}</button>
-        <div class="pills" style="margin-left:8px">
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <div class="pills">
           <button class="${S.opsFilter === 'ALL' ? 'on' : ''}" data-of="ALL">${esc(t('fOpsAll'))} (${sum.totalOps})</button>
           <button class="${S.opsFilter === 'LIB' ? 'on' : ''}" data-of="LIB">${esc(t('fOpsLib'))} (${sum.inLib})</button>
           <button class="${S.opsFilter === 'NEED' ? 'on' : ''}" data-of="NEED">${esc(t('fOpsNeed'))} (${sum.need})</button>
@@ -628,7 +677,7 @@ End Sub`;
       const hasSav = r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9;
       const isBad = r.newSam !== null && r.verA !== null && r.newSam > r.verA + 1e-9;
       const savDelta = (r.newSam !== null && r.verA !== null) ? C.round4(r.verA - r.newSam) : null;
-      const rowCls = hasSav ? 'row-saved' : (r.hasLibProposal ? 'row-prop' : '');
+      const rowCls = hasSav ? 'row-saved' : (r.hasLibProposal ? 'row-prop' : (r.stdRule ? 'row-rule' : ''));
 
       let propHtml = '';
       if (r.hasLibProposal && r.lib) {
@@ -637,12 +686,19 @@ End Sub`;
           <button class="sm btn-apply-one" data-idx="${r.idx}" title="Apply proposed MK026 SAM">✓</button>
         </div>
         <div class="small muted">${esc(r.lib.effDate || r.lib.savedDate)} · ${esc(r.lib.sourceStyle || r.lib.savedBy)}</div>`;
+      } else if (r.stdRule) {
+        propHtml = `<div class="row" style="gap:4px">
+          <span class="tag t-warn"><b>${fmtN(r.stdRule.proposedSam, 4)}</b></span>
+          <button class="sm btn-apply-rule" data-idx="${r.idx}" title="Apply ${esc(r.stdRule.label)}">✓</button>
+        </div>
+        <div class="small muted">${esc(r.stdRule.label)}</div>`;
       } else if (r.inLibrary && r.lib) {
         propHtml = `<span class="tag">${esc(t('lowerTag'))} (${fmtN(r.lib.mk, 4)})</span>`;
       } else {
         propHtml = `<span class="tag t-warn">${esc(t('needTag'))}</span>`;
       }
 
+      const ph = r.proposedSam !== null ? r.proposedSam : (r.stdRule ? r.stdRule.proposedSam : '');
       return `<tr class="${rowCls}" data-idx="${r.idx}">
         <td>${esc(r.opNo)}</td>
         <td><b>${esc(r.code)}</b></td>
@@ -651,7 +707,17 @@ End Sub`;
         <td class="small">${esc(r.dept)}</td>
         <td class="n">${fmtN(r.verA, 4)}</td>
         <td>${propHtml}</td>
-        <td class="n"><input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${r.proposedSam !== null ? r.proposedSam : ''}"></td>
+        <td class="n"><span class="sam-wrap">
+          <input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${ph}">
+          <select class="pct-sel" data-idx="${r.idx}" title="Quick % deduct">
+            <option value="">%</option>
+            <option value="5">-5%</option>
+            <option value="10">-10%</option>
+            <option value="15">-15%</option>
+            <option value="20">-20%</option>
+            <option value="30">-30%</option>
+          </select>
+        </span></td>
         <td class="n sav-cell" style="${hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : '')}">${savDelta !== null ? (savDelta > 0 ? '-' : '+') + fmtN(Math.abs(savDelta), 4) : '—'}</td>
         <td><input class="note-in" data-idx="${r.idx}" value="${esc(r.remark)}" placeholder="Kaizen / note…"></td>
       </tr>`;
@@ -694,6 +760,37 @@ End Sub`;
       S.draft.dirty = true;
       renderWork();
     };
+    $('btnApplyStd').onclick = () => {
+      let n = 0;
+      S.draft.rows.forEach(r => {
+        if (!r.hasLibProposal && r.stdRule && r.newSam === null) {
+          r.newSam = r.stdRule.proposedSam;
+          r.action = 'STD_RULE';
+          if (!r.remark) r.remark = r.stdRule.label;
+          n++;
+        }
+      });
+      S.draft.dirty = true;
+      toast(t('stdApplied', n), 'ok');
+      renderWork();
+    };
+    $('bulkPctSel').onchange = e => { S.bulkPct = Number(e.target.value) || 5; };
+    $('btnApplyPct').onclick = () => {
+      const pct = Number($('bulkPctSel').value) || 5;
+      S.bulkPct = pct;
+      let n = 0;
+      S.draft.rows.forEach(r => {
+        if (r.newSam === null && r.verA !== null && r.verA > 0) {
+          r.newSam = C.applyPctDeduct(r.verA, pct);
+          r.action = 'PCT_DEDUCT';
+          if (!r.remark) r.remark = `-${pct}%`;
+          n++;
+        }
+      });
+      S.draft.dirty = true;
+      toast(t('pctApplied', pct, n), 'ok');
+      renderWork();
+    };
     $('btnResetDraft').onclick = () => selectStyle(S.sel);
     $('work').querySelectorAll('[data-of]').forEach(b => {
       b.onclick = () => { S.opsFilter = b.dataset.of; renderWork(); };
@@ -716,6 +813,36 @@ End Sub`;
         if (r && r.proposedSam !== null) {
           r.newSam = r.proposedSam;
           r.action = 'APPLY_LIB';
+          S.draft.dirty = true;
+          $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+          bindTbodyInputs();
+          updateStyleKpisLive();
+        }
+      };
+    });
+    $('opsTbody').querySelectorAll('.btn-apply-rule').forEach(b => {
+      b.onclick = () => {
+        const r = S.draft.rows[Number(b.dataset.idx)];
+        if (r && r.stdRule) {
+          r.newSam = r.stdRule.proposedSam;
+          r.action = 'STD_RULE';
+          if (!r.remark) r.remark = r.stdRule.label;
+          S.draft.dirty = true;
+          $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+          bindTbodyInputs();
+          updateStyleKpisLive();
+        }
+      };
+    });
+    $('opsTbody').querySelectorAll('.pct-sel').forEach(sel => {
+      sel.onchange = () => {
+        const pct = Number(sel.value);
+        if (!pct) return;
+        const r = S.draft.rows[Number(sel.dataset.idx)];
+        if (r && r.verA !== null && r.verA > 0) {
+          r.newSam = C.applyPctDeduct(r.verA, pct);
+          r.action = 'PCT_DEDUCT';
+          if (!r.remark) r.remark = `-${pct}%`;
           S.draft.dirty = true;
           $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
           bindTbodyInputs();
@@ -1026,7 +1153,7 @@ End Sub`;
     setBusy(true);
     try {
       const wb = await readWbFromFile(file);
-      const preferred = findSheetCI(wb, 'MasterPlan-Full') || findSheetCI(wb, 'Report') || wb.SheetNames[0];
+      const preferred = findSheetCI(wb, 'Plan') || findSheetCI(wb, 'MasterPlan-Full') || findSheetCI(wb, 'Report') || wb.SheetNames[0];
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[preferred], { header: 1, raw: true, defval: null });
       const plan = C.parseMasterPlanRows(aoa);
       const loadId = new Date().toISOString();
@@ -1199,9 +1326,10 @@ End Sub`;
     $('lgStart').onclick = () => startSession(false);
     $('lgQuick').onclick = () => startSession(true);
 
-    $('btnSettings').onclick = () => { $('stBase').checked = S.inclBase; updateSetupLabels(); $('settings').hidden = false; };
+    $('btnSettings').onclick = () => { $('stBase').checked = S.inclBase; $('stOnlyNew').checked = S.onlyNewStyles; updateSetupLabels(); $('settings').hidden = false; };
     $('stClose').onclick = () => { $('settings').hidden = true; };
     $('stBase').onchange = e => { S.inclBase = e.target.checked; localStorage.setItem('ssBase', S.inclBase ? 'Y' : 'N'); renderAll(); };
+    $('stOnlyNew').onchange = e => { S.onlyNewStyles = e.target.checked; localStorage.setItem('ssOnlyNew', S.onlyNewStyles ? 'Y' : 'N'); renderAll(); };
     $('btnLogout').onclick = () => { S.user = null; $('login').hidden = false; };
 
     $('vbaClose').onclick = () => { $('vbaModal').hidden = true; };
