@@ -1,0 +1,313 @@
+'use strict';
+const assert = require('assert');
+const C = require('../../src/sam-saving/core.js');
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log('  PASS:', name);
+}
+
+console.log('Running SAM Saving core unit tests...');
+
+test('parseDataConso parses two-row header (Version A / MK026) and rows', () => {
+  const rows = [
+    [null, null, null, null, null, null, null, 'Version A', 'MK026', null],
+    ['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'BaseSAM', 'BaseSAM', 'MK026 Eff date'],
+    ['ST001', 10, 'OP-001', 'Join Shoulder', '4OLM', 'S', 'Sewing', 0.55, 0.48, '2026-08-01'],
+    ['ST001', 20, 'OP-002', 'Hem Bottom', '3CSM', 'S', 'Sewing', 0.70, 0.70, '2026-08-01'],
+    ['ST002', 10, 'OP-001', 'Join Shoulder', '4OLM', 'S', 'Sewing', 0.55, 0.42, '2026-09-15'],
+    ['ST002', 30, 'OP-003', 'Close Side', '4OLM', 'S', 'Sewing', 0.60, 0.65, '2026-09-15'],
+    ['ST002', 40, 'OP-004', 'Only Ver A', '1SLM', 'S', 'Sewing', 0.35, null, null]
+  ];
+  const parsed = C.parseDataConso(rows);
+  assert.strictEqual(parsed.styleCount, 2);
+  assert.strictEqual(parsed.rows.length, 5);
+  assert.strictEqual(parsed.rows[0].codeKey, 'OP001');
+  assert.strictEqual(parsed.rows[0].verA, 0.55);
+  assert.strictEqual(parsed.rows[0].mk, 0.48);
+});
+
+test('buildCoreLibrary keeps unique code, picks latest MK026 Eff Date, filters MK026 < VerA', () => {
+  const rows = [
+    [null, null, null, null, null, null, null, 'Version A', 'MK026', null],
+    ['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'BaseSAM', 'BaseSAM', 'MK026 Eff date'],
+    // OP001: older date has 0.48, newer date has 0.42 -> must pick 0.42 (2026-09-15)
+    ['ST001', 10, 'OP001', 'Join Shoulder', '4OLM', 'S', 'Sewing', 0.55, 0.48, '2026-08-01'],
+    ['ST002', 10, 'OP001', 'Join Shoulder', '4OLM', 'S', 'Sewing', 0.55, 0.42, '2026-09-15'],
+    // OP002: equal SAM -> excluded
+    ['ST001', 20, 'OP002', 'Hem Bottom', '3CSM', 'S', 'Sewing', 0.70, 0.70, '2026-08-01'],
+    // OP003: MK026 > VerA -> excluded
+    ['ST002', 30, 'OP003', 'Close Side', '4OLM', 'S', 'Sewing', 0.60, 0.65, '2026-09-15'],
+    // OP004: older date had MK < VerA (0.30 < 0.40), newer date has MK >= VerA (0.45 >= 0.40) -> latest is NOT < VerA so excluded
+    ['ST001', 40, 'OP004', 'Tack Loop', '1SLM', 'S', 'Sewing', 0.40, 0.30, '2026-07-01'],
+    ['ST002', 40, 'OP004', 'Tack Loop', '1SLM', 'S', 'Sewing', 0.40, 0.45, '2026-10-01']
+  ];
+  const parsed = C.parseDataConso(rows);
+  const lib = C.buildCoreLibrary(parsed, []);
+  assert.strictEqual(lib.stats.dbCoreCount, 1);
+  assert.strictEqual(lib.list.length, 1);
+  assert.strictEqual(lib.map['OP001'].mk, 0.42);
+  assert.strictEqual(lib.map['OP001'].effDate, '2026-09-15');
+  assert.strictEqual(lib.map['OP001'].sourceStyle, 'ST002');
+  assert.strictEqual(lib.map['OP002'], undefined);
+  assert.strictEqual(lib.map['OP003'], undefined);
+  assert.strictEqual(lib.map['OP004'], undefined);
+});
+
+test('compareStyleWithLibrary proposes MK026 SAM and extractNewLibraryAdditions captures new saved codes', () => {
+  const libMap = {
+    OP001: { code: 'OP001', codeKey: 'OP001', opName: 'Join Shoulder', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 0.55, mk: 0.42, effDate: '2026-09-15' }
+  };
+  const styleOps = [
+    { opNo: '10', code: 'OP001', codeKey: 'OP001', opName: 'Join Shoulder', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 0.55 },
+    { opNo: '20', code: 'NEW99', codeKey: 'NEW99', opName: 'Attach Elastic', machine: '2CCT', type: 'S', dept: 'Sewing', verA: 0.80 }
+  ];
+  const cmp = C.compareStyleWithLibrary(styleOps, libMap, null);
+  assert.strictEqual(cmp.summary.inLibCount, 1);
+  assert.strictEqual(cmp.summary.needSavingCount, 1);
+  assert.strictEqual(cmp.rows[0].proposedSam, 0.42);
+  assert.strictEqual(cmp.rows[1].proposedSam, null);
+
+  // IE applies proposed for OP001 and enters manual saving 0.68 for NEW99
+  cmp.rows[0].newSam = 0.42;
+  cmp.rows[0].action = 'APPLY_LIB';
+  cmp.rows[1].newSam = 0.68;
+  cmp.rows[1].action = 'MANUAL_SAVING';
+  cmp.rows[1].remark = 'Auto folder';
+
+  const adds = C.extractNewLibraryAdditions('ST_NEW_01', cmp.rows, libMap, 'Bao', '2026-12-19');
+  assert.strictEqual(adds.length, 1);
+  assert.strictEqual(adds[0].codeKey, 'NEW99');
+  assert.strictEqual(adds[0].mk, 0.68);
+  assert.strictEqual(adds[0].savedBy, 'Bao');
+  assert.strictEqual(adds[0].savedDate, '2026-12-19');
+  assert.strictEqual(adds[0].sourceStyle, 'ST_NEW_01');
+  assert.strictEqual(adds[0].remark, 'Auto folder');
+
+  // Rebuilding library with additions includes NEW99
+  const lib2 = C.buildCoreLibrary({ rows: [] }, adds);
+  assert.strictEqual(lib2.map['NEW99'].mk, 0.68);
+  assert.strictEqual(lib2.map['NEW99'].savedBy, 'Bao');
+  assert.strictEqual(lib2.map['NEW99'].source, 'IE Saving');
+});
+
+test('parseMasterPlanRows supports both MasterPlan-Full and Report formats', () => {
+  const fullRows = [
+    ['Line', 'GOP', 'Style No', 'Date'],
+    ['B01', 'B0146352', 'ST-A', '2026-12-15'],
+    ['B02', 'B0246352', 'ST-B', '2026-12-16']
+  ];
+  const p1 = C.parseMasterPlanRows(fullRows);
+  assert.strictEqual(p1.mode, 'full');
+  assert.strictEqual(Object.keys(p1.styles).length, 2);
+
+  const reportRows = [
+    [null, null, null, null, null],
+    ['Bu', 'Customer', 'Unit', 'Line', 'Style No', 'Sewing Start Date', 'Plan Order QTY'],
+    ['M&S', 'M&S', 'PU2 INT', 'G01', 'MNS25-00013-1103(MB)', new Date('2026-12-15T00:00:00Z'), 500],
+    ['M&S', 'M&S', 'PU2 INT', 'G02', 'HMM26-00206-1103(XX)', new Date('2026-12-18T00:00:00Z'), 1200]
+  ];
+  const p2 = C.parseMasterPlanRows(reportRows);
+  assert.strictEqual(p2.mode, 'report');
+  assert.strictEqual(p2.lineUnit['G01'], 'PU2 INT');
+  assert.strictEqual(Object.keys(p2.styles).length, 2);
+
+  const planRows = [
+    ['Unit', 'Line', 'cust_name_short', 'Plan_Date', 'Style_Code', 'Plan_Qty'],
+    ['CMVN2', 'X01', 'H&M', new Date('2026-12-14T00:00:00Z'), 'HMM26-00100-1108(M1)', 589],
+    ['CMVN2', 'X01', 'H&M', new Date('2026-12-15T00:00:00Z'), 'HMM26-00100-1108(M1)', 637]
+  ];
+  const p3 = C.parseMasterPlanRows(planRows);
+  assert.strictEqual(p3.mode, 'plan');
+  assert.strictEqual(p3.lineUnit['X01'], 'CMVN2');
+  assert.strictEqual(p3.styleMeta['HMM26-00100-1108(M1)'].qty, 1226);
+});
+
+test('parseNewStylesSheet reads StyleNo and DataSource', () => {
+  const rows = [
+    ['StyleNo', 'DataSource', 'OpCount', 'PlanFirstDate', 'Lines', 'TotalPlanQty'],
+    ['ST-DB1', 'DB1 (MK023)', 45, '2026-12-18', 'G01,G02', 1500],
+    ['ST-DB2', 'DB2 (Costing)', 38, '2026-12-20', 'G03', 800]
+  ];
+  const res = C.parseNewStylesSheet(rows);
+  assert.strictEqual(res.set.size, 2);
+  assert.strictEqual(res.set.has('ST-DB1'), true);
+  assert.strictEqual(res.meta['ST-DB2'].dataSource, 'DB2 (Costing)');
+});
+
+test('matchStandardSavingRule matches all 7 factory saving rules and applyPctDeduct works', () => {
+  // 1. Spread fabric (-30%)
+  const rSpread = C.matchStandardSavingRule({ opNo: '1', opName: 'Automatically spread fabric', machine: 'ASDM', type: 'C', dept: 'Cutting', verA: 0.2000 });
+  assert.strictEqual(rSpread.id, 'SPREAD_FABRIC');
+  assert.strictEqual(rSpread.proposedSam, 0.14);
+
+  // 2. Cutting auto (-30%)
+  const rAutoCut = C.matchStandardSavingRule({ opNo: '5', opName: 'Automatic cutting machines', machine: 'CACM', type: 'C', dept: 'Cutting', verA: 0.2000 });
+  assert.strictEqual(rAutoCut.id, 'CUTTING_AUTO');
+  assert.strictEqual(rAutoCut.proposedSam, 0.14);
+
+  // 3. Cutting (-10%)
+  const rCut = C.matchStandardSavingRule({ opNo: '381', opName: 'Bundle cut panel', machine: 'MNHD', type: 'C', dept: 'Cutting', verA: 0.2000 });
+  assert.strictEqual(rCut.id, 'CUTTING');
+  assert.strictEqual(rCut.proposedSam, 0.18);
+
+  // 4. Endline inspection (-15%)
+  const rInsp = C.matchStandardSavingRule({ opNo: '104', opName: 'GMT INLINE INSPECTION', machine: 'MNHD', type: 'I', dept: 'Quality', verA: 1.0000 });
+  assert.strictEqual(rInsp.id, 'ENDLINE_INSP');
+  assert.strictEqual(rInsp.proposedSam, 0.85);
+
+  // 5. Packing 110 (-0.0141)
+  const rP110 = C.matchStandardSavingRule({ opNo: '110', opName: 'Packing', machine: 'MNHD', type: 'F', dept: 'Packing/Iron', verA: 0.5000 });
+  assert.strictEqual(rP110.id, 'PACKING_110');
+  assert.strictEqual(rP110.proposedSam, 0.4859);
+
+  // 6. Packing 120 (-0.0034)
+  const rP120 = C.matchStandardSavingRule({ opNo: '120', opName: 'CATTONING', machine: 'MNHD', type: 'F', dept: 'Packing/Iron', verA: 0.2000 });
+  assert.strictEqual(rP120.id, 'PACKING_120');
+  assert.strictEqual(rP120.proposedSam, 0.1966);
+
+  // 7. Strap (-0.0050)
+  const rStrap = C.matchStandardSavingRule({ opNo: '500', opName: 'Measure and cut strap', machine: 'CRKM', type: 'T', dept: 'Strap', verA: 0.1500 });
+  assert.strictEqual(rStrap.id, 'STRAP');
+  assert.strictEqual(rStrap.proposedSam, 0.145);
+
+  // Preset % deduct
+  assert.strictEqual(C.applyPctDeduct(1.0, 5), 0.95);
+  assert.strictEqual(C.applyPctDeduct(1.0, 10), 0.9);
+});
+
+test('buildCoreLibrary lets newer MK026 EffDate supersede older IE Saving (even when raised >= VerA)', () => {
+  const rows = [
+    [null, null, null, null, null, null, null, 'Version A', 'MK026', null],
+    ['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'BaseSAM', 'BaseSAM', 'MK026 Eff date'],
+    // Official MK026 revised on 2026-12-18 back to 0.55 (= VerA), meaning old saving wasn't feasible
+    ['ST1', 10, 'OP100', 'Op A', '1SLM', 'S', 'Sewing', 0.55, 0.55, '2026-12-18']
+  ];
+  const parsed = C.parseDataConso(rows);
+  const oldManual = [{ code: 'OP100', codeKey: 'OP100', verA: 0.55, mk: 0.40, savedDate: '2026-12-10', savedBy: 'Bao', sourceStyle: 'ST1' }];
+  const lib = C.buildCoreLibrary(parsed, oldManual);
+  assert.strictEqual(lib.map['OP100'], undefined);
+});
+
+test('computeDashboardData aggregates savings by PU x Department with SAM and Plan Qty (SAH)', () => {
+  const libMap = {
+    C1: { code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.8, effDate: '2026-12-01' }
+  };
+  const opsByStyle = {
+    ST1: [
+      { opNo: '1', code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0 },
+      { opNo: '2', code: 'C2', codeKey: 'C2', opName: 'Spread fabric', machine: 'ASDM', type: 'C', dept: 'Cutting', verA: 0.5 }
+    ]
+  };
+  const items = [{ key: 'ST1', style: 'ST1', pus: ['PU2 INT'], qty: 600 }];
+  const dash = C.computeDashboardData(items, k => opsByStyle[k] || [], libMap, {}, 'ACTUAL_AND_PROPOSED');
+  // Sewing saves 0.20 SAM * 600 = 120 min = 2.0 SAH; Cutting Spread saves 30% of 0.5 = 0.15 SAM * 600 = 90 min = 1.5 SAH
+  assert.strictEqual(dash.totals.totalQty, 600);
+  assert.strictEqual(dash.totals.totalSavedSam, 0.35);
+  assert.strictEqual(dash.totals.totalSahSaved, 3.5);
+  assert.strictEqual(dash.byPuDept.length, 2);
+});
+
+test('computeDashboardData includes MK026 styles (Original VerA vs MK026 SAM) as confirmed MK026 SAH', () => {
+  const opsByStyle = {
+    ST_MK: [
+      { opNo: '1', code: 'M1', codeKey: 'M1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.75 },
+      { opNo: '2', code: 'M2', codeKey: 'M2', opName: 'Cut', machine: 'CACM', type: 'C', dept: 'Cutting', verA: 0.4, mk: 0.30 }
+    ]
+  };
+  const items = [{ key: 'ST_MK', style: 'ST_MK', pus: ['PU2 INT'], qty: 1200 }];
+  const dash = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY');
+  // Sewing: 0.25 * 1200 / 60 = 5.0 SAH; Cutting: 0.10 * 1200 / 60 = 2.0 SAH -> Total MK026 SAH = 7.0
+  assert.strictEqual(dash.totals.mk026Styles, 1);
+  assert.strictEqual(dash.totals.totalVerA, 1.4);
+  assert.strictEqual(dash.totals.totalFinalSam, 1.05);
+  assert.strictEqual(dash.totals.mk026Sah, 7);
+  assert.strictEqual(dash.totals.totalSahSaved, 7);
+});
+
+test('mergeDailyPlanHistory freezes past days (< today) and updates today/future days (>= today)', () => {
+  const d11 = C.toSerial('2026-12-11');
+  const d15 = C.toSerial('2026-12-15');
+  const d19 = C.toSerial('2026-12-19');
+  const d20 = C.toSerial('2026-12-20');
+
+  // Plan loaded on Dec 11 had qty for Dec 11, Dec 15, Dec 19
+  const hist1 = C.mergeDailyPlanHistory(null, [
+    { d: d11, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 500 },
+    { d: d15, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 600 },
+    { d: d19, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 700 }
+  ], d11);
+
+  // Plan reloaded on Dec 19 only has Dec 19 (updated to 800) and Dec 20 (900)
+  const hist2 = C.mergeDailyPlanHistory(hist1, [
+    { d: d19, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 800 },
+    { d: d20, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 900 }
+  ], d19);
+
+  // Dec 11 & Dec 15 must stay frozen! Dec 19 updated to 800, Dec 20 added as 900
+  assert.strictEqual(hist2.frozenDays, 2);
+  assert.strictEqual(hist2.days['2026-12-11']['ST1|PU2'].qty, 500);
+  assert.strictEqual(hist2.days['2026-12-15']['ST1|PU2'].qty, 600);
+  assert.strictEqual(hist2.days['2026-12-19']['ST1|PU2'].qty, 800);
+  assert.strictEqual(hist2.days['2026-12-20']['ST1|PU2'].qty, 900);
+
+  // Dashboard byMonth & byCustomer uses full frozen+current qty (500+600+800+900 = 2800)
+  const opsByStyle = { ST1: [{ opNo: '1', code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.7 }] };
+  const items = [{ key: 'ST1', style: 'ST1', pus: ['PU2'], customer: 'M&S', qty: 1700 }];
+  const dash = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY', { dailyHistory: hist2, puChartDept: 'Sewing' });
+  assert.strictEqual(dash.byMonth.length, 1);
+  assert.strictEqual(dash.byMonth[0].month, '2026-12');
+  assert.strictEqual(dash.byMonth[0].qty, 2800);
+  assert.strictEqual(dash.byMonth[0].sahSaved, 14); // 0.30 * 2800 / 60 = 14.0 SAH
+  assert.strictEqual(dash.byCustomer[0].customer, 'M&S');
+  assert.strictEqual(dash.byCustomer[0].sahSaved, 14);
+});
+
+test('computeDashboardData global deptFilter filters totals, byMonth, byPU, byCustomer, and returns allDepts', () => {
+  const opsByStyle = {
+    ST1: [
+      { opNo: '1', code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.8 },
+      { opNo: '2', code: 'C2', codeKey: 'C2', opName: 'Cut', machine: 'CACM', type: 'C', dept: 'Cutting', verA: 0.5, mk: 0.35 }
+    ]
+  };
+  const items = [{ key: 'ST1', style: 'ST1', pus: ['PU1'], customer: 'H&M', qty: 600 }];
+  const dashCut = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY', { deptFilter: 'Cutting' });
+  assert.deepStrictEqual(dashCut.allDepts, ['Cutting', 'Sewing']);
+  assert.strictEqual(dashCut.totals.totalVerA, 0.5);
+  assert.strictEqual(dashCut.totals.totalSavedSam, 0.15);
+  assert.strictEqual(dashCut.totals.totalSahSaved, 1.5);
+  assert.strictEqual(dashCut.byPU[0].sahSaved, 1.5);
+  assert.strictEqual(dashCut.byCustomer[0].sahSaved, 1.5);
+  assert.strictEqual(dashCut.byDept.length, 1);
+  assert.strictEqual(dashCut.byDept[0].dept, 'Cutting');
+});
+
+test('buildCostingStatusRows ranks DB2 Costing styles by days remaining and flags <= 3 days as URGENT', () => {
+  const today = C.toSerial('2026-12-19');
+  const spStyles = {
+    ST_URG: { style: 'ST_URG', firstDate: today + 2, firstLines: ['G01'], customer: 'M&S', qty: 1200 },
+    ST_OVER: { style: 'ST_OVER', firstDate: today - 1, firstLines: ['G02'], customer: 'H&M', qty: 800 },
+    ST_SOON: { style: 'ST_SOON', firstDate: today + 6, firstLines: ['G03'], customer: 'NIKE', qty: 1500 },
+    ST_MK023: { style: 'ST_MK023', firstDate: today + 1, firstLines: ['G04'], customer: 'ADIDAS', qty: 900 }
+  };
+  const nsMeta = {
+    ST_URG: { style: 'ST_URG', dataSource: 'DB2 (Costing)', opCount: 40 },
+    ST_OVER: { style: 'ST_OVER', dataSource: 'DB2 (Costing)', opCount: 32 },
+    ST_SOON: { style: 'ST_SOON', dataSource: 'DB2 (Costing)', opCount: 55 },
+    ST_MK023: { style: 'ST_MK023', dataSource: 'DB1 (MK023)', opCount: 45 }
+  };
+  const rows = C.buildCostingStatusRows(spStyles, nsMeta, {}, () => [], () => ['PU2 INT'], today, { stage: 'COSTING_ONLY' });
+  assert.strictEqual(rows.length, 3);
+  assert.strictEqual(rows[0].style, 'ST_OVER');
+  assert.strictEqual(rows[0].urgency, 'OVERDUE');
+  assert.strictEqual(rows[0].rank, 1);
+  assert.strictEqual(rows[1].style, 'ST_URG');
+  assert.strictEqual(rows[1].daysRemain, 2);
+  assert.strictEqual(rows[1].urgency, 'URGENT');
+  assert.strictEqual(rows[2].style, 'ST_SOON');
+  assert.strictEqual(rows[2].urgency, 'SOON');
+});
+
+console.log(`All ${passed} tests passed!`);

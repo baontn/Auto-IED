@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAM Saving · Crystal IE</title>
+<script src="../layout-check/xlsx.full.min.js"></script>
+<script>if(!window.XLSX){document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');}</script>
+<style>
+/* Exact Layout Check visual system */
+:root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;
+--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;
+--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-tx);border-color:var(--accent);font-weight:600}
+button.okbtn{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:600}
+button.sm{padding:3px 8px;font-size:12px}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.muted{color:var(--muted)} .small{font-size:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap;font-weight:500}
+.t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}
+.t-bad{background:var(--badbg);color:var(--bad)}.t-info{background:var(--infobg);color:var(--info)}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;font-size:12px;z-index:2}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+/* top bar */
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:10}
+header h1{font-size:16px;margin:0 4px 0 0}
+.tabs{display:flex;gap:4px}
+.tabs button{border:none;border-radius:8px}
+.tabs button.on{background:var(--sel);color:var(--accent);font-weight:600}
+.tabs .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--sel);color:var(--accent);font-size:11px;font-weight:600}
+.tabs .cnt.bad{background:var(--bad);color:#fff}
+.week{display:flex;gap:4px;align-items:center;margin-left:auto}
+.week b{min-width:165px;text-align:center}
+.user{display:flex;gap:6px;align-items:center}
+.chip{background:var(--sel);border-radius:16px;padding:4px 10px;font-weight:600}
+.lang{display:flex;gap:2px}.lang button{padding:3px 8px;font-size:12px}.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.toolnav{justify-content:center;gap:10px;margin-top:2px}.toolnav a,.homebtn{color:var(--accent);text-decoration:none}.toolnav a:hover,.homebtn:hover{text-decoration:underline}.homebtn{font-size:13px;padding:0 4px}
+/* split workspace (same as Layout Check) */
+.check{display:grid;grid-template-columns:340px 1fr;gap:14px;padding:14px 16px;align-items:start}
+@media (max-width:960px){.check{grid-template-columns:1fr}}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:sticky;top:64px}
+.side .head{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.side .head h2{font-size:15px;margin:0}
+.linebar{padding:6px 12px;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center}
+.linebar button{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stbar{padding:6px 12px;border-bottom:1px solid var(--line);display:flex;gap:6px}.stbar input{flex:1;min-width:0}
+.linepanel{border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.linegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:2px 6px;max-height:220px;overflow:auto}
+.linegrid label{display:flex;gap:4px;align-items:center;font-size:13px;cursor:pointer}
+.side .list{max-height:calc(100vh - 210px);overflow:auto}
+.item{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.item:hover{background:var(--sel)}
+.item.on{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.item .st{font-weight:600;word-break:break-all}
+.work{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 8px;font-size:14px;display:flex;gap:8px;align-items:center}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-tx);align-items:center;justify-content:center;font-size:12px;flex:none}
+.title{font-size:20px;font-weight:700;word-break:break-all}
+.banner{border-radius:10px;padding:12px 14px;font-size:14px;margin-bottom:8px}
+.banner.ok{background:var(--okbg);color:var(--ok)} .banner.bad{background:var(--badbg);color:var(--bad)} .banner.warn{background:var(--warnbg);color:var(--warn)} .banner.info{background:var(--infobg);color:var(--info)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pills{display:flex;flex-wrap:wrap;gap:4px}
+.pills button{padding:4px 10px;font-size:12px;border-radius:16px}
+.pills button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.sam-in{width:84px;text-align:right;padding:4px 6px;font-variant-numeric:tabular-nums}
+.sam-in.saved{border-color:var(--ok);background:var(--okbg);color:var(--ok);font-weight:600}
+.sam-in.bad{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
+.note-in{width:140px;padding:4px 6px;font-size:12px}
+.pct-sel{padding:3px 4px;font-size:12px;width:62px}
+.sam-wrap{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end}
+tr.row-prop td{background:color-mix(in srgb,var(--infobg) 35%,transparent)}
+tr.row-rule td{background:color-mix(in srgb,var(--warnbg) 35%,transparent)}
+tr.row-saved td{background:color-mix(in srgb,var(--okbg) 45%,transparent)}
+tr.row-urgent td{background:color-mix(in srgb,var(--badbg) 78%,transparent)}
+tr.row-soon td{background:color-mix(in srgb,var(--warnbg) 55%,transparent)}
+tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;background:var(--sel)}
+/* pages & kpis */
+.page{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:66vh}
+.dash-gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.gauge-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.gauge-card h4{margin:0 0 4px;font-size:13px;color:var(--muted);font-weight:600}
+.gauge-svg{width:210px;height:122px;display:block}
+.gauge-sub{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
+.dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.dash-grid{grid-template-columns:1fr}}
+.chart-svg{width:100%;height:260px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px}
+/* modals + toasts */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal{background:var(--panel);border-radius:12px;padding:20px;width:480px;max-width:100%;max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.modal.wide{width:760px}
+.modal h2{margin:0}
+.modal label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.seg{display:flex;gap:6px}.seg button{flex:1}.seg button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.setup{border:1px dashed var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.setup div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.codebox{font-family:Consolas,ui-monospace,monospace;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:52vh;overflow:auto;white-space:pre}
+#log{position:fixed;right:16px;bottom:16px;max-width:440px;display:flex;flex-direction:column;gap:6px;z-index:30}
+.msg{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:8px 12px;box-shadow:0 2px 10px rgba(0,0,0,.15);white-space:pre-wrap}
+.msg.err{border-left-color:var(--bad)}.msg.warn{border-left-color:var(--warn)}.msg.ok{border-left-color:var(--ok)}
+[hidden]{display:none!important}
+#busyBar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:90;background:linear-gradient(90deg,transparent,var(--accent),transparent) no-repeat;background-size:40% 100%;animation:busybar 1.1s ease-in-out infinite}
+@keyframes busybar{0%{background-position:-40% 0}100%{background-position:140% 0}}
+</style>
+</head>
+<body>
+
+<div id="busyBar" hidden></div>
+
+<!-- ============ LOGIN ============ -->
+<div class="overlay" id="login">
+  <div class="modal">
+    <div class="row"><h2 data-i18n="appTitle"></h2><span class="tag t-info">V{{VERSION}}</span><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
+    <div class="muted small" data-i18n="appSub"></div>
+    <label><span data-i18n="yourName"></span><input id="lgName" data-i18n-ph="namePh" autocomplete="name"></label>
+    <div><b data-i18n="iAm"></b>
+      <div class="seg" style="margin-top:4px">
+        <button data-role="IE" data-i18n="roleIE"></button>
+        <button data-role="Supervisor" data-i18n="roleSup"></button>
+      </div>
+    </div>
+    <div class="setup">
+      <b data-i18n="filesOnce"></b>
+      <div><span id="lgDir" class="small"></span><button id="lgDirBtn" class="sm"></button></div>
+      <div><span id="lgDb" class="small"></span><button id="lgDbBtn" class="sm"></button></div>
+    </div>
+    <button class="primary" id="lgStart" data-i18n="start"></button>
+    <button id="lgQuick" data-i18n="quickLocal"></button>
+    <div class="muted small" data-i18n="nameNote"></div>
+    <div class="row small toolnav"><a href="../index.html" data-i18n="homeLink"></a><span class="muted">·</span><a href="../layout-check/LayoutCheck.html" data-i18n="openLc"></a></div>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div class="overlay" id="settings" hidden>
+  <div class="modal">
+    <h2 data-i18n="settings"></h2>
+    <div class="setup">
+      <div><span id="stDir" class="small"></span><button id="stDirBtn" class="sm" data-i18n="change"></button></div>
+      <div><span id="stDb" class="small"></span><button id="stDbBtn" class="sm" data-i18n="change"></button></div>
+    </div>
+    <label style="flex-direction:row;align-items:center;font-weight:normal;gap:6px"><input type="checkbox" id="stBase"><span data-i18n="inclBase"></span></label>
+    <label style="flex-direction:row;align-items:center;font-weight:normal;gap:6px"><input type="checkbox" id="stOnlyNew"><span data-i18n="onlyNewStyles"></span></label>
+    <button class="primary" id="stClose" data-i18n="close"></button>
+  </div>
+</div>
+
+<!-- ============ VBA MODAL ============ -->
+<div class="overlay" id="vbaModal" hidden>
+  <div class="modal wide">
+    <div class="row"><h2 data-i18n="vbaModalTitle"></h2><button id="vbaCopy" class="primary sm" style="margin-left:auto" data-i18n="copyVba"></button><button id="vbaClose" class="sm">✕</button></div>
+    <div class="muted small">Import <code>sam-saving/SamSavingVBA.bas</code> into <code>SAM Saving Template.xlsm</code> (Alt+F11 → File → Import File). Run <b>RunAll_PlanAndNewStyles</b> (or <b>Step1_GetPlan</b> then <b>Step2_CheckDB_NewStyles</b>), save the file, then click <b>⟳ Refresh</b> here.</div>
+    <pre class="codebox" id="vbaCodeBox"></pre>
+  </div>
+</div>
+
+<!-- ============ TOP BAR ============ -->
+<header>
+  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag">V{{VERSION}}</span>
+  <nav class="tabs">
+    <button data-tab="check" class="on"><span data-i18n="tabCheck"></span></button>
+    <button data-tab="library"><span data-i18n="tabLib"></span><span class="cnt" id="libBadge">0</span></button>
+    <button data-tab="dashboard"><span data-i18n="tabDash"></span></button>
+    <button data-tab="costing"><span data-i18n="tabCosting"></span><span class="cnt bad" id="costBadge" hidden>0</span></button>
+    <button data-tab="detail"><span data-i18n="tabDetail"></span></button>
+    <button data-tab="status"><span data-i18n="tabStatus"></span></button>
+    <button data-tab="activity"><span data-i18n="tabAct"></span></button>
+  </nav>
+  <div class="week">
+    <button id="wkPrev" data-i18n-title="prevWeek">◀</button>
+    <b id="wkText"></b>
+    <button id="wkNext" data-i18n-title="nextWeek">▶</button>
+    <button id="wkToday" data-i18n="thisWeek"></button>
+  </div>
+  <div class="user">
+    <span class="chip" id="userChip"></span>
+    <div class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
+    <button id="btnReload" data-i18n="refresh" data-i18n-title="refreshTip"></button>
+    <button id="btnPlan" data-i18n="loadPlan" data-i18n-title="loadPlanTip"></button>
+    <button id="btnSettings" data-i18n-title="settings">⚙</button>
+    <a id="btnHome" class="homebtn" href="../index.html" data-i18n="homeLink"></a>
+    <button id="btnLogout" data-i18n="logout"></button>
+  </div>
+</header>
+
+<!-- ============ TAB 1: STYLE SAVING ============ -->
+<section id="tab-check" class="check">
+  <aside class="side">
+    <div class="head"><h2 id="listTitle"></h2><select id="pu" style="margin-left:auto"></select></div>
+    <div class="linebar"><span class="muted small" data-i18n="lineFilter"></span><button id="btnLines" class="sm"></button></div>
+    <div class="linepanel" id="linePanel" hidden>
+      <b class="small" data-i18n="pickLines"></b>
+      <input id="lineSearch" data-i18n-ph="searchLine">
+      <div class="row"><button id="lnAll" class="sm" data-i18n="selectAll"></button><button id="lnNone" class="sm" data-i18n="selectNone"></button></div>
+      <div class="linegrid" id="lineGrid"></div>
+      <button id="lnDone" class="primary sm" data-i18n="done"></button>
+    </div>
+    <div class="stbar">
+      <input id="stSearch" data-i18n-ph="searchStyle" autocomplete="off">
+      <select id="stFilter" style="width:110px">
+        <option value="" data-i18n="allStatus"></option>
+        <option value="READY" data-i18n="stReady"></option>
+        <option value="NEED_LOAD" data-i18n="stNeedLoad"></option>
+        <option value="SAVED" data-i18n="stSaved"></option>
+      </select>
+    </div>
+    <div class="list" id="list"></div>
+  </aside>
+  <div class="work" id="work"></div>
+</section>
+
+<!-- ============ TAB 2: CODE LIBRARY ============ -->
+<section id="tab-library" class="page" hidden>
+  <div class="kpis" id="libKpis"></div>
+  <div class="row">
+    <select id="libDept"></select>
+    <select id="libSrc">
+      <option value="" data-i18n="allSources"></option>
+      <option value="Database" data-i18n="srcDb"></option>
+      <option value="IE Saving" data-i18n="srcIE"></option>
+    </select>
+    <input id="libSearch" placeholder="GxCode / Opn Name / Machine / Style / User…" size="32" autocomplete="off">
+    <span class="muted small" id="libCount"></span>
+    <button id="btnExpIeAdds" style="margin-left:auto" data-i18n="exportIeAdds"></button>
+    <button id="btnExpLib" data-i18n="exportXl"></button>
+  </div>
+  <div class="tablewrap" id="libTable"></div>
+</section>
+
+<!-- ============ TAB 3: DASHBOARD ============ -->
+<section id="tab-dashboard" class="page" hidden>
+  <div class="row">
+    <select id="dPU"></select>
+    <select id="dDept"></select>
+    <select id="dGroup">
+      <option value="ALL">All Plan (MK026 + New Styles)</option>
+      <option value="MK026">MK026 Done Only</option>
+      <option value="NEW">New Styles Only (DB1/DB2)</option>
+    </select>
+    <select id="dScope">
+      <option value="ALL" data-i18n="dashScopeAll"></option>
+      <option value="WEEK" data-i18n="dashScopeWeek"></option>
+    </select>
+    <select id="dMode">
+      <option value="ACTUAL_AND_PROPOSED" data-i18n="dashModeProp"></option>
+      <option value="ACTUAL_ONLY" data-i18n="dashModeActual"></option>
+    </select>
+    <span class="tag t-info" id="dashHistBadge" hidden></span>
+    <button id="btnExpDash" style="margin-left:auto" data-i18n="exportXl"></button>
+  </div>
+  <div class="dash-gauges" id="dashGauges"></div>
+  <div class="dash-grid">
+    <div class="card"><h3 data-i18n="dashByMonth"></h3><div id="dashMonthBars"></div></div>
+    <div class="card"><h3 data-i18n="dashByDept"></h3><div id="dashDeptBars"></div></div>
+    <div class="card"><h3 data-i18n="dashByPu"></h3><div id="dashPuBars"></div></div>
+    <div class="card"><h3 data-i18n="dashByCust"></h3><div id="dashCustBars"></div></div>
+  </div>
+  <div class="card">
+    <h3 data-i18n="dashMatrix"></h3>
+    <div class="tablewrap" id="dashTable" style="max-height:50vh"></div>
+  </div>
+</section>
+
+<!-- ============ TAB 4: COSTING STATUS (CLOSE TO LOADING) ============ -->
+<section id="tab-costing" class="page" hidden>
+  <div class="kpis" id="costKpis"></div>
+  <div class="row">
+    <select id="cPU"></select>
+    <select id="cStage">
+      <option value="COSTING_ONLY">Costing Stage Only (DB2)</option>
+      <option value="ALL_NEED">All Pending Saving (DB2 Costing + DB1 MK023)</option>
+    </select>
+    <select id="cMaxDays">
+      <option value="">All Loading Dates</option>
+      <option value="3">Urgent (≤ 3 days)</option>
+      <option value="7">Within 7 days</option>
+      <option value="14">Within 14 days</option>
+      <option value="30">Within 30 days</option>
+    </select>
+    <input id="cSearch" placeholder="Search Style / Line / Customer…" size="24" autocomplete="off">
+    <span class="muted small" id="costCount"></span>
+    <button id="btnExpCost" style="margin-left:auto" data-i18n="exportXl"></button>
+  </div>
+  <div class="tablewrap" id="costTable"></div>
+</section>
+
+<!-- ============ TAB 5: STYLE DETAIL ============ -->
+<section id="tab-detail" class="page" hidden>
+  <div class="kpis" id="detKpis"></div>
+  <div class="row">
+    <input id="detStyle" placeholder="Search Style No…" size="22" autocomplete="off">
+    <input id="detOp" placeholder="Search Op Code / Opn Name / Machine…" size="28" autocomplete="off">
+    <select id="detDept"></select>
+    <select id="detPU"></select>
+    <select id="detStatus">
+      <option value="">All Sources</option>
+      <option value="MK026">MK026</option>
+      <option value="IE Saved">IE Saved</option>
+      <option value="Proposed">Proposed</option>
+      <option value="Std Rule">Std Rule</option>
+      <option value="No Saving">No Saving</option>
+    </select>
+    <span class="muted small" id="detCount"></span>
+    <button id="btnExpDet" style="margin-left:auto" data-i18n="exportXl"></button>
+  </div>
+  <div class="tablewrap" id="detTable"></div>
+</section>
+
+<!-- ============ TAB 4: STATUS ============ -->
+<section id="tab-status" class="page" hidden>
+  <div class="kpis" id="stKpis"></div>
+  <div class="row">
+    <b data-i18n="styles"></b>
+    <select id="fPU"></select>
+    <select id="fSt">
+      <option value="" data-i18n="allStatus"></option>
+      <option value="SAVED" data-i18n="stSaved"></option>
+      <option value="READY" data-i18n="stReady"></option>
+      <option value="NEED_LOAD" data-i18n="stNeedLoad"></option>
+    </select>
+    <input id="fSearch" data-i18n-ph="searchStyle" size="20" autocomplete="off">
+    <span class="muted small" id="stCount"></span>
+    <button id="btnCopyMissAll" style="margin-left:auto" data-i18n="copyMissing"></button>
+    <button id="btnExpStatus" data-i18n="exportXl"></button>
+  </div>
+  <div class="tablewrap" id="stTable"></div>
+</section>
+
+<!-- ============ TAB 4: ACTIVITY ============ -->
+<section id="tab-activity" class="page" hidden>
+  <div class="row">
+    <b data-i18n="whoWhat"></b>
+    <select id="aUser"></select>
+    <select id="aAct"></select>
+    <input id="aSearch" data-i18n-ph="searchStyle" size="20" autocomplete="off">
+    <span class="muted small" id="aCount"></span>
+    <button id="btnExpAct" style="margin-left:auto" data-i18n="exportXl"></button>
+  </div>
+  <div class="tablewrap" id="aTable"></div>
+</section>
+
+<input type="file" id="hiddenPlanInput" accept=".xlsx,.xlsm,.xls,.xlsb" hidden>
+<input type="file" id="hiddenDbInput" accept=".xlsx,.xlsm,.xls,.xlsb" hidden>
+<input type="file" id="hiddenImportInput" accept=".xlsx,.xlsm,.xls,.csv" hidden>
+
+<div id="log"></div>
+
+<script>
+/*__CORE__*/
+/*__I18N__*/
+/*__APP__*/
+</script>
+</body>
+</html>

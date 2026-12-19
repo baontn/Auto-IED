@@ -52,6 +52,10 @@ ul{margin:8px 0 0 18px;padding:0}a{color:var(--accent)}
 <div class="card"><h2>3D Gá &amp; dụng cụ may <span class="tag">v1.7</span></h2>
 <div class="muted" data-t="d3Desc">Thiết kế gá, mẫu, thước canh và dụng cụ hỗ trợ may bằng 3D (không cần biết 3D), có sẵn ví dụ, có gộp / cắt hình, offset, bánh xe, tay cầm, bàn mẫu, thước đo, tạo 3D từ ảnh; xuất PDF có logo Crystal Martin Vietnam và tên IE, hoặc file STL, OBJ, DXF cho CAD.</div>
 <div class="acts"><a class="btn" href="design3d/Design3D.html" data-t="openD3">Mở 3D Gá &amp; dụng cụ may</a><a class="btn sec" id="manD3" href="manual/design3d.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
+
+<div class="card"><h2>SAM Saving <span class="tag">V1.6.0</span></h2>
+<div class="muted" data-t="ssDesc">Thư viện SAM chuẩn (MK026 &lt; Version A, lọc theo ngày hiệu lực mới nhất), nạp Master Plan theo tuần, so sánh từng mã hàng, đề xuất SAM MK026 và lưu code Saving mới kèm ngày, người làm và mã hàng nguồn.</div>
+<div class="acts"><a class="btn" href="sam-saving/SamSaving.html" data-t="openSs">Mở SAM Saving</a></div></div>
 </div>
 
 <div class="muted" data-t="foot">Lần đầu mở bằng đường dẫn này, chọn lại các thư mục (trình duyệt ghi nhớ theo địa chỉ trang). Sau khi cập nhật, nhấn Ctrl+F5 để lấy bản mới.</div>
@@ -64,6 +68,7 @@ ibmDesc:'Update the MACHINE DATABASE, analyse machine shortage, prep machines, I
 mdDesc:'Machine demand from the plan using the Data Conso file: pick machine types, CM, customer, working hours, efficiency; view by day, weekly average (Mon-Sat), monthly average and detail plan; Excel export with one sheet per machine type.',openMd:'Open Non C&M Calculation',
 lsDesc:'Line layout to scale: open a layout Excel file (shapes or cells) or paste a picture, drag and rotate machines, branch line, sequence and flow distance, 3D view, projects, WIP simulation from SAM, efficiency and line headcount.',openLs:'Open Layout Sim',
 d3Desc:'Design jigs, templates, seam guides and sewing aids in 3D (no 3D knowledge needed), with ready examples, with merge / cut, offset, wheels, handles, sample tables, a ruler and picture-to-3D; export a PDF with the Crystal Martin Vietnam logo and the IE name, or STL, OBJ, DXF files for CAD.',openD3:'Open 3D fixtures & sewing tools',
+ssDesc:'Core SAM Library (unique code, latest MK026 Eff Date, MK026 < Version A), weekly Master Plan view in Layout Check style, propose MK026 SAM per style, and save new IE savings back to the library with date, user and source style.',openSs:'Open SAM Saving',
 foot:'The first time you open it from this address, choose the folders again (the browser remembers per page address). After an update, press Ctrl+F5 to get the new version.',
 title:'IE tools: Layout Check and IE Báo cáo máy'}};
 var els=[].slice.call(document.querySelectorAll('[data-t]')); els.forEach(function(e){T.vi[e.dataset.t]=e.innerHTML;}); T.vi.title=document.title;

@@ -1,0 +1,1382 @@
+/* ============================================================================
+ * SAM Saving Core Engine (pure JS — runs in both browser and Node.js tests)
+ * ============================================================================ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.SAMCore = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const IGNORE_STYLES = /^(FREE|HOLIDAY|EMPTY|CHANGE\s*OVER|TEST|OPEN|RESERVE|NO\s*PLAN|-|N\/A)$/i;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function K(s) { return String(s ?? '').trim().toUpperCase(); }
+  function cleanGxCode(s) { return String(s ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(); }
+
+  function num(v) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    const s = String(v).trim().replace(/,/g, '');
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function round4(v) {
+    return v === null || v === undefined ? null : Math.round(v * 10000) / 10000;
+  }
+
+  // Excel serial date (UTC day count since 1899-12-30)
+  function toSerial(v) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      if (v > 20000 && v < 80000) return Math.floor(v);
+      return null;
+    }
+    if (v instanceof Date && !isNaN(v.getTime())) {
+      const utc = Date.UTC(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate());
+      return Math.floor((utc - Date.UTC(1899, 11, 30)) / 86400000);
+    }
+    const s = String(v).trim();
+    if (!s) return null;
+    // dd/mm/yyyy or dd-mm-yyyy
+    let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) {
+      const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        return Math.floor((Date.UTC(y, mo - 1, d) - Date.UTC(1899, 11, 30)) / 86400000);
+      }
+    }
+    // yyyy-mm-dd (with optional time)
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        return Math.floor((Date.UTC(y, mo - 1, d) - Date.UTC(1899, 11, 30)) / 86400000);
+      }
+    }
+    const parsed = Date.parse(s);
+    if (!isNaN(parsed)) {
+      const dt = new Date(parsed);
+      return Math.floor((Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()) - Date.UTC(1899, 11, 30)) / 86400000);
+    }
+    return null;
+  }
+
+  function dateOf(serial) {
+    return new Date(Date.UTC(1899, 11, 30) + serial * 86400000);
+  }
+
+  function fmtDate(serial) {
+    if (serial === null || serial === undefined) return '';
+    const d = dateOf(serial);
+    return pad(d.getUTCDate()) + '/' + pad(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+  }
+
+  function fmtIsoDate(serial) {
+    if (serial === null || serial === undefined) return '';
+    const d = dateOf(serial);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  function todaySerial() {
+    const now = new Date();
+    return Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(1899, 11, 30)) / 86400000);
+  }
+
+  function weekStart(serial) {
+    const d = dateOf(serial);
+    const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
+    return serial - dow;
+  }
+
+  function isoWeekNum(serial) {
+    const d = dateOf(serial);
+    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil((((t - y0) / 86400000) + 1) / 7);
+  }
+
+  function weekText(wkS) {
+    const a = dateOf(wkS), b = dateOf(wkS + 6);
+    return 'W' + pad(isoWeekNum(wkS)) + ' (' + pad(a.getUTCDate()) + '/' + pad(a.getUTCMonth() + 1) + '–' + pad(b.getUTCDate()) + '/' + pad(b.getUTCMonth() + 1) + ')';
+  }
+
+  function mapDepartment(gxType) {
+    switch (K(gxType)) {
+      case 'S': case 'B': case 'S2': return 'Sewing';
+      case 'C': case 'C1': case 'C2': case 'C3': case 'C4': case 'H': case 'H1': case 'PP': return 'Cutting';
+      case 'M': case 'M1': case 'M2': return 'Moulding';
+      case 'I': return 'Quality';
+      case 'F': case 'F1': return 'Packing/Iron';
+      case 'PUR': case 'PUR2': return 'PUR';
+      case 'T': return 'Strap';
+      default: return '';
+    }
+  }
+
+  function findHeader(rows, requiredCols, maxScan) {
+    const limit = Math.min(rows.length, maxScan || 15);
+    for (let i = 0; i < limit; i++) {
+      const r = rows[i] || [];
+      const col = {};
+      for (let c = 0; c < r.length; c++) {
+        const k = K(r[c]).replace(/\s+/g, ' ');
+        if (k && !(k in col)) col[k] = c;
+      }
+      if (requiredCols.every(req => req in col)) {
+        return { row: i, col };
+      }
+    }
+    return null;
+  }
+
+  // Parse "Data Conso" sheet from SAM Saving Template.xlsm
+  // Expected layout from GetDataConso2:
+  //   Row 1: H1="Version A", I1="MK026"
+  //   Row 2: StyleNo | OperationNo | GxCode | Opn Name | Machine | Type | Department | BaseSAM | BaseSAM | MK026 Eff date
+  function parseDataConso(rows) {
+    if (!rows || !rows.length) {
+      throw new Error('Data Conso sheet is empty.');
+    }
+    // Find header row containing STYLENO and GXCODE
+    let hdrRow = -1;
+    let col = {};
+    let samCols = [];
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const r = rows[i] || [];
+      const map = {};
+      const sams = [];
+      for (let c = 0; c < r.length; c++) {
+        const h = K(r[c]).replace(/\s+/g, ' ');
+        if (!h) continue;
+        if (h === 'BASESAM' || h === 'BASE SAM' || h === 'SAM' || h === 'VERSION A SAM' || h === 'MK026 SAM') {
+          sams.push({ c, h });
+        }
+        if (!(h in map)) map[h] = c;
+      }
+      if (('STYLENO' in map || 'STYLE NO' in map) && ('GXCODE' in map || 'CODE' in map)) {
+        hdrRow = i;
+        col = map;
+        samCols = sams;
+        break;
+      }
+    }
+    if (hdrRow < 0) {
+      throw new Error('Cannot find header row (StyleNo / GxCode) in Data Conso sheet.');
+    }
+
+    const cStyle = col['STYLENO'] ?? col['STYLE NO'];
+    const cOpNo = col['OPERATIONNO'] ?? col['OPERATION NO'] ?? col['OPNO'] ?? 1;
+    const cCode = col['GXCODE'] ?? col['CODE'];
+    const cOpName = col['OPN NAME'] ?? col['OPERATIONNAME'] ?? col['OPERATION NAME'] ?? 3;
+    const cMachine = col['MACHINE'] ?? 4;
+    const cType = col['TYPE'] ?? 5;
+    const cDept = col['DEPARTMENT'] ?? col['DEPT'] ?? 6;
+    const cEff = col['MK026 EFF DATE'] ?? col['EFF DATE'] ?? col['EFFDATE'] ?? 9;
+
+    // Determine Version A SAM and MK026 SAM columns
+    let cVerA = col['VERSION A SAM'] ?? col['ORIGINAL SAM'] ?? null;
+    let cMK = col['MK026 SAM'] ?? null;
+    if (cVerA === null || cMK === null) {
+      // Check group header row above hdrRow (e.g. Row 1: "Version A", "MK026")
+      const grp = hdrRow > 0 ? (rows[hdrRow - 1] || []) : [];
+      for (const s of samCols) {
+        const g = K(grp[s.c]);
+        if (g.includes('VERSION A') || g.includes('ORIG')) cVerA = s.c;
+        else if (g.includes('MK026')) cMK = s.c;
+      }
+      if (cVerA === null && samCols.length >= 1) cVerA = samCols[0].c;
+      if (cMK === null && samCols.length >= 2) cMK = samCols[1].c;
+    }
+    if (cVerA === null) cVerA = 7;
+    if (cMK === null) cMK = 8;
+
+    const outRows = [];
+    const byStyle = {};
+
+    for (let i = hdrRow + 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r) continue;
+      const styleRaw = String(r[cStyle] ?? '').trim();
+      const codeRaw = String(r[cCode] ?? '').trim();
+      if (!styleRaw && !codeRaw) continue;
+      const codeKey = cleanGxCode(codeRaw);
+      const styleKey = K(styleRaw);
+      const opNoRaw = r[cOpNo];
+      const opNo = (opNoRaw !== null && opNoRaw !== undefined && String(opNoRaw).trim() !== '') ? String(opNoRaw).trim() : '';
+      const opName = String(r[cOpName] ?? '').trim();
+      const machine = String(r[cMachine] ?? '').trim();
+      const type = String(r[cType] ?? '').trim();
+      const dept = String(r[cDept] ?? '').trim() || mapDepartment(type);
+      const verA = round4(num(r[cVerA]));
+      const mk = round4(num(r[cMK]));
+      const effSerial = toSerial(r[cEff]);
+      const effDate = effSerial !== null ? fmtIsoDate(effSerial) : '';
+
+      const rec = {
+        style: styleRaw,
+        styleKey,
+        opNo,
+        code: codeRaw || codeKey,
+        codeKey,
+        opName,
+        machine,
+        type,
+        dept,
+        verA,
+        mk,
+        effSerial,
+        effDate
+      };
+      outRows.push(rec);
+
+      if (styleKey) {
+        if (!byStyle[styleKey]) byStyle[styleKey] = { style: styleRaw, ops: [] };
+        byStyle[styleKey].ops.push(rec);
+      }
+    }
+
+    return {
+      rows: outRows,
+      byStyle,
+      styleCount: Object.keys(byStyle).length
+    };
+  }
+
+  // Build Core Library from Data Conso + IE manual additions
+  // Rules:
+  //   1. Unique GxCode
+  //   2. If 1 code has multiple SAM values, pick the most recent based on MK026 Eff Date
+  //      (tie-breaker on same date: lower MK026 SAM)
+  //   3. Filter ONLY where MK026 SAM < Original SAM (Version A)
+  //   4. Merge manual IE additions (new codes or newer/improved savings)
+  function buildCoreLibrary(parsedConso, additions) {
+    const groups = new Map();
+    const rows = (parsedConso && parsedConso.rows) ? parsedConso.rows : [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.codeKey) continue;
+      let arr = groups.get(r.codeKey);
+      if (!arr) { arr = []; groups.set(r.codeKey, arr); }
+      arr.push(r);
+    }
+
+    const map = {};
+    const latestDbEff = {};
+    let dbCoreCount = 0;
+
+    for (const [codeKey, arr] of groups.entries()) {
+      const both = arr.filter(x => x.verA !== null && x.mk !== null);
+      if (!both.length) continue;
+
+      both.sort((a, b) => {
+        const da = a.effSerial !== null ? a.effSerial : -1;
+        const db = b.effSerial !== null ? b.effSerial : -1;
+        if (db !== da) return db - da;
+        return a.mk - b.mk;
+      });
+
+      const best = both[0];
+      latestDbEff[codeKey] = best.effSerial !== null ? best.effSerial : -1;
+      if (!(best.mk < best.verA - 1e-9)) continue;
+
+      let opName = best.opName;
+      let machine = best.machine;
+      let type = best.type;
+      let dept = best.dept;
+      if (!opName || !machine) {
+        for (const x of arr) {
+          if (!opName && x.opName) opName = x.opName;
+          if (!machine && x.machine) machine = x.machine;
+          if (!type && x.type) type = x.type;
+          if (!dept && x.dept) dept = x.dept;
+        }
+      }
+
+      map[codeKey] = {
+        code: best.code || codeKey,
+        codeKey,
+        opName,
+        machine,
+        type,
+        dept: dept || mapDepartment(type),
+        verA: best.verA,
+        mk: best.mk,
+        saving: round4(best.verA - best.mk),
+        savingPct: best.verA > 0 ? round4(((best.verA - best.mk) / best.verA) * 100) : 0,
+        effSerial: best.effSerial,
+        effDate: best.effDate,
+        sourceStyle: best.style,
+        savedDate: best.effDate,
+        savedBy: 'MK026 DB',
+        source: 'Database',
+        remark: '',
+        historyCount: both.length
+      };
+      dbCoreCount++;
+    }
+
+    // Merge manual IE additions (newer MK026 EffDate in DB always wins, even if raised >= Ver A)
+    let manualNewCount = 0;
+    let manualOverrideCount = 0;
+    const adds = Array.isArray(additions) ? additions : [];
+    for (const a of adds) {
+      if (!a) continue;
+      const codeKey = cleanGxCode(a.codeKey || a.code);
+      if (!codeKey) continue;
+      const verA = round4(num(a.verA));
+      const mk = round4(num(a.mk));
+      if (verA === null || mk === null || !(mk < verA - 1e-9)) continue;
+      const effSerial = a.effSerial !== undefined && a.effSerial !== null ? a.effSerial : toSerial(a.savedDate || a.effDate);
+      const newDate = effSerial !== null ? effSerial : -1;
+      const effDate = effSerial !== null ? fmtIsoDate(effSerial) : (a.savedDate || a.effDate || '');
+
+      // If official MK026 DB has a strictly newer EffDate than this manual saving, MK026 wins
+      if (codeKey in latestDbEff && latestDbEff[codeKey] > newDate) continue;
+
+      const entry = {
+        code: a.code || codeKey,
+        codeKey,
+        opName: String(a.opName || '').trim(),
+        machine: String(a.machine || '').trim(),
+        type: String(a.type || '').trim(),
+        dept: String(a.dept || '').trim() || mapDepartment(a.type),
+        verA,
+        mk,
+        saving: round4(verA - mk),
+        savingPct: verA > 0 ? round4(((verA - mk) / verA) * 100) : 0,
+        effSerial,
+        effDate,
+        sourceStyle: String(a.sourceStyle || '').trim(),
+        savedDate: String(a.savedDate || effDate || '').trim(),
+        savedBy: String(a.savedBy || '').trim(),
+        source: 'IE Saving',
+        remark: String(a.remark || '').trim(),
+        historyCount: 1
+      };
+
+      const prev = map[codeKey];
+      if (!prev) {
+        map[codeKey] = entry;
+        manualNewCount++;
+      } else {
+        const prevDate = prev.effSerial !== null ? prev.effSerial : -1;
+        if (newDate > prevDate || (newDate === prevDate && mk < prev.mk - 1e-9)) {
+          entry.historyCount = (prev.historyCount || 1) + 1;
+          map[codeKey] = entry;
+          manualOverrideCount++;
+        }
+      }
+    }
+
+    const list = Object.values(map).sort((a, b) => {
+      if (a.dept !== b.dept) return a.dept.localeCompare(b.dept);
+      return a.codeKey.localeCompare(b.codeKey);
+    });
+
+    return {
+      map,
+      list,
+      stats: {
+        totalRows: rows.length,
+        uniqueCodesInDb: groups.size,
+        dbCoreCount,
+        manualNewCount,
+        manualOverrideCount,
+        totalCoreCount: list.length
+      }
+    };
+  }
+
+  // Parse Master Plan rows — supports 3 formats:
+  //   Format A (Layout Check / MasterPlan-Full): Line | Style No | Date
+  //   Format B (Master Plan Report): Unit | Line | Style No | Sewing Start Date (or Loading date)
+  //   Format C (Plan sheet from V_PlanDaily / VBA): Unit | Line | cust_name_short | Plan_Date | Style_Code | Plan_Qty
+  function parseMasterPlanRows(rows) {
+    let h = findHeader(rows, ['LINE', 'STYLE NO', 'DATE']);
+    let mode = 'full';
+    let cDate = null, cStyle = null, cCust = null, cQty = null;
+
+    if (h) {
+      cDate = h.col['DATE'];
+      cStyle = h.col['STYLE NO'];
+    } else {
+      h = findHeader(rows, ['LINE', 'STYLE_CODE', 'PLAN_DATE']);
+      if (h) {
+        mode = 'plan';
+        cDate = h.col['PLAN_DATE'];
+        cStyle = h.col['STYLE_CODE'];
+        cCust = h.col['CUST_NAME_SHORT'] ?? null;
+        cQty = h.col['PLAN_QTY'] ?? null;
+      } else {
+        h = findHeader(rows, ['LINE', 'STYLE NO', 'SEWING START DATE']) ||
+            findHeader(rows, ['LINE', 'STYLE NO', 'LOADING DATE']);
+        if (h) {
+          mode = 'report';
+          cDate = h.col['SEWING START DATE'] ?? h.col['LOADING DATE'];
+          cStyle = h.col['STYLE NO'];
+        }
+      }
+    }
+    if (!h) {
+      throw new Error('Cannot find Master Plan headers (Line / Style No / Date, Report, or Plan_Date / Style_Code).');
+    }
+
+    const cLine = h.col['LINE'];
+    const cUnit = h.col['UNIT'] ?? h.col['PU'] ?? null;
+    if (cCust === null) cCust = h.col['CUSTOMER'] ?? h.col['BU'] ?? null;
+    if (cQty === null) cQty = h.col['PLAN ORDER QTY'] ?? h.col['ORDER QTY'] ?? null;
+    const cSewSam = h.col['SEWING SAM'] ?? null;
+
+    const styles = {};
+    const disp = {};
+    const lineUnit = {};
+    const styleMeta = {};
+    const daily = [];
+    let start = null, end = null, n = 0;
+
+    // For Report format, detect daily date columns (e.g. col 44+)
+    const dateCols = [];
+    if (mode === 'report') {
+      const hdr = rows[h.row] || [];
+      for (let c = 0; c < hdr.length; c++) {
+        if (c === cDate) continue;
+        const ds = toSerial(hdr[c]);
+        if (ds !== null && ds > 40000 && ds < 60000) dateCols.push({ c, ds });
+      }
+    }
+
+    for (let i = h.row + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const ln = K(r[cLine]);
+      const stRaw = String(r[cStyle] ?? '').trim();
+      const sk = K(stRaw);
+      const d = toSerial(r[cDate]);
+      if (!ln || !sk || d === null || IGNORE_STYLES.test(sk)) continue;
+
+      if (!styles[sk]) { styles[sk] = {}; disp[sk] = stRaw; }
+      if (!(ln in styles[sk]) || d < styles[sk][ln]) styles[sk][ln] = d;
+
+      const u = cUnit !== null ? String(r[cUnit] ?? '').trim() : '';
+      if (u) lineUnit[ln] = u;
+      const cust = cCust !== null ? String(r[cCust] ?? '').trim() : '';
+
+      if (!styleMeta[sk]) {
+        styleMeta[sk] = {
+          customer: cust,
+          qty: 0,
+          sewSam: cSewSam !== null ? num(r[cSewSam]) : null
+        };
+      }
+      if (cust && !styleMeta[sk].customer) styleMeta[sk].customer = cust;
+
+      if (mode === 'report' && dateCols.length) {
+        let rowQtySum = 0;
+        for (const dc of dateCols) {
+          const dq = num(r[dc.c]);
+          if (dq && dq > 0) {
+            rowQtySum += dq;
+            daily.push({ d: dc.ds, sk, style: stRaw, ln, pu: u, customer: cust, qty: dq });
+          }
+        }
+        if (rowQtySum > 0) {
+          styleMeta[sk].qty += rowQtySum;
+        } else if (cQty !== null) {
+          const q = num(r[cQty]);
+          if (q && q > 0) {
+            styleMeta[sk].qty += q;
+            daily.push({ d, sk, style: stRaw, ln, pu: u, customer: cust, qty: q });
+          }
+        }
+      } else if (cQty !== null) {
+        const q = num(r[cQty]);
+        if (q && q > 0) {
+          styleMeta[sk].qty += q;
+          daily.push({ d, sk, style: stRaw, ln, pu: u, customer: cust, qty: q });
+        }
+      }
+
+      if (start === null || d < start) start = d;
+      if (end === null || d > end) end = d;
+      n++;
+    }
+
+    if (!n) throw new Error('No valid plan rows found (Line / Style No / Date).');
+    return { mode, styles, disp, lineUnit, styleMeta, daily, start, end, rows: n };
+  }
+
+  // Freeze daily Plan quantities for past days (< todaySer) while updating today & future days (>= todaySer).
+  // Example: loaded a plan on Dec 11 -> Dec 11..18 are preserved when loading a new plan on Dec 19!
+  function mergeDailyPlanHistory(existingHist, dailyRows, todaySer, lineMap) {
+    const cutoff = (todaySer !== null && todaySer !== undefined) ? todaySer : todaySerial();
+    const prevDays = (existingHist && existingHist.days) ? existingHist.days : {};
+    const nextDays = {};
+
+    // 1. Keep all frozen past days (< cutoff) from existing history
+    let frozenDays = 0;
+    for (const [iso, bucket] of Object.entries(prevDays)) {
+      const ds = toSerial(iso);
+      if (ds !== null && ds < cutoff) {
+        nextDays[iso] = bucket;
+        frozenDays++;
+      }
+    }
+
+    // 2. Group incoming dailyRows by ISO date
+    const incoming = {};
+    for (const row of (dailyRows || [])) {
+      if (!row || !row.sk || !(row.qty > 0)) continue;
+      const iso = fmtIsoDate(row.d);
+      if (!iso) continue;
+      // Do NOT overwrite an already-frozen past day
+      if (row.d < cutoff && nextDays[iso]) continue;
+      if (!incoming[iso]) incoming[iso] = {};
+      const pu = (lineMap && row.ln && lineMap[K(row.ln)]) || row.pu || 'ALL';
+      const key = row.sk + '|' + pu;
+      if (!incoming[iso][key]) {
+        incoming[iso][key] = { sk: row.sk, style: row.style || row.sk, pu, customer: row.customer || '', qty: 0 };
+      }
+      incoming[iso][key].qty = Math.round((incoming[iso][key].qty + row.qty) * 100) / 100;
+      if (row.customer && !incoming[iso][key].customer) incoming[iso][key].customer = row.customer;
+    }
+
+    // 3. Merge incoming days into nextDays (replaces >= cutoff, fills missing < cutoff)
+    for (const [iso, bucket] of Object.entries(incoming)) {
+      nextDays[iso] = bucket;
+    }
+
+    return {
+      days: nextDays,
+      frozenDays,
+      totalDays: Object.keys(nextDays).length,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  // Parse "New Styles" sheet (styles from DB1/DB2 that need IE saving)
+  function parseNewStylesSheet(rows) {
+    if (!rows || !rows.length) return { set: new Set(), meta: {} };
+    let startRow = 0;
+    let cStyle = 0, cSrc = null, cOps = null, cDate = null, cLines = null, cQty = null;
+
+    const h = findHeader(rows, ['STYLENO'], 5) || findHeader(rows, ['STYLE NO'], 5) || findHeader(rows, ['STYLE_CODE'], 5);
+    if (h) {
+      startRow = h.row + 1;
+      cStyle = h.col['STYLENO'] ?? h.col['STYLE NO'] ?? h.col['STYLE_CODE'];
+      cSrc = h.col['DATASOURCE'] ?? h.col['SOURCE'] ?? null;
+      cOps = h.col['OPCOUNT'] ?? null;
+      cDate = h.col['PLANFIRSTDATE'] ?? h.col['FIRST DATE'] ?? null;
+      cLines = h.col['LINES'] ?? null;
+      cQty = h.col['TOTALPLANQTY'] ?? h.col['PLAN QTY'] ?? null;
+    }
+
+    const set = new Set();
+    const meta = {};
+    for (let i = startRow; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const st = String(r[cStyle] ?? '').trim();
+      const sk = K(st);
+      if (!sk || sk === 'STYLENO' || sk === 'STYLE NO') continue;
+      set.add(sk);
+      meta[sk] = {
+        style: st,
+        dataSource: cSrc !== null ? String(r[cSrc] ?? '').trim() : '',
+        opCount: cOps !== null ? (num(r[cOps]) || 0) : 0,
+        firstDate: cDate !== null ? toSerial(r[cDate]) : null,
+        lines: cLines !== null ? String(r[cLines] ?? '').split(',').map(x => K(x)).filter(Boolean) : [],
+        qty: cQty !== null ? (num(r[cQty]) || 0) : 0
+      };
+    }
+    return { set, meta };
+  }
+
+  // Standard Factory SAM Saving Rules:
+  //   % saving:
+  //     - Spread fabric: 30%
+  //     - Cutting auto:  30%
+  //     - Cutting:       10%
+  //     - Endline inspection: 15%
+  //   Fixed SAM saving:
+  //     - Packing 110: -0.0141
+  //     - Packing 120: -0.0034
+  //     - Strap:       -0.0050
+  const STANDARD_SAVING_RULES = [
+    { id: 'SPREAD_FABRIC', label: 'Spread fabric (-30%)', kind: 'pct', value: 30 },
+    { id: 'CUTTING_AUTO',  label: 'Cutting auto (-30%)',  kind: 'pct', value: 30 },
+    { id: 'CUTTING',       label: 'Cutting (-10%)',       kind: 'pct', value: 10 },
+    { id: 'ENDLINE_INSP',  label: 'Endline inspection (-15%)', kind: 'pct', value: 15 },
+    { id: 'PACKING_110',   label: 'Packing 110 (-0.0141)', kind: 'sam', value: 0.0141 },
+    { id: 'PACKING_120',   label: 'Packing 120 (-0.0034)', kind: 'sam', value: 0.0034 },
+    { id: 'STRAP',         label: 'Strap (-0.0050)',      kind: 'sam', value: 0.0050 }
+  ];
+
+  function applyPctDeduct(verA, pct) {
+    const v = num(verA);
+    const p = num(pct);
+    if (v === null || p === null) return null;
+    return round4(Math.max(0, v * (1 - p / 100)));
+  }
+
+  function matchStandardSavingRule(op) {
+    if (!op) return null;
+    const verA = num(op.verA);
+    if (verA === null || verA <= 0) return null;
+
+    const opNo = String(op.opNo ?? '').trim();
+    const name = String(op.opName ?? '').trim();
+    const mach = K(op.machine);
+    const typ = K(op.type);
+    const dept = String(op.dept ?? '').trim() || mapDepartment(typ);
+
+    let rule = null;
+
+    // 1. Packing 110 / 120 (fixed SAM)
+    if (opNo === '110' || /\bpacking\s*110\b/i.test(name)) {
+      rule = STANDARD_SAVING_RULES[4];
+    } else if (opNo === '120' || /\bpacking\s*120\b/i.test(name)) {
+      rule = STANDARD_SAVING_RULES[5];
+    }
+    // 2. Strap (fixed SAM)
+    else if (dept === 'Strap' || typ === 'T') {
+      rule = STANDARD_SAVING_RULES[6];
+    }
+    // 3. Spread fabric (30%)
+    else if (mach === 'ASDM' || (dept === 'Cutting' && /\b(spread|spead)/i.test(name))) {
+      rule = STANDARD_SAVING_RULES[0];
+    }
+    // 4. Cutting auto (30%)
+    else if (mach === 'CACM' || (dept === 'Cutting' && /auto/i.test(name) && /cut/i.test(name))) {
+      rule = STANDARD_SAVING_RULES[1];
+    }
+    // 5. General Cutting (10%)
+    else if (dept === 'Cutting' || ['C', 'C1', 'C2', 'C3', 'C4', 'H', 'H1', 'PP'].includes(typ)) {
+      rule = STANDARD_SAVING_RULES[2];
+    }
+    // 6. Endline inspection / Quality (15%)
+    else if (dept === 'Quality' || typ === 'I' || /endline\s*inspect/i.test(name)) {
+      rule = STANDARD_SAVING_RULES[3];
+    }
+
+    if (!rule) return null;
+    const proposedSam = rule.kind === 'pct'
+      ? applyPctDeduct(verA, rule.value)
+      : round4(Math.max(0, verA - rule.value));
+    if (proposedSam === null || !(proposedSam < verA - 1e-9)) return null;
+
+    return {
+      id: rule.id,
+      label: rule.label,
+      kind: rule.kind,
+      value: rule.value,
+      proposedSam,
+      saving: round4(verA - proposedSam)
+    };
+  }
+
+  function updateStylePlan(sp, plan, loadId, meta) {
+    if (!sp || !sp.styles) sp = { styles: {}, loads: [], lineUnit: {} };
+    if (!sp.lineUnit) sp.lineUnit = {};
+    Object.assign(sp.lineUnit, plan.lineUnit || {});
+
+    const isFirst = Object.keys(sp.styles).length === 0;
+    let nNew = 0;
+    for (const [sk, lines] of Object.entries(plan.styles)) {
+      const arr = Object.entries(lines).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+      const minD = arr[0][1];
+      const firstLines = arr.filter(x => x[1] === minD).map(x => x[0]);
+      const others = arr.filter(x => x[1] !== minD);
+      const sm = (plan.styleMeta && plan.styleMeta[sk]) || {};
+      const rec = sp.styles[sk];
+      if (rec) {
+        if (rec.firstDate < plan.start) {
+          rec.otherLines = arr;
+        } else {
+          rec.firstDate = minD;
+          rec.firstLines = firstLines;
+          rec.otherLines = others;
+        }
+        if (sm.customer) rec.customer = sm.customer;
+        if (sm.qty) rec.qty = sm.qty;
+        if (sm.sewSam !== null && sm.sewSam !== undefined) rec.sewSam = sm.sewSam;
+        rec.lastLoad = loadId;
+      } else {
+        sp.styles[sk] = {
+          style: plan.disp[sk],
+          firstDate: minD,
+          firstLines,
+          otherLines: others,
+          baseline: isFirst && minD === plan.start,
+          customer: sm.customer || '',
+          qty: sm.qty || 0,
+          sewSam: sm.sewSam ?? null,
+          firstSeenLoad: loadId,
+          lastLoad: loadId
+        };
+        nNew++;
+      }
+    }
+    sp.loads.push(Object.assign({
+      loadId,
+      planStart: plan.start,
+      planEnd: plan.end,
+      planRows: plan.rows,
+      styles: Object.keys(plan.styles).length,
+      newStyles: nNew
+    }, meta || {}));
+    return { sp, newStyles: nNew };
+  }
+
+  // Parse imported single-style or multi-style Version A Excel sheet
+  function parseStyleImportRows(rows, fallbackStyle) {
+    let hdrRow = -1, col = {};
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const r = rows[i] || [];
+      const map = {};
+      for (let c = 0; c < r.length; c++) {
+        const h = K(r[c]).replace(/\s+/g, ' ');
+        if (h && !(h in map)) map[h] = c;
+      }
+      if (('GXCODE' in map || 'CODE' in map || 'OPN CODE' in map) &&
+          ('BASESAM' in map || 'BASE SAM' in map || 'SAM' in map || 'VERSION A' in map || 'ORIGINAL SAM' in map || 'SAMVALUE' in map)) {
+        hdrRow = i;
+        col = map;
+        break;
+      }
+    }
+    if (hdrRow < 0) {
+      throw new Error('Cannot find headers (GxCode / BaseSAM) in imported file.');
+    }
+    const cStyle = col['STYLENO'] ?? col['STYLE NO'] ?? col['STYLE'] ?? null;
+    const cOpNo = col['OPERATIONNO'] ?? col['OPERATION NO'] ?? col['GXNO'] ?? col['OPNO'] ?? col['OP#'] ?? null;
+    const cCode = col['GXCODE'] ?? col['CODE'] ?? col['OPN CODE'];
+    const cName = col['OPN NAME'] ?? col['OPERATIONNAME'] ?? col['OPERATION NAME'] ?? col['GXNAME'] ?? null;
+    const cMach = col['MACHINE'] ?? col['VIEKIND'] ?? null;
+    const cType = col['TYPE'] ?? col['GXTYPE'] ?? null;
+    const cDept = col['DEPARTMENT'] ?? col['DEPT'] ?? null;
+    const cSam = col['VERSION A'] ?? col['ORIGINAL SAM'] ?? col['BASESAM'] ?? col['BASE SAM'] ?? col['SAMVALUE'] ?? col['SAM'];
+
+    const byStyle = {};
+    for (let i = hdrRow + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const codeRaw = String(r[cCode] ?? '').trim();
+      const codeKey = cleanGxCode(codeRaw);
+      if (!codeKey) continue;
+      const stRaw = (cStyle !== null ? String(r[cStyle] ?? '').trim() : '') || String(fallbackStyle || '').trim();
+      const sk = K(stRaw);
+      if (!sk) continue;
+      const type = cType !== null ? String(r[cType] ?? '').trim() : '';
+      const dept = (cDept !== null ? String(r[cDept] ?? '').trim() : '') || mapDepartment(type);
+      const verA = round4(num(r[cSam]));
+      if (!byStyle[sk]) byStyle[sk] = { style: stRaw, ops: [] };
+      byStyle[sk].ops.push({
+        style: stRaw,
+        styleKey: sk,
+        opNo: cOpNo !== null ? String(r[cOpNo] ?? '').trim() : String(byStyle[sk].ops.length + 1),
+        code: codeRaw || codeKey,
+        codeKey,
+        opName: cName !== null ? String(r[cName] ?? '').trim() : '',
+        machine: cMach !== null ? String(r[cMach] ?? '').trim() : '',
+        type,
+        dept,
+        verA,
+        mk: null,
+        effSerial: null,
+        effDate: ''
+      });
+    }
+    return byStyle;
+  }
+
+  // Compare a style's operations against the Core Library + Standard Saving Rules + saved IE decisions
+  function compareStyleWithLibrary(styleOps, coreLibMap, savedRec) {
+    const savedByKey = {};
+    if (savedRec && Array.isArray(savedRec.ops)) {
+      for (const s of savedRec.ops) {
+        const k = (s.opNo || '') + '|' + cleanGxCode(s.codeKey || s.code);
+        savedByKey[k] = s;
+      }
+    }
+
+    const rows = [];
+    let totalVerA = 0;
+    let totalFinal = 0;
+    let totalProposed = 0;
+    let inLibCount = 0;
+    let stdRuleCount = 0;
+    let needSavingCount = 0;
+    let appliedCount = 0;
+    let manualSavedCount = 0;
+
+    for (let i = 0; i < styleOps.length; i++) {
+      const op = styleOps[i];
+      const codeKey = cleanGxCode(op.codeKey || op.code);
+      const verA = round4(num(op.verA));
+      const lib = codeKey && coreLibMap ? coreLibMap[codeKey] : null;
+      const rowKey = (op.opNo || '') + '|' + codeKey;
+      const prev = savedByKey[rowKey] || null;
+
+      const hasLibProposal = !!(lib && verA !== null && lib.mk < verA - 1e-9);
+      const proposedSam = hasLibProposal ? lib.mk : null;
+      const stdRule = matchStandardSavingRule({
+        opNo: op.opNo,
+        opName: op.opName || (lib ? lib.opName : ''),
+        machine: op.machine || (lib ? lib.machine : ''),
+        type: op.type || (lib ? lib.type : ''),
+        dept: op.dept || (lib ? lib.dept : '') || mapDepartment(op.type),
+        verA
+      });
+
+      if (hasLibProposal) inLibCount++;
+      else {
+        needSavingCount++;
+        if (stdRule) stdRuleCount++;
+      }
+
+      let action = prev ? prev.action : (hasLibProposal ? 'PROPOSED' : 'PENDING');
+      let newSam = prev && prev.newSam !== null && prev.newSam !== undefined ? round4(num(prev.newSam)) : null;
+      let remark = prev ? String(prev.remark || '') : '';
+
+      if (action === 'APPLY_LIB' && newSam === null && proposedSam !== null) {
+        newSam = proposedSam;
+      }
+
+      if (action === 'APPLY_LIB') appliedCount++;
+      if ((action === 'MANUAL_SAVING' || action === 'STD_RULE' || action === 'PCT_DEDUCT') && newSam !== null && verA !== null && newSam < verA - 1e-9) manualSavedCount++;
+
+      const effectiveSam = (newSam !== null) ? newSam : (proposedSam !== null ? proposedSam : verA);
+      const saving = (verA !== null && newSam !== null) ? round4(verA - newSam) : 0;
+      const potentialSaving = (verA !== null && proposedSam !== null) ? round4(verA - proposedSam) : 0;
+
+      if (verA !== null) totalVerA += verA;
+      if (effectiveSam !== null) totalProposed += effectiveSam;
+      if (newSam !== null) totalFinal += newSam;
+      else if (verA !== null) totalFinal += verA;
+
+      rows.push({
+        idx: i,
+        rowKey,
+        opNo: op.opNo,
+        code: op.code || codeKey,
+        codeKey,
+        opName: op.opName || (lib ? lib.opName : ''),
+        machine: op.machine || (lib ? lib.machine : ''),
+        type: op.type || (lib ? lib.type : ''),
+        dept: op.dept || (lib ? lib.dept : '') || mapDepartment(op.type),
+        verA,
+        dbMk: op.mk ?? null,
+        hasLibProposal,
+        inLibrary: !!lib,
+        lib,
+        proposedSam,
+        stdRule,
+        potentialSaving,
+        action,
+        newSam,
+        saving,
+        remark
+      });
+    }
+
+    totalVerA = round4(totalVerA);
+    totalFinal = round4(totalFinal);
+    totalProposed = round4(totalProposed);
+    const totalSaving = round4(totalVerA - totalFinal);
+    const savingPct = totalVerA > 0 ? round4((totalSaving / totalVerA) * 100) : 0;
+    const potentialTotalSaving = round4(totalVerA - totalProposed);
+
+    return {
+      rows,
+      summary: {
+        totalOps: rows.length,
+        inLibCount,
+        stdRuleCount,
+        needSavingCount,
+        appliedCount,
+        manualSavedCount,
+        totalVerA,
+        totalFinal,
+        totalSaving,
+        savingPct,
+        potentialTotalSaving
+      }
+    };
+  }
+
+  // Extract new or improved codes from saved style decisions to add to the Core Library
+  function extractNewLibraryAdditions(styleName, comparedRows, coreLibMap, userName, dateIso) {
+    const out = [];
+    const effSerial = toSerial(dateIso) ?? todaySerial();
+    const savedDate = dateIso || fmtIsoDate(effSerial);
+
+    for (const r of comparedRows) {
+      if (!r.codeKey || r.verA === null || r.newSam === null) continue;
+      if (!(r.newSam < r.verA - 1e-9)) continue;
+
+      const existing = coreLibMap ? coreLibMap[r.codeKey] : null;
+      const isNewCode = !existing;
+      const isBetter = existing && (r.newSam < existing.mk - 1e-9);
+
+      if (isNewCode || isBetter) {
+        out.push({
+          code: r.code || r.codeKey,
+          codeKey: r.codeKey,
+          opName: r.opName || '',
+          machine: r.machine || '',
+          type: r.type || '',
+          dept: r.dept || '',
+          verA: r.verA,
+          mk: r.newSam,
+          effSerial,
+          effDate: savedDate,
+          savedDate,
+          savedBy: userName || '',
+          sourceStyle: styleName || '',
+          remark: r.remark || '',
+          source: 'IE Saving',
+          reason: isNewCode ? 'NEW_CODE' : 'IMPROVED'
+        });
+      }
+    }
+    return out;
+  }
+
+  // Aggregate savings by PU x Department, by Month (using frozen dailyHistory), by Customer, and by PU
+  // mode: 'ACTUAL_AND_PROPOSED' | 'ACTUAL_ONLY'
+  // opts: { dailyHistory, deptFilter, puFilter, scope, wkS }
+  function computeDashboardData(styleItems, getOpsFn, coreLibMap, savedStyles, mode, opts) {
+    const useProp = mode !== 'ACTUAL_ONLY';
+    const o = opts || {};
+    const deptFilter = o.deptFilter || o.puChartDept || '';
+    const dailyHistory = o.dailyHistory || null;
+
+    const byDeptMap = {};
+    const byPuMap = {};
+    const byPuDeptMap = {};
+    const byCustMap = {};
+    const byMonthMap = {};
+    const allDeptsSet = new Set();
+
+    let styleCount = 0;
+    let totalPlanStyles = styleItems.length;
+    let stylesWithSaving = 0;
+    let mk026Styles = 0;
+    let ieSavedStyles = 0;
+    let opsCount = 0;
+    let totalQty = 0;
+    let totalVerA = 0;
+    let totalFinalSam = 0;
+    let totalSavedSam = 0;
+    let totalMinutesSaved = 0;
+    let mk026Minutes = 0;
+    let ieSavedMinutes = 0;
+    let proposedMinutes = 0;
+
+    function ensureBucket(dict, key, init) {
+      if (!dict[key]) {
+        dict[key] = Object.assign({
+          stylesSet: new Set(), qty: 0, origSam: 0, finalSam: 0, savedSam: 0,
+          origMins: 0, minutesSaved: 0, mk026Mins: 0, ieMins: 0, propMins: 0, ops: 0
+        }, init);
+      }
+      return dict[key];
+    }
+
+    const allowedSet = new Set(styleItems.map(x => x.key));
+
+    const histStyleQty = {};
+    const histMonthly = [];
+    if (dailyHistory && dailyHistory.days) {
+      const wkS = o.wkS;
+      const wkE = wkS !== undefined ? wkS + 6 : null;
+      const monthAgg = {};
+      for (const [iso, bucket] of Object.entries(dailyHistory.days)) {
+        const ds = toSerial(iso);
+        if (o.scope === 'WEEK' && wkE !== null && ds !== null && (ds < wkS || ds > wkE)) continue;
+        const ym = iso.slice(0, 7);
+        for (const rec of Object.values(bucket || {})) {
+          if (!rec || !(rec.qty > 0)) continue;
+          if (allowedSet.size && !allowedSet.has(rec.sk)) continue;
+          if (o.puFilter && rec.pu !== o.puFilter) continue;
+          histStyleQty[rec.sk] = (histStyleQty[rec.sk] || 0) + rec.qty;
+          const mk = ym + '|' + rec.sk + '|' + (rec.pu || 'ALL');
+          if (!monthAgg[mk]) monthAgg[mk] = { ym, sk: rec.sk, pu: rec.pu || 'ALL', customer: rec.customer || '', qty: 0 };
+          monthAgg[mk].qty += rec.qty;
+        }
+      }
+      for (const v of Object.values(monthAgg)) histMonthly.push(v);
+    }
+
+    const styleMetrics = {};
+
+    for (const item of styleItems) {
+      const ops = getOpsFn(item.key);
+      if (!ops || !ops.length) continue;
+
+      const savedRec = savedStyles ? savedStyles[item.key] : null;
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec);
+      const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
+      const cust = item.customer || 'Other';
+      const qty = histStyleQty[item.key] !== undefined ? histStyleQty[item.key] : (Number(item.qty) || 0);
+
+      let matchedOpsInStyle = 0;
+      let styleHasSaving = false;
+      let styleHasMk026 = false;
+      let styleHasIe = !!(savedRec && savedRec.savedAt);
+      const sm = { origSam: 0, finalSam: 0, savedSam: 0, mk026Sam: 0, ieSam: 0, propSam: 0 };
+
+      const styleDeptSeen = new Set();
+      const stylePuDeptSeen = new Set();
+      const stylePuSeen = new Set();
+      let custAdded = false;
+
+      for (const r of cmp.rows) {
+        if (r.verA === null) continue;
+        const dept = r.dept || 'Other';
+        allDeptsSet.add(dept);
+        if (deptFilter && dept !== deptFilter) continue;
+
+        matchedOpsInStyle++;
+        let finalSam = r.verA;
+        let srcKind = 'NONE';
+
+        if (r.newSam !== null) {
+          finalSam = r.newSam;
+          srcKind = 'IE';
+        } else if (r.dbMk !== null && r.dbMk !== undefined) {
+          finalSam = r.dbMk;
+          srcKind = 'MK026';
+          styleHasMk026 = true;
+        } else if (useProp) {
+          if (r.proposedSam !== null) { finalSam = r.proposedSam; srcKind = 'PROP'; }
+          else if (r.stdRule && r.stdRule.proposedSam !== null) { finalSam = r.stdRule.proposedSam; srcKind = 'PROP'; }
+        }
+
+        const netSaved = srcKind === 'MK026'
+          ? round4(r.verA - finalSam)
+          : (finalSam < r.verA - 1e-9 ? round4(r.verA - finalSam) : 0);
+        if (netSaved > 1e-9) styleHasSaving = true;
+
+        const origM = r.verA * qty;
+        const mins = netSaved * qty;
+        const mkM = srcKind === 'MK026' ? mins : 0;
+        const ieM = srcKind === 'IE' ? mins : 0;
+        const prM = srcKind === 'PROP' ? mins : 0;
+
+        sm.origSam += r.verA;
+        sm.finalSam += finalSam;
+        sm.savedSam += netSaved;
+        if (srcKind === 'MK026') sm.mk026Sam += netSaved;
+        if (srcKind === 'IE') sm.ieSam += netSaved;
+        if (srcKind === 'PROP') sm.propSam += netSaved;
+
+        opsCount++;
+        totalVerA += r.verA;
+        totalFinalSam += finalSam;
+        totalSavedSam += netSaved;
+        totalMinutesSaved += mins;
+        mk026Minutes += mkM;
+        ieSavedMinutes += ieM;
+        proposedMinutes += prM;
+
+        // Customer bucket
+        const custBucket = ensureBucket(byCustMap, cust, { customer: cust });
+        if (!custAdded) {
+          custAdded = true;
+          custBucket.stylesSet.add(item.key);
+          custBucket.qty += qty;
+        }
+        custBucket.origSam += r.verA;
+        custBucket.finalSam += finalSam;
+        custBucket.savedSam += netSaved;
+        custBucket.origMins += origM;
+        custBucket.minutesSaved += mins;
+        custBucket.mk026Mins += mkM;
+        custBucket.ieMins += ieM;
+        custBucket.propMins += prM;
+        custBucket.ops++;
+
+        // PU bucket
+        const puBucket = ensureBucket(byPuMap, pu, { pu });
+        if (!stylePuSeen.has(pu)) {
+          stylePuSeen.add(pu);
+          puBucket.stylesSet.add(item.key);
+          puBucket.qty += qty;
+        }
+        puBucket.origSam += r.verA;
+        puBucket.finalSam += finalSam;
+        puBucket.savedSam += netSaved;
+        puBucket.origMins += origM;
+        puBucket.minutesSaved += mins;
+        puBucket.mk026Mins += mkM;
+        puBucket.ieMins += ieM;
+        puBucket.propMins += prM;
+        puBucket.ops++;
+
+        // Department bucket
+        const dBucket = ensureBucket(byDeptMap, dept, { dept });
+        if (!styleDeptSeen.has(dept)) {
+          styleDeptSeen.add(dept);
+          dBucket.stylesSet.add(item.key);
+          dBucket.qty += qty;
+        }
+        dBucket.origSam += r.verA;
+        dBucket.finalSam += finalSam;
+        dBucket.savedSam += netSaved;
+        dBucket.origMins += origM;
+        dBucket.minutesSaved += mins;
+        dBucket.mk026Mins += mkM;
+        dBucket.ieMins += ieM;
+        dBucket.propMins += prM;
+        dBucket.ops++;
+
+        // PU x Dept matrix bucket
+        const pdKey = pu + '||' + dept;
+        const pdBucket = ensureBucket(byPuDeptMap, pdKey, { pu, dept });
+        if (!stylePuDeptSeen.has(pdKey)) {
+          stylePuDeptSeen.add(pdKey);
+          pdBucket.stylesSet.add(item.key);
+          pdBucket.qty += qty;
+        }
+        pdBucket.origSam += r.verA;
+        pdBucket.finalSam += finalSam;
+        pdBucket.savedSam += netSaved;
+        pdBucket.origMins += origM;
+        pdBucket.minutesSaved += mins;
+        pdBucket.mk026Mins += mkM;
+        pdBucket.ieMins += ieM;
+        pdBucket.propMins += prM;
+        pdBucket.ops++;
+      }
+
+      if (matchedOpsInStyle > 0) {
+        styleCount++;
+        totalQty += qty;
+        styleMetrics[item.key] = sm;
+        if (styleHasSaving) stylesWithSaving++;
+        if (styleHasMk026) mk026Styles++;
+        if (styleHasIe) ieSavedStyles++;
+      }
+    }
+
+    for (const m of histMonthly) {
+      const sm = styleMetrics[m.sk];
+      if (!sm) continue;
+      const mb = ensureBucket(byMonthMap, m.ym, { month: m.ym });
+      mb.stylesSet.add(m.sk);
+      mb.qty += m.qty;
+      mb.origSam += sm.origSam;
+      mb.finalSam += sm.finalSam;
+      mb.savedSam += sm.savedSam;
+      mb.origMins += sm.origSam * m.qty;
+      mb.minutesSaved += sm.savedSam * m.qty;
+      mb.mk026Mins += sm.mk026Sam * m.qty;
+      mb.ieMins += sm.ieSam * m.qty;
+      mb.propMins += sm.propSam * m.qty;
+    }
+
+    function finalize(b) {
+      const origSam = round4(b.origSam);
+      const finalSam = round4(b.finalSam);
+      const savedSam = round4(b.savedSam);
+      const minutesSaved = Math.round(b.minutesSaved * 100) / 100;
+      const sahSaved = Math.round((b.minutesSaved / 60) * 100) / 100;
+      const mk026Sah = Math.round((b.mk026Mins / 60) * 100) / 100;
+      const ieSah = Math.round((b.ieMins / 60) * 100) / 100;
+      const propSah = Math.round((b.propMins / 60) * 100) / 100;
+      const savingPct = b.origMins > 0
+        ? round4((b.minutesSaved / b.origMins) * 100)
+        : (origSam > 0 ? round4((savedSam / origSam) * 100) : 0);
+      return {
+        pu: b.pu,
+        dept: b.dept,
+        customer: b.customer,
+        month: b.month,
+        styles: b.stylesSet.size,
+        ops: b.ops,
+        qty: Math.round(b.qty),
+        origSam,
+        finalSam,
+        savedSam,
+        savingPct,
+        minutesSaved,
+        sahSaved,
+        mk026Sah,
+        ieSah,
+        propSah
+      };
+    }
+
+    const byMonth = Object.values(byMonthMap).map(finalize).sort((a, b) => String(a.month).localeCompare(String(b.month)));
+    const byDept = Object.values(byDeptMap).map(finalize).sort((a, b) => b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
+    const byPU = Object.values(byPuMap).map(finalize).sort((a, b) => b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
+    const byCustomer = Object.values(byCustMap).map(finalize).sort((a, b) => b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
+    const byPuDept = Object.values(byPuDeptMap).map(finalize).sort((a, b) => a.pu.localeCompare(b.pu) || b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
+    const allDepts = [...allDeptsSet].sort();
+
+    totalVerA = round4(totalVerA);
+    totalFinalSam = round4(totalFinalSam);
+    totalSavedSam = round4(totalSavedSam);
+    const avgSavingPct = totalVerA > 0 ? round4((totalSavedSam / totalVerA) * 100) : 0;
+    const coveragePct = totalPlanStyles > 0 ? round4((stylesWithSaving / totalPlanStyles) * 100) : 0;
+
+    return {
+      totals: {
+        totalPlanStyles,
+        styleCount,
+        stylesWithSaving,
+        mk026Styles,
+        ieSavedStyles,
+        coveragePct,
+        opsCount,
+        totalQty: Math.round(totalQty),
+        totalVerA,
+        totalFinalSam,
+        totalSavedSam,
+        avgSavingPct,
+        totalMinutesSaved: Math.round(totalMinutesSaved * 100) / 100,
+        totalSahSaved: Math.round((totalMinutesSaved / 60) * 100) / 100,
+        mk026Sah: Math.round((mk026Minutes / 60) * 100) / 100,
+        ieSavedSah: Math.round((ieSavedMinutes / 60) * 100) / 100,
+        proposedSah: Math.round((proposedMinutes / 60) * 100) / 100
+      },
+      allDepts,
+      byMonth,
+      byDept,
+      byPU,
+      byCustomer,
+      byPuDept
+    };
+  }
+
+  // Build flat operation-level detail rows across all styles for the "Style Detail" tab
+  function buildStyleDetailRows(styleItems, getOpsFn, coreLibMap, savedStyles, histStyleQty) {
+    const out = [];
+    for (const item of styleItems) {
+      const ops = getOpsFn(item.key);
+      if (!ops || !ops.length) continue;
+      const savedRec = savedStyles ? savedStyles[item.key] : null;
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec);
+      const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
+      const cust = item.customer || '';
+      const qty = (histStyleQty && histStyleQty[item.key] !== undefined) ? histStyleQty[item.key] : (Number(item.qty) || 0);
+
+      for (const r of cmp.rows) {
+        let finalSam = r.verA;
+        let status = 'No Saving';
+        if (r.newSam !== null) {
+          finalSam = r.newSam;
+          status = 'IE Saved';
+        } else if (r.dbMk !== null && r.dbMk !== undefined) {
+          finalSam = r.dbMk;
+          status = 'MK026';
+        } else if (r.proposedSam !== null) {
+          finalSam = r.proposedSam;
+          status = 'Proposed';
+        } else if (r.stdRule && r.stdRule.proposedSam !== null) {
+          finalSam = r.stdRule.proposedSam;
+          status = 'Std Rule';
+        }
+        const saved = (r.verA !== null && finalSam !== null) ? round4(r.verA - finalSam) : 0;
+        const pct = (r.verA && r.verA > 0) ? round4((saved / r.verA) * 100) : 0;
+        const sah = Math.round(((saved * qty) / 60) * 100) / 100;
+        out.push({
+          styleKey: item.key,
+          style: item.style,
+          pu,
+          customer: cust,
+          dept: r.dept || 'Other',
+          opNo: r.opNo,
+          code: r.code,
+          opName: r.opName,
+          machine: r.machine,
+          verA: r.verA,
+          finalSam,
+          saved,
+          pct,
+          qty: Math.round(qty),
+          sah,
+          status
+        });
+      }
+    }
+    return out;
+  }
+
+  // Build ranked list of orders/styles still in Costing stage (DB2), ordered by days remaining until loading date.
+  // <= 3 days remaining (including overdue < 0) is flagged URGENT (red highlight).
+  // opts: { stage: 'COSTING_ONLY' | 'ALL_NEED', puFilter: '', maxDays: null, urgentDays: 3 }
+  function buildCostingStatusRows(spStyles, newStylesMeta, savedStyles, getOpsFn, pusOfStyleFn, todaySer, opts) {
+    const o = opts || {};
+    const stage = o.stage || 'COSTING_ONLY';
+    const puFilter = o.puFilter || '';
+    const maxDays = (o.maxDays !== null && o.maxDays !== undefined && o.maxDays !== '') ? Number(o.maxDays) : null;
+    const urgentDays = o.urgentDays !== undefined ? o.urgentDays : 3;
+    const today = (todaySer !== null && todaySer !== undefined) ? todaySer : todaySerial();
+
+    const rows = [];
+    for (const [sk, rec] of Object.entries(spStyles || {})) {
+      const ns = newStylesMeta ? newStylesMeta[sk] : null;
+      const ds = ns ? String(ns.dataSource || '') : '';
+      const isCosting = /DB2|COSTING/i.test(ds);
+      const isMk023 = /DB1|MK023/i.test(ds);
+      if (stage === 'COSTING_ONLY' && !isCosting) continue;
+      if (stage === 'ALL_NEED' && !isCosting && !isMk023) continue;
+
+      const pus = pusOfStyleFn ? pusOfStyleFn(rec) : ['ALL'];
+      if (puFilter && !pus.includes(puFilter)) continue;
+
+      const loadSer = rec.firstDate !== null && rec.firstDate !== undefined ? rec.firstDate : (ns ? ns.firstDate : null);
+      if (loadSer === null || loadSer === undefined) continue;
+      const daysRemain = loadSer - today;
+      if (maxDays !== null && daysRemain > maxDays) continue;
+
+      const ops = getOpsFn ? (getOpsFn(sk) || []) : [];
+      const saved = savedStyles ? savedStyles[sk] : null;
+      const isSaved = !!(saved && saved.savedAt);
+
+      let urgency = 'UPCOMING';
+      if (daysRemain < 0) urgency = 'OVERDUE';
+      else if (daysRemain <= urgentDays) urgency = 'URGENT';
+      else if (daysRemain <= 7) urgency = 'SOON';
+
+      rows.push({
+        styleKey: sk,
+        style: rec.style,
+        pu: pus[0] || 'ALL',
+        lines: (rec.firstLines || []).join(', '),
+        customer: rec.customer || '',
+        loadingDate: loadSer,
+        loadingDateFmt: fmtDate(loadSer),
+        daysRemain,
+        urgency,
+        qty: Math.round(Number(rec.qty || (ns ? ns.qty : 0)) || 0),
+        dataSource: ds || 'DB2 (Costing)',
+        opsCount: ops.length || (ns ? ns.opCount : 0),
+        savingStatus: isSaved ? 'IE Saved' : 'Pending Saving',
+        savedBy: isSaved ? (saved.savedBy || '') : ''
+      });
+    }
+
+    rows.sort((a, b) => a.daysRemain - b.daysRemain || b.qty - a.qty || a.style.localeCompare(b.style));
+    rows.forEach((r, idx) => { r.rank = idx + 1; });
+    return rows;
+  }
+
+  return {
+    IGNORE_STYLES,
+    STANDARD_SAVING_RULES,
+    pad, K, cleanGxCode, num, round4,
+    toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
+    mapDepartment, findHeader,
+    parseDataConso, buildCoreLibrary,
+    parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
+    parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,
+    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows
+  };
+});
