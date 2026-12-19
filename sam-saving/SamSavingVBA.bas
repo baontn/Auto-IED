@@ -562,6 +562,129 @@ Fail:
 End Sub
 
 ' ============================================================
+' Step 4 (Option C Archive): Step4_SyncIELibraryFromFolder
+'   Reads all per-style *.tsv files from the shared folder
+'   (data\sam_saving\additions\) written by the SAM Saving web
+'   tool, deduplicates by GxCode (newest Saved Date wins, then
+'   lowest MK026 SAM), and writes a clean read-only archive
+'   sheet "IE Saved Library" inside SAM Saving Template.xlsm.
+'
+'   Note: The shared folder remains the live multi-user source
+'   of truth. Only 1 person (Supervisor/Admin) runs this sync
+'   periodically so Excel never blocks daily IE work.
+' ============================================================
+Sub Step4_SyncIELibraryFromFolder()
+    Dim fd As FileDialog
+    Dim folderPath As String, fn As String, fullPath As String
+    Dim fNum As Integer, lineTxt As String, parts As Variant
+    Dim dict As Object, rec As Variant, prev As Variant
+    Dim codeKey As String, newDate As String, prevDate As String
+    Dim newSam As Double, prevSam As Double
+    Dim ws As Worksheet, outArr() As Variant, keys As Variant
+    Dim i As Long, j As Long, fileCount As Long, totalCodes As Long
+    Dim defaultPath As String
+
+    On Error GoTo Fail
+
+    ' Default to sam_saving\additions next to this workbook if it exists
+    defaultPath = ThisWorkbook.Path & "\sam_saving\additions"
+    Set fd = Application.FileDialog(msoFileDialogFolderPicker)
+    fd.Title = "Select shared folder: data\sam_saving\additions"
+    If Dir(defaultPath, vbDirectory) <> "" Then fd.InitialFileName = defaultPath & "\"
+    If fd.Show <> -1 Then Exit Sub
+    folderPath = fd.SelectedItems(1)
+    If Right$(folderPath, 1) <> "\" Then folderPath = folderPath & "\"
+
+    Application.ScreenUpdating = False
+    Application.StatusBar = "Syncing IE Saved Library from " & folderPath & "..."
+
+    Set dict = CreateObject("Scripting.Dictionary")
+    fileCount = 0
+
+    fn = Dir(folderPath & "*.tsv")
+    Do While fn <> ""
+        fileCount = fileCount + 1
+        fullPath = folderPath & fn
+        fNum = FreeFile
+        Open fullPath For Input As #fNum
+        If Not EOF(fNum) Then Line Input #fNum, lineTxt ' skip header row
+        Do While Not EOF(fNum)
+            Line Input #fNum, lineTxt
+            If Trim(lineTxt) <> "" Then
+                parts = Split(lineTxt, vbTab)
+                If UBound(parts) >= 12 Then
+                    codeKey = UCase(CleanGxCodeSS(CStr(parts(1))))
+                    If codeKey <> "" Then
+                        newDate = Trim(CStr(parts(9)))
+                        newSam = Val(parts(6))
+                        If Not dict.Exists(codeKey) Then
+                            dict.Add codeKey, parts
+                        Else
+                            prev = dict(codeKey)
+                            prevDate = Trim(CStr(prev(9)))
+                            prevSam = Val(prev(6))
+                            If newDate > prevDate Or (newDate = prevDate And newSam < prevSam) Then
+                                dict(codeKey) = parts
+                            End If
+                        End If
+                    End If
+                End If
+            End If
+        Loop
+        Close #fNum
+        fn = Dir()
+    Loop
+
+    Set ws = GetOrCreateWs("IE Saved Library")
+    ws.Cells.Clear
+    ws.Range("A1").Value = "IE Saved Library (Synced from shared folder - do not edit manually)"
+    ws.Range("A1").Font.Bold = True
+    ws.Range("H1").Value = "Last synced: " & Format(Now, "dd/mm/yyyy hh:nn")
+    ws.Range("H1").Font.Italic = True
+
+    ws.Range("A2:M2").Value = Array("Department", "GxCode", "Opn Name", "Machine", "Type", _
+                                    "Version A SAM", "MK026 SAM", "Saving Delta", "Saving %", _
+                                    "Saved Date", "Saved By", "Source Style", "Remark")
+    ws.Range("A2:M2").Font.Bold = True
+    ws.Range("A2:M2").Interior.Color = RGB(221, 235, 247)
+
+    totalCodes = dict.Count
+    If totalCodes > 0 Then
+        keys = dict.Keys
+        ReDim outArr(1 To totalCodes, 1 To 13)
+        For i = 1 To totalCodes
+            rec = dict(keys(i - 1))
+            For j = 1 To 13
+                If j >= 6 And j <= 9 Then
+                    outArr(i, j) = Val(rec(j - 1))
+                Else
+                    outArr(i, j) = CStr(rec(j - 1))
+                End If
+            Next j
+        Next i
+        ws.Range(ws.Cells(3, 1), ws.Cells(totalCodes + 2, 13)).Value = outArr
+        ws.Range(ws.Cells(3, 6), ws.Cells(totalCodes + 2, 8)).NumberFormat = "0.0000"
+        ws.Range(ws.Cells(3, 9), ws.Cells(totalCodes + 2, 9)).NumberFormat = "0.0"
+    End If
+
+    ws.Columns.AutoFit
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+
+    MsgBox "Sync Complete!" & vbCrLf & _
+           "- Read " & fileCount & " style addition file(s)" & vbCrLf & _
+           "- Synced " & totalCodes & " unique IE-saved code(s) into sheet 'IE Saved Library'.", vbInformation
+    Exit Sub
+
+Fail:
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    On Error Resume Next
+    Close #fNum
+    MsgBox "Step4_SyncIELibraryFromFolder failed: " & Err.Description, vbCritical
+End Sub
+
+' ============================================================
 ' Batched DB3 check (only needs StyleNo presence in MK026)
 ' ============================================================
 Private Sub CheckDB3(conn As Object, styles() As String, nStyles As Long, foundDB3 As Object)

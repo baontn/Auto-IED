@@ -290,13 +290,31 @@
       }
     } catch (e) { /* optional */ }
 
-    // 3. Manual library additions
-    const addTxt = await readText(ssDir, 'library_additions.json');
-    if (addTxt) {
-      try { S.additions = JSON.parse(addTxt); } catch (e) { S.additions = []; }
-    } else {
-      S.additions = [];
+    // 3. Manual library additions (per-style files in additions/ for zero-overwrite multi-user safety + legacy fallback)
+    const addMap = new Map();
+    const mergeAdds = arr => {
+      if (!Array.isArray(arr)) return;
+      for (const a of arr) {
+        if (!a) continue;
+        const ck = C.cleanGxCode(a.codeKey || a.code);
+        if (!ck) continue;
+        const prev = addMap.get(ck);
+        const dNew = C.toSerial(a.savedDate || a.effDate) ?? -1;
+        const dPrev = prev ? (C.toSerial(prev.savedDate || prev.effDate) ?? -1) : -2;
+        if (!prev || dNew > dPrev || (dNew === dPrev && (C.num(a.mk) ?? 999) < (C.num(prev.mk) ?? 999))) {
+          addMap.set(ck, a);
+        }
+      }
+    };
+    const legacyAddTxt = await readText(ssDir, 'library_additions.json');
+    if (legacyAddTxt) { try { mergeAdds(JSON.parse(legacyAddTxt)); } catch (e) {} }
+    const addDir = await getSubDir('additions');
+    for await (const [fn, h] of addDir.entries()) {
+      if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
+        try { mergeAdds(JSON.parse(await (await h.getFile()).text())); } catch (e) { console.warn('bad addition file', fn); }
+      }
     }
+    S.additions = [...addMap.values()];
 
     // 4. Saved style records
     const stDir = await getSubDir('styles');
@@ -931,18 +949,32 @@
       };
       S.savedStyles[S.sel] = savedRec;
 
-      // 4. Persist to shared folder or localStorage
+      // 4. Persist to shared folder (per-style JSON + TSV for Option A+C zero-overwrite safety) or localStorage
       if (S.localMode || !S.dataDir) {
         try {
           localStorage.setItem('ss_local_additions', JSON.stringify(S.additions));
           localStorage.setItem('ss_local_saved', JSON.stringify(S.savedStyles));
         } catch (e) {}
       } else {
-        const ssDir = await getSubDir('');
         const stDir = await getSubDir('styles');
         await writeText(stDir, safe(S.sel) + '.json', JSON.stringify(savedRec, null, 2));
         if (newAdds.length) {
-          await writeText(ssDir, 'library_additions.json', JSON.stringify(S.additions, null, 2));
+          const addDir = await getSubDir('additions');
+          await writeText(addDir, safe(S.sel) + '.json', JSON.stringify(newAdds, null, 2));
+          const cleanTsv = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
+          const tsvLines = [
+            ['Department', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'Saved Date', 'Saved By', 'Source Style', 'Remark'].join('\t')
+          ];
+          newAdds.forEach(a => {
+            const sav = C.round4(a.verA - a.mk);
+            const pct = a.verA > 0 ? C.round4((sav / a.verA) * 100) : 0;
+            tsvLines.push([
+              a.dept, a.code, a.opName, a.machine, a.type,
+              a.verA, a.mk, sav, pct,
+              a.savedDate, a.savedBy, a.sourceStyle, a.remark
+            ].map(cleanTsv).join('\t'));
+          });
+          await writeText(addDir, safe(S.sel) + '.tsv', tsvLines.join('\r\n') + '\r\n');
         }
       }
 
@@ -1234,6 +1266,16 @@
     exportAoa('Core Library', `SAM_Core_Library_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
   }
 
+  function exportIeAdditions() {
+    const ieOnly = S.coreLib.list.filter(x => x.source === 'IE Saving');
+    if (!ieOnly.length) { toast('No IE Saving additions yet.', 'warn'); return; }
+    const aoa = [['Department', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'Saved Date', 'Saved By', 'Source Style', 'Remark']];
+    ieOnly.forEach(x => {
+      aoa.push([x.dept, x.code, x.opName, x.machine, x.type, x.verA, x.mk, x.saving, x.savingPct, x.savedDate, x.savedBy, x.sourceStyle, x.remark]);
+    });
+    exportAoa('IE Saved Library', `IE_Saved_Library_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
+  }
+
   function exportStatus() {
     const rows = getWeekStyles($('fPU').value);
     const aoa = [['StyleNo', 'First Date', 'Lines', 'Status', 'Total Ops', 'In Library', 'Need Saving', 'Version A SAM', 'Final SAM', 'Total Saving', 'Saving %', 'Saved By']];
@@ -1478,6 +1520,7 @@
     $('libSrc').onchange = () => { S.libLimit = 200; renderLibrary(); };
     $('libSearch').oninput = () => { S.libLimit = 200; renderLibrary(); };
     $('btnExpLib').onclick = exportLibrary;
+    $('btnExpIeAdds').onclick = exportIeAdditions;
 
     $('dPU').onchange = renderDashboard;
     $('dScope').onchange = renderDashboard;
