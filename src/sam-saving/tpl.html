@@ -172,6 +172,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <button data-tab="check" class="on"><span data-i18n="tabCheck"></span></button>
     <button data-tab="library"><span data-i18n="tabLib"></span><span class="cnt" id="libBadge">0</span></button>
     <button data-tab="dashboard"><span data-i18n="tabDash"></span></button>
+    <button data-tab="detail"><span data-i18n="tabDetail"></span></button>
     <button data-tab="status"><span data-i18n="tabStatus"></span></button>
     <button data-tab="activity"><span data-i18n="tabAct"></span></button>
   </nav>
@@ -253,17 +254,48 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
       <option value="ACTUAL_AND_PROPOSED" data-i18n="dashModeProp"></option>
       <option value="ACTUAL_ONLY" data-i18n="dashModeActual"></option>
     </select>
+    <span class="tag t-info" id="dashHistBadge" hidden></span>
     <button id="btnExpDash" style="margin-left:auto" data-i18n="exportXl"></button>
   </div>
   <div class="dash-gauges" id="dashGauges"></div>
   <div class="dash-grid">
+    <div class="card"><h3 data-i18n="dashByMonth"></h3><div id="dashMonthBars"></div></div>
     <div class="card"><h3 data-i18n="dashByDept"></h3><div id="dashDeptBars"></div></div>
-    <div class="card"><h3 data-i18n="dashByPu"></h3><div id="dashPuBars"></div></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <h3 style="margin:0" data-i18n="dashByPu"></h3>
+        <select id="dPuDept" class="sm" style="padding:3px 6px;font-size:12px"></select>
+      </div>
+      <div id="dashPuBars"></div>
+    </div>
+    <div class="card"><h3 data-i18n="dashByCust"></h3><div id="dashCustBars"></div></div>
   </div>
   <div class="card">
     <h3 data-i18n="dashMatrix"></h3>
     <div class="tablewrap" id="dashTable" style="max-height:50vh"></div>
   </div>
+</section>
+
+<!-- ============ TAB 4: STYLE DETAIL ============ -->
+<section id="tab-detail" class="page" hidden>
+  <div class="kpis" id="detKpis"></div>
+  <div class="row">
+    <input id="detStyle" placeholder="Search Style No…" size="22" autocomplete="off">
+    <input id="detOp" placeholder="Search Op Code / Opn Name / Machine…" size="28" autocomplete="off">
+    <select id="detDept"></select>
+    <select id="detPU"></select>
+    <select id="detStatus">
+      <option value="">All Sources</option>
+      <option value="MK026">MK026</option>
+      <option value="IE Saved">IE Saved</option>
+      <option value="Proposed">Proposed</option>
+      <option value="Std Rule">Std Rule</option>
+      <option value="No Saving">No Saving</option>
+    </select>
+    <span class="muted small" id="detCount"></span>
+    <button id="btnExpDet" style="margin-left:auto" data-i18n="exportXl"></button>
+  </div>
+  <div class="tablewrap" id="detTable"></div>
 </section>
 
 <!-- ============ TAB 4: STATUS ============ -->

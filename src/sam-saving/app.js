@@ -131,6 +131,7 @@
     additions: [],         // manual IE library additions
     coreLib: { map: {}, list: [], stats: { totalRows: 0, uniqueCodesInDb: 0, dbCoreCount: 0, manualNewCount: 0, manualOverrideCount: 0, totalCoreCount: 0 } },
     sp: { styles: {}, loads: [], lineUnit: {} },
+    dailyHistory: { days: {}, frozenDays: 0, totalDays: 0 },
     lineMap: {},           // line -> PU (from Linemapping.xlsx or Master Plan Unit)
     savedStyles: {},       // styleKey -> saved style record
     acts: [],              // activity log entries
@@ -145,7 +146,8 @@
     opsDept: '',
     opsSearch: '',
     bulkPct: 5,
-    libLimit: 200
+    libLimit: 200,
+    detLimit: 250
   };
 
   const VBA_SNIPPET = `' Import the full module file: sam-saving/SamSavingVBA.bas
@@ -210,6 +212,7 @@
         const plan = C.parseMasterPlanRows(planAoa);
         const res = C.updateStylePlan(S.sp, plan, new Date().toISOString(), { file: file.name + ' (Plan)', by: S.user ? S.user.name : '' });
         S.sp = res.sp;
+        await saveDailyHistory(plan.daily);
         if (plan.start && !getWeekStyles('').length) {
           S.wkS = C.weekStart(plan.start);
         }
@@ -302,19 +305,41 @@
     return name ? await root.getDirectoryHandle(name, { create: true }) : root;
   }
 
+  async function saveDailyHistory(dailyRows) {
+    if (!dailyRows || !dailyRows.length) return;
+    S.dailyHistory = C.mergeDailyPlanHistory(S.dailyHistory, dailyRows, C.todaySerial(), S.lineMap);
+    if (S.localMode || !S.dataDir) {
+      try { localStorage.setItem('ss_local_daily_hist', JSON.stringify(S.dailyHistory)); } catch (e) {}
+      return;
+    }
+    try {
+      const ssDir = await getSubDir('');
+      await writeText(ssDir, 'plan_daily_history.json', JSON.stringify(S.dailyHistory));
+    } catch (e) { console.warn('plan_daily_history write failed', e); }
+  }
+
   async function loadSharedData() {
     if (S.localMode || !S.dataDir) {
-      // Load any localStorage additions/saved styles in Quick Test mode
       try {
         S.additions = JSON.parse(localStorage.getItem('ss_local_additions') || '[]');
         S.savedStyles = JSON.parse(localStorage.getItem('ss_local_saved') || '{}');
         S.acts = JSON.parse(localStorage.getItem('ss_local_acts') || '[]');
+        S.dailyHistory = JSON.parse(localStorage.getItem('ss_local_daily_hist') || '{"days":{},"frozenDays":0,"totalDays":0}');
       } catch (e) {}
       rebuildLibrary();
       return;
     }
 
     const ssDir = await getSubDir('');
+
+    // 0. Frozen + current daily plan history (for Monthly Dashboard)
+    const dhTxt = await readText(ssDir, 'plan_daily_history.json');
+    if (dhTxt) {
+      try {
+        S.dailyHistory = JSON.parse(dhTxt);
+        if (!S.dailyHistory.days) S.dailyHistory.days = {};
+      } catch (e) { S.dailyHistory = { days: {}, frozenDays: 0, totalDays: 0 }; }
+    }
 
     // 1. Style plan: prefer sam_saving/style_plan.json, fallback to Layout Check's data/style_plan.json
     let spTxt = await readText(ssDir, 'style_plan.json');
@@ -521,6 +546,7 @@
     if (S.tab === 'check') { renderSidebar(); renderWork(); }
     else if (S.tab === 'library') renderLibrary();
     else if (S.tab === 'dashboard') renderDashboard();
+    else if (S.tab === 'detail') renderStyleDetail();
     else if (S.tab === 'status') renderStatus();
     else if (S.tab === 'activity') renderActivity();
   }
@@ -539,6 +565,7 @@
     S.pu = $('pu').value;
     fill($('fPU'), $('fPU').value, true);
     fill($('dPU'), $('dPU').value, true);
+    fill($('detPU'), $('detPU').value, true);
   }
 
   function renderSidebar() {
@@ -1113,13 +1140,12 @@
     if ($('btnLibMore')) $('btnLibMore').onclick = () => { S.libLimit += 300; renderLibrary(); };
   }
 
-  /* ================= TAB 3: DASHBOARD (GAUGES + BAR CHARTS, MK026 + NEW STYLES) ================= */
+  /* ================= TAB 3: DASHBOARD (GAUGES + COMBO CHARTS WITH % LINE, MK026 + NEW STYLES) ================= */
   function getDashboardStyles(puFilter, scope, group) {
     const wkE = S.wkS + 6;
     const out = [];
     const seen = new Set();
 
-    // Include ALL Plan styles (both MK026 styles and New Styles!)
     for (const [sk, r] of Object.entries(S.sp.styles || {})) {
       if (scope === 'WEEK' && r.firstDate > wkE) continue;
       if (scope === 'WEEK' && r.baseline && !S.inclBase) continue;
@@ -1130,13 +1156,12 @@
       const pus = pusOfStyle(r);
       if (puFilter && !pus.includes(puFilter)) continue;
       seen.add(sk);
-      out.push({ key: sk, style: r.style, pus, qty: r.qty || 0 });
+      out.push({ key: sk, style: r.style, pus, customer: r.customer || 'Other', qty: r.qty || 0 });
     }
 
-    // If no Master Plan is loaded yet, still show MK026 styles from Data Conso so Dashboard works immediately
     if (!seen.size && scope === 'ALL' && group !== 'NEW') {
       for (const [sk, obj] of Object.entries(S.conso.byStyle || {})) {
-        out.push({ key: sk, style: obj.style, pus: ['Data Conso'], qty: 0 });
+        out.push({ key: sk, style: obj.style, pus: ['Data Conso'], customer: 'Other', qty: 0 });
       }
     }
     return out;
@@ -1162,27 +1187,37 @@
     </div>`;
   }
 
-  function svgColumnChart(rows, labelKey) {
+  // Dual-axis SVG Combo Chart:
+  //   - Left Y-axis: Stacked Bars (SAH Saved: MK026 / IE Saved / Proposed)
+  //   - Right Y-axis (Secondary): % Saved smooth line (#e11d48) with markers & % labels
+  function svgComboChart(rows, labelKey) {
     if (!rows.length) return `<div class="muted small" style="padding:12px">No data yet. Load Plan & Central DB to see savings.</div>`;
     const useSah = rows.some(r => Math.abs(r.sahSaved) > 0.001);
     const data = rows.slice(0, 12);
     const vals = data.map(r => useSah ? Math.max(0, r.sahSaved) : Math.max(0, r.savedSam));
+    const pcts = data.map(r => Math.max(0, Number(r.savingPct) || 0));
     const maxV = Math.max(...vals, 0.01);
-    const W = 540, H = 250, padL = 48, padR = 14, padT = 26, padB = 52;
+    const maxP = Math.max(10, Math.ceil(Math.max(...pcts, 1) / 5) * 5);
+
+    const W = 560, H = 260, padL = 50, padR = 44, padT = 28, padB = 46;
     const plotW = W - padL - padR, plotH = H - padT - padB;
     const step = plotW / data.length;
-    const barW = Math.min(44, Math.max(14, step * 0.62));
+    const barW = Math.min(40, Math.max(12, step * 0.56));
 
     let grid = '';
     for (let i = 0; i <= 4; i++) {
       const y = padT + (plotH * i) / 4;
       const v = maxV * (1 - i / 4);
+      const p = maxP * (1 - i / 4);
       const vLbl = v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(v >= 10 ? 0 : 1);
       grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line)" stroke-dasharray="${i === 4 ? '' : '3,3'}"/>`;
       grid += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${vLbl}</text>`;
+      grid += `<text x="${W - padR + 6}" y="${y + 4}" text-anchor="start" font-size="10" fill="#e11d48">${p.toFixed(0)}%</text>`;
     }
 
     let bars = '';
+    const linePts = [];
+
     data.forEach((r, idx) => {
       const cx = padL + step * idx + step / 2;
       const x = cx - barW / 2;
@@ -1210,26 +1245,41 @@
           curY -= hPr;
           bars += `<rect x="${x}" y="${curY}" width="${barW}" height="${hPr}" rx="2" fill="#d97706"><title>${esc(r[labelKey])} · Proposed: ${pr.toFixed(1)} SAH</title></rect>`;
         }
-        const topY = Math.max(14, curY - 5);
+        const topY = Math.max(13, curY - 5);
         const valTxt = totalVal >= 100 ? Math.round(totalVal).toLocaleString() : totalVal.toFixed(1);
-        bars += `<text x="${cx}" y="${topY}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text)">${valTxt}</text>`;
+        bars += `<text x="${cx}" y="${topY}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--text)">${valTxt}</text>`;
       } else {
         const h = (totalVal / maxV) * plotH;
         const y = padT + plotH - h;
         bars += `<rect x="${x}" y="${y}" width="${barW}" height="${Math.max(1, h)}" rx="3" fill="#1f6feb"><title>${esc(r[labelKey])} · -${fmtN(r.savedSam, 2)} SAM (${fmtPct(r.savingPct)})</title></rect>`;
-        bars += `<text x="${cx}" y="${Math.max(14, y - 5)}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text)">${totalVal.toFixed(1)}</text>`;
+        bars += `<text x="${cx}" y="${Math.max(13, y - 5)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--text)">${totalVal.toFixed(1)}</text>`;
       }
 
-      const lbl = String(r[labelKey] || '').slice(0, 12);
-      bars += `<text x="${cx}" y="${padT + plotH + 15}" text-anchor="middle" font-size="10" fill="var(--text)">${esc(lbl)}</text>`;
-      bars += `<text x="${cx}" y="${padT + plotH + 28}" text-anchor="middle" font-size="9" fill="var(--muted)">${fmtPct(r.savingPct)}</text>`;
+      const pctVal = Math.max(0, Number(r.savingPct) || 0);
+      const py = padT + plotH - (pctVal / maxP) * plotH;
+      linePts.push({ cx, py, pctVal, label: r[labelKey] });
+
+      const lbl = String(r[labelKey] || '').slice(0, 11);
+      bars += `<text x="${cx}" y="${padT + plotH + 16}" text-anchor="middle" font-size="10" fill="var(--text)">${esc(lbl)}</text>`;
+    });
+
+    // Secondary-axis % Saved line + dots + labels
+    let lineSvg = '';
+    if (linePts.length >= 2) {
+      const dStr = linePts.map((pt, i) => (i === 0 ? 'M' : 'L') + pt.cx.toFixed(1) + ',' + pt.py.toFixed(1)).join(' ');
+      lineSvg += `<path d="${dStr}" fill="none" stroke="#e11d48" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
+    linePts.forEach(pt => {
+      lineSvg += `<circle cx="${pt.cx.toFixed(1)}" cy="${pt.py.toFixed(1)}" r="4" fill="#e11d48" stroke="var(--panel)" stroke-width="1.5"><title>${esc(pt.label)} · % Saved: ${pt.pctVal.toFixed(1)}%</title></circle>`;
+      const lblY = pt.py > padT + 14 ? pt.py - 8 : pt.py + 15;
+      lineSvg += `<text x="${pt.cx.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#e11d48">${pt.pctVal.toFixed(1)}%</text>`;
     });
 
     const leg = useSah
-      ? `<div class="legend"><span><i style="background:#1f6feb"></i>MK026 Confirmed (SAH)</span><span><i style="background:#15803d"></i>IE Saved (SAH)</span><span><i style="background:#d97706"></i>Proposed (SAH)</span></div>`
-      : `<div class="legend"><span><i style="background:#1f6feb"></i>SAM Saved (load Plan Qty to view SAH)</span></div>`;
+      ? `<div class="legend"><span><i style="background:#1f6feb"></i>MK026 (SAH)</span><span><i style="background:#15803d"></i>IE Saved (SAH)</span><span><i style="background:#d97706"></i>Proposed (SAH)</span><span><i style="background:#e11d48;border-radius:50%"></i>% Saved (Right axis)</span></div>`
+      : `<div class="legend"><span><i style="background:#1f6feb"></i>SAM Saved</span><span><i style="background:#e11d48;border-radius:50%"></i>% Saved (Right axis)</span></div>`;
 
-    return leg + `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${grid}${bars}</svg>`;
+    return leg + `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${grid}${bars}${lineSvg}</svg>`;
   }
 
   function renderDashboard() {
@@ -1237,10 +1287,32 @@
     const group = $('dGroup').value || 'ALL';
     const scope = $('dScope').value || 'ALL';
     const mode = $('dMode').value || 'ACTUAL_AND_PROPOSED';
+    const puDept = $('dPuDept').value || '';
+
     const items = getDashboardStyles(puF, scope, group);
-    const dash = C.computeDashboardData(items, sk => getStyleOps(sk).ops, S.coreLib.map, S.savedStyles, mode);
+    const dash = C.computeDashboardData(items, sk => getStyleOps(sk).ops, S.coreLib.map, S.savedStyles, mode, {
+      dailyHistory: S.dailyHistory,
+      puChartDept: puDept,
+      puFilter: puF,
+      scope,
+      wkS: S.wkS
+    });
     S._lastDash = dash;
     const tot = dash.totals;
+
+    // Populate Department dropdown on Savings by PU card
+    const allDepts = dash.byDept.map(d => d.dept).filter(Boolean).sort();
+    $('dPuDept').innerHTML = `<option value="">${esc(t('allDepts'))}</option>` + allDepts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    if (allDepts.includes(puDept)) $('dPuDept').value = puDept;
+
+    // Show frozen daily plan history badge
+    const dh = S.dailyHistory || {};
+    if (dh.totalDays > 0) {
+      $('dashHistBadge').hidden = false;
+      $('dashHistBadge').textContent = `Plan History: ${dh.frozenDays || 0} past day(s) frozen · ${dh.totalDays} total days`;
+    } else {
+      $('dashHistBadge').hidden = true;
+    }
 
     const confirmedSah = C.round4(tot.mk026Sah + tot.ieSavedSah);
     const confirmedPct = tot.totalSahSaved > 0 ? C.round4((confirmedSah / tot.totalSahSaved) * 100) : (tot.mk026Styles > 0 ? 100 : 0);
@@ -1271,8 +1343,10 @@
         `MK026: <b>${tot.mk026Sah.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b> · IE: <b>${tot.ieSavedSah.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b> · Prop: <b>${tot.proposedSah.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b>`
       );
 
-    $('dashDeptBars').innerHTML = svgColumnChart(dash.byDept, 'dept');
-    $('dashPuBars').innerHTML = svgColumnChart(dash.byPU, 'pu');
+    $('dashMonthBars').innerHTML = svgComboChart(dash.byMonth, 'month');
+    $('dashDeptBars').innerHTML = svgComboChart(dash.byDept, 'dept');
+    $('dashPuBars').innerHTML = svgComboChart(dash.byPU, 'pu');
+    $('dashCustBars').innerHTML = svgComboChart(dash.byCustomer, 'customer');
 
     if (!dash.byPuDept.length) {
       $('dashTable').innerHTML = `<div class="muted small" style="padding:14px">No data to display.</div>`;
@@ -1312,13 +1386,128 @@
   function exportDashboard() {
     const dash = S._lastDash;
     if (!dash) return;
-    const aoa = [['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM (Ver A)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byPuDept.forEach(r => {
-      aoa.push([r.pu, r.dept, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]);
-    });
+    const wb = XLSX.utils.book_new();
     const tot = dash.totals;
-    aoa.push(['TOTAL', '', tot.styleCount, tot.totalQty, tot.totalVerA, tot.totalFinalSam, tot.totalSavedSam, tot.avgSavingPct, tot.mk026Sah, tot.ieSavedSah, tot.proposedSah, tot.totalSahSaved]);
-    exportAoa('Dashboard', `SAM_Saving_Dashboard_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
+
+    // Sheet 1: By PU x Dept
+    const s1 = [['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM (Ver A)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
+    dash.byPuDept.forEach(r => s1.push([r.pu, r.dept, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
+    s1.push(['TOTAL', '', tot.styleCount, tot.totalQty, tot.totalVerA, tot.totalFinalSam, tot.totalSavedSam, tot.avgSavingPct, tot.mk026Sah, tot.ieSavedSah, tot.proposedSah, tot.totalSahSaved]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'By PU x Dept');
+
+    // Sheet 2: By Month
+    const s2 = [['Month', 'Styles', 'Plan Qty (pcs)', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
+    dash.byMonth.forEach(r => s2.push([r.month, r.styles, r.qty, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s2), 'By Month');
+
+    // Sheet 3: By Customer
+    const s3 = [['Customer', 'Styles', 'Plan Qty (pcs)', 'Original SAM', 'Final SAM', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
+    dash.byCustomer.forEach(r => s3.push([r.customer, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s3), 'By Customer');
+
+    // Sheet 4: By Department
+    const s4 = [['Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM', 'Final SAM', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
+    dash.byDept.forEach(r => s4.push([r.dept, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s4), 'By Department');
+
+    XLSX.writeFile(wb, `SAM_Saving_Dashboard_${C.fmtIsoDate(C.todaySerial())}.xlsx`);
+  }
+
+  /* ================= TAB 4: STYLE DETAIL (SEARCH BY STYLE, OP CODE/NAME, DEPT) ================= */
+  function getHistQtyMap() {
+    const m = {};
+    if (S.dailyHistory && S.dailyHistory.days) {
+      for (const bucket of Object.values(S.dailyHistory.days)) {
+        for (const rec of Object.values(bucket || {})) {
+          if (rec && rec.sk && rec.qty > 0) m[rec.sk] = (m[rec.sk] || 0) + rec.qty;
+        }
+      }
+    }
+    return m;
+  }
+
+  function renderStyleDetail() {
+    const items = getDashboardStyles('', 'ALL', 'ALL');
+    const allRows = C.buildStyleDetailRows(items, sk => getStyleOps(sk).ops, S.coreLib.map, S.savedStyles, getHistQtyMap());
+
+    const depts = [...new Set(allRows.map(r => r.dept).filter(Boolean))].sort();
+    const curD = $('detDept').value;
+    $('detDept').innerHTML = `<option value="">${esc(t('allDepts'))}</option>` + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    if (depts.includes(curD)) $('detDept').value = curD;
+
+    const qStyle = C.K($('detStyle').value);
+    const qOp = C.K($('detOp').value);
+    const dF = $('detDept').value;
+    const pF = $('detPU').value;
+    const stF = $('detStatus').value;
+
+    const filtered = allRows.filter(r => {
+      if (qStyle && !C.K(r.style).includes(qStyle)) return false;
+      if (qOp && !C.K(r.code).includes(qOp) && !C.K(r.opName).includes(qOp) && !C.K(r.machine).includes(qOp)) return false;
+      if (dF && r.dept !== dF) return false;
+      if (pF && r.pu !== pF) return false;
+      if (stF && r.status !== stF) return false;
+      return true;
+    });
+    S._lastDetail = filtered;
+
+    const uniqStyles = new Set(filtered.map(r => r.styleKey)).size;
+    const sumOrig = C.round4(filtered.reduce((a, b) => a + (b.verA || 0), 0));
+    const sumSaved = C.round4(filtered.reduce((a, b) => a + (b.saved || 0), 0));
+    const sumSah = Math.round(filtered.reduce((a, b) => a + (b.sah || 0), 0) * 100) / 100;
+    const avgPct = sumOrig > 0 ? C.round4((sumSaved / sumOrig) * 100) : 0;
+
+    $('detKpis').innerHTML = `
+      <div class="kpi"><div class="muted small">Matching Styles</div><div class="big">${uniqStyles.toLocaleString()}</div></div>
+      <div class="kpi"><div class="muted small">Operations</div><div class="big">${filtered.length.toLocaleString()}</div></div>
+      <div class="kpi"><div class="muted small">Original SAM (sum)</div><div class="big">${fmtN(sumOrig, 2)}</div></div>
+      <div class="kpi"><div class="muted small">Saved SAM (sum)</div><div class="big" style="color:var(--ok)">-${fmtN(sumSaved, 2)} <span class="small">(${fmtPct(avgPct)})</span></div></div>
+      <div class="kpi"><div class="muted small">SAH Saved (hrs)</div><div class="big" style="color:var(--ok)">${sumSah.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div></div>`;
+
+    $('detCount').textContent = `${filtered.length.toLocaleString()} rows`;
+    const slice = filtered.slice(0, S.detLimit);
+
+    let html = `<table><thead><tr>
+      <th>Style No</th><th>PU</th><th>Customer</th><th>${esc(t('dept'))}</th><th>${esc(t('opNo'))}</th>
+      <th>${esc(t('gxCode'))}</th><th>${esc(t('opName'))}</th><th>${esc(t('machine'))}</th>
+      <th class="n">${esc(t('verA'))}</th><th class="n">Final SAM</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th>
+      <th class="n">Plan Qty</th><th class="n">SAH Saved</th><th>Source</th>
+    </tr></thead><tbody>`;
+
+    html += slice.map(r => {
+      const tagCls = r.status === 'MK026' ? 't-info' : (r.status === 'IE Saved' ? 't-ok' : (r.status === 'Proposed' || r.status === 'Std Rule' ? 't-warn' : ''));
+      return `<tr>
+        <td><b>${esc(r.style)}</b></td>
+        <td class="small">${esc(r.pu)}</td>
+        <td class="small">${esc(r.customer)}</td>
+        <td class="small"><b>${esc(r.dept)}</b></td>
+        <td>${esc(r.opNo)}</td>
+        <td><b>${esc(r.code)}</b></td>
+        <td>${esc(r.opName)}</td>
+        <td class="small">${esc(r.machine)}</td>
+        <td class="n">${fmtN(r.verA, 4)}</td>
+        <td class="n">${fmtN(r.finalSam, 4)}</td>
+        <td class="n" style="color:${r.saved > 0 ? 'var(--ok)' : (r.saved < 0 ? 'var(--bad)' : '')};font-weight:600">${r.saved !== 0 ? (r.saved > 0 ? '-' : '+') + fmtN(Math.abs(r.saved), 4) : '—'}</td>
+        <td class="n">${r.saved !== 0 ? fmtPct(r.pct) : '—'}</td>
+        <td class="n">${r.qty ? r.qty.toLocaleString() : '—'}</td>
+        <td class="n" style="color:var(--ok)">${r.sah ? r.sah.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—'}</td>
+        <td><span class="tag ${tagCls}">${esc(r.status)}</span></td>
+      </tr>`;
+    }).join('') + `</tbody></table>`;
+
+    if (filtered.length > S.detLimit) {
+      html += `<div style="padding:10px;text-align:center"><button id="btnDetMore">${esc(t('loadMore'))} (${slice.length} / ${filtered.length.toLocaleString()})</button></div>`;
+    }
+    $('detTable').innerHTML = html;
+    if ($('btnDetMore')) $('btnDetMore').onclick = () => { S.detLimit += 400; renderStyleDetail(); };
+  }
+
+  function exportStyleDetail() {
+    const rows = S._lastDetail || [];
+    if (!rows.length) { toast('No detail rows to export.', 'warn'); return; }
+    const aoa = [['Style No', 'PU', 'Customer', 'Department', 'Op#', 'GxCode', 'Opn Name', 'Machine', 'Original SAM (Ver A)', 'Final SAM', 'Saving Delta', 'Saving %', 'Plan Qty', 'SAH Saved', 'Source']];
+    rows.forEach(r => aoa.push([r.style, r.pu, r.customer, r.dept, r.opNo, r.code, r.opName, r.machine, r.verA, r.finalSam, r.saved, r.pct, r.qty, r.sah, r.status]));
+    exportAoa('Style Detail', `SAM_Saving_Style_Detail_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
   }
 
   /* ================= TAB 3: STATUS ================= */
@@ -1469,6 +1658,7 @@
       const loadId = new Date().toISOString();
       const res = C.updateStylePlan(S.sp, plan, loadId, { file: file.name, by: S.user ? S.user.name : '' });
       S.sp = res.sp;
+      await saveDailyHistory(plan.daily);
 
       // Jump week selector to plan start if current week has no styles
       if (plan.start && !getWeekStyles('').length) {
@@ -1586,7 +1776,7 @@
   function switchTab(tab) {
     S.tab = tab;
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    ['check', 'library', 'dashboard', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
+    ['check', 'library', 'dashboard', 'detail', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
     renderAll();
   }
 
@@ -1693,7 +1883,15 @@
     $('dGroup').onchange = renderDashboard;
     $('dScope').onchange = renderDashboard;
     $('dMode').onchange = renderDashboard;
+    $('dPuDept').onchange = renderDashboard;
     $('btnExpDash').onclick = exportDashboard;
+
+    $('detStyle').oninput = () => { S.detLimit = 250; renderStyleDetail(); };
+    $('detOp').oninput = () => { S.detLimit = 250; renderStyleDetail(); };
+    $('detDept').onchange = () => { S.detLimit = 250; renderStyleDetail(); };
+    $('detPU').onchange = () => { S.detLimit = 250; renderStyleDetail(); };
+    $('detStatus').onchange = () => { S.detLimit = 250; renderStyleDetail(); };
+    $('btnExpDet').onclick = exportStyleDetail;
 
     $('fPU').onchange = renderStatus;
     $('fSt').onchange = renderStatus;

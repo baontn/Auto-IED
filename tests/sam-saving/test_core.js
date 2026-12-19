@@ -227,4 +227,42 @@ test('computeDashboardData includes MK026 styles (Original VerA vs MK026 SAM) as
   assert.strictEqual(dash.totals.totalSahSaved, 7);
 });
 
+test('mergeDailyPlanHistory freezes past days (< today) and updates today/future days (>= today)', () => {
+  const d11 = C.toSerial('2026-12-11');
+  const d15 = C.toSerial('2026-12-15');
+  const d19 = C.toSerial('2026-12-19');
+  const d20 = C.toSerial('2026-12-20');
+
+  // Plan loaded on Dec 11 had qty for Dec 11, Dec 15, Dec 19
+  const hist1 = C.mergeDailyPlanHistory(null, [
+    { d: d11, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 500 },
+    { d: d15, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 600 },
+    { d: d19, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 700 }
+  ], d11);
+
+  // Plan reloaded on Dec 19 only has Dec 19 (updated to 800) and Dec 20 (900)
+  const hist2 = C.mergeDailyPlanHistory(hist1, [
+    { d: d19, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 800 },
+    { d: d20, sk: 'ST1', style: 'ST1', ln: 'G01', pu: 'PU2', customer: 'M&S', qty: 900 }
+  ], d19);
+
+  // Dec 11 & Dec 15 must stay frozen! Dec 19 updated to 800, Dec 20 added as 900
+  assert.strictEqual(hist2.frozenDays, 2);
+  assert.strictEqual(hist2.days['2026-12-11']['ST1|PU2'].qty, 500);
+  assert.strictEqual(hist2.days['2026-12-15']['ST1|PU2'].qty, 600);
+  assert.strictEqual(hist2.days['2026-12-19']['ST1|PU2'].qty, 800);
+  assert.strictEqual(hist2.days['2026-12-20']['ST1|PU2'].qty, 900);
+
+  // Dashboard byMonth & byCustomer uses full frozen+current qty (500+600+800+900 = 2800)
+  const opsByStyle = { ST1: [{ opNo: '1', code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.7 }] };
+  const items = [{ key: 'ST1', style: 'ST1', pus: ['PU2'], customer: 'M&S', qty: 1700 }];
+  const dash = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY', { dailyHistory: hist2, puChartDept: 'Sewing' });
+  assert.strictEqual(dash.byMonth.length, 1);
+  assert.strictEqual(dash.byMonth[0].month, '2026-12');
+  assert.strictEqual(dash.byMonth[0].qty, 2800);
+  assert.strictEqual(dash.byMonth[0].sahSaved, 14); // 0.30 * 2800 / 60 = 14.0 SAH
+  assert.strictEqual(dash.byCustomer[0].customer, 'M&S');
+  assert.strictEqual(dash.byCustomer[0].sahSaved, 14);
+});
+
 console.log(`All ${passed} tests passed!`);

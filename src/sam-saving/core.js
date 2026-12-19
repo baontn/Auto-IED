@@ -438,7 +438,19 @@
     const disp = {};
     const lineUnit = {};
     const styleMeta = {};
+    const daily = [];
     let start = null, end = null, n = 0;
+
+    // For Report format, detect daily date columns (e.g. col 44+)
+    const dateCols = [];
+    if (mode === 'report') {
+      const hdr = rows[h.row] || [];
+      for (let c = 0; c < hdr.length; c++) {
+        if (c === cDate) continue;
+        const ds = toSerial(hdr[c]);
+        if (ds !== null && ds > 40000 && ds < 60000) dateCols.push({ c, ds });
+      }
+    }
 
     for (let i = h.row + 1; i < rows.length; i++) {
       const r = rows[i] || [];
@@ -451,28 +463,100 @@
       if (!styles[sk]) { styles[sk] = {}; disp[sk] = stRaw; }
       if (!(ln in styles[sk]) || d < styles[sk][ln]) styles[sk][ln] = d;
 
-      if (cUnit !== null) {
-        const u = String(r[cUnit] ?? '').trim();
-        if (u) lineUnit[ln] = u;
-      }
+      const u = cUnit !== null ? String(r[cUnit] ?? '').trim() : '';
+      if (u) lineUnit[ln] = u;
+      const cust = cCust !== null ? String(r[cCust] ?? '').trim() : '';
+
       if (!styleMeta[sk]) {
         styleMeta[sk] = {
-          customer: cCust !== null ? String(r[cCust] ?? '').trim() : '',
+          customer: cust,
           qty: 0,
           sewSam: cSewSam !== null ? num(r[cSewSam]) : null
         };
       }
-      if (cQty !== null) {
+      if (cust && !styleMeta[sk].customer) styleMeta[sk].customer = cust;
+
+      if (mode === 'report' && dateCols.length) {
+        let rowQtySum = 0;
+        for (const dc of dateCols) {
+          const dq = num(r[dc.c]);
+          if (dq && dq > 0) {
+            rowQtySum += dq;
+            daily.push({ d: dc.ds, sk, style: stRaw, ln, pu: u, customer: cust, qty: dq });
+          }
+        }
+        if (rowQtySum > 0) {
+          styleMeta[sk].qty += rowQtySum;
+        } else if (cQty !== null) {
+          const q = num(r[cQty]);
+          if (q && q > 0) {
+            styleMeta[sk].qty += q;
+            daily.push({ d, sk, style: stRaw, ln, pu: u, customer: cust, qty: q });
+          }
+        }
+      } else if (cQty !== null) {
         const q = num(r[cQty]);
-        if (q) styleMeta[sk].qty += q;
+        if (q && q > 0) {
+          styleMeta[sk].qty += q;
+          daily.push({ d, sk, style: stRaw, ln, pu: u, customer: cust, qty: q });
+        }
       }
+
       if (start === null || d < start) start = d;
       if (end === null || d > end) end = d;
       n++;
     }
 
     if (!n) throw new Error('No valid plan rows found (Line / Style No / Date).');
-    return { mode, styles, disp, lineUnit, styleMeta, start, end, rows: n };
+    return { mode, styles, disp, lineUnit, styleMeta, daily, start, end, rows: n };
+  }
+
+  // Freeze daily Plan quantities for past days (< todaySer) while updating today & future days (>= todaySer).
+  // Example: loaded a plan on Dec 11 -> Dec 11..18 are preserved when loading a new plan on Dec 19!
+  function mergeDailyPlanHistory(existingHist, dailyRows, todaySer, lineMap) {
+    const cutoff = (todaySer !== null && todaySer !== undefined) ? todaySer : todaySerial();
+    const prevDays = (existingHist && existingHist.days) ? existingHist.days : {};
+    const nextDays = {};
+
+    // 1. Keep all frozen past days (< cutoff) from existing history
+    let frozenDays = 0;
+    for (const [iso, bucket] of Object.entries(prevDays)) {
+      const ds = toSerial(iso);
+      if (ds !== null && ds < cutoff) {
+        nextDays[iso] = bucket;
+        frozenDays++;
+      }
+    }
+
+    // 2. Group incoming dailyRows by ISO date
+    const incoming = {};
+    for (const row of (dailyRows || [])) {
+      if (!row || !row.sk || !(row.qty > 0)) continue;
+      const iso = fmtIsoDate(row.d);
+      if (!iso) continue;
+      // Do NOT overwrite an already-frozen past day
+      if (row.d < cutoff && nextDays[iso]) continue;
+      if (!incoming[iso]) incoming[iso] = {};
+      const pu = (lineMap && row.ln && lineMap[K(row.ln)]) || row.pu || 'ALL';
+      const key = row.sk + '|' + pu;
+      if (!incoming[iso][key]) {
+        incoming[iso][key] = { sk: row.sk, style: row.style || row.sk, pu, customer: row.customer || '', qty: 0 };
+      }
+      incoming[iso][key].qty = Math.round((incoming[iso][key].qty + row.qty) * 100) / 100;
+      if (row.customer && !incoming[iso][key].customer) incoming[iso][key].customer = row.customer;
+    }
+
+    // 3. Merge incoming days into nextDays (replaces >= cutoff, fills missing < cutoff)
+    for (const [iso, bucket] of Object.entries(incoming)) {
+      nextDays[iso] = bucket;
+    }
+
+    return {
+      days: nextDays,
+      frozenDays,
+      totalDays: Object.keys(nextDays).length,
+      updatedAt: new Date().toISOString()
+    };
   }
 
   // Parse "New Styles" sheet (styles from DB1/DB2 that need IE saving)
@@ -862,16 +946,20 @@
     return out;
   }
 
-  // Aggregate savings by PU x Department with SAM and Plan Quantity (SAH = SAM_saved * Qty / 60)
-  // Includes BOTH:
-  //   - MK026 styles already in Data Conso (Original Ver A SAM vs MK026 SAM)
-  //   - New Styles saved by IE (newSam) or proposed via Core Library / Standard Rules
+  // Aggregate savings by PU x Department, by Month (using frozen dailyHistory), by Customer, and by PU (with optional Dept filter)
   // mode: 'ACTUAL_AND_PROPOSED' | 'ACTUAL_ONLY'
-  function computeDashboardData(styleItems, getOpsFn, coreLibMap, savedStyles, mode) {
+  // opts: { dailyHistory, puChartDept, puFilter, scope, wkS }
+  function computeDashboardData(styleItems, getOpsFn, coreLibMap, savedStyles, mode, opts) {
     const useProp = mode !== 'ACTUAL_ONLY';
+    const o = opts || {};
+    const puChartDept = o.puChartDept || '';
+    const dailyHistory = o.dailyHistory || null;
+
     const byDeptMap = {};
     const byPuMap = {};
     const byPuDeptMap = {};
+    const byCustMap = {};
+    const byMonthMap = {};
 
     let styleCount = 0;
     let totalPlanStyles = styleItems.length;
@@ -892,11 +980,43 @@
       if (!dict[key]) {
         dict[key] = Object.assign({
           stylesSet: new Set(), qty: 0, origSam: 0, finalSam: 0, savedSam: 0,
-          minutesSaved: 0, mk026Mins: 0, ieMins: 0, propMins: 0, ops: 0
+          origMins: 0, minutesSaved: 0, mk026Mins: 0, ieMins: 0, propMins: 0, ops: 0
         }, init);
       }
       return dict[key];
     }
+
+    // Index styleItems by key and compute per-style qty from dailyHistory (so frozen past days are included!)
+    const allowedSet = new Set(styleItems.map(x => x.key));
+    const itemByKey = {};
+    styleItems.forEach(x => { itemByKey[x.key] = x; });
+
+    // Build per-style monthly quantities from dailyHistory (filtered by allowedSet, puFilter, scope)
+    const histStyleQty = {};          // sk -> total qty across frozen+current days
+    const histMonthly = [];           // { ym, sk, pu, customer, qty }
+    if (dailyHistory && dailyHistory.days) {
+      const wkS = o.wkS;
+      const wkE = wkS !== undefined ? wkS + 6 : null;
+      const monthAgg = {};            // ym|sk|pu -> { ym, sk, pu, customer, qty }
+      for (const [iso, bucket] of Object.entries(dailyHistory.days)) {
+        const ds = toSerial(iso);
+        if (o.scope === 'WEEK' && wkE !== null && ds !== null && (ds < wkS || ds > wkE)) continue;
+        const ym = iso.slice(0, 7);
+        for (const rec of Object.values(bucket || {})) {
+          if (!rec || !(rec.qty > 0)) continue;
+          if (allowedSet.size && !allowedSet.has(rec.sk)) continue;
+          if (o.puFilter && rec.pu !== o.puFilter) continue;
+          histStyleQty[rec.sk] = (histStyleQty[rec.sk] || 0) + rec.qty;
+          const mk = ym + '|' + rec.sk + '|' + (rec.pu || 'ALL');
+          if (!monthAgg[mk]) monthAgg[mk] = { ym, sk: rec.sk, pu: rec.pu || 'ALL', customer: rec.customer || '', qty: 0 };
+          monthAgg[mk].qty += rec.qty;
+        }
+      }
+      for (const v of Object.values(monthAgg)) histMonthly.push(v);
+    }
+
+    // Pre-compute per-style operation metrics once (reused for Month, Dept, PU, Customer)
+    const styleMetrics = {}; // sk -> { origSam, savedSam, mk026Sam, ieSam, propSam, byDept: {...} }
 
     for (const item of styleItems) {
       const ops = getOpsFn(item.key);
@@ -905,7 +1025,8 @@
       const savedRec = savedStyles ? savedStyles[item.key] : null;
       const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec);
       const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
-      const qty = Number(item.qty) || 0;
+      const cust = item.customer || 'Other';
+      const qty = histStyleQty[item.key] !== undefined ? histStyleQty[item.key] : (Number(item.qty) || 0);
 
       styleCount++;
       totalQty += qty;
@@ -913,15 +1034,17 @@
       let styleHasSaving = false;
       let styleHasMk026 = false;
       let styleHasIe = !!(savedRec && savedRec.savedAt);
+      const sm = { origSam: 0, finalSam: 0, savedSam: 0, mk026Sam: 0, ieSam: 0, propSam: 0 };
 
-      const puBucket = ensureBucket(byPuMap, pu, { pu });
-      if (!puBucket.stylesSet.has(item.key)) {
-        puBucket.stylesSet.add(item.key);
-        puBucket.qty += qty;
+      const custBucket = ensureBucket(byCustMap, cust, { customer: cust });
+      if (!custBucket.stylesSet.has(item.key)) {
+        custBucket.stylesSet.add(item.key);
+        custBucket.qty += qty;
       }
 
       const styleDeptSeen = new Set();
       const stylePuDeptSeen = new Set();
+      const stylePuSeen = new Set();
 
       for (const r of cmp.rows) {
         if (r.verA === null) continue;
@@ -933,7 +1056,6 @@
           finalSam = r.newSam;
           srcKind = 'IE';
         } else if (r.dbMk !== null && r.dbMk !== undefined) {
-          // Style already exists in MK026 (Data Conso has both Version A and MK026 SAM)
           finalSam = r.dbMk;
           srcKind = 'MK026';
           styleHasMk026 = true;
@@ -942,16 +1064,23 @@
           else if (r.stdRule && r.stdRule.proposedSam !== null) { finalSam = r.stdRule.proposedSam; srcKind = 'PROP'; }
         }
 
-        // Net saving = VerA - FinalSAM (positive = saving, negative = increase in MK026)
         const netSaved = srcKind === 'MK026'
           ? round4(r.verA - finalSam)
           : (finalSam < r.verA - 1e-9 ? round4(r.verA - finalSam) : 0);
         if (netSaved > 1e-9) styleHasSaving = true;
 
+        const origM = r.verA * qty;
         const mins = netSaved * qty;
         const mkM = srcKind === 'MK026' ? mins : 0;
         const ieM = srcKind === 'IE' ? mins : 0;
         const prM = srcKind === 'PROP' ? mins : 0;
+
+        sm.origSam += r.verA;
+        sm.finalSam += finalSam;
+        sm.savedSam += netSaved;
+        if (srcKind === 'MK026') sm.mk026Sam += netSaved;
+        if (srcKind === 'IE') sm.ieSam += netSaved;
+        if (srcKind === 'PROP') sm.propSam += netSaved;
 
         opsCount++;
         totalVerA += r.verA;
@@ -962,15 +1091,37 @@
         ieSavedMinutes += ieM;
         proposedMinutes += prM;
 
-        puBucket.origSam += r.verA;
-        puBucket.finalSam += finalSam;
-        puBucket.savedSam += netSaved;
-        puBucket.minutesSaved += mins;
-        puBucket.mk026Mins += mkM;
-        puBucket.ieMins += ieM;
-        puBucket.propMins += prM;
-        puBucket.ops++;
+        // Customer bucket
+        custBucket.origSam += r.verA;
+        custBucket.finalSam += finalSam;
+        custBucket.savedSam += netSaved;
+        custBucket.origMins += origM;
+        custBucket.minutesSaved += mins;
+        custBucket.mk026Mins += mkM;
+        custBucket.ieMins += ieM;
+        custBucket.propMins += prM;
+        custBucket.ops++;
 
+        // PU bucket (respects optional puChartDept dropdown!)
+        if (!puChartDept || dept === puChartDept) {
+          const puBucket = ensureBucket(byPuMap, pu, { pu });
+          if (!stylePuSeen.has(pu)) {
+            stylePuSeen.add(pu);
+            puBucket.stylesSet.add(item.key);
+            puBucket.qty += qty;
+          }
+          puBucket.origSam += r.verA;
+          puBucket.finalSam += finalSam;
+          puBucket.savedSam += netSaved;
+          puBucket.origMins += origM;
+          puBucket.minutesSaved += mins;
+          puBucket.mk026Mins += mkM;
+          puBucket.ieMins += ieM;
+          puBucket.propMins += prM;
+          puBucket.ops++;
+        }
+
+        // Department bucket
         const dBucket = ensureBucket(byDeptMap, dept, { dept });
         if (!styleDeptSeen.has(dept)) {
           styleDeptSeen.add(dept);
@@ -980,12 +1131,14 @@
         dBucket.origSam += r.verA;
         dBucket.finalSam += finalSam;
         dBucket.savedSam += netSaved;
+        dBucket.origMins += origM;
         dBucket.minutesSaved += mins;
         dBucket.mk026Mins += mkM;
         dBucket.ieMins += ieM;
         dBucket.propMins += prM;
         dBucket.ops++;
 
+        // PU x Dept matrix bucket
         const pdKey = pu + '||' + dept;
         const pdBucket = ensureBucket(byPuDeptMap, pdKey, { pu, dept });
         if (!stylePuDeptSeen.has(pdKey)) {
@@ -996,6 +1149,7 @@
         pdBucket.origSam += r.verA;
         pdBucket.finalSam += finalSam;
         pdBucket.savedSam += netSaved;
+        pdBucket.origMins += origM;
         pdBucket.minutesSaved += mins;
         pdBucket.mk026Mins += mkM;
         pdBucket.ieMins += ieM;
@@ -1003,9 +1157,27 @@
         pdBucket.ops++;
       }
 
+      styleMetrics[item.key] = sm;
       if (styleHasSaving) stylesWithSaving++;
       if (styleHasMk026) mk026Styles++;
       if (styleHasIe) ieSavedStyles++;
+    }
+
+    // Aggregate Monthly savings from frozen + current dailyHistory
+    for (const m of histMonthly) {
+      const sm = styleMetrics[m.sk];
+      if (!sm) continue;
+      const mb = ensureBucket(byMonthMap, m.ym, { month: m.ym });
+      mb.stylesSet.add(m.sk);
+      mb.qty += m.qty;
+      mb.origSam += sm.origSam;
+      mb.finalSam += sm.finalSam;
+      mb.savedSam += sm.savedSam;
+      mb.origMins += sm.origSam * m.qty;
+      mb.minutesSaved += sm.savedSam * m.qty;
+      mb.mk026Mins += sm.mk026Sam * m.qty;
+      mb.ieMins += sm.ieSam * m.qty;
+      mb.propMins += sm.propSam * m.qty;
     }
 
     function finalize(b) {
@@ -1017,10 +1189,15 @@
       const mk026Sah = Math.round((b.mk026Mins / 60) * 100) / 100;
       const ieSah = Math.round((b.ieMins / 60) * 100) / 100;
       const propSah = Math.round((b.propMins / 60) * 100) / 100;
-      const savingPct = origSam > 0 ? round4((savedSam / origSam) * 100) : 0;
+      // Weighted saving % by Qty if origMins > 0, else by SAM
+      const savingPct = b.origMins > 0
+        ? round4((b.minutesSaved / b.origMins) * 100)
+        : (origSam > 0 ? round4((savedSam / origSam) * 100) : 0);
       return {
         pu: b.pu,
         dept: b.dept,
+        customer: b.customer,
+        month: b.month,
         styles: b.stylesSet.size,
         ops: b.ops,
         qty: Math.round(b.qty),
@@ -1036,8 +1213,10 @@
       };
     }
 
+    const byMonth = Object.values(byMonthMap).map(finalize).sort((a, b) => String(a.month).localeCompare(String(b.month)));
     const byDept = Object.values(byDeptMap).map(finalize).sort((a, b) => b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
     const byPU = Object.values(byPuMap).map(finalize).sort((a, b) => b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
+    const byCustomer = Object.values(byCustMap).map(finalize).sort((a, b) => b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
     const byPuDept = Object.values(byPuDeptMap).map(finalize).sort((a, b) => a.pu.localeCompare(b.pu) || b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
 
     totalVerA = round4(totalVerA);
@@ -1066,10 +1245,66 @@
         ieSavedSah: Math.round((ieSavedMinutes / 60) * 100) / 100,
         proposedSah: Math.round((proposedMinutes / 60) * 100) / 100
       },
+      byMonth,
       byDept,
       byPU,
+      byCustomer,
       byPuDept
     };
+  }
+
+  // Build flat operation-level detail rows across all styles for the "Style Detail" tab
+  function buildStyleDetailRows(styleItems, getOpsFn, coreLibMap, savedStyles, histStyleQty) {
+    const out = [];
+    for (const item of styleItems) {
+      const ops = getOpsFn(item.key);
+      if (!ops || !ops.length) continue;
+      const savedRec = savedStyles ? savedStyles[item.key] : null;
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec);
+      const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
+      const cust = item.customer || '';
+      const qty = (histStyleQty && histStyleQty[item.key] !== undefined) ? histStyleQty[item.key] : (Number(item.qty) || 0);
+
+      for (const r of cmp.rows) {
+        let finalSam = r.verA;
+        let status = 'No Saving';
+        if (r.newSam !== null) {
+          finalSam = r.newSam;
+          status = 'IE Saved';
+        } else if (r.dbMk !== null && r.dbMk !== undefined) {
+          finalSam = r.dbMk;
+          status = 'MK026';
+        } else if (r.proposedSam !== null) {
+          finalSam = r.proposedSam;
+          status = 'Proposed';
+        } else if (r.stdRule && r.stdRule.proposedSam !== null) {
+          finalSam = r.stdRule.proposedSam;
+          status = 'Std Rule';
+        }
+        const saved = (r.verA !== null && finalSam !== null) ? round4(r.verA - finalSam) : 0;
+        const pct = (r.verA && r.verA > 0) ? round4((saved / r.verA) * 100) : 0;
+        const sah = Math.round(((saved * qty) / 60) * 100) / 100;
+        out.push({
+          styleKey: item.key,
+          style: item.style,
+          pu,
+          customer: cust,
+          dept: r.dept || 'Other',
+          opNo: r.opNo,
+          code: r.code,
+          opName: r.opName,
+          machine: r.machine,
+          verA: r.verA,
+          finalSam,
+          saved,
+          pct,
+          qty: Math.round(qty),
+          sah,
+          status
+        });
+      }
+    }
+    return out;
   }
 
   return {
@@ -1079,8 +1314,8 @@
     toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
     mapDepartment, findHeader,
     parseDataConso, buildCoreLibrary,
-    parseMasterPlanRows, parseNewStylesSheet, updateStylePlan,
+    parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,
-    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData
+    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows
   };
 });
