@@ -863,7 +863,10 @@
   }
 
   // Aggregate savings by PU x Department with SAM and Plan Quantity (SAH = SAM_saved * Qty / 60)
-  // mode: 'ACTUAL_AND_PROPOSED' (uses actual newSam if saved, else library/stdRule proposal) | 'ACTUAL_ONLY'
+  // Includes BOTH:
+  //   - MK026 styles already in Data Conso (Original Ver A SAM vs MK026 SAM)
+  //   - New Styles saved by IE (newSam) or proposed via Core Library / Standard Rules
+  // mode: 'ACTUAL_AND_PROPOSED' | 'ACTUAL_ONLY'
   function computeDashboardData(styleItems, getOpsFn, coreLibMap, savedStyles, mode) {
     const useProp = mode !== 'ACTUAL_ONLY';
     const byDeptMap = {};
@@ -871,14 +874,27 @@
     const byPuDeptMap = {};
 
     let styleCount = 0;
+    let totalPlanStyles = styleItems.length;
+    let stylesWithSaving = 0;
+    let mk026Styles = 0;
+    let ieSavedStyles = 0;
     let opsCount = 0;
     let totalQty = 0;
     let totalVerA = 0;
+    let totalFinalSam = 0;
     let totalSavedSam = 0;
     let totalMinutesSaved = 0;
+    let mk026Minutes = 0;
+    let ieSavedMinutes = 0;
+    let proposedMinutes = 0;
 
     function ensureBucket(dict, key, init) {
-      if (!dict[key]) dict[key] = Object.assign({ stylesSet: new Set(), qty: 0, origSam: 0, savedSam: 0, minutesSaved: 0, ops: 0 }, init);
+      if (!dict[key]) {
+        dict[key] = Object.assign({
+          stylesSet: new Set(), qty: 0, origSam: 0, finalSam: 0, savedSam: 0,
+          minutesSaved: 0, mk026Mins: 0, ieMins: 0, propMins: 0, ops: 0
+        }, init);
+      }
       return dict[key];
     }
 
@@ -886,12 +902,17 @@
       const ops = getOpsFn(item.key);
       if (!ops || !ops.length) continue;
 
-      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedStyles ? savedStyles[item.key] : null);
+      const savedRec = savedStyles ? savedStyles[item.key] : null;
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec);
       const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
       const qty = Number(item.qty) || 0;
 
       styleCount++;
       totalQty += qty;
+
+      let styleHasSaving = false;
+      let styleHasMk026 = false;
+      let styleHasIe = !!(savedRec && savedRec.savedAt);
 
       const puBucket = ensureBucket(byPuMap, pu, { pu });
       if (!puBucket.stylesSet.has(item.key)) {
@@ -906,23 +927,48 @@
         if (r.verA === null) continue;
         const dept = r.dept || 'Other';
         let finalSam = r.verA;
+        let srcKind = 'NONE';
+
         if (r.newSam !== null) {
           finalSam = r.newSam;
+          srcKind = 'IE';
+        } else if (r.dbMk !== null && r.dbMk !== undefined) {
+          // Style already exists in MK026 (Data Conso has both Version A and MK026 SAM)
+          finalSam = r.dbMk;
+          srcKind = 'MK026';
+          styleHasMk026 = true;
         } else if (useProp) {
-          if (r.proposedSam !== null) finalSam = r.proposedSam;
-          else if (r.stdRule && r.stdRule.proposedSam !== null) finalSam = r.stdRule.proposedSam;
+          if (r.proposedSam !== null) { finalSam = r.proposedSam; srcKind = 'PROP'; }
+          else if (r.stdRule && r.stdRule.proposedSam !== null) { finalSam = r.stdRule.proposedSam; srcKind = 'PROP'; }
         }
-        const saved = finalSam < r.verA - 1e-9 ? round4(r.verA - finalSam) : 0;
-        const mins = saved * qty;
+
+        // Net saving = VerA - FinalSAM (positive = saving, negative = increase in MK026)
+        const netSaved = srcKind === 'MK026'
+          ? round4(r.verA - finalSam)
+          : (finalSam < r.verA - 1e-9 ? round4(r.verA - finalSam) : 0);
+        if (netSaved > 1e-9) styleHasSaving = true;
+
+        const mins = netSaved * qty;
+        const mkM = srcKind === 'MK026' ? mins : 0;
+        const ieM = srcKind === 'IE' ? mins : 0;
+        const prM = srcKind === 'PROP' ? mins : 0;
 
         opsCount++;
         totalVerA += r.verA;
-        totalSavedSam += saved;
+        totalFinalSam += finalSam;
+        totalSavedSam += netSaved;
         totalMinutesSaved += mins;
+        mk026Minutes += mkM;
+        ieSavedMinutes += ieM;
+        proposedMinutes += prM;
 
         puBucket.origSam += r.verA;
-        puBucket.savedSam += saved;
+        puBucket.finalSam += finalSam;
+        puBucket.savedSam += netSaved;
         puBucket.minutesSaved += mins;
+        puBucket.mk026Mins += mkM;
+        puBucket.ieMins += ieM;
+        puBucket.propMins += prM;
         puBucket.ops++;
 
         const dBucket = ensureBucket(byDeptMap, dept, { dept });
@@ -932,8 +978,12 @@
           dBucket.qty += qty;
         }
         dBucket.origSam += r.verA;
-        dBucket.savedSam += saved;
+        dBucket.finalSam += finalSam;
+        dBucket.savedSam += netSaved;
         dBucket.minutesSaved += mins;
+        dBucket.mk026Mins += mkM;
+        dBucket.ieMins += ieM;
+        dBucket.propMins += prM;
         dBucket.ops++;
 
         const pdKey = pu + '||' + dept;
@@ -944,17 +994,29 @@
           pdBucket.qty += qty;
         }
         pdBucket.origSam += r.verA;
-        pdBucket.savedSam += saved;
+        pdBucket.finalSam += finalSam;
+        pdBucket.savedSam += netSaved;
         pdBucket.minutesSaved += mins;
+        pdBucket.mk026Mins += mkM;
+        pdBucket.ieMins += ieM;
+        pdBucket.propMins += prM;
         pdBucket.ops++;
       }
+
+      if (styleHasSaving) stylesWithSaving++;
+      if (styleHasMk026) mk026Styles++;
+      if (styleHasIe) ieSavedStyles++;
     }
 
     function finalize(b) {
       const origSam = round4(b.origSam);
+      const finalSam = round4(b.finalSam);
       const savedSam = round4(b.savedSam);
       const minutesSaved = Math.round(b.minutesSaved * 100) / 100;
       const sahSaved = Math.round((b.minutesSaved / 60) * 100) / 100;
+      const mk026Sah = Math.round((b.mk026Mins / 60) * 100) / 100;
+      const ieSah = Math.round((b.ieMins / 60) * 100) / 100;
+      const propSah = Math.round((b.propMins / 60) * 100) / 100;
       const savingPct = origSam > 0 ? round4((savedSam / origSam) * 100) : 0;
       return {
         pu: b.pu,
@@ -963,10 +1025,14 @@
         ops: b.ops,
         qty: Math.round(b.qty),
         origSam,
+        finalSam,
         savedSam,
         savingPct,
         minutesSaved,
-        sahSaved
+        sahSaved,
+        mk026Sah,
+        ieSah,
+        propSah
       };
     }
 
@@ -975,19 +1041,30 @@
     const byPuDept = Object.values(byPuDeptMap).map(finalize).sort((a, b) => a.pu.localeCompare(b.pu) || b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
 
     totalVerA = round4(totalVerA);
+    totalFinalSam = round4(totalFinalSam);
     totalSavedSam = round4(totalSavedSam);
     const avgSavingPct = totalVerA > 0 ? round4((totalSavedSam / totalVerA) * 100) : 0;
+    const coveragePct = totalPlanStyles > 0 ? round4((stylesWithSaving / totalPlanStyles) * 100) : 0;
 
     return {
       totals: {
+        totalPlanStyles,
         styleCount,
+        stylesWithSaving,
+        mk026Styles,
+        ieSavedStyles,
+        coveragePct,
         opsCount,
         totalQty: Math.round(totalQty),
         totalVerA,
+        totalFinalSam,
         totalSavedSam,
         avgSavingPct,
         totalMinutesSaved: Math.round(totalMinutesSaved * 100) / 100,
-        totalSahSaved: Math.round((totalMinutesSaved / 60) * 100) / 100
+        totalSahSaved: Math.round((totalMinutesSaved / 60) * 100) / 100,
+        mk026Sah: Math.round((mk026Minutes / 60) * 100) / 100,
+        ieSavedSah: Math.round((ieSavedMinutes / 60) * 100) / 100,
+        proposedSah: Math.round((proposedMinutes / 60) * 100) / 100
       },
       byDept,
       byPU,

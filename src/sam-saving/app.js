@@ -1060,56 +1060,166 @@
     if ($('btnLibMore')) $('btnLibMore').onclick = () => { S.libLimit += 300; renderLibrary(); };
   }
 
-  /* ================= TAB 3: DASHBOARD (BY PU × DEPARTMENT) ================= */
-  function getDashboardStyles(puFilter, scope) {
-    if (scope === 'WEEK') return getWeekStyles(puFilter);
+  /* ================= TAB 3: DASHBOARD (GAUGES + BAR CHARTS, MK026 + NEW STYLES) ================= */
+  function getDashboardStyles(puFilter, scope, group) {
+    const wkE = S.wkS + 6;
     const out = [];
-    const useNewFilter = S.onlyNewStyles && S.newStylesSet && S.newStylesSet.size > 0;
+    const seen = new Set();
+
+    // Include ALL Plan styles (both MK026 styles and New Styles!)
     for (const [sk, r] of Object.entries(S.sp.styles || {})) {
-      if (useNewFilter && !S.newStylesSet.has(sk)) continue;
+      if (scope === 'WEEK' && r.firstDate > wkE) continue;
+      if (scope === 'WEEK' && r.baseline && !S.inclBase) continue;
+      const isNew = !!(S.newStylesSet && S.newStylesSet.has(sk));
+      const hasMk = !!(S.conso.byStyle[sk] && S.conso.byStyle[sk].ops.some(o => o.mk !== null));
+      if (group === 'MK026' && !hasMk) continue;
+      if (group === 'NEW' && !isNew) continue;
       const pus = pusOfStyle(r);
       if (puFilter && !pus.includes(puFilter)) continue;
+      seen.add(sk);
       out.push({ key: sk, style: r.style, pus, qty: r.qty || 0 });
+    }
+
+    // If no Master Plan is loaded yet, still show MK026 styles from Data Conso so Dashboard works immediately
+    if (!seen.size && scope === 'ALL' && group !== 'NEW') {
+      for (const [sk, obj] of Object.entries(S.conso.byStyle || {})) {
+        out.push({ key: sk, style: obj.style, pus: ['Data Conso'], qty: 0 });
+      }
     }
     return out;
   }
 
+  function svgGauge(title, pct, maxScale, centerBig, centerUnit, color, subHtml) {
+    const ratio = Math.max(0, Math.min(1, pct / (maxScale || 100)));
+    const r = 74, cx = 105, cy = 96;
+    const arcLen = Math.PI * r;
+    const dashOffset = arcLen * (1 - ratio);
+    return `<div class="gauge-card">
+      <h4>${esc(title)}</h4>
+      <svg class="gauge-svg" viewBox="0 0 210 120" aria-label="${esc(title)}">
+        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/>
+        <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="${color}" stroke-width="16" stroke-linecap="round"
+              stroke-dasharray="${arcLen.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"/>
+        <text x="${cx}" y="${cy - 18}" text-anchor="middle" font-size="24" font-weight="700" fill="var(--text)">${esc(centerBig)}</text>
+        <text x="${cx}" y="${cy - 1}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(centerUnit)}</text>
+        <text x="${cx - r}" y="${cy + 16}" text-anchor="middle" font-size="10" fill="var(--muted)">0%</text>
+        <text x="${cx + r}" y="${cy + 16}" text-anchor="middle" font-size="10" fill="var(--muted)">${maxScale}%</text>
+      </svg>
+      <div class="gauge-sub">${subHtml}</div>
+    </div>`;
+  }
+
+  function svgColumnChart(rows, labelKey) {
+    if (!rows.length) return `<div class="muted small" style="padding:12px">No data yet. Load Plan & Central DB to see savings.</div>`;
+    const useSah = rows.some(r => Math.abs(r.sahSaved) > 0.001);
+    const data = rows.slice(0, 12);
+    const vals = data.map(r => useSah ? Math.max(0, r.sahSaved) : Math.max(0, r.savedSam));
+    const maxV = Math.max(...vals, 0.01);
+    const W = 540, H = 250, padL = 48, padR = 14, padT = 26, padB = 52;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const step = plotW / data.length;
+    const barW = Math.min(44, Math.max(14, step * 0.62));
+
+    let grid = '';
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      const v = maxV * (1 - i / 4);
+      const vLbl = v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(v >= 10 ? 0 : 1);
+      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line)" stroke-dasharray="${i === 4 ? '' : '3,3'}"/>`;
+      grid += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${vLbl}</text>`;
+    }
+
+    let bars = '';
+    data.forEach((r, idx) => {
+      const cx = padL + step * idx + step / 2;
+      const x = cx - barW / 2;
+      const totalVal = useSah ? Math.max(0, r.sahSaved) : Math.max(0, r.savedSam);
+
+      if (useSah) {
+        const mk = Math.max(0, r.mk026Sah || 0);
+        const ie = Math.max(0, r.ieSah || 0);
+        const pr = Math.max(0, r.propSah || 0);
+        const sumPos = mk + ie + pr;
+        const scale = sumPos > 0 ? (totalVal / sumPos) : 0;
+        const hMk = ((mk * scale) / maxV) * plotH;
+        const hIe = ((ie * scale) / maxV) * plotH;
+        const hPr = ((pr * scale) / maxV) * plotH;
+        let curY = padT + plotH;
+        if (hMk > 0.5) {
+          curY -= hMk;
+          bars += `<rect x="${x}" y="${curY}" width="${barW}" height="${hMk}" rx="2" fill="#1f6feb"><title>${esc(r[labelKey])} · MK026: ${mk.toFixed(1)} SAH</title></rect>`;
+        }
+        if (hIe > 0.5) {
+          curY -= hIe;
+          bars += `<rect x="${x}" y="${curY}" width="${barW}" height="${hIe}" rx="2" fill="#15803d"><title>${esc(r[labelKey])} · IE Saved: ${ie.toFixed(1)} SAH</title></rect>`;
+        }
+        if (hPr > 0.5) {
+          curY -= hPr;
+          bars += `<rect x="${x}" y="${curY}" width="${barW}" height="${hPr}" rx="2" fill="#d97706"><title>${esc(r[labelKey])} · Proposed: ${pr.toFixed(1)} SAH</title></rect>`;
+        }
+        const topY = Math.max(14, curY - 5);
+        const valTxt = totalVal >= 100 ? Math.round(totalVal).toLocaleString() : totalVal.toFixed(1);
+        bars += `<text x="${cx}" y="${topY}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text)">${valTxt}</text>`;
+      } else {
+        const h = (totalVal / maxV) * plotH;
+        const y = padT + plotH - h;
+        bars += `<rect x="${x}" y="${y}" width="${barW}" height="${Math.max(1, h)}" rx="3" fill="#1f6feb"><title>${esc(r[labelKey])} · -${fmtN(r.savedSam, 2)} SAM (${fmtPct(r.savingPct)})</title></rect>`;
+        bars += `<text x="${cx}" y="${Math.max(14, y - 5)}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text)">${totalVal.toFixed(1)}</text>`;
+      }
+
+      const lbl = String(r[labelKey] || '').slice(0, 12);
+      bars += `<text x="${cx}" y="${padT + plotH + 15}" text-anchor="middle" font-size="10" fill="var(--text)">${esc(lbl)}</text>`;
+      bars += `<text x="${cx}" y="${padT + plotH + 28}" text-anchor="middle" font-size="9" fill="var(--muted)">${fmtPct(r.savingPct)}</text>`;
+    });
+
+    const leg = useSah
+      ? `<div class="legend"><span><i style="background:#1f6feb"></i>MK026 Confirmed (SAH)</span><span><i style="background:#15803d"></i>IE Saved (SAH)</span><span><i style="background:#d97706"></i>Proposed (SAH)</span></div>`
+      : `<div class="legend"><span><i style="background:#1f6feb"></i>SAM Saved (load Plan Qty to view SAH)</span></div>`;
+
+    return leg + `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${grid}${bars}</svg>`;
+  }
+
   function renderDashboard() {
     const puF = $('dPU').value;
+    const group = $('dGroup').value || 'ALL';
     const scope = $('dScope').value || 'ALL';
     const mode = $('dMode').value || 'ACTUAL_AND_PROPOSED';
-    const items = getDashboardStyles(puF, scope);
+    const items = getDashboardStyles(puF, scope, group);
     const dash = C.computeDashboardData(items, sk => getStyleOps(sk).ops, S.coreLib.map, S.savedStyles, mode);
     S._lastDash = dash;
     const tot = dash.totals;
 
-    $('dashKpis').innerHTML = `
-      <div class="kpi"><div class="muted small">${esc(t('styles'))}</div><div class="big">${tot.styleCount.toLocaleString()}</div><div class="muted small">${tot.opsCount.toLocaleString()} ops</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiQty'))}</div><div class="big">${tot.totalQty.toLocaleString()}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}</div><div class="big">${fmtN(tot.totalVerA, 2)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">-${fmtN(tot.totalSavedSam, 2)} <span class="small">(${fmtPct(tot.avgSavingPct)})</span></div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiSah'))}</div><div class="big" style="color:var(--ok)">${tot.totalSahSaved.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div><div class="muted small">${tot.totalMinutesSaved.toLocaleString(undefined, { maximumFractionDigits: 0 })} min</div></div>`;
+    const confirmedSah = C.round4(tot.mk026Sah + tot.ieSavedSah);
+    const confirmedPct = tot.totalSahSaved > 0 ? C.round4((confirmedSah / tot.totalSahSaved) * 100) : (tot.mk026Styles > 0 ? 100 : 0);
 
-    const renderBars = (el, rows, labelKey, cls) => {
-      if (!rows.length) { el.innerHTML = `<div class="muted small">No data yet. Load Plan & Central DB to see savings.</div>`; return; }
-      const maxVal = Math.max(...rows.map(r => r.sahSaved > 0 ? r.sahSaved : r.savedSam), 0.0001);
-      const useSah = rows.some(r => r.sahSaved > 0);
-      el.innerHTML = rows.map(r => {
-        const val = useSah ? r.sahSaved : r.savedSam;
-        const pctW = Math.max(2, Math.round((val / maxVal) * 100));
-        const rightTxt = useSah
-          ? `<b>${r.sahSaved.toLocaleString(undefined, { maximumFractionDigits: 1 })} SAH</b> <span class="muted">(-${fmtN(r.savedSam, 2)})</span>`
-          : `<b>-${fmtN(r.savedSam, 2)} SAM</b> (${fmtPct(r.savingPct)})`;
-        return `<div class="bar-row">
-          <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r[labelKey])}"><b>${esc(r[labelKey])}</b></div>
-          <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pctW}%"></div></div>
-          <div class="n small">${rightTxt}</div>
-        </div>`;
-      }).join('');
-    };
+    $('dashGauges').innerHTML =
+      svgGauge(
+        'Overall SAM Saving % (Target 20%)',
+        Math.max(0, tot.avgSavingPct), 20,
+        fmtPct(tot.avgSavingPct),
+        `-${fmtN(tot.totalSavedSam, 2)} SAM`,
+        '#15803d',
+        `Original Ver A: <b>${fmtN(tot.totalVerA, 2)}</b> → Final: <b>${fmtN(tot.totalFinalSam, 2)}</b>`
+      ) +
+      svgGauge(
+        'Plan Styles Saving Coverage',
+        tot.coveragePct, 100,
+        fmtPct(tot.coveragePct),
+        `${tot.stylesWithSaving} / ${tot.totalPlanStyles} styles`,
+        '#1f6feb',
+        `MK026 Done: <b>${tot.mk026Styles}</b> · IE Saved: <b>${tot.ieSavedStyles}</b> · Plan Qty: <b>${tot.totalQty.toLocaleString()}</b>`
+      ) +
+      svgGauge(
+        'Total SAH Saved (Confirmed vs Proposed)',
+        Math.max(0, confirmedPct), 100,
+        tot.totalSahSaved.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        'Total SAH Saved (hrs)',
+        '#0b5cad',
+        `MK026: <b>${tot.mk026Sah.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b> · IE: <b>${tot.ieSavedSah.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b> · Prop: <b>${tot.proposedSah.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b>`
+      );
 
-    renderBars($('dashDeptBars'), dash.byDept, 'dept', 'ok');
-    renderBars($('dashPuBars'), dash.byPU, 'pu', '');
+    $('dashDeptBars').innerHTML = svgColumnChart(dash.byDept, 'dept');
+    $('dashPuBars').innerHTML = svgColumnChart(dash.byPU, 'pu');
 
     if (!dash.byPuDept.length) {
       $('dashTable').innerHTML = `<div class="muted small" style="padding:14px">No data to display.</div>`;
@@ -1118,26 +1228,30 @@
 
     $('dashTable').innerHTML = `<table><thead><tr>
       <th>PU</th><th>${esc(t('dept'))}</th><th class="n">${esc(t('styles'))}</th><th class="n">${esc(t('kpiQty'))}</th>
-      <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th>
-      <th class="n">${esc(t('kpiMinSaved'))}</th><th class="n">${esc(t('kpiSah'))}</th>
+      <th class="n">Original SAM (Ver A)</th><th class="n">Final SAM (MK026/Saved)</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th>
+      <th class="n">MK026 SAH</th><th class="n">IE / Prop SAH</th><th class="n">${esc(t('kpiSah'))}</th>
     </tr></thead><tbody>` + dash.byPuDept.map(r => `<tr>
       <td><b>${esc(r.pu)}</b></td>
       <td><b>${esc(r.dept)}</b></td>
       <td class="n">${r.styles}</td>
       <td class="n">${r.qty.toLocaleString()}</td>
       <td class="n">${fmtN(r.origSam, 2)}</td>
-      <td class="n" style="color:var(--ok);font-weight:600">-${fmtN(r.savedSam, 2)}</td>
+      <td class="n">${fmtN(r.finalSam, 2)}</td>
+      <td class="n" style="color:${r.savedSam >= 0 ? 'var(--ok)' : 'var(--bad)'};font-weight:600">${r.savedSam >= 0 ? '-' : '+'}${fmtN(Math.abs(r.savedSam), 2)}</td>
       <td class="n">${fmtPct(r.savingPct)}</td>
-      <td class="n">${r.minutesSaved.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
-      <td class="n" style="color:var(--ok);font-weight:600">${r.sahSaved.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+      <td class="n" style="color:var(--info)">${r.mk026Sah.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+      <td class="n" style="color:var(--warn)">${(r.ieSah + r.propSah).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+      <td class="n" style="color:var(--ok);font-weight:700">${r.sahSaved.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
     </tr>`).join('') + `<tr class="tot">
       <td colspan="2">TOTAL</td>
       <td class="n">${tot.styleCount}</td>
       <td class="n">${tot.totalQty.toLocaleString()}</td>
       <td class="n">${fmtN(tot.totalVerA, 2)}</td>
+      <td class="n">${fmtN(tot.totalFinalSam, 2)}</td>
       <td class="n">-${fmtN(tot.totalSavedSam, 2)}</td>
       <td class="n">${fmtPct(tot.avgSavingPct)}</td>
-      <td class="n">${tot.totalMinutesSaved.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+      <td class="n">${tot.mk026Sah.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+      <td class="n">${(tot.ieSavedSah + tot.proposedSah).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
       <td class="n">${tot.totalSahSaved.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
     </tr></tbody></table>`;
   }
@@ -1145,12 +1259,12 @@
   function exportDashboard() {
     const dash = S._lastDash;
     if (!dash) return;
-    const aoa = [['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM', 'Saved SAM', 'Saving %', 'Minutes Saved', 'SAH Saved (hrs)']];
+    const aoa = [['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM (Ver A)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
     dash.byPuDept.forEach(r => {
-      aoa.push([r.pu, r.dept, r.styles, r.qty, r.origSam, r.savedSam, r.savingPct, r.minutesSaved, r.sahSaved]);
+      aoa.push([r.pu, r.dept, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]);
     });
     const tot = dash.totals;
-    aoa.push(['TOTAL', '', tot.styleCount, tot.totalQty, tot.totalVerA, tot.totalSavedSam, tot.avgSavingPct, tot.totalMinutesSaved, tot.totalSahSaved]);
+    aoa.push(['TOTAL', '', tot.styleCount, tot.totalQty, tot.totalVerA, tot.totalFinalSam, tot.totalSavedSam, tot.avgSavingPct, tot.mk026Sah, tot.ieSavedSah, tot.proposedSah, tot.totalSahSaved]);
     exportAoa('Dashboard', `SAM_Saving_Dashboard_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
   }
 
@@ -1523,6 +1637,7 @@
     $('btnExpIeAdds').onclick = exportIeAdditions;
 
     $('dPU').onchange = renderDashboard;
+    $('dGroup').onchange = renderDashboard;
     $('dScope').onchange = renderDashboard;
     $('dMode').onchange = renderDashboard;
     $('btnExpDash').onclick = exportDashboard;

@@ -210,4 +210,21 @@ test('computeDashboardData aggregates savings by PU x Department with SAM and Pl
   assert.strictEqual(dash.byPuDept.length, 2);
 });
 
+test('computeDashboardData includes MK026 styles (Original VerA vs MK026 SAM) as confirmed MK026 SAH', () => {
+  const opsByStyle = {
+    ST_MK: [
+      { opNo: '1', code: 'M1', codeKey: 'M1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.75 },
+      { opNo: '2', code: 'M2', codeKey: 'M2', opName: 'Cut', machine: 'CACM', type: 'C', dept: 'Cutting', verA: 0.4, mk: 0.30 }
+    ]
+  };
+  const items = [{ key: 'ST_MK', style: 'ST_MK', pus: ['PU2 INT'], qty: 1200 }];
+  const dash = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY');
+  // Sewing: 0.25 * 1200 / 60 = 5.0 SAH; Cutting: 0.10 * 1200 / 60 = 2.0 SAH -> Total MK026 SAH = 7.0
+  assert.strictEqual(dash.totals.mk026Styles, 1);
+  assert.strictEqual(dash.totals.totalVerA, 1.4);
+  assert.strictEqual(dash.totals.totalFinalSam, 1.05);
+  assert.strictEqual(dash.totals.mk026Sah, 7);
+  assert.strictEqual(dash.totals.totalSahSaved, 7);
+});
+
 console.log(`All ${passed} tests passed!`);
