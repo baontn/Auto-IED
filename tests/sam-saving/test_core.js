@@ -178,4 +178,36 @@ test('matchStandardSavingRule matches all 7 factory saving rules and applyPctDed
   assert.strictEqual(C.applyPctDeduct(1.0, 10), 0.9);
 });
 
+test('buildCoreLibrary lets newer MK026 EffDate supersede older IE Saving (even when raised >= VerA)', () => {
+  const rows = [
+    [null, null, null, null, null, null, null, 'Version A', 'MK026', null],
+    ['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'BaseSAM', 'BaseSAM', 'MK026 Eff date'],
+    // Official MK026 revised on 2026-12-18 back to 0.55 (= VerA), meaning old saving wasn't feasible
+    ['ST1', 10, 'OP100', 'Op A', '1SLM', 'S', 'Sewing', 0.55, 0.55, '2026-12-18']
+  ];
+  const parsed = C.parseDataConso(rows);
+  const oldManual = [{ code: 'OP100', codeKey: 'OP100', verA: 0.55, mk: 0.40, savedDate: '2026-12-10', savedBy: 'Bao', sourceStyle: 'ST1' }];
+  const lib = C.buildCoreLibrary(parsed, oldManual);
+  assert.strictEqual(lib.map['OP100'], undefined);
+});
+
+test('computeDashboardData aggregates savings by PU x Department with SAM and Plan Qty (SAH)', () => {
+  const libMap = {
+    C1: { code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.8, effDate: '2026-12-01' }
+  };
+  const opsByStyle = {
+    ST1: [
+      { opNo: '1', code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0 },
+      { opNo: '2', code: 'C2', codeKey: 'C2', opName: 'Spread fabric', machine: 'ASDM', type: 'C', dept: 'Cutting', verA: 0.5 }
+    ]
+  };
+  const items = [{ key: 'ST1', style: 'ST1', pus: ['PU2 INT'], qty: 600 }];
+  const dash = C.computeDashboardData(items, k => opsByStyle[k] || [], libMap, {}, 'ACTUAL_AND_PROPOSED');
+  // Sewing saves 0.20 SAM * 600 = 120 min = 2.0 SAH; Cutting Spread saves 30% of 0.5 = 0.15 SAM * 600 = 90 min = 1.5 SAH
+  assert.strictEqual(dash.totals.totalQty, 600);
+  assert.strictEqual(dash.totals.totalSavedSam, 0.35);
+  assert.strictEqual(dash.totals.totalSahSaved, 3.5);
+  assert.strictEqual(dash.byPuDept.length, 2);
+});
+
 console.log(`All ${passed} tests passed!`);

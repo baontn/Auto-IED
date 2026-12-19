@@ -268,14 +268,13 @@
     }
 
     const map = {};
+    const latestDbEff = {};
     let dbCoreCount = 0;
 
     for (const [codeKey, arr] of groups.entries()) {
-      // Only rows that have both Version A SAM and MK026 SAM can be evaluated
       const both = arr.filter(x => x.verA !== null && x.mk !== null);
       if (!both.length) continue;
 
-      // Sort by most recent MK026 Eff Date desc, then lowest MK026 SAM asc
       both.sort((a, b) => {
         const da = a.effSerial !== null ? a.effSerial : -1;
         const db = b.effSerial !== null ? b.effSerial : -1;
@@ -284,10 +283,9 @@
       });
 
       const best = both[0];
-      // Rule 6: Only filter those where MK026 SAM < Original SAM
+      latestDbEff[codeKey] = best.effSerial !== null ? best.effSerial : -1;
       if (!(best.mk < best.verA - 1e-9)) continue;
 
-      // If opName is empty on best, try to grab a non-empty opName from another row of the same code
       let opName = best.opName;
       let machine = best.machine;
       let type = best.type;
@@ -324,7 +322,7 @@
       dbCoreCount++;
     }
 
-    // Merge manual IE additions
+    // Merge manual IE additions (newer MK026 EffDate in DB always wins, even if raised >= Ver A)
     let manualNewCount = 0;
     let manualOverrideCount = 0;
     const adds = Array.isArray(additions) ? additions : [];
@@ -336,7 +334,11 @@
       const mk = round4(num(a.mk));
       if (verA === null || mk === null || !(mk < verA - 1e-9)) continue;
       const effSerial = a.effSerial !== undefined && a.effSerial !== null ? a.effSerial : toSerial(a.savedDate || a.effDate);
+      const newDate = effSerial !== null ? effSerial : -1;
       const effDate = effSerial !== null ? fmtIsoDate(effSerial) : (a.savedDate || a.effDate || '');
+
+      // If official MK026 DB has a strictly newer EffDate than this manual saving, MK026 wins
+      if (codeKey in latestDbEff && latestDbEff[codeKey] > newDate) continue;
 
       const entry = {
         code: a.code || codeKey,
@@ -365,7 +367,6 @@
         manualNewCount++;
       } else {
         const prevDate = prev.effSerial !== null ? prev.effSerial : -1;
-        const newDate = effSerial !== null ? effSerial : -1;
         if (newDate > prevDate || (newDate === prevDate && mk < prev.mk - 1e-9)) {
           entry.historyCount = (prev.historyCount || 1) + 1;
           map[codeKey] = entry;
@@ -861,6 +862,139 @@
     return out;
   }
 
+  // Aggregate savings by PU x Department with SAM and Plan Quantity (SAH = SAM_saved * Qty / 60)
+  // mode: 'ACTUAL_AND_PROPOSED' (uses actual newSam if saved, else library/stdRule proposal) | 'ACTUAL_ONLY'
+  function computeDashboardData(styleItems, getOpsFn, coreLibMap, savedStyles, mode) {
+    const useProp = mode !== 'ACTUAL_ONLY';
+    const byDeptMap = {};
+    const byPuMap = {};
+    const byPuDeptMap = {};
+
+    let styleCount = 0;
+    let opsCount = 0;
+    let totalQty = 0;
+    let totalVerA = 0;
+    let totalSavedSam = 0;
+    let totalMinutesSaved = 0;
+
+    function ensureBucket(dict, key, init) {
+      if (!dict[key]) dict[key] = Object.assign({ stylesSet: new Set(), qty: 0, origSam: 0, savedSam: 0, minutesSaved: 0, ops: 0 }, init);
+      return dict[key];
+    }
+
+    for (const item of styleItems) {
+      const ops = getOpsFn(item.key);
+      if (!ops || !ops.length) continue;
+
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedStyles ? savedStyles[item.key] : null);
+      const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
+      const qty = Number(item.qty) || 0;
+
+      styleCount++;
+      totalQty += qty;
+
+      const puBucket = ensureBucket(byPuMap, pu, { pu });
+      if (!puBucket.stylesSet.has(item.key)) {
+        puBucket.stylesSet.add(item.key);
+        puBucket.qty += qty;
+      }
+
+      const styleDeptSeen = new Set();
+      const stylePuDeptSeen = new Set();
+
+      for (const r of cmp.rows) {
+        if (r.verA === null) continue;
+        const dept = r.dept || 'Other';
+        let finalSam = r.verA;
+        if (r.newSam !== null) {
+          finalSam = r.newSam;
+        } else if (useProp) {
+          if (r.proposedSam !== null) finalSam = r.proposedSam;
+          else if (r.stdRule && r.stdRule.proposedSam !== null) finalSam = r.stdRule.proposedSam;
+        }
+        const saved = finalSam < r.verA - 1e-9 ? round4(r.verA - finalSam) : 0;
+        const mins = saved * qty;
+
+        opsCount++;
+        totalVerA += r.verA;
+        totalSavedSam += saved;
+        totalMinutesSaved += mins;
+
+        puBucket.origSam += r.verA;
+        puBucket.savedSam += saved;
+        puBucket.minutesSaved += mins;
+        puBucket.ops++;
+
+        const dBucket = ensureBucket(byDeptMap, dept, { dept });
+        if (!styleDeptSeen.has(dept)) {
+          styleDeptSeen.add(dept);
+          dBucket.stylesSet.add(item.key);
+          dBucket.qty += qty;
+        }
+        dBucket.origSam += r.verA;
+        dBucket.savedSam += saved;
+        dBucket.minutesSaved += mins;
+        dBucket.ops++;
+
+        const pdKey = pu + '||' + dept;
+        const pdBucket = ensureBucket(byPuDeptMap, pdKey, { pu, dept });
+        if (!stylePuDeptSeen.has(pdKey)) {
+          stylePuDeptSeen.add(pdKey);
+          pdBucket.stylesSet.add(item.key);
+          pdBucket.qty += qty;
+        }
+        pdBucket.origSam += r.verA;
+        pdBucket.savedSam += saved;
+        pdBucket.minutesSaved += mins;
+        pdBucket.ops++;
+      }
+    }
+
+    function finalize(b) {
+      const origSam = round4(b.origSam);
+      const savedSam = round4(b.savedSam);
+      const minutesSaved = Math.round(b.minutesSaved * 100) / 100;
+      const sahSaved = Math.round((b.minutesSaved / 60) * 100) / 100;
+      const savingPct = origSam > 0 ? round4((savedSam / origSam) * 100) : 0;
+      return {
+        pu: b.pu,
+        dept: b.dept,
+        styles: b.stylesSet.size,
+        ops: b.ops,
+        qty: Math.round(b.qty),
+        origSam,
+        savedSam,
+        savingPct,
+        minutesSaved,
+        sahSaved
+      };
+    }
+
+    const byDept = Object.values(byDeptMap).map(finalize).sort((a, b) => b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
+    const byPU = Object.values(byPuMap).map(finalize).sort((a, b) => b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
+    const byPuDept = Object.values(byPuDeptMap).map(finalize).sort((a, b) => a.pu.localeCompare(b.pu) || b.sahSaved - a.sahSaved || b.savedSam - a.savedSam);
+
+    totalVerA = round4(totalVerA);
+    totalSavedSam = round4(totalSavedSam);
+    const avgSavingPct = totalVerA > 0 ? round4((totalSavedSam / totalVerA) * 100) : 0;
+
+    return {
+      totals: {
+        styleCount,
+        opsCount,
+        totalQty: Math.round(totalQty),
+        totalVerA,
+        totalSavedSam,
+        avgSavingPct,
+        totalMinutesSaved: Math.round(totalMinutesSaved * 100) / 100,
+        totalSahSaved: Math.round((totalMinutesSaved / 60) * 100) / 100
+      },
+      byDept,
+      byPU,
+      byPuDept
+    };
+  }
+
   return {
     IGNORE_STYLES,
     STANDARD_SAVING_RULES,
@@ -870,6 +1004,6 @@
     parseDataConso, buildCoreLibrary,
     parseMasterPlanRows, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,
-    compareStyleWithLibrary, extractNewLibraryAdditions
+    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData
   };
 });

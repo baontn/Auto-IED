@@ -449,6 +449,7 @@
     populatePUSelectors();
     if (S.tab === 'check') { renderSidebar(); renderWork(); }
     else if (S.tab === 'library') renderLibrary();
+    else if (S.tab === 'dashboard') renderDashboard();
     else if (S.tab === 'status') renderStatus();
     else if (S.tab === 'activity') renderActivity();
   }
@@ -466,6 +467,7 @@
     fill($('pu'), S.pu, true);
     S.pu = $('pu').value;
     fill($('fPU'), $('fPU').value, true);
+    fill($('dPU'), $('dPU').value, true);
   }
 
   function renderSidebar() {
@@ -964,13 +966,6 @@
   function renderLibrary() {
     const st = S.coreLib.stats;
     const list = S.coreLib.list;
-    const avgPct = list.length ? list.reduce((a, b) => a + (b.savingPct || 0), 0) / list.length : 0;
-
-    $('libKpis').innerHTML = `
-      <div class="kpi"><div class="muted small">${esc(t('kpiLibTotal'))}</div><div class="big">${st.totalCoreCount.toLocaleString()}</div><div class="muted small">of ${st.uniqueCodesInDb.toLocaleString()} unique DB codes</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiLibDb'))}</div><div class="big" style="color:var(--info)">${st.dbCoreCount.toLocaleString()}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiLibIE'))}</div><div class="big" style="color:var(--ok)">${(st.manualNewCount + st.manualOverrideCount).toLocaleString()}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiLibAvg'))}</div><div class="big">${fmtPct(avgPct)}</div></div>`;
 
     const depts = [...new Set(list.map(x => x.dept).filter(Boolean))].sort();
     const curD = $('libDept').value;
@@ -983,25 +978,37 @@
     const filtered = list.filter(x => {
       if (deptF && x.dept !== deptF) return false;
       if (srcF && x.source !== srcF) return false;
-      if (q && !C.K(x.code).includes(q) && !C.K(x.opName).includes(q) && !C.K(x.machine).includes(q) && !C.K(x.sourceStyle).includes(q) && !C.K(x.savedBy).includes(q)) return false;
+      if (q && !C.K(x.dept).includes(q) && !C.K(x.code).includes(q) && !C.K(x.opName).includes(q) && !C.K(x.machine).includes(q) && !C.K(x.sourceStyle).includes(q) && !C.K(x.savedBy).includes(q)) return false;
       return true;
     });
+
+    // Dynamic KPIs reflecting current Dept / Source / Search filter
+    const isFiltered = !!(deptF || srcF || q);
+    const fDb = filtered.filter(x => x.source === 'Database').length;
+    const fIE = filtered.filter(x => x.source === 'IE Saving').length;
+    const avgPct = filtered.length ? filtered.reduce((a, b) => a + (b.savingPct || 0), 0) / filtered.length : 0;
+
+    $('libKpis').innerHTML = `
+      <div class="kpi"><div class="muted small">${esc(t('kpiLibTotal'))}</div><div class="big">${filtered.length.toLocaleString()}</div><div class="muted small">${isFiltered ? `of ${st.totalCoreCount.toLocaleString()} core codes` : `of ${st.uniqueCodesInDb.toLocaleString()} unique DB codes`}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiLibDb'))}</div><div class="big" style="color:var(--info)">${fDb.toLocaleString()}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiLibIE'))}</div><div class="big" style="color:var(--ok)">${fIE.toLocaleString()}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiLibAvg'))}</div><div class="big">${fmtPct(avgPct)}</div></div>`;
 
     $('libCount').textContent = `${filtered.length.toLocaleString()} codes`;
     const slice = filtered.slice(0, S.libLimit);
 
     let html = `<table><thead><tr>
-      <th>${esc(t('gxCode'))}</th><th>${esc(t('opName'))}</th><th>${esc(t('machine'))}</th><th>${esc(t('type'))}</th><th>${esc(t('dept'))}</th>
+      <th>${esc(t('dept'))}</th><th>${esc(t('gxCode'))}</th><th>${esc(t('opName'))}</th><th>${esc(t('machine'))}</th><th>${esc(t('type'))}</th>
       <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('mkSam'))}</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th>
       <th>${esc(t('effDate'))}</th><th>${esc(t('source'))}</th><th>${esc(t('savedBy'))}</th><th>${esc(t('sourceStyle'))}</th><th>${esc(t('remark'))}</th>
     </tr></thead><tbody>`;
 
     html += slice.map(x => `<tr>
+      <td><b>${esc(x.dept || '—')}</b></td>
       <td><b>${esc(x.code)}</b></td>
       <td>${esc(x.opName)}</td>
       <td class="small">${esc(x.machine)}</td>
       <td class="small">${esc(x.type)}</td>
-      <td class="small">${esc(x.dept)}</td>
       <td class="n">${fmtN(x.verA, 4)}</td>
       <td class="n" style="color:var(--ok);font-weight:600">${fmtN(x.mk, 4)}</td>
       <td class="n" style="color:var(--ok)">-${fmtN(x.saving, 4)}</td>
@@ -1019,6 +1026,100 @@
     }
     $('libTable').innerHTML = html;
     if ($('btnLibMore')) $('btnLibMore').onclick = () => { S.libLimit += 300; renderLibrary(); };
+  }
+
+  /* ================= TAB 3: DASHBOARD (BY PU × DEPARTMENT) ================= */
+  function getDashboardStyles(puFilter, scope) {
+    if (scope === 'WEEK') return getWeekStyles(puFilter);
+    const out = [];
+    const useNewFilter = S.onlyNewStyles && S.newStylesSet && S.newStylesSet.size > 0;
+    for (const [sk, r] of Object.entries(S.sp.styles || {})) {
+      if (useNewFilter && !S.newStylesSet.has(sk)) continue;
+      const pus = pusOfStyle(r);
+      if (puFilter && !pus.includes(puFilter)) continue;
+      out.push({ key: sk, style: r.style, pus, qty: r.qty || 0 });
+    }
+    return out;
+  }
+
+  function renderDashboard() {
+    const puF = $('dPU').value;
+    const scope = $('dScope').value || 'ALL';
+    const mode = $('dMode').value || 'ACTUAL_AND_PROPOSED';
+    const items = getDashboardStyles(puF, scope);
+    const dash = C.computeDashboardData(items, sk => getStyleOps(sk).ops, S.coreLib.map, S.savedStyles, mode);
+    S._lastDash = dash;
+    const tot = dash.totals;
+
+    $('dashKpis').innerHTML = `
+      <div class="kpi"><div class="muted small">${esc(t('styles'))}</div><div class="big">${tot.styleCount.toLocaleString()}</div><div class="muted small">${tot.opsCount.toLocaleString()} ops</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiQty'))}</div><div class="big">${tot.totalQty.toLocaleString()}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}</div><div class="big">${fmtN(tot.totalVerA, 2)}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">-${fmtN(tot.totalSavedSam, 2)} <span class="small">(${fmtPct(tot.avgSavingPct)})</span></div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiSah'))}</div><div class="big" style="color:var(--ok)">${tot.totalSahSaved.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div><div class="muted small">${tot.totalMinutesSaved.toLocaleString(undefined, { maximumFractionDigits: 0 })} min</div></div>`;
+
+    const renderBars = (el, rows, labelKey, cls) => {
+      if (!rows.length) { el.innerHTML = `<div class="muted small">No data yet. Load Plan & Central DB to see savings.</div>`; return; }
+      const maxVal = Math.max(...rows.map(r => r.sahSaved > 0 ? r.sahSaved : r.savedSam), 0.0001);
+      const useSah = rows.some(r => r.sahSaved > 0);
+      el.innerHTML = rows.map(r => {
+        const val = useSah ? r.sahSaved : r.savedSam;
+        const pctW = Math.max(2, Math.round((val / maxVal) * 100));
+        const rightTxt = useSah
+          ? `<b>${r.sahSaved.toLocaleString(undefined, { maximumFractionDigits: 1 })} SAH</b> <span class="muted">(-${fmtN(r.savedSam, 2)})</span>`
+          : `<b>-${fmtN(r.savedSam, 2)} SAM</b> (${fmtPct(r.savingPct)})`;
+        return `<div class="bar-row">
+          <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r[labelKey])}"><b>${esc(r[labelKey])}</b></div>
+          <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pctW}%"></div></div>
+          <div class="n small">${rightTxt}</div>
+        </div>`;
+      }).join('');
+    };
+
+    renderBars($('dashDeptBars'), dash.byDept, 'dept', 'ok');
+    renderBars($('dashPuBars'), dash.byPU, 'pu', '');
+
+    if (!dash.byPuDept.length) {
+      $('dashTable').innerHTML = `<div class="muted small" style="padding:14px">No data to display.</div>`;
+      return;
+    }
+
+    $('dashTable').innerHTML = `<table><thead><tr>
+      <th>PU</th><th>${esc(t('dept'))}</th><th class="n">${esc(t('styles'))}</th><th class="n">${esc(t('kpiQty'))}</th>
+      <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th>
+      <th class="n">${esc(t('kpiMinSaved'))}</th><th class="n">${esc(t('kpiSah'))}</th>
+    </tr></thead><tbody>` + dash.byPuDept.map(r => `<tr>
+      <td><b>${esc(r.pu)}</b></td>
+      <td><b>${esc(r.dept)}</b></td>
+      <td class="n">${r.styles}</td>
+      <td class="n">${r.qty.toLocaleString()}</td>
+      <td class="n">${fmtN(r.origSam, 2)}</td>
+      <td class="n" style="color:var(--ok);font-weight:600">-${fmtN(r.savedSam, 2)}</td>
+      <td class="n">${fmtPct(r.savingPct)}</td>
+      <td class="n">${r.minutesSaved.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+      <td class="n" style="color:var(--ok);font-weight:600">${r.sahSaved.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+    </tr>`).join('') + `<tr class="tot">
+      <td colspan="2">TOTAL</td>
+      <td class="n">${tot.styleCount}</td>
+      <td class="n">${tot.totalQty.toLocaleString()}</td>
+      <td class="n">${fmtN(tot.totalVerA, 2)}</td>
+      <td class="n">-${fmtN(tot.totalSavedSam, 2)}</td>
+      <td class="n">${fmtPct(tot.avgSavingPct)}</td>
+      <td class="n">${tot.totalMinutesSaved.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+      <td class="n">${tot.totalSahSaved.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+    </tr></tbody></table>`;
+  }
+
+  function exportDashboard() {
+    const dash = S._lastDash;
+    if (!dash) return;
+    const aoa = [['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM', 'Saved SAM', 'Saving %', 'Minutes Saved', 'SAH Saved (hrs)']];
+    dash.byPuDept.forEach(r => {
+      aoa.push([r.pu, r.dept, r.styles, r.qty, r.origSam, r.savedSam, r.savingPct, r.minutesSaved, r.sahSaved]);
+    });
+    const tot = dash.totals;
+    aoa.push(['TOTAL', '', tot.styleCount, tot.totalQty, tot.totalVerA, tot.totalSavedSam, tot.avgSavingPct, tot.totalMinutesSaved, tot.totalSahSaved]);
+    exportAoa('Dashboard', `SAM_Saving_Dashboard_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
   }
 
   /* ================= TAB 3: STATUS ================= */
@@ -1126,9 +1227,9 @@
   }
 
   function exportLibrary() {
-    const aoa = [['GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'MK026 Eff Date', 'Source', 'Saved By', 'Saved Date', 'Source Style', 'Remark']];
+    const aoa = [['Department', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'MK026 Eff Date', 'Source', 'Saved By', 'Saved Date', 'Source Style', 'Remark']];
     S.coreLib.list.forEach(x => {
-      aoa.push([x.code, x.opName, x.machine, x.type, x.dept, x.verA, x.mk, x.saving, x.savingPct, x.effDate, x.source, x.savedBy, x.savedDate, x.sourceStyle, x.remark]);
+      aoa.push([x.dept, x.code, x.opName, x.machine, x.type, x.verA, x.mk, x.saving, x.savingPct, x.effDate, x.source, x.savedBy, x.savedDate, x.sourceStyle, x.remark]);
     });
     exportAoa('Core Library', `SAM_Core_Library_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
   }
@@ -1276,7 +1377,7 @@
   function switchTab(tab) {
     S.tab = tab;
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    ['check', 'library', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
+    ['check', 'library', 'dashboard', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
     renderAll();
   }
 
@@ -1377,6 +1478,11 @@
     $('libSrc').onchange = () => { S.libLimit = 200; renderLibrary(); };
     $('libSearch').oninput = () => { S.libLimit = 200; renderLibrary(); };
     $('btnExpLib').onclick = exportLibrary;
+
+    $('dPU').onchange = renderDashboard;
+    $('dScope').onchange = renderDashboard;
+    $('dMode').onchange = renderDashboard;
+    $('btnExpDash').onclick = exportDashboard;
 
     $('fPU').onchange = renderStatus;
     $('fSt').onchange = renderStatus;

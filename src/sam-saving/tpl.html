@@ -86,6 +86,11 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .kpi .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 .tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:66vh}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
+.bar-row{display:grid;grid-template-columns:120px 1fr 145px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.bar-track{height:12px;background:var(--bg);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.bar-fill{height:100%;background:var(--accent);border-radius:6px}
+.bar-fill.ok{background:var(--ok)}
 /* modals + toasts */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
 .modal{background:var(--panel);border-radius:12px;padding:20px;width:480px;max-width:100%;max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
@@ -161,6 +166,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   <nav class="tabs">
     <button data-tab="check" class="on"><span data-i18n="tabCheck"></span></button>
     <button data-tab="library"><span data-i18n="tabLib"></span><span class="cnt" id="libBadge">0</span></button>
+    <button data-tab="dashboard"><span data-i18n="tabDash"></span></button>
     <button data-tab="status"><span data-i18n="tabStatus"></span></button>
     <button data-tab="activity"><span data-i18n="tabAct"></span></button>
   </nav>
@@ -224,7 +230,32 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   <div class="tablewrap" id="libTable"></div>
 </section>
 
-<!-- ============ TAB 3: STATUS ============ -->
+<!-- ============ TAB 3: DASHBOARD ============ -->
+<section id="tab-dashboard" class="page" hidden>
+  <div class="row">
+    <select id="dPU"></select>
+    <select id="dScope">
+      <option value="ALL" data-i18n="dashScopeAll"></option>
+      <option value="WEEK" data-i18n="dashScopeWeek"></option>
+    </select>
+    <select id="dMode">
+      <option value="ACTUAL_AND_PROPOSED" data-i18n="dashModeProp"></option>
+      <option value="ACTUAL_ONLY" data-i18n="dashModeActual"></option>
+    </select>
+    <button id="btnExpDash" style="margin-left:auto" data-i18n="exportXl"></button>
+  </div>
+  <div class="kpis" id="dashKpis"></div>
+  <div class="dash-grid">
+    <div class="card"><h3 data-i18n="dashByDept"></h3><div id="dashDeptBars"></div></div>
+    <div class="card"><h3 data-i18n="dashByPu"></h3><div id="dashPuBars"></div></div>
+  </div>
+  <div class="card">
+    <h3 data-i18n="dashMatrix"></h3>
+    <div class="tablewrap" id="dashTable" style="max-height:50vh"></div>
+  </div>
+</section>
+
+<!-- ============ TAB 4: STATUS ============ -->
 <section id="tab-status" class="page" hidden>
   <div class="kpis" id="stKpis"></div>
   <div class="row">
