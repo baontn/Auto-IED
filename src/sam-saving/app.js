@@ -234,6 +234,59 @@
       }
     }
 
+    // Auto-read "IE Saved Library" sheet (Option C archive inside SAM Saving Template.xlsm)
+    // and merge cleanly with live shared-folder additions (newest Saved Date wins, no duplicates)
+    const ieLibName = findSheetCI(wb, 'IE Saved Library');
+    if (ieLibName) {
+      try {
+        const ieAoa = XLSX.utils.sheet_to_json(wb.Sheets[ieLibName], { header: 1, raw: true, defval: null });
+        const h = C.findHeader(ieAoa, ['GXCODE', 'MK026 SAM'], 5) || C.findHeader(ieAoa, ['GXCODE'], 5);
+        if (h) {
+          const cDept = h.col['DEPARTMENT'] ?? 0;
+          const cCode = h.col['GXCODE'];
+          const cName = h.col['OPN NAME'] ?? 2;
+          const cMach = h.col['MACHINE'] ?? 3;
+          const cType = h.col['TYPE'] ?? 4;
+          const cVerA = h.col['VERSION A SAM'] ?? 5;
+          const cMk = h.col['MK026 SAM'] ?? 6;
+          const cDate = h.col['SAVED DATE'] ?? 9;
+          const cBy = h.col['SAVED BY'] ?? 10;
+          const cStyle = h.col['SOURCE STYLE'] ?? 11;
+          const cRem = h.col['REMARK'] ?? 12;
+          const byKey = new Map(S.additions.map(a => [C.cleanGxCode(a.codeKey || a.code), a]));
+          for (let i = h.row + 1; i < ieAoa.length; i++) {
+            const r = ieAoa[i] || [];
+            const codeRaw = String(r[cCode] ?? '').trim();
+            const ck = C.cleanGxCode(codeRaw);
+            const verA = C.round4(C.num(r[cVerA]));
+            const mk = C.round4(C.num(r[cMk]));
+            if (!ck || verA === null || mk === null || !(mk < verA - 1e-9)) continue;
+            const effSerial = C.toSerial(r[cDate]);
+            const savedDate = effSerial !== null ? C.fmtIsoDate(effSerial) : String(r[cDate] ?? '').trim();
+            const rec = {
+              code: codeRaw, codeKey: ck,
+              dept: String(r[cDept] ?? '').trim(),
+              opName: String(r[cName] ?? '').trim(),
+              machine: String(r[cMach] ?? '').trim(),
+              type: String(r[cType] ?? '').trim(),
+              verA, mk, effSerial, effDate: savedDate, savedDate,
+              savedBy: String(r[cBy] ?? '').trim(),
+              sourceStyle: String(r[cStyle] ?? '').trim(),
+              remark: String(r[cRem] ?? '').trim(),
+              source: 'IE Saving'
+            };
+            const prev = byKey.get(ck);
+            const dNew = effSerial ?? -1;
+            const dPrev = prev ? (C.toSerial(prev.savedDate || prev.effDate) ?? -1) : -2;
+            if (!prev || dNew > dPrev || (dNew === dPrev && mk < (C.num(prev.mk) ?? 999))) {
+              byKey.set(ck, rec);
+            }
+          }
+          S.additions = [...byKey.values()];
+        }
+      } catch (e) { console.warn('IE Saved Library parse skipped:', e.message); }
+    }
+
     rebuildLibrary();
     const extra = S.newStylesSet ? `, ${S.newStylesSet.size} New Styles (DB1/DB2)` : '';
     toast(t('dbLoaded', S.conso.styleCount, S.coreLib.stats.totalCoreCount) + extra, 'ok');

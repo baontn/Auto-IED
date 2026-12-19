@@ -582,17 +582,29 @@ Sub Step4_SyncIELibraryFromFolder()
     Dim newSam As Double, prevSam As Double
     Dim ws As Worksheet, outArr() As Variant, keys As Variant
     Dim i As Long, j As Long, fileCount As Long, totalCodes As Long
+    Dim ctrlWs As Worksheet
     Dim defaultPath As String
 
     On Error GoTo Fail
 
-    ' Default to sam_saving\additions next to this workbook if it exists
-    defaultPath = ThisWorkbook.Path & "\sam_saving\additions"
-    Set fd = Application.FileDialog(msoFileDialogFolderPicker)
-    fd.Title = "Select shared folder: data\sam_saving\additions"
-    If Dir(defaultPath, vbDirectory) <> "" Then fd.InitialFileName = defaultPath & "\"
-    If fd.Show <> -1 Then Exit Sub
-    folderPath = fd.SelectedItems(1)
+    ' Read folder path from "Control Sheet" cell A1 (no popup if valid)
+    Set ctrlWs = GetOrCreateWs("Control Sheet")
+    folderPath = Trim(NzStrSS(ctrlWs.Range("A1").Value))
+    If folderPath <> "" Then
+        If Right$(folderPath, 1) = "\" Then folderPath = Left$(folderPath, Len(folderPath) - 1)
+        If Dir(folderPath, vbDirectory) = "" Then folderPath = ""
+    End If
+
+    ' Only prompt if Control Sheet!A1 is blank or folder not found; save selection back to A1
+    If folderPath = "" Then
+        defaultPath = ThisWorkbook.Path & "\sam_saving\additions"
+        Set fd = Application.FileDialog(msoFileDialogFolderPicker)
+        fd.Title = "Select shared folder: data\sam_saving\additions (will be saved to Control Sheet!A1)"
+        If Dir(defaultPath, vbDirectory) <> "" Then fd.InitialFileName = defaultPath & "\"
+        If fd.Show <> -1 Then Exit Sub
+        folderPath = fd.SelectedItems(1)
+        ctrlWs.Range("A1").Value = folderPath
+    End If
     If Right$(folderPath, 1) <> "\" Then folderPath = folderPath & "\"
 
     Application.ScreenUpdating = False
