@@ -270,5 +270,16 @@ with sync_playwright() as p:
     rs3 = {r.split('\t')[0].strip(): [c.strip() for c in r.split('\t')] for r in pg3.locator('#view table.ds tbody tr').all_inner_texts()}
     check('Số người/máy' in pg3.inner_text('#view') and rs3.get('A', [0, 0, 0])[2] == '9', 'working-hours column read as operators when values <= 5: %r' % rs3.get('A'))
     pg3.close()
+    # corrected sheet: Vietnamese Name column, Operator/Machines numeric, Working hours 20, Efficiency / Off-time as text '100%' / '20%'
+    ms.delete_rows(1, 3); ms.append(['MachineCode', 'MachineName', 'Vietnamese Name', 'Operator/Machines', 'Working hours', 'Efficiency', 'Off-time', 'Machine in-house', 'Broken Machines', 'Lend', 'Borrow', 'Testing', 'Machine use for PDN']); ms.append(['A', 'Mach A', 'May cat', 2, 20, '100%', '20%', 19, None, None, None, None, 19])
+    xs3 = os.path.join(d, 'setup3.xlsx'); wbS.save(xs3)
+    pg4 = b.new_page(); pg4.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg4.set_input_files('#fData', xs3); pg4.wait_for_timeout(500)
+    pg4.click('#bLoad'); pg4.wait_for_timeout(500)
+    su = pg4.evaluate('JSON.stringify(SU.A)'); check(su == '{"wh":20,"eff":100,"off":20,"opr":2}', 'setup values read: %s' % su)
+    pg4.click('button[data-tab=status]'); pg4.wait_for_timeout(300)
+    # 480*(15/2)/(20*60*0.8)=3.75 + 96*(4/2)/960=0.2 -> 3.95 -> ceil 4 -> 15
+    rs4 = {r.split('\t')[0].strip(): [c.strip() for c in r.split('\t')] for r in pg4.locator('#view table.ds tbody tr').all_inner_texts()}
+    check('Số người/máy' not in pg4.inner_text('#view') and rs4.get('A', [0, 0, 0])[2] == '15', 'status with 20 h, 2 operators: %r' % rs4.get('A'))
+    pg4.close()
     check(not errs4, 'page errors: %s' % errs4); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
