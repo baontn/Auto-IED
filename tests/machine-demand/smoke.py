@@ -160,4 +160,27 @@ with sync_playwright() as p:
         check(any(abs(v - 17.647058823529413) < 1e-6 for v in v3), 'HC formulas recalculate to 17.647: %s' % v3[:20])
     pg.click('[data-mode=mc]'); pg.wait_for_timeout(200); check(pg.is_visible('#chCodes'), 'back to machine mode')
     check(not errs2, 'page errors: %s' % errs2); b.close()
+# v1.8: operation types from the CM code (N / Y of costing by operation number)
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); errs3 = []; pg.on('pageerror', lambda e: errs3.append(str(e)))
+    pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html'))
+    cases = [('B', '1', False, 'Bonding'), ('C', '', False, 'Cutting'), ('C2', '', False, 'Cutting'), ('C4', '', False, 'Cutting'), ('CP', '', False, 'Printing'), ('F', '', False, 'Packing'),
+             ('F1', '', False, 'Ironing'), ('H', '', False, 'Heat Label'), ('H1', '', False, 'Heat Label'), ('I', '', False, 'Inspection'), ('LC', '', False, 'Laser Cut'),
+             ('M', '', False, 'Moulding'), ('M2', '', False, 'Moulding'), ('M2', '', True, 'Mou Trimming'), ('PP', '', False, 'Pad Print'), ('PUR', '', False, 'PUR'), ('PUR1', '', False, 'PUR'),
+             ('S2', '', False, 'Manual Operation'), ('T', '', False, 'Strap'),
+             ('N', '1', False, 'Cutting'), ('N', '29', False, 'Cutting'), ('N', '98', False, 'Manual Operation'), ('N', '104', False, 'Manual Operation'), ('N', '105', False, 'Inspection'),
+             ('N', '110', False, 'Packing'), ('N', '106', False, 'Non C&M - other'), ('Y', '31', False, 'Sewing'), ('Y', '97', False, 'Sewing'), ('Y', '500', False, 'Strap'),
+             ('Y', '600', False, 'Strap'), ('Y', '30', False, 'C&M - other'), ('Y', '601', False, 'C&M - other'), ('ZZ', '5', False, 'ZZ')]
+    got = pg.evaluate("c => c.map(x => MD.opType(x[0], x[1], x[2]))", cases)
+    bad = [(c, g) for c, g in zip(cases, got) if c[3] != g]
+    check(not bad, 'operation type mapping: %s' % bad)
+    # HC by type for costing rows: N 1-29 Cutting, Y 31-97 Sewing; machine mode filter by type
+    r = pg.evaluate("""(()=>{const mk=(op,cm,code,sam)=>({customer:'C',unit:'U',line:'L',date:'2026-12-07',qty:408,style:'S9',sam:sam,code:code,cm:cm,machine:'',op:op,src:'DB3'});
+      const M=MD.build([mk('5','N','',10),mk('40','Y','A',20),mk('50','Y','A',10)]),p={wh:8,eff:85,off:0,opr:1,ded:20,hc:true,cms:{},custs:{},units:{},from:'',to:''};
+      const pm=Object.assign({},p,{hc:false,cms:{Sewing:1}});
+      return {types:M.hcms,mtypes:M.cms,cut:MD.demand(M,'Cutting',p).daily.U['2026-12-07'],sew:MD.demand(M,'Sewing',p).daily.U['2026-12-07'],macA:MD.demand(M,'A',pm).daily.U['2026-12-07'],macNone:MD.demand(M,'A',Object.assign({},pm,{cms:{Cutting:1}})).daily}})()""")
+    # HC = 408 x SAM / (480 x 0.85 = 408) = SAM
+    check(r['types'] == ['Cutting', 'Sewing'] and r['mtypes'] == ['Sewing'] and abs(r['cut'] - 10) < 1e-9 and abs(r['sew'] - 30) < 1e-9 and abs(r['macA'] - 30) < 1e-9 and not r['macNone'], 'HC / machine by operation type %s' % r)
+    check(not errs3, 'page errors: %s' % errs3); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
