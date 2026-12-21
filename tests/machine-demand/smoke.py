@@ -119,7 +119,7 @@ with sync_playwright() as p:
     pg.set_input_files('#fData', f); pg.click('#bLoad'); pg.wait_for_timeout(300)
     check(pg.input_value('#iDed') == '20', 'deduction field default 20')
     pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200)
-    check(pg.is_visible('#cPm') and pg.locator('#pm input[data-pm=A]').count() == 4, 'per machine condition fields')
+    check(pg.is_visible('#cPm') and pg.locator('#pm input[data-pm=A]').count() == 5, 'per machine condition fields')
     before = pg.inner_text('#view'); pg.fill('#pm input[data-pm=A][data-f=opr]', '2'); pg.wait_for_timeout(200)
     check(pg.inner_text('#view') != before and pg.input_value('#iOpr') == '1', 'machine override changes the view, default untouched')
     pg.click('#bPmReset'); pg.wait_for_timeout(200); check(pg.inner_text('#view') == before, 'reset to defaults')
@@ -183,4 +183,60 @@ with sync_playwright() as p:
     # HC = 408 x SAM / (480 x 0.85 = 408) = SAM
     check(r['types'] == ['Cutting', 'Sewing'] and r['mtypes'] == ['Sewing'] and abs(r['cut'] - 10) < 1e-9 and abs(r['sew'] - 30) < 1e-9 and abs(r['macA'] - 30) < 1e-9 and not r['macNone'], 'HC / machine by operation type %s' % r)
     check(not errs3, 'page errors: %s' % errs3); b.close()
+# v1.9: availability vs demand (sheet "Available" in the workbook + typed override, per PU)
+import openpyxl as _ox
+wbA = _ox.Workbook(); wbA.active.title = 'Data Conso'
+wbA.active.append(['StyleNo', 'OperationNo', 'OperationName', 'BaseSAM', 'MachineCode', 'CM', 'Machine', 'DataSource'])
+for st in ('S1',): wbA.active.append([st, '1', 'op', 10, 'A', 'B', 'Mach A', 'DB3']); wbA.active.append([st, '2', 'op', 5, 'A', 'B', 'Mach A', 'DB3'])
+wbA.active.append(['S2', '1', 'op', 4, 'A', 'B', 'Mach A', 'DB3'])
+pw = wbA.create_sheet('Plan'); pw.append(['Unit', 'Line', 'cust_name_short', 'Plan_Date', 'Style_Code', 'Plan_Qty'])
+import datetime as _dt
+pw.append(['U1', 'L1', 'C1', _dt.datetime(2026, 12, 7), 'S1', 480]); pw.append(['U1', 'L1', 'C1', _dt.datetime(2026, 12, 8), 'S1', 240]); pw.append(['U2', 'L2', 'C2', _dt.datetime(2026, 12, 7), 'S2', 96])
+av = wbA.create_sheet('Available'); av.append(['MachineCode', 'Unit', 'Available']); av.append(['A', 'U1', 17]); av.append(['A', 'U2', 2])
+xa = os.path.join(d, 'avail.xlsx'); wbA.save(xa)
+with sync_playwright() as p:
+    kw = {'executable_path': os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {}
+    b = p.chromium.launch(**kw); pg = b.new_page(); errs4 = []; pg.on('pageerror', lambda e: errs4.append(str(e)))
+    pg.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg.set_input_files('#fData', xa); pg.wait_for_timeout(500)
+    check(pg.input_value('#shAv') == 'Available', 'availability sheet auto-detected: %r' % pg.input_value('#shAv'))
+    pg.click('#bLoad'); pg.wait_for_timeout(400); pg.fill('#iEff', '85'); pg.fill('#iOff', '0')
+    pg.click('#chCodes .chip[data-v=A]'); pg.wait_for_timeout(200)
+    # demand A at off 0: U1 07/12 = 480*15/(480*.85) = 17.647 ; U2 = 96*4/408 = 0.941 -> total 18.588; available 19 -> remaining 0.41; 08/12: 8.82
+    vt = pg.inner_text('#view'); check('Có sẵn' in vt and 'Còn lại' in vt, 'available / remaining rows: %r' % vt[:300])
+    check(pg.locator('#pm input[data-f=av]').input_value() == '19', 'available prefilled from sheet: %r' % pg.locator('#pm input[data-f=av]').input_value())
+    check(pg.locator('#view .kpi.bad').count() == 0, 'no shortage with 19 available')
+    pg.fill('#pm input[data-f=av]', '18'); pg.wait_for_timeout(250)
+    check(pg.locator('#view .kpi.bad').count() == 2 and pg.locator('#view td.neg').count() >= 1, 'shortage shown when 18 available (red KPI + negative cell)')
+    pg.fill('#pm input[data-f=av]', '19'); pg.wait_for_timeout(250)
+    # per PU balance: U1 17 - 17.647 = -0.65 on 07/12
+    check('Cân đối theo PU' in pg.inner_text('#view') and pg.locator('#view td.neg').count() >= 1, 'per PU balance table with negative U1 (17 < 17.65)')
+    check(pg.locator('#view svg line[stroke="#e03131"]').count() == 1, 'availability line in the chart')
+    with pg.expect_download() as dl4: pg.click('#bExport')
+    xp4 = os.path.join(d, 'av_out.xlsx'); dl4.value.save_as(xp4); w4 = _ox.load_workbook(xp4)['MP - A']
+    check(w4['C9'].value == 19 and any(str(c.value).startswith('=IF($C$9') for r in w4.iter_rows() for c in r), 'excel has the Available cell and Remaining formulas')
+    lo = shutil.which('soffice') or shutil.which('libreoffice')
+    if lo:
+        od4 = os.path.join(d, 'lo4'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od4, xp4], capture_output=True, timeout=120)
+        v4 = [c.value for r in _ox.load_workbook(os.path.join(od4, 'av_out.xlsx'), data_only=True)['MP - A'].iter_rows() for c in r if isinstance(c.value, (int, float))]
+        check(any(abs(v - (19 - 18.5882352941176)) < 1e-6 for v in v4), 'remaining recalculates to 0.41: %s' % [round(v, 3) for v in v4][:25])
+    # v1.9.1: Daily Machine Status matrix (remaining = available - demand), whole machines by default
+    pg.click('button[data-tab=status]'); pg.wait_for_timeout(250)
+    st = pg.inner_text('#view'); check('Daily Machine Status' in st, 'status view shown')
+    rows = pg.locator('#view table.ds tbody tr'); check(rows.count() == 2, 'status rows = machine A + Total: %d' % rows.count())
+    r0 = [c.strip() for c in rows.nth(0).inner_text().split('\t')]
+    check(r0[:3] == ['A', '19', '0'], 'rounded: 19 - ceil(18.59) = 0 on 07/12: %r' % r0[:4])
+    pg.uncheck('#stRnd'); pg.wait_for_timeout(250)
+    r1 = [c.strip() for c in pg.locator('#view table.ds tbody tr').nth(0).inner_text().split('\t')]
+    check(r1[2] == '0.4', 'not rounded: 19 - 18.588 = 0.4: %r' % r1[:4])
+    pg.check('#stRnd'); pg.fill('#pm input[data-f=av]', '18'); pg.wait_for_timeout(250)
+    check(pg.locator('#view table.ds td.neg').count() >= 2, 'negative remaining in red (A and Total)')
+    pg.fill('#pm input[data-f=av]', '19'); pg.wait_for_timeout(250)
+    with pg.expect_download() as dl5: pg.click('#bExport')
+    xp5 = os.path.join(d, 'st_out.xlsx'); dl5.value.save_as(xp5); w5 = _ox.load_workbook(xp5)
+    check('Machine Status' in w5.sheetnames, 'excel has sheet Machine Status: %s' % w5.sheetnames)
+    if lo:
+        od5 = os.path.join(d, 'lo5'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od5, xp5], capture_output=True, timeout=120)
+        w5v = _ox.load_workbook(os.path.join(od5, 'st_out.xlsx'), data_only=True)['Machine Status']
+        check(w5v['B5'].value == 19 and w5v['C5'].value == 0 and w5v['C6'].value == 0, 'status sheet recalculated: B5=%r C5=%r C6=%r' % (w5v['B5'].value, w5v['C5'].value, w5v['C6'].value))
+    check(not errs4, 'page errors: %s' % errs4); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
