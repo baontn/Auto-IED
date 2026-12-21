@@ -41,7 +41,7 @@ svg text{fill:var(--muted);font-size:11px}
 header .sub{font-size:12px;color:var(--muted)}
 .lang{display:flex;gap:4px}.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
 .homebtn{color:var(--accent);text-decoration:none;font-size:13px;white-space:nowrap}.homebtn:hover{text-decoration:underline}
-.mtabs{display:flex;gap:4px;padding:6px 16px 0;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mtabs{position:sticky;top:var(--hh,52px);z-index:4;display:flex;gap:4px;padding:6px 16px 0;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .mtabs button{border:none;border-radius:8px 8px 0 0;padding:8px 14px;background:transparent;color:var(--muted);font-weight:600}
 .mtabs button.on{background:var(--sel);color:var(--accent)}
 .num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-tx);align-items:center;justify-content:center;font-size:12px;margin-right:8px}
@@ -57,11 +57,14 @@ th small{display:block;font-weight:400;opacity:.8}td.q{min-width:46px}td[data-ti
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
 .setup{border:1px dashed var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
 tr.stgo:hover td:not(.neg){background:var(--sel)}
+.ds th{vertical-align:middle;line-height:1.25;z-index:3;height:30px}.ds th.sk{z-index:5}.ds th.hh{text-align:left;font-size:12px;border-bottom:2px solid var(--line)}.ds th.hh.n{text-align:right}
+.ds th.mh{text-align:center;background:var(--sel);color:var(--accent);font-size:12px;border-left:1px solid var(--line);border-right:1px solid var(--line)}.ds th.h2{top:30px;min-width:40px;border-bottom:2px solid var(--line)}.ds th.h2 small{font-size:10px}
+.ds td.sk1{min-width:230px;max-width:230px;white-space:normal}.ds td.sk2,.ds th.sk2{left:294px;min-width:64px}.ds td.sk3,.ds th.sk3{border-right:2px solid var(--line)}.ds th.sk1{min-width:230px}
 </style>
 </head>
 <body>
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.10.3</span><span class="sub" data-t="sub"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.10.4</span><span class="sub" data-t="sub"></span>
   <span style="margin-left:auto" class="row"><button id="bExport" class="primary" data-t="export"></button><button id="bJson" data-t="pbi"></button><a class="homebtn" href="../index.html" data-t="home"></a>
   <span class="lang" id="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span></span>
 </header>
@@ -241,7 +244,7 @@ function ucol(u){var i=M&&M.units?M.units.indexOf(u):0;return PAL[(i<0?0:i)%PAL.
 function lbl(k){var dm=function(x){return x.slice(8,10)+'/'+x.slice(5,7)};if(TAB==='week')return [dm(k)+'-'+dm(weekFinish(k)),''];if(TAB==='month')return [k.slice(5,7)+'/'+k.slice(0,4),''];return [dm(k),WD[LANG][dow(k)]]}
 function niceStep(mx){var raw=mx/5,m=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/m;return (n<=1?1:n<=2?2:n<=5?5:10)*m}
 function chart(keys,daily,av){var us=Object.keys(daily).sort(),tot=keys.map(function(k){var x=0;us.forEach(function(u){x+=daily[u][k]||0});return x}),mx=Math.max.apply(null,tot.concat([1,av||0])),step=niceStep(mx),top=Math.ceil(mx/step)*step||1;
-  var AX=52,avail=Math.max(window.innerWidth-AX-110,300),W=Math.max(avail,keys.length*38),H=290,T=22,B=52,bw=W/keys.length,barW=Math.max(8,bw*0.74),ph=H-T-B,rot=bw<34,ax='',svg='';
+  var badge='',AX=52,avail=Math.max(window.innerWidth-AX-110,300),W=Math.max(avail,keys.length*38),H=290,T=22,B=52,bw=W/keys.length,barW=Math.max(8,bw*0.74),ph=H-T-B,rot=bw<34,ax='',svg='';
   ax+='<svg width="'+AX+'" height="'+H+'" style="flex:none;background:var(--panel)">';svg+='<svg width="'+W+'" height="'+H+'" role="img">';
   for(var v=0;v<=top+1e-9;v+=step){var y=T+ph*(1-v/top);svg+='<line x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="'+(v===0?1.5:1)+'"'+(v===0?'':' stroke-dasharray="3 3"')+'/>';ax+='<text x="'+(AX-8)+'" y="'+(y+4)+'" text-anchor="end">'+f1(v)+'</text>'}
   ax+='<line x1="'+(AX-1)+'" x2="'+(AX-1)+'" y1="'+T+'" y2="'+(T+ph)+'" stroke="var(--line)"/></svg>';
@@ -252,10 +255,10 @@ function chart(keys,daily,av){var us=Object.keys(daily).sort(),tot=keys.map(func
     if(barW>=18)svg+='<text x="'+cx+'" y="'+(T+ph-acc/top*ph-5)+'" text-anchor="middle" style="fill:var(--text);font-weight:700">'+Math.round(tot[i])+'</text>';
     if(rot)svg+='<text transform="translate('+(cx+3)+','+ty+') rotate(-60)" text-anchor="end">'+esc(lb[0]+(lb[1]?' '+lb[1]:''))+'</text>';
     else svg+='<text x="'+cx+'" y="'+ty+'" text-anchor="middle">'+esc(lb[0])+'</text><text x="'+cx+'" y="'+(ty+13)+'" text-anchor="middle" style="opacity:.75">'+esc(lb[1])+'</text>'});
-  if(av!=null){var ya=T+ph*(1-av/top);svg+='<line x1="0" x2="'+W+'" y1="'+ya+'" y2="'+ya+'" stroke="#e03131" stroke-width="2" stroke-dasharray="7 4"/><text x="'+(W-4)+'" y="'+(ya-5)+'" text-anchor="end" style="fill:#e03131;font-weight:700">'+esc(t('avail'))+' '+f1(av)+'</text>'}
+  if(av!=null){var ya=T+ph*(1-av/top);svg+='<line x1="0" x2="'+W+'" y1="'+ya+'" y2="'+ya+'" stroke="#e03131" stroke-width="2" stroke-dasharray="7 4"/>';badge='<div style="position:absolute;right:8px;top:'+Math.max(0,ya-22)+'px;background:var(--panel);color:#e03131;font-weight:700;font-size:12px;padding:1px 8px;border:1px solid #e03131;border-radius:10px;pointer-events:none">'+esc(t('avail'))+' '+f1(av)+'</div>'}
   svg+='</svg>';
   var lg=us.length>1?'<div style="margin:0 0 6px '+AX+'px">'+us.map(function(u,ui){return '<span class="lg"><i style="background:'+ucol(u)+'"></i>'+esc(u)+'</span>'}).join('')+'</div>':'';
-  return lg+'<div style="display:flex;align-items:flex-start">'+ax+'<div style="overflow-x:auto;overflow-y:hidden;flex:1;min-width:0">'+svg+'</div></div>'}
+  return lg+'<div style="display:flex;align-items:flex-start;position:relative">'+ax+'<div style="overflow-x:auto;overflow-y:hidden;flex:1;min-width:0">'+svg+'</div>'+badge+'</div>'}
 function sum(a,b){var o={};[a,b].forEach(function(x){for(var u in x){o[u]=o[u]||{};for(var d in x[u])o[u][d]=(o[u][d]||0)+x[u][d]}});return o}
 function saveCombos(){try{localStorage.setItem('md_combos',JSON.stringify(COMBOS))}catch(e){}}
 function comboCodes(cb){var sel=selCodes();return cb.codes.filter(function(c){return sel.indexOf(c)>=0})}
@@ -294,9 +297,9 @@ function vStatus(){var S=statusModel();if(!S.days.length)return '<div class="emp
   if(SU_NOTE)h+='<div class="small" style="color:#9c5a00">'+esc(t('suNote'))+'</div>';
   if(S.noav.length)h+='<div class="small" style="color:#c92a2a">'+esc(t('stNoAv')+S.noav.length+' ('+S.noav.slice(0,8).join(', ')+(S.noav.length>8?', ...':'')+')')+'</div>';
   var f0=function(x){return (Math.round(x*(RND?1:10))/(RND?1:10)).toLocaleString('en-US')};
-  h+='<div class="scroll"><table class="ds"><thead><tr><th class="sk sk0" rowspan="2">'+esc(t('codes'))+'</th><th rowspan="2">'+esc(t('mname'))+'</th><th class="n" rowspan="2">'+esc(t('avail'))+'</th>'+ml.map(function(m){return '<th class="n" colspan="'+mon[m]+'" style="text-align:center">'+MN[+m.slice(5,7)-1]+'-'+m.slice(2,4)+'</th>'}).join('')+'</tr><tr>'+S.days.map(function(d){return '<th class="n">'+(+d.slice(8,10))+'</th>'}).join('')+'</tr></thead><tbody>';
-  S.rows.forEach(function(r){h+='<tr class="stgo" data-go="'+esc(r.code)+'" title="'+esc(t('goDetail'))+'" style="cursor:pointer"><td class="sk sk0"><b>'+esc(r.code)+'</b></td><td class="small">'+esc(r.name)+'</td><td class="n">'+f0(r.av)+'</td>'+S.days.map(function(d){var v=r.vals[d];return '<td class="n'+(v<-1e-9?' neg':'')+'">'+f0(v)+'</td>'}).join('')+'</tr>'});
-  h+='<tr class="tot"><td class="sk sk0">'+esc(t('total'))+'</td><td></td><td class="n">'+f0(S.rows.reduce(function(a,r){return a+r.av},0))+'</td>'+S.days.map(function(d){var v=S.tot[d]||0;return '<td class="n'+(v<-1e-9?' neg':'')+'">'+f0(v)+'</td>'}).join('')+'</tr></tbody></table></div></div>'+vMissing();
+  h+='<div class="scroll"><table class="ds"><thead><tr><th class="sk sk0 hh" rowspan="2">'+esc(t('codes'))+'</th><th class="sk sk1 hh" rowspan="2">'+esc(t('mname'))+'</th><th class="sk sk2 sk3 hh n" rowspan="2">'+esc(t('avail'))+'</th>'+ml.map(function(m,mi){return '<th class="mh" colspan="'+mon[m]+'">'+MN[+m.slice(5,7)-1]+' '+m.slice(0,4)+'</th>'}).join('')+'</tr><tr>'+S.days.map(function(d){return '<th class="n h2">'+(+d.slice(8,10))+'<small>'+WD[LANG][dow(d)]+'</small></th>'}).join('')+'</tr></thead><tbody>';
+  S.rows.forEach(function(r){h+='<tr class="stgo" data-go="'+esc(r.code)+'" title="'+esc(t('goDetail'))+'" style="cursor:pointer"><td class="sk sk0"><b>'+esc(r.code)+'</b></td><td class="sk sk1 small">'+esc(r.name)+'</td><td class="sk sk2 sk3 n">'+f0(r.av)+'</td>'+S.days.map(function(d){var v=r.vals[d];return '<td class="n'+(v<-1e-9?' neg':'')+'">'+f0(v)+'</td>'}).join('')+'</tr>'});
+  h+='<tr class="tot"><td class="sk sk0">'+esc(t('total'))+'</td><td class="sk sk1"></td><td class="sk sk2 sk3 n">'+f0(S.rows.reduce(function(a,r){return a+r.av},0))+'</td>'+S.days.map(function(d){var v=S.tot[d]||0;return '<td class="n'+(v<-1e-9?' neg':'')+'">'+f0(v)+'</td>'}).join('')+'</tr></tbody></table></div></div>'+vMissing();
   EXP={name:'status',sec:'status',aoa:[[t('codes'),t('mname'),t('avail')].concat(S.days)].concat(S.rows.map(function(r){return [r.code,r.name,r.av].concat(S.days.map(function(d){return r.vals[d]}))})),ncols:S.days.length};return h}
 function vMain(){if(!M)return '<div class="empty">'+esc(ST.wb?t('pressLoad'):t('pickF'))+'</div>';if(TAB==='status'&&MODE==='mc')return vStatus();if(!selCodes().length)return '<div class="empty">'+esc(t('pickM'))+'</div>';
   var p=params(),R=calcFor(p),ds=dates(R.daily),h='';if(!ds.length){return '<div class="empty">'+esc(t('pickM'))+'</div>'}
@@ -458,7 +461,7 @@ document.addEventListener('change',function(e){var d=e.target.dataset;if(d&&d.f&
 document.addEventListener('click',function(e){var go=e.target.closest('tr[data-go]');if(go){var gc=go.dataset.go;SEL.codes[gc]=true;CUR=gc;TAB='detail';draw();window.scrollTo(0,0);return}var c=e.target.closest('.chip[data-k]');if(c){SEL[c.dataset.k][c.dataset.v]=!SEL[c.dataset.k][c.dataset.v];draw();return}var cb=e.target.closest('[data-cb]');if(cb){CB[cb.dataset.cb]=!CB[cb.dataset.cb];draw();return}var cx=e.target.closest('[data-cx]');if(cx){COMBOS=COMBOS.filter(function(x){return String(x.id)!==cx.dataset.cx});saveCombos();if(CUR==='cb:'+cx.dataset.cx)CUR='*';draw();return}var b=e.target.closest('[data-m]');if(b){CUR=b.dataset.m;draw()}});
 $('bCmb').onclick=function(){var cs=selCodes().filter(function(c){return CB[c]});if(cs.length<2)return;var key=cs.join('|');if(!COMBOS.some(function(x){return x.codes.join('|')===key}))COMBOS.push({id:Date.now(),codes:cs});saveCombos();var f=COMBOS.filter(function(x){return x.codes.join('|')===key})[0];CUR='cb:'+f.id;CB={};draw()};
 $('bAll').onclick=function(){if(M){Object.keys(M.codes).forEach(function(c){if(!AV||AV[c])SEL.codes[c]=true});draw()}};$('bNone').onclick=function(){SEL.codes={};draw()};
-$('tabs').onclick=function(e){if(e.target.dataset.mode){MODE=e.target.dataset.mode;CUR='*';draw();return}if(e.target.dataset.tab){TAB=e.target.dataset.tab;draw()}};$('bExport').onclick=exportXlsx;$('bJson').onclick=exportCsv;document.addEventListener('change',function(e){if(e.target.id==='stRnd'){RND=e.target.checked;draw()}});
+$('tabs').onclick=function(e){if(e.target.dataset.mode){MODE=e.target.dataset.mode;CUR='*';draw();return}if(e.target.dataset.tab){TAB=e.target.dataset.tab;draw()}};$('bExport').onclick=exportXlsx;(function(){var h=document.querySelector('header');function f(){document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')}f();window.addEventListener('resize',f);setTimeout(f,300)})();$('bJson').onclick=exportCsv;document.addEventListener('change',function(e){if(e.target.id==='stRnd'){RND=e.target.checked;draw()}});
 document.querySelectorAll('#lang button').forEach(function(b){b.onclick=function(){LANG=b.dataset.lang;try{localStorage.setItem('ie_site_lang',LANG)}catch(e){}applyLang()}});
 function applyLang(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t(e.getAttribute('data-t'))});document.querySelectorAll('#lang button').forEach(function(b){b.classList.toggle('on',b.dataset.lang===LANG)});if(ST.wb){renderSheets()}else{$('dInfo').textContent=t('pickF')}draw()}
 window.MD={opType:opType,samOf:samOf,setMode:function(m){MODE=m},pFor:pFor,build:build,demand:demand,dk:dk,weekStart:weekStart,weekFinish:weekFinish,groupAvg:groupAvg,dates:dates};
