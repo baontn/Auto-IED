@@ -238,6 +238,11 @@ with sync_playwright() as p:
     xp5 = os.path.join(d, 'st_out.xlsx'); dl5.value.save_as(xp5); w5 = _ox.load_workbook(xp5)
     check('Machine Status' in w5.sheetnames, 'excel has sheet Machine Status: %s' % w5.sheetnames)
     wm5 = w5['Missing Styles']; check([wm5.cell(4, 2).value, wm5.cell(5, 2).value] == ['MISS-EARLY', 'MISS-LATE'] and wm5.cell(4, 6).value.day == 10, 'excel Missing Styles sheet ranked: %r' % [wm5.cell(4, 2).value, wm5.cell(4, 6).value])
+    pg.evaluate('window.showDirectoryPicker=undefined')
+    with pg.expect_download() as dj: pg.click('#bJson')
+    jp = os.path.join(d, 'ms.json'); dj.value.save_as(jp); import json as _js; jd = _js.load(open(jp))
+    r07 = [x for x in jd if x['Date'] == '2026-12-07' and x['MachineCode'] == 'A']
+    check(dj.value.suggested_filename == 'MachineStatus.json' and len(r07) == 1 and r07[0]['Available'] == 19 and r07[0]['DemandRounded'] == 19 and r07[0]['RemainingRounded'] == 0 and abs(r07[0]['Remaining'] - 0.41) < 0.01, 'json export flat record 07/12 A: %r' % r07)
     if lo:
         od5 = os.path.join(d, 'lo5'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od5, xp5], capture_output=True, timeout=120)
         w5v = _ox.load_workbook(os.path.join(od5, 'st_out.xlsx'), data_only=True)['Machine Status']
