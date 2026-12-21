@@ -192,6 +192,7 @@ wbA.active.append(['S2', '1', 'op', 4, 'A', 'B', 'Mach A', 'DB3'])
 pw = wbA.create_sheet('Plan'); pw.append(['Unit', 'Line', 'cust_name_short', 'Plan_Date', 'Style_Code', 'Plan_Qty'])
 import datetime as _dt
 pw.append(['U1', 'L1', 'C1', _dt.datetime(2026, 12, 7), 'S1', 480]); pw.append(['U1', 'L1', 'C1', _dt.datetime(2026, 12, 8), 'S1', 240]); pw.append(['U2', 'L2', 'C2', _dt.datetime(2026, 12, 7), 'S2', 96])
+pw.append(['U1', 'L1', 'C1', _dt.datetime(2026, 12, 20), 'MISS-LATE', 100]); pw.append(['U2', 'L2', 'C2', _dt.datetime(2026, 12, 12), 'MISS-EARLY', 50]); pw.append(['U2', 'L3', 'C2', _dt.datetime(2026, 12, 10), 'MISS-EARLY', 50])
 av = wbA.create_sheet('Available'); av.append(['MachineCode', 'Unit', 'Available']); av.append(['A', 'U1', 17]); av.append(['A', 'U2', 2])
 xa = os.path.join(d, 'avail.xlsx'); wbA.save(xa)
 with sync_playwright() as p:
@@ -230,10 +231,13 @@ with sync_playwright() as p:
     check(r1[2] == '0.4', 'not rounded: 19 - 18.588 = 0.4: %r' % r1[:4])
     pg.check('#stRnd'); pg.fill('#pm input[data-f=av]', '18'); pg.wait_for_timeout(250)
     check(pg.locator('#view table.ds td.neg').count() >= 2, 'negative remaining in red (A and Total)')
+    ms = pg.locator('#view .card', has_text='Missing styles').inner_text()
+    check(ms.index('MISS-EARLY') < ms.index('MISS-LATE') and '10/12/2026' in ms and '20/12/2026' in ms, 'missing styles ranked by first loading date: %r' % ms[:200])
     pg.fill('#pm input[data-f=av]', '19'); pg.wait_for_timeout(250)
     with pg.expect_download() as dl5: pg.click('#bExport')
     xp5 = os.path.join(d, 'st_out.xlsx'); dl5.value.save_as(xp5); w5 = _ox.load_workbook(xp5)
     check('Machine Status' in w5.sheetnames, 'excel has sheet Machine Status: %s' % w5.sheetnames)
+    wm5 = w5['Missing Styles']; check([wm5.cell(4, 2).value, wm5.cell(5, 2).value] == ['MISS-EARLY', 'MISS-LATE'] and wm5.cell(4, 6).value.day == 10, 'excel Missing Styles sheet ranked: %r' % [wm5.cell(4, 2).value, wm5.cell(4, 6).value])
     if lo:
         od5 = os.path.join(d, 'lo5'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od5, xp5], capture_output=True, timeout=120)
         w5v = _ox.load_workbook(os.path.join(od5, 'st_out.xlsx'), data_only=True)['Machine Status']
