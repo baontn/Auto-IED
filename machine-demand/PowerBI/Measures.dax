@@ -1,0 +1,58 @@
+-- Measures: tạo trong bảng DailyDemand (Modeling > New measure). Create these in table DailyDemand.
+-- Quan hệ / relationships:  Setup[MachineCode] 1 -> * DailyDemand[MachineCode];  'Calendar'[Date] 1 -> * DailyDemand[Date]  (một chiều / single direction)
+
+Demand (fractional) =
+    SUM ( DailyDemand[Demand] )
+
+Available =
+    SUM ( Setup[AvailableMC] )
+
+-- Nhu cầu làm tròn lên số máy nguyên theo từng máy x từng ngày (giống công cụ, ô tick "Làm tròn")
+Demand (whole machines) =
+    SUMX (
+        CROSSJOIN ( VALUES ( Setup[MachineCode] ), VALUES ( 'Calendar'[Date] ) ),
+        ROUNDUP ( CALCULATE ( SUM ( DailyDemand[Demand] ) ), 0 )
+    )
+
+-- Số máy còn lại = có sẵn - nhu cầu, tính từng máy x từng ngày rồi cộng; dòng Total mỗi ngày = tổng các máy
+Remaining =
+    SUMX (
+        CROSSJOIN ( VALUES ( Setup[MachineCode] ), VALUES ( 'Calendar'[Date] ) ),
+        CALCULATE ( SUM ( Setup[AvailableMC] ) )
+            - ROUNDUP ( CALCULATE ( SUM ( DailyDemand[Demand] ) ), 0 )
+    )
+
+-- Ngày xấu nhất của từng máy (dùng khi tổng hợp nhiều ngày thay cho Remaining)
+Worst Remaining =
+    MINX (
+        CROSSJOIN ( VALUES ( Setup[MachineCode] ), VALUES ( 'Calendar'[Date] ) ),
+        CALCULATE ( SUM ( Setup[AvailableMC] ) )
+            - ROUNDUP ( CALCULATE ( SUM ( DailyDemand[Demand] ) ), 0 )
+    )
+
+-- Số máy thiếu (chỉ tính phần âm), và số máy-ngày bị thiếu
+Machines Short =
+    SUMX (
+        CROSSJOIN ( VALUES ( Setup[MachineCode] ), VALUES ( 'Calendar'[Date] ) ),
+        VAR r =
+            CALCULATE ( SUM ( Setup[AvailableMC] ) )
+                - ROUNDUP ( CALCULATE ( SUM ( DailyDemand[Demand] ) ), 0 )
+        RETURN
+            MIN ( r, 0 )
+    )
+
+Short Machine-Days =
+    SUMX (
+        CROSSJOIN ( VALUES ( Setup[MachineCode] ), VALUES ( 'Calendar'[Date] ) ),
+        VAR r =
+            CALCULATE ( SUM ( Setup[AvailableMC] ) )
+                - ROUNDUP ( CALCULATE ( SUM ( DailyDemand[Demand] ) ), 0 )
+        RETURN
+            IF ( r < 0, 1, 0 )
+    )
+
+Peak Demand (day) =
+    MAXX ( VALUES ( 'Calendar'[Date] ), CALCULATE ( [Demand (fractional)] ) )
+
+-- Định dạng có điều kiện cho ô Remaining: Format > Cell elements > Font color > Rules: value < 0 => red (#C92A2A);
+-- Background color: value < 0 => light red (#FFE3E3).
