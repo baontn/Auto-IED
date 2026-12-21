@@ -263,6 +263,11 @@ with sync_playwright() as p:
     check(rs.get('A', [0, 0, 0, 0])[3] == '9' and rs.get('B', [0, 0, 0, 0])[3] == '5', 'status of all machines with sheet conditions: %r' % rs)
     nm = pg2.evaluate("[cleanName('\u65e0\u7f1d\u5305\u8fb9\u673abonding binding machine'),cleanName('\u5c0f\u70eb\u538b\u673a(\u4e0a\u4e0b\u6a21)small hot press machine(upper&lower heating)')]")
     check(nm == ['Bonding Binding Machine', 'Small Hot Press Machine (Upper&Lower Heating)'], 'chinese removed, proper case: %r' % nm)
+    nm2 = pg2.evaluate("[cleanName('\u7535\u8111\u88c1\u526a\u673a( , )ultrasonic machine(cut,join)'),cleanName('Heat Seal MC - Heat Seal MC')]")
+    check(nm2 == ['Ultrasonic Machine (Cut,join)', 'Heat Seal MC'], 'name cleanup of empty brackets / duplicates: %r' % nm2)
+    chp = pg2.inner_text('#chCodes'); check('A · Mach A' in chp, 'machine chips show names: %r' % chp[:80])
+    pg2.click('tr[data-go=A]'); pg2.wait_for_timeout(300)
+    check(pg2.locator('#tabs button[data-tab].on').inner_text() == 'Kế hoạch chi tiết' and pg2.locator('#mSel button.primary').inner_text() == 'A', 'click on a status row opens the detail plan of that machine')
     pg2.close()
     # real-file layout: 'Operator/Machines' holds text, 'Working hours' holds 2 -> read as operators per machine, hours from the page field
     ms.delete_rows(1, 3); ms.append(['MachineCode', 'MachineName', 'Operator/Machines', 'Working hours', 'Efficiency', 'Off-time', 'Machine use for PDN']); ms.append(['A', 'Mach A', 'May cat', 2, 1, 0.2, 19])
