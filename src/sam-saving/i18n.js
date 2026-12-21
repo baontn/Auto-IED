@@ -146,7 +146,13 @@ const I18N = {
     opsCol: 'Ops',
     matchedCol: 'In Lib',
     needCol: 'Need Saving',
-    loadMore: 'Show more…'
+    loadMore: 'Show more…',
+    stPctDone: '{0}% done',
+    stComplete: 'Complete Saving',
+    stMk023: 'MK023 (DB1)',
+    stCosting: 'Costing (DB2)',
+    stOther: 'Other',
+    stAllPuTitle: 'All PUs (Total)'
   },
   vi: {
     appTitle: 'SAM Saving',
@@ -292,6 +298,12 @@ const I18N = {
     opsCol: 'Số CĐ',
     matchedCol: 'Khớp TV',
     needCol: 'Cần Saving',
-    loadMore: 'Xem thêm…'
+    loadMore: 'Xem thêm…',
+    stPctDone: 'Xong {0}%',
+    stComplete: 'Hoàn tất Saving',
+    stMk023: 'MK023 (DB1)',
+    stCosting: 'Costing (DB2)',
+    stOther: 'Khác',
+    stAllPuTitle: 'Tổng tất cả PU'
   }
 };

@@ -85,9 +85,16 @@ tr.row-soon td{background:color-mix(in srgb,var(--warnbg) 55%,transparent)}
 tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;background:var(--sel)}
 /* pages & kpis */
 .page{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .kpi .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi.pu-card{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.kpi.pu-card:hover{border-color:var(--accent)}
+.kpi.pu-card.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0;display:flex}
+.bar i{display:block;height:100%}
+.bar i.b-ok{background:var(--ok)}.bar i.b-mk{background:var(--info)}.bar i.b-cs{background:var(--warn)}
+.pu-counts{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:4px;font-size:12px}
 .tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:66vh}
 .dash-gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .gauge-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -321,17 +328,21 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   <div class="tablewrap" id="detTable"></div>
 </section>
 
-<!-- ============ TAB 4: STATUS ============ -->
+<!-- ============ TAB 6: STATUS ============ -->
 <section id="tab-status" class="page" hidden>
   <div class="kpis" id="stKpis"></div>
   <div class="row">
     <b data-i18n="styles"></b>
+    <select id="fScope">
+      <option value="ALL" data-i18n="dashScopeAll"></option>
+      <option value="WEEK" data-i18n="dashScopeWeek"></option>
+    </select>
     <select id="fPU"></select>
     <select id="fSt">
       <option value="" data-i18n="allStatus"></option>
-      <option value="SAVED" data-i18n="stSaved"></option>
-      <option value="READY" data-i18n="stReady"></option>
-      <option value="NEED_LOAD" data-i18n="stNeedLoad"></option>
+      <option value="COMPLETE" data-i18n="stComplete"></option>
+      <option value="MK023" data-i18n="stMk023"></option>
+      <option value="COSTING" data-i18n="stCosting"></option>
     </select>
     <input id="fSearch" data-i18n-ph="searchStyle" size="20" autocomplete="off">
     <span class="muted small" id="stCount"></span>

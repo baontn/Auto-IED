@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SAM Saving: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.0: Hướng dẫn sử dụng</b><a href="sam-saving.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../sam-saving/SamSaving.html">Mở SAM Saving ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.1: Hướng dẫn sử dụng</b><a href="sam-saving.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../sam-saving/SamSaving.html">Mở SAM Saving ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -142,10 +142,10 @@
 
 <section id="status"><h2>9. Tab Status &amp; Activity (Tình trạng &amp; Nhật ký)</h2>
 <ul>
-<li><b>Tab Status:</b> Xem tổng hợp tiến độ Saving theo tuần của các mã hàng mới, lọc theo PU/trạng thái, bấm <span class="btn">📋 Copy missing styles (VBA)</span> để sao chép nhanh danh sách các mã thiếu công đoạn đưa vào Excel chạy VBA, hoặc xuất báo cáo Excel.</li>
+<li><b>Tab Status:</b> Hiển thị <b>thanh tiến độ theo từng PU</b> (kiểu Layout Check) với số lượng và tỷ lệ mã hàng <b>Hoàn tất Saving</b> (xanh lá — MK026 + IE Saved), <b>MK023 (DB1)</b> (xanh dương) và <b>Costing (DB2)</b> (vàng cam). Bấm vào thẻ của PU nào để lọc nhanh bảng bên dưới theo PU đó; có thể chuyển phạm vi <code>All Plan Styles</code> / <code>Selected Week</code>, bấm <span class="btn">📋 Copy missing styles (VBA)</span> hoặc xuất Excel (gồm cả sheet <code>Progress by PU</code>).</li>
 <li><b>Tab Activity:</b> Lưu đầy đủ lịch sử ai đã làm gì, mã hàng nào, vào thời gian nào (lưu theo tháng tại <code>data\sam_saving\activity\YYYY-MM.jsonl</code>).</li>
 </ul>
-<figure><a href="img/ss-08-status.png"><img src="img/ss-08-status.png" alt="Tab Status" loading="lazy"></a><figcaption>Tab Status: theo dõi trạng thái từng mã hàng trong tuần và xuất danh sách thiếu công đoạn cho VBA.</figcaption></figure>
+<figure><a href="img/ss-08-status.png"><img src="img/ss-08-status.png" alt="Tab Status với thanh tiến độ theo PU" loading="lazy"></a><figcaption>Tab Status: thanh tiến độ theo từng PU (Complete Saving / MK023 / Costing) và danh sách chi tiết từng mã hàng.</figcaption></figure>
 </section>
 
 <section id="loi"><h2>10. Quy tắc &amp; Lỗi thường gặp</h2>

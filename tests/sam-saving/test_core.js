@@ -310,4 +310,42 @@ test('buildCostingStatusRows ranks DB2 Costing styles by days remaining and flag
   assert.strictEqual(rows[2].urgency, 'SOON');
 });
 
+test('computeStatusByPU counts Complete Saving (MK026 + IE Saved), MK023, and Costing per PU', () => {
+  const spStyles = {
+    S_MK026: { style: 'S_MK026', firstDate: 46000, firstLines: ['A01'] },
+    S_IESAV: { style: 'S_IESAV', firstDate: 46001, firstLines: ['A02'] },
+    S_MK023: { style: 'S_MK023', firstDate: 46002, firstLines: ['A03'] },
+    S_COST:  { style: 'S_COST',  firstDate: 46003, firstLines: ['G01'] }
+  };
+  const consoByStyle = {
+    S_MK026: { ops: [{ code: 'OP1', verA: 1.0, mk: 0.8 }] }
+  };
+  const nsMeta = {
+    S_IESAV: { dataSource: 'DB2 (Costing)' },
+    S_MK023: { dataSource: 'DB1 (MK023)' },
+    S_COST:  { dataSource: 'DB2 (Costing)' }
+  };
+  const savedStyles = {
+    S_IESAV: { savedAt: '2026-12-20T00:00:00Z', savedBy: 'Bao' }
+  };
+  const pusOf = r => r.firstLines[0].startsWith('A') ? ['PU1'] : ['PU2'];
+  const res = C.computeStatusByPU(spStyles, consoByStyle, nsMeta, savedStyles, pusOf, {});
+  assert.strictEqual(res.totals.total, 4);
+  assert.strictEqual(res.totals.complete, 2);
+  assert.strictEqual(res.totals.mk026, 1);
+  assert.strictEqual(res.totals.ieSaved, 1);
+  assert.strictEqual(res.totals.mk023, 1);
+  assert.strictEqual(res.totals.costing, 1);
+  assert.strictEqual(res.totals.pct, 50);
+  const pu1 = res.byPu.find(x => x.pu === 'PU1');
+  const pu2 = res.byPu.find(x => x.pu === 'PU2');
+  assert.strictEqual(pu1.complete, 2);
+  assert.strictEqual(pu1.mk023, 1);
+  assert.strictEqual(pu1.costing, 0);
+  assert.strictEqual(pu1.pct, 67);
+  assert.strictEqual(pu2.complete, 0);
+  assert.strictEqual(pu2.costing, 1);
+  assert.strictEqual(pu2.pct, 0);
+});
+
 console.log(`All ${passed} tests passed!`);
