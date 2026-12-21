@@ -240,9 +240,13 @@ with sync_playwright() as p:
     wm5 = w5['Missing Styles']; check([wm5.cell(4, 2).value, wm5.cell(5, 2).value] == ['MISS-EARLY', 'MISS-LATE'] and wm5.cell(4, 6).value.day == 10, 'excel Missing Styles sheet ranked: %r' % [wm5.cell(4, 2).value, wm5.cell(4, 6).value])
     pg.evaluate('window.showDirectoryPicker=undefined')
     with pg.expect_download() as dj: pg.click('#bJson')
-    jp = os.path.join(d, 'ms.json'); dj.value.save_as(jp); import json as _js; jd = _js.load(open(jp))
-    r07 = [x for x in jd if x['Date'] == '2026-12-07' and x['MachineCode'] == 'A']
-    check(dj.value.suggested_filename == 'MachineStatus.json' and len(r07) == 1 and r07[0]['Available'] == 19 and r07[0]['DemandRounded'] == 19 and r07[0]['RemainingRounded'] == 0 and abs(r07[0]['Remaining'] - 0.41) < 0.01, 'json export flat record 07/12 A: %r' % r07)
+    jp = os.path.join(d, 'ms.csv'); dj.value.save_as(jp); import csv as _csv; cr = list(_csv.DictReader(open(jp, encoding='utf-8-sig')))
+    r07 = [r for r in cr if r['Date'] == '2026-12-07' and r['MachineCode'] == 'A']
+    check(dj.value.suggested_filename.startswith('MachineStatus_20') and len(r07) == 1 and r07[0]['SnapshotAt'] and r07[0]['Available'] == '19' and r07[0]['DemandRounded'] == '19' and r07[0]['RemainingRounded'] == '0', 'csv export flat record 07/12 A with SnapshotAt: %r' % r07)
+    pg.evaluate('''() => { window.FS = {}; const mk = (pre) => ({ getFileHandle: async (n) => ({ createWritable: async () => { let b = ''; return { write: async (s) => { b += s }, close: async () => { window.FS[pre + n] = b } } } }), getDirectoryHandle: async (n) => mk(pre + n + '/') }); window.showDirectoryPicker = async () => mk('') }''')
+    pg.click('#bJson'); pg.wait_for_timeout(600)
+    fsn = sorted(pg.evaluate('Object.keys(window.FS)'))
+    check(len(fsn) == 4 and 'MachineStatus.csv' in fsn and 'MissingStyles.csv' in fsn and sum(1 for k in fsn if k.startswith('history/') and k.endswith('.csv')) == 2, 'csv written to folder + history copies: %s' % fsn)
     if lo:
         od5 = os.path.join(d, 'lo5'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od5, xp5], capture_output=True, timeout=120)
         w5v = _ox.load_workbook(os.path.join(od5, 'st_out.xlsx'), data_only=True)['Machine Status']
