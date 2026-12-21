@@ -225,10 +225,10 @@ with sync_playwright() as p:
     st = pg.inner_text('#view'); check('Daily Machine Status' in st, 'status view shown')
     rows = pg.locator('#view table.ds tbody tr'); check(rows.count() == 2, 'status rows = machine A + Total: %d' % rows.count())
     r0 = [c.strip() for c in rows.nth(0).inner_text().split('\t')]
-    check(r0[:3] == ['A', '19', '0'], 'rounded: 19 - ceil(18.59) = 0 on 07/12: %r' % r0[:4])
+    check(r0[:4] == ['A', 'Mach A', '19', '0'], 'rounded: 19 - ceil(18.59) = 0 on 07/12: %r' % r0[:4])
     pg.uncheck('#stRnd'); pg.wait_for_timeout(250)
     r1 = [c.strip() for c in pg.locator('#view table.ds tbody tr').nth(0).inner_text().split('\t')]
-    check(r1[2] == '0.4', 'not rounded: 19 - 18.588 = 0.4: %r' % r1[:4])
+    check(r1[3] == '0.4', 'not rounded: 19 - 18.588 = 0.4: %r' % r1[:4])
     pg.check('#stRnd'); pg.fill('#pm input[data-f=av]', '18'); pg.wait_for_timeout(250)
     check(pg.locator('#view table.ds td.neg').count() >= 2, 'negative remaining in red (A and Total)')
     ms = pg.locator('#view .card', has_text='Missing styles').inner_text()
@@ -238,9 +238,55 @@ with sync_playwright() as p:
     xp5 = os.path.join(d, 'st_out.xlsx'); dl5.value.save_as(xp5); w5 = _ox.load_workbook(xp5)
     check('Machine Status' in w5.sheetnames, 'excel has sheet Machine Status: %s' % w5.sheetnames)
     wm5 = w5['Missing Styles']; check([wm5.cell(4, 2).value, wm5.cell(5, 2).value] == ['MISS-EARLY', 'MISS-LATE'] and wm5.cell(4, 6).value.day == 10, 'excel Missing Styles sheet ranked: %r' % [wm5.cell(4, 2).value, wm5.cell(4, 6).value])
+    pg.evaluate('window.showDirectoryPicker=undefined')
+    with pg.expect_download() as dj: pg.click('#bJson')
+    jp = os.path.join(d, 'ms.csv'); dj.value.save_as(jp); import csv as _csv; cr = list(_csv.DictReader(open(jp, encoding='utf-8-sig')))
+    r07 = [r for r in cr if r['Date'] == '2026-12-07' and r['MachineCode'] == 'A']
+    check(dj.value.suggested_filename.startswith('MachineStatus_20') and len(r07) == 1 and r07[0]['SnapshotAt'] and r07[0]['Available'] == '19' and r07[0]['DemandRounded'] == '19' and r07[0]['RemainingRounded'] == '0', 'csv export flat record 07/12 A with SnapshotAt: %r' % r07)
+    pg.evaluate('''() => { window.FS = {}; const mk = (pre) => ({ getFileHandle: async (n) => ({ createWritable: async () => { let b = ''; return { write: async (s) => { b += s }, close: async () => { window.FS[pre + n] = b } } } }), getDirectoryHandle: async (n) => mk(pre + n + '/') }); window.showDirectoryPicker = async () => mk('') }''')
+    pg.click('#bJson'); pg.wait_for_timeout(600)
+    fsn = sorted(pg.evaluate('Object.keys(window.FS)'))
+    check(len(fsn) == 4 and 'MachineStatus.csv' in fsn and 'MissingStyles.csv' in fsn and sum(1 for k in fsn if k.startswith('history/') and k.endswith('.csv')) == 2, 'csv written to folder + history copies: %s' % fsn)
     if lo:
         od5 = os.path.join(d, 'lo5'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od5, xp5], capture_output=True, timeout=120)
         w5v = _ox.load_workbook(os.path.join(od5, 'st_out.xlsx'), data_only=True)['Machine Status']
-        check(w5v['B5'].value == 19 and w5v['C5'].value == 0 and w5v['C6'].value == 0, 'status sheet recalculated: B5=%r C5=%r C6=%r' % (w5v['B5'].value, w5v['C5'].value, w5v['C6'].value))
+        check(w5v['C5'].value == 19 and w5v['D5'].value == 0 and w5v['D6'].value == 0, 'status sheet recalculated: C5=%r D5=%r D6=%r' % (w5v['C5'].value, w5v['D5'].value, w5v['D6'].value))
+    # v1.10.1: per-machine conditions read from the sheet itself (Operator/Machines, Working hours, Efficiency, Off-time) + status for ALL machines
+    wbS = _ox.load_workbook(xa); ms = wbS.create_sheet('Machine Set up'); wbS.remove(wbS['Available'])
+    ms.append(['MachineCode', 'MachineName', 'Operator/Machines', 'Working hours', 'Efficiency', 'Off-time', 'Machine use for PDN']); ms.append(['A', 'Mach A', 2, 8, 1, 0.2, 19]); ms.append(['B', 'Mach B', 1, 8, 1, 0.2, 5])
+    xs = os.path.join(d, 'setup.xlsx'); wbS.save(xs)
+    pg2 = b.new_page(); pg2.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg2.set_input_files('#fData', xs); pg2.wait_for_timeout(500)
+    check(pg2.input_value('#shAv') == 'Machine Set up', 'setup sheet picked: %r' % pg2.input_value('#shAv'))
+    pg2.click('#bLoad'); pg2.wait_for_timeout(500); pg2.click('button[data-tab=status]'); pg2.wait_for_timeout(300)
+    # no machine selected: A = 19 - ceil(9.875) = 9 (opr 2, 8h, eff 100, off 20 -> 384 min), B has no demand = 5
+    rs = {r.split('\t')[0].strip(): [c.strip() for c in r.split('\t')] for r in pg2.locator('#view table.ds tbody tr').all_inner_texts()}
+    check(rs.get('A', [0, 0, 0, 0])[3] == '9' and rs.get('B', [0, 0, 0, 0])[3] == '5', 'status of all machines with sheet conditions: %r' % rs)
+    nm = pg2.evaluate("[cleanName('\u65e0\u7f1d\u5305\u8fb9\u673abonding binding machine'),cleanName('\u5c0f\u70eb\u538b\u673a(\u4e0a\u4e0b\u6a21)small hot press machine(upper&lower heating)')]")
+    check(nm == ['Bonding Binding Machine', 'Small Hot Press Machine (Upper&Lower Heating)'], 'chinese removed, proper case: %r' % nm)
+    nm2 = pg2.evaluate("[cleanName('\u7535\u8111\u88c1\u526a\u673a( , )ultrasonic machine(cut,join)'),cleanName('Heat Seal MC - Heat Seal MC')]")
+    check(nm2 == ['Ultrasonic Machine (Cut,join)', 'Heat Seal MC'], 'name cleanup of empty brackets / duplicates: %r' % nm2)
+    chp = pg2.inner_text('#chCodes'); check('A · Mach A' in chp, 'machine chips show names: %r' % chp[:80])
+    pg2.click('tr[data-go=A]'); pg2.wait_for_timeout(300)
+    check(pg2.locator('#tabs button[data-tab].on').inner_text() == 'Kế hoạch chi tiết' and pg2.locator('#mSel button.primary').inner_text() == 'A', 'click on a status row opens the detail plan of that machine')
+    pg2.close()
+    # real-file layout: 'Operator/Machines' holds text, 'Working hours' holds 2 -> read as operators per machine, hours from the page field
+    ms.delete_rows(1, 3); ms.append(['MachineCode', 'MachineName', 'Operator/Machines', 'Working hours', 'Efficiency', 'Off-time', 'Machine use for PDN']); ms.append(['A', 'Mach A', 'May cat', 2, 1, 0.2, 19])
+    xs2 = os.path.join(d, 'setup2.xlsx'); wbS.save(xs2)
+    pg3 = b.new_page(); pg3.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg3.set_input_files('#fData', xs2); pg3.wait_for_timeout(500)
+    pg3.click('#bLoad'); pg3.wait_for_timeout(500); pg3.click('button[data-tab=status]'); pg3.wait_for_timeout(300)
+    rs3 = {r.split('\t')[0].strip(): [c.strip() for c in r.split('\t')] for r in pg3.locator('#view table.ds tbody tr').all_inner_texts()}
+    check('Số người/máy' in pg3.inner_text('#view') and rs3.get('A', [0, 0, 0, 0])[3] == '9', 'working-hours column read as operators when values <= 5: %r' % rs3.get('A'))
+    pg3.close()
+    # corrected sheet: Vietnamese Name column, Operator/Machines numeric, Working hours 20, Efficiency / Off-time as text '100%' / '20%'
+    ms.delete_rows(1, 3); ms.append(['MachineCode', 'MachineName', 'Vietnamese Name', 'Operator/Machines', 'Working hours', 'Efficiency', 'Off-time', 'Machine in-house', 'Broken Machines', 'Lend', 'Borrow', 'Testing', 'Machine use for PDN']); ms.append(['A', 'Mach A', 'May cat', 2, 20, '100%', '20%', 19, None, None, None, None, 19])
+    xs3 = os.path.join(d, 'setup3.xlsx'); wbS.save(xs3)
+    pg4 = b.new_page(); pg4.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg4.set_input_files('#fData', xs3); pg4.wait_for_timeout(500)
+    pg4.click('#bLoad'); pg4.wait_for_timeout(500)
+    su = pg4.evaluate('JSON.stringify(SU.A)'); check(su == '{"wh":20,"eff":100,"off":20,"opr":2}', 'setup values read: %s' % su)
+    pg4.click('button[data-tab=status]'); pg4.wait_for_timeout(300)
+    # 480*(15/2)/(20*60*0.8)=3.75 + 96*(4/2)/960=0.2 -> 3.95 -> ceil 4 -> 15
+    rs4 = {r.split('\t')[0].strip(): [c.strip() for c in r.split('\t')] for r in pg4.locator('#view table.ds tbody tr').all_inner_texts()}
+    check('Số người/máy' not in pg4.inner_text('#view') and rs4.get('A', [0, 0, 0, 0])[3] == '15', 'status with 20 h, 2 operators: %r' % rs4.get('A'))
+    pg4.close()
     check(not errs4, 'page errors: %s' % errs4); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
