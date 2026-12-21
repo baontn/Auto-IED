@@ -1368,6 +1368,68 @@
     return rows;
   }
 
+  // Build progress summary by PU across planned styles:
+  //   - complete: styles already in MK026 (not pending DB1/DB2) OR saved by IE in the app
+  //   - mk023:    pending styles in DB1 (MK023)
+  //   - costing:  pending styles in DB2 (Costing)
+  //   - other:    planned styles not yet classified in DB1/DB2/MK026
+  // opts: { wkEnd: null (all plan) | serialNumber, inclBase: false }
+  function computeStatusByPU(spStyles, consoByStyle, newStylesMeta, savedStyles, pusOfStyleFn, opts) {
+    const o = opts || {};
+    const wkEnd = (o.wkEnd !== null && o.wkEnd !== undefined) ? o.wkEnd : null;
+    const inclBase = !!o.inclBase;
+
+    const byPu = {};
+    const ensure = pu => {
+      if (!byPu[pu]) byPu[pu] = { pu, total: 0, complete: 0, mk026: 0, ieSaved: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
+      return byPu[pu];
+    };
+
+    const totals = { pu: 'ALL', total: 0, complete: 0, mk026: 0, ieSaved: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
+
+    for (const [sk, rec] of Object.entries(spStyles || {})) {
+      if (wkEnd !== null && rec.firstDate !== null && rec.firstDate !== undefined && rec.firstDate > wkEnd) continue;
+      if (rec.baseline && !inclBase) continue;
+
+      const ns = newStylesMeta ? newStylesMeta[sk] : null;
+      const ds = ns ? String(ns.dataSource || '') : '';
+      const isSaved = !!(savedStyles && savedStyles[sk] && savedStyles[sk].savedAt);
+      const isCosting = /DB2|COSTING/i.test(ds);
+      const isMk023 = /DB1|MK023/i.test(ds);
+      const consoEntry = consoByStyle ? consoByStyle[sk] : null;
+      const hasMk026Ops = !!(consoEntry && consoEntry.ops && consoEntry.ops.some(op => op.mk !== null && op.mk !== undefined));
+
+      let stage = 'other';
+      if (isSaved) stage = 'ieSaved';
+      else if (isCosting) stage = 'costing';
+      else if (isMk023) stage = 'mk023';
+      else if (hasMk026Ops || /DB3|MK026/i.test(ds)) stage = 'mk026';
+
+      const pus = (pusOfStyleFn ? pusOfStyleFn(rec) : ['ALL']);
+      const puList = (pus && pus.length) ? pus : ['ALL'];
+
+      const addTo = bucket => {
+        bucket.total++;
+        if (stage === 'mk026') { bucket.complete++; bucket.mk026++; }
+        else if (stage === 'ieSaved') { bucket.complete++; bucket.ieSaved++; }
+        else if (stage === 'mk023') bucket.mk023++;
+        else if (stage === 'costing') bucket.costing++;
+        else bucket.other++;
+      };
+
+      addTo(totals);
+      puList.forEach(p => addTo(ensure(p)));
+    }
+
+    const finalize = b => {
+      b.pct = b.total > 0 ? Math.round((b.complete / b.total) * 100) : 0;
+      return b;
+    };
+    finalize(totals);
+    const list = Object.values(byPu).map(finalize).sort((a, b) => a.pu.localeCompare(b.pu));
+    return { byPu: list, totals };
+  }
+
   return {
     IGNORE_STYLES,
     STANDARD_SAVING_RULES,
@@ -1377,6 +1439,6 @@
     parseDataConso, buildCoreLibrary,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,
-    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows
+    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows, computeStatusByPU
   };
 });

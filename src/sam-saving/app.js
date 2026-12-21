@@ -1608,39 +1608,151 @@
     exportAoa('Style Detail', `SAM_Saving_Style_Detail_${C.fmtIsoDate(C.todaySerial())}.xlsx`, aoa);
   }
 
-  /* ================= TAB 3: STATUS ================= */
+  /* ================= TAB 6: STATUS ================= */
+  function getStatusRows(puFilter, scope) {
+    const wkEnd = scope === 'WEEK' ? (S.wkS + 6) : null;
+    const out = [];
+    for (const [sk, r] of Object.entries(S.sp.styles || {})) {
+      if (wkEnd !== null && r.firstDate !== null && r.firstDate !== undefined && r.firstDate > wkEnd) continue;
+      if (r.baseline && !S.inclBase) continue;
+      const pus = pusOfStyle(r);
+      if (puFilter && !pus.includes(puFilter)) continue;
+
+      const ns = S.newStylesMeta[sk] || null;
+      const ds = ns ? String(ns.dataSource || '') : '';
+      const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt);
+      const isCosting = /DB2|COSTING/i.test(ds);
+      const isMk023 = /DB1|MK023/i.test(ds);
+      const consoEntry = S.conso.byStyle[sk] || null;
+      const hasMk026Ops = !!(consoEntry && consoEntry.ops && consoEntry.ops.some(op => op.mk !== null && op.mk !== undefined));
+
+      let stage = 'OTHER';
+      let stageLabel = t('stOther');
+      if (isSaved) { stage = 'COMPLETE'; stageLabel = 'IE Saved'; }
+      else if (isCosting) { stage = 'COSTING'; stageLabel = t('stCosting'); }
+      else if (isMk023) { stage = 'MK023'; stageLabel = t('stMk023'); }
+      else if (hasMk026Ops || /DB3|MK026/i.test(ds)) { stage = 'COMPLETE'; stageLabel = 'MK026'; }
+
+      const src = getStyleOps(sk);
+      let totalVerA = null, totalFinal = null, totalSaving = 0, savingPct = 0;
+      let inLibCount = 0, needSavingCount = 0;
+      if (src.ops.length) {
+        if (stage === 'COMPLETE' && !isSaved && hasMk026Ops) {
+          let vSum = 0, fSum = 0;
+          src.ops.forEach(op => {
+            const v = op.verA ?? op.mk ?? 0;
+            const f = op.mk ?? op.verA ?? 0;
+            vSum += v; fSum += f;
+          });
+          totalVerA = C.round4(vSum);
+          totalFinal = C.round4(fSum);
+          totalSaving = C.round4(Math.max(0, vSum - fSum));
+          savingPct = vSum > 0 ? (totalSaving / vSum) * 100 : 0;
+          inLibCount = src.ops.length;
+        } else {
+          const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
+          inLibCount = cmp.summary.inLibCount;
+          needSavingCount = cmp.summary.needSavingCount;
+          totalVerA = cmp.summary.totalVerA;
+          totalFinal = cmp.summary.totalFinal;
+          totalSaving = cmp.summary.totalSaving;
+          savingPct = cmp.summary.savingPct;
+        }
+      }
+
+      out.push({
+        key: sk,
+        style: r.style,
+        pu: pus[0] || 'ALL',
+        pus,
+        firstDate: r.firstDate,
+        firstLines: r.firstLines || [],
+        stage,
+        stageLabel,
+        opsCount: src.ops.length,
+        inLibCount,
+        needSavingCount,
+        totalVerA,
+        totalFinal,
+        totalSaving,
+        savingPct,
+        savedBy: isSaved ? (S.savedStyles[sk].savedBy || '') : (stageLabel === 'MK026' ? 'MK026 DB' : '')
+      });
+    }
+    return out.sort((a, b) => (a.firstDate || 0) - (b.firstDate || 0) || a.style.localeCompare(b.style));
+  }
+
   function renderStatus() {
-    const all = getWeekStyles($('fPU').value);
+    const scope = ($('fScope') && $('fScope').value) || 'ALL';
+    const wkEnd = scope === 'WEEK' ? (S.wkS + 6) : null;
+    const puF = $('fPU').value;
     const stF = $('fSt').value;
     const q = C.K($('fSearch').value);
+
+    const puProg = C.computeStatusByPU(
+      S.sp.styles, S.conso.byStyle, S.newStylesMeta, S.savedStyles, pusOfStyle,
+      { wkEnd, inclBase: S.inclBase }
+    );
+    S._lastStatusProg = puProg;
+
+    const renderPuCard = (s, isTotal) => {
+      const tagCls = s.pct >= 100 ? 't-ok' : s.pct >= 50 ? 't-warn' : 't-bad';
+      const wOk = s.total > 0 ? (s.complete / s.total * 100).toFixed(1) : '0';
+      const wMk = s.total > 0 ? (s.mk023 / s.total * 100).toFixed(1) : '0';
+      const wCs = s.total > 0 ? (s.costing / s.total * 100).toFixed(1) : '0';
+      const isSelected = isTotal ? !puF : (puF === s.pu);
+      const title = isTotal ? t('stAllPuTitle') : s.pu;
+      return `<div class="kpi pu-card${isSelected ? ' on' : ''}" data-pu="${isTotal ? '' : esc(s.pu)}">
+        <div class="row"><b style="font-size:15px">${esc(title)}</b><span class="tag ${tagCls}" style="margin-left:auto">${esc(t('stPctDone', s.pct))}</span></div>
+        <div class="big">${s.complete} / ${s.total}</div>
+        <div class="muted small">${esc(t('stComplete'))}</div>
+        <div class="bar">
+          <i class="b-ok" style="width:${wOk}%" title="${esc(t('stComplete'))}: ${s.complete} (MK026: ${s.mk026}, IE: ${s.ieSaved})"></i>
+          <i class="b-mk" style="width:${wMk}%" title="${esc(t('stMk023'))}: ${s.mk023}"></i>
+          <i class="b-cs" style="width:${wCs}%" title="${esc(t('stCosting'))}: ${s.costing}"></i>
+        </div>
+        <div class="pu-counts">
+          <span style="color:var(--ok)">● ${esc(t('stComplete'))}: <b>${s.complete}</b></span>
+          <span style="color:var(--info)">● MK023: <b>${s.mk023}</b></span>
+          <span style="color:var(--warn)">● Costing: <b>${s.costing}</b></span>
+          ${s.other ? `<span class="muted">● ${esc(t('stOther'))}: <b>${s.other}</b></span>` : ''}
+        </div>
+      </div>`;
+    };
+
+    const cards = [];
+    if (puProg.byPu.length > 1) cards.push(renderPuCard(puProg.totals, true));
+    puProg.byPu.forEach(s => cards.push(renderPuCard(s, false)));
+    $('stKpis').innerHTML = cards.length ? cards.join('') : `<div class="muted">${esc(t('noStyles'))}</div>`;
+
+    $('stKpis').querySelectorAll('.pu-card').forEach(card => {
+      card.onclick = () => {
+        const targetPu = card.dataset.pu || '';
+        $('fPU').value = ($('fPU').value === targetPu && targetPu !== '') ? '' : targetPu;
+        renderStatus();
+      };
+    });
+
+    const all = getStatusRows(puF, scope);
     const rows = all.filter(it => {
-      if (stF && it.status !== stF) return false;
+      if (stF && it.stage !== stF) return false;
       if (q && !C.K(it.style).includes(q)) return false;
       return true;
     });
-
-    const nSaved = all.filter(x => x.status === 'SAVED').length;
-    const nReady = all.filter(x => x.status === 'READY').length;
-    const nMiss = all.filter(x => x.status === 'NEED_LOAD').length;
-    const totSav = C.round4(all.reduce((a, b) => a + (b.totalSaving || 0), 0));
-
-    $('stKpis').innerHTML = `
-      <div class="kpi"><div class="muted small">${esc(t('styles'))}</div><div class="big">${all.length}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('stSaved'))}</div><div class="big" style="color:var(--ok)">${nSaved}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('stReady'))}</div><div class="big" style="color:var(--info)">${nReady}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('stNeedLoad'))}</div><div class="big" style="color:var(--warn)">${nMiss}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">-${fmtN(totSav, 3)}</div></div>`;
+    S._lastStatusRows = rows;
 
     $('stCount').textContent = `${rows.length} / ${all.length}`;
     $('stTable').innerHTML = `<table><thead><tr>
-      <th>Style No</th><th>${esc(t('firstDateCol'))}</th><th>${esc(t('linesCol'))}</th><th>${esc(t('statusCol'))}</th>
+      <th>PU</th><th>Style No</th><th>${esc(t('firstDateCol'))}</th><th>${esc(t('linesCol'))}</th><th>${esc(t('statusCol'))}</th>
       <th class="n">${esc(t('opsCol'))}</th><th class="n">${esc(t('matchedCol'))}</th><th class="n">${esc(t('needCol'))}</th>
       <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('kpiFinal'))}</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th><th>${esc(t('savedBy'))}</th>
     </tr></thead><tbody>` + rows.map(r => {
-      const tag = r.status === 'SAVED' ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
-        : r.status === 'READY' ? `<span class="tag t-info">${esc(t('stReady'))}</span>`
-        : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
+      const tag = r.stage === 'COMPLETE' ? `<span class="tag t-ok">${esc(r.stageLabel)}</span>`
+        : r.stage === 'MK023' ? `<span class="tag t-info">${esc(r.stageLabel)}</span>`
+        : r.stage === 'COSTING' ? `<span class="tag t-warn">${esc(r.stageLabel)}</span>`
+        : `<span class="tag">${esc(r.stageLabel)}</span>`;
       return `<tr style="cursor:pointer" data-sk="${esc(r.key)}">
+        <td class="small">${esc(r.pu)}</td>
         <td><b>${esc(r.style)}</b></td>
         <td>${esc(C.fmtDate(r.firstDate))}</td>
         <td class="small">${esc(r.firstLines.join(', '))}</td>
@@ -1731,12 +1843,22 @@
   }
 
   function exportStatus() {
-    const rows = getWeekStyles($('fPU').value);
-    const aoa = [['StyleNo', 'First Date', 'Lines', 'Status', 'Total Ops', 'In Library', 'Need Saving', 'Version A SAM', 'Final SAM', 'Total Saving', 'Saving %', 'Saved By']];
+    const wb = XLSX.utils.book_new();
+    const prog = S._lastStatusProg;
+    if (prog && prog.byPu.length) {
+      const s1 = [['PU', 'Total Styles', 'Complete Saving', 'MK026', 'IE Saved', 'MK023 (DB1)', 'Costing (DB2)', 'Other', '% Done']];
+      prog.byPu.forEach(p => s1.push([p.pu, p.total, p.complete, p.mk026, p.ieSaved, p.mk023, p.costing, p.other, p.pct]));
+      const t0 = prog.totals;
+      s1.push(['TOTAL', t0.total, t0.complete, t0.mk026, t0.ieSaved, t0.mk023, t0.costing, t0.other, t0.pct]);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'Progress by PU');
+    }
+    const rows = S._lastStatusRows || getStatusRows($('fPU').value, ($('fScope') && $('fScope').value) || 'ALL');
+    const aoa = [['PU', 'StyleNo', 'First Date', 'Lines', 'Stage', 'Total Ops', 'In Library', 'Need Saving', 'Version A SAM', 'Final SAM', 'Total Saving', 'Saving %', 'Saved By']];
     rows.forEach(r => {
-      aoa.push([r.style, C.fmtDate(r.firstDate), r.firstLines.join(', '), r.status, r.opsCount, r.inLibCount, r.needSavingCount, r.totalVerA ?? '', r.totalFinal ?? '', r.totalSaving, r.savingPct, r.savedBy]);
+      aoa.push([r.pu, r.style, C.fmtDate(r.firstDate), r.firstLines.join(', '), r.stageLabel, r.opsCount, r.inLibCount, r.needSavingCount, r.totalVerA ?? '', r.totalFinal ?? '', r.totalSaving, r.savingPct, r.savedBy]);
     });
-    exportAoa('Week Status', `SAM_Saving_Status_${C.weekText(S.wkS).replace(/[^\w]+/g, '_')}.xlsx`, aoa);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Styles Status');
+    XLSX.writeFile(wb, `SAM_Saving_Status_${C.fmtIsoDate(C.todaySerial())}.xlsx`);
   }
 
   function exportActivity() {
@@ -1997,6 +2119,7 @@
     $('detStatus').onchange = () => { S.detLimit = 250; renderStyleDetail(); };
     $('btnExpDet').onclick = exportStyleDetail;
 
+    if ($('fScope')) $('fScope').onchange = renderStatus;
     $('fPU').onchange = renderStatus;
     $('fSt').onchange = renderStatus;
     $('fSearch').oninput = renderStatus;

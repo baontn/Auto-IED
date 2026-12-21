@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SAM Saving: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.0: User guide</b><a href="sam-saving.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../sam-saving/SamSaving.html">Open SAM Saving ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.1: User guide</b><a href="sam-saving.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../sam-saving/SamSaving.html">Open SAM Saving ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -142,10 +142,10 @@
 
 <section id="status"><h2>9. Status &amp; Activity Tabs</h2>
 <ul>
-<li><b>Status Tab:</b> Weekly saving progress for new styles, PU/status filters, <span class="btn">📋 Copy missing styles (VBA)</span> to copy styles without operations directly for Excel VBA loading, and Excel export.</li>
+<li><b>Status Tab:</b> Shows <b>progress bar cards by PU</b> (matching Layout Check) with style counts and completion % across <b>Complete Saving</b> (green — MK026 + IE Saved), <b>MK023 (DB1)</b> (blue) and <b>Costing (DB2)</b> (amber). Click any PU card to filter the table below; toggle <code>All Plan Styles</code> / <code>Selected Week</code>, use <span class="btn">📋 Copy missing styles (VBA)</span>, or export to Excel (includes a <code>Progress by PU</code> sheet).</li>
 <li><b>Activity Tab:</b> Full monthly audit trail of who saved or updated which style and when (stored in <code>data\sam_saving\activity\YYYY-MM.jsonl</code>).</li>
 </ul>
-<figure><a href="img/ss-08-status.png"><img src="img/ss-08-status.png" alt="Status tab" loading="lazy"></a><figcaption>Status tab: weekly progress summary and one-click copy of missing styles for VBA.</figcaption></figure>
+<figure><a href="img/ss-08-status.png"><img src="img/ss-08-status.png" alt="Status tab with PU progress bars" loading="lazy"></a><figcaption>Status tab: PU progress bar cards (Complete Saving / MK023 / Costing) and style-by-style status table.</figcaption></figure>
 </section>
 
 <section id="tips"><h2>10. Rules &amp; Troubleshooting</h2>
