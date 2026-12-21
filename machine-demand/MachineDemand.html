@@ -60,7 +60,7 @@ th small{display:block;font-weight:400;opacity:.8}td.q{min-width:46px}td[data-ti
 </head>
 <body>
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.10.0</span><span class="sub" data-t="sub"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">V1.10.1</span><span class="sub" data-t="sub"></span>
   <span style="margin-left:auto" class="row"><button id="bExport" class="primary" data-t="export"></button><button id="bJson" data-t="pbi"></button><a class="homebtn" href="../index.html" data-t="home"></a>
   <span class="lang" id="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span></span>
 </header>
@@ -163,7 +163,7 @@ function build(rows){var ops={},plan={},codes={},cms={},hcms={},custs={},link={}
 // p = {wh, eff, off, opr, from, to, cms:{} (empty = all), custs:{} (empty = all)}; code = machine code
 var COST_DED=20;   // default: DB2 (Costing) SAM reduced by 20 % before the calculation (adjustable, field iDed)
 function samOf(o,d){return srcLabel(o.src)==='Costing'?o.sam*(1-(d==null?COST_DED:d)/100):o.sam}
-function pFor(p,code){var o=!p.hc&&p.by&&p.by[code]||{},r={};['wh','eff','off','opr'].forEach(function(k){r[k]=o[k]!=null?o[k]:p[k]});r.ded=p.ded;r.hc=p.hc;r.cms=p.cms;r.custs=p.custs;r.units=p.units;r.from=p.from;r.to=p.to;if(p.hc){r.off=0;r.opr=1}return r}
+function pFor(p,code){var o=!p.hc&&p.by&&p.by[code]||{},u=!p.hc&&SU&&SU[code]||{},r={};['wh','eff','off','opr'].forEach(function(k){r[k]=o[k]!=null?o[k]:u[k]!=null?u[k]:p[k]});r.ded=p.ded;r.hc=p.hc;r.cms=p.cms;r.custs=p.custs;r.units=p.units;r.from=p.from;r.to=p.to;if(p.hc){r.off=0;r.opr=1}return r}
 function demand(model,code,p0){var p=pFor(p0,code),sam={},srcs={},n=Object.keys;
   model.ops.forEach(function(o){if(p.hc){if(o.tyh!==code)return}else{if(o.code!==code)return;if(n(p.cms).length&&!p.cms[o.ty])return}sam[o.key]=(sam[o.key]||0)+samOf(o,p.ded);if(o.src){var q=srcs[o.key]||(srcs[o.key]={});q[srcLabel(o.src)]=1}});
   var denom=(p.wh*60)*((p.eff-p.off)/100),detail={},daily={},units={},skipped={};
@@ -176,7 +176,7 @@ function dates(daily){var s={};for(var u in daily)for(var d in daily[u])s[d]=1;r
 function groupAvg(daily,keyOf){var out={};for(var u in daily){out[u]={};var acc={};for(var d in daily[u]){var k=keyOf(d),a=acc[k]||(acc[k]={s:0,n:0});a.s+=daily[u][d];a.n++}for(var k2 in acc)out[u][k2]=acc[k2].s/acc[k2].n}return out}
 function keys(m){var s={};for(var u in m)for(var k in m[u])s[k]=1;return Object.keys(s).sort()}
 /* ---------- state ---------- */
-var ST={wb:null,name:'',cache:{},ops:null,plan:null},M=null,SEL={codes:{},cms:{},custs:{},units:{},hcms:{}},AV=null,MODE='mc',CUR='*',TAB='day',RND=true,PM={},CB={},COMBOS=(function(){try{return JSON.parse(localStorage.getItem('md_combos')||'[]')}catch(e){return []}})(),EXP={name:'x',aoa:[]};
+var ST={wb:null,name:'',cache:{},ops:null,plan:null},M=null,SEL={codes:{},cms:{},custs:{},units:{},hcms:{}},AV=null,SU=null,MODE='mc',CUR='*',TAB='day',RND=true,PM={},CB={},COMBOS=(function(){try{return JSON.parse(localStorage.getItem('md_combos')||'[]')}catch(e){return []}})(),EXP={name:'x',aoa:[]};
 var OPS_F=['op','opn','style','sam','code','cm','machine','src'],PLAN_F=['customer','unit','line','date','qty','style'],OPS_NEED=['style','sam','code'],PLAN_NEED=['unit','date','qty','style'];
 function sheetScore(ws,need){var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false,range:{s:{r:0,c:0},e:{r:9,c:40}}}),best=0;
   rows.forEach(function(r){var mm=detect((r||[]).map(String)),c=0;need.forEach(function(f){if(mm[f]>=0)c++});if(c>best)best=c});return best}
@@ -199,6 +199,9 @@ function avScore(ws){var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,def
 function pickAv(name){if(!name){ST.av=null;return}var aoa=ST.cache[name]||(ST.cache[name]=XLSX.utils.sheet_to_json(ST.wb.Sheets[name],{header:1,raw:true,defval:null,blankrows:false})),h=0,best=-1;
   for(var r=0;r<Math.min(aoa.length,10);r++){var m=avDetect((aoa[r]||[]).map(String)),c=(m.code>=0?1:0)+(m.av>=0?1:0);if(c>best){best=c;h=r}}
   ST.av={sheet:name,aoa:aoa,hdr:h,map:avDetect((aoa[h]||[]).map(String))}}
+var SU_ALIAS={wh:['workinghours','workinghour','hours','whours'],eff:['efficiency','eff'],off:['offtime','offtimepct','off'],opr:['operatormachines','operatorspermachine','operatorpermachine','operators','operator','oprmachine']};
+function buildSu(S){if(!S||S.map.code<0)return null;var hs=(S.aoa[S.hdr]||[]).map(nk),ix={};Object.keys(SU_ALIAS).forEach(function(f){SU_ALIAS[f].some(function(a){var i=hs.indexOf(a);if(i>=0){ix[f]=i;return true}return false})});if(!Object.keys(ix).length)return null;
+  var out={},n=0;S.aoa.slice(S.hdr+1).forEach(function(r){var c=r[S.map.code]==null?'':String(r[S.map.code]).trim();if(!c)return;var o={};Object.keys(ix).forEach(function(f){var v=r[ix[f]];if(v===null||v===undefined||v==='')return;var x=num(v);if(!(x>=0)||typeof v==='string'&&isNaN(+v))return;if((f==='eff'||f==='off')&&x<=1)x=Math.round(x*10000)/100;if(f==='wh'&&!(x>0))return;if(f==='opr'&&!(x>0))return;if(f==='eff'&&!(x>0))return;o[f]=x});if(Object.keys(o).length){out[c]=o;n++}});return n?out:null}
 function buildAv(S){if(!S||S.map.code<0||S.map.av<0)return null;var out={},n=0;S.aoa.slice(S.hdr+1).forEach(function(r){var c=r[S.map.code]==null?'':String(r[S.map.code]).trim(),v=num(r[S.map.av]);if(!c||!(v>=0)||r[S.map.av]==null)return;
     var u=S.map.unit>=0&&r[S.map.unit]!=null?String(r[S.map.unit]).trim():'',o=out[c]||(out[c]={total:0,units:null});o.total+=v;if(u){o.units=o.units||{};o.units[u]=(o.units[u]||0)+v}n++});return n?out:null}
 function missing(kind){var S=ST[kind];if(!S)return kind==='plan'?PLAN_NEED:OPS_NEED;return (kind==='ops'?OPS_NEED:PLAN_NEED).filter(function(f){return !(S.map[f]>=0)})}
@@ -214,7 +217,7 @@ function loadData(){var o=ST.ops,pl=ST.plan;if(!o||!pl)return;$('loadMsg').textC
   setTimeout(function(){try{var rows=[],g=function(S,r,f){return S.map[f]>=0&&r[S.map[f]]!=null?String(r[S.map[f]]).trim():''};
     o.aoa.slice(o.hdr+1).forEach(function(r,i){if(r[o.map.style]==null)return;rows.push({customer:'',unit:'',line:'',date:'',qty:0,style:r[o.map.style],sam:num(r[o.map.sam]),code:g(o,r,'code'),cm:g(o,r,'cm'),machine:g(o,r,'machine'),src:g(o,r,'src'),opn:g(o,r,'opn'),op:o.map.op>=0?g(o,r,'op'):'#'+i})});
     pl.aoa.slice(pl.hdr+1).forEach(function(r){if(r[pl.map.style]==null)return;rows.push({customer:g(pl,r,'customer'),unit:g(pl,r,'unit'),line:g(pl,r,'line'),date:dk(r[pl.map.date]),qty:num(r[pl.map.qty]),style:r[pl.map.style],sam:0,code:'',cm:'',machine:'',op:''})});
-    M=build(rows);AV=buildAv(ST.av);SEL={codes:{},cms:{},custs:{},units:{},hcms:{}};PM={};var ds=M.plan.map(function(p){return p.date}).sort();if(ds.length){$('iFrom').value=ds[0];$('iTo').value=ds[ds.length-1]}
+    M=build(rows);AV=buildAv(ST.av);SU=buildSu(ST.av);SEL={codes:{},cms:{},custs:{},units:{},hcms:{}};PM={};var ds=M.plan.map(function(p){return p.date}).sort();if(ds.length){$('iFrom').value=ds[0];$('iTo').value=ds[ds.length-1]}
     $('cSet').hidden=false;$('bLoad').disabled=false;$('cLoad').hidden=true;$('dataBar').hidden=false;$('dbInfo').innerHTML='<b>'+esc(ST.name)+'</b> · '+esc(ST.ops.sheet)+' + '+esc(ST.plan.sheet)+' · '+Object.keys(M.codes).length+' '+esc(t('nCodes'))+', '+M.plan.length+' '+esc(t('nPlan'));$('loadMsg').innerHTML='<span class="tag t-info">'+esc(t('loaded'))+': '+Object.keys(M.codes).length+' '+esc(t('nCodes'))+', '+M.plan.length+' '+esc(t('nPlan'))+'</span>';draw()}
     catch(e){$('bLoad').disabled=false;$('loadMsg').innerHTML='<span class="tag t-bad">'+esc(e&&e.message||e)+'</span>'}},30)}
 function params(){var cm={},cu={},un={};for(var k3 in SEL.units)if(SEL.units[k3])un[k3]=1;for(var k in SEL.cms)if(SEL.cms[k])cm[k]=1;for(var k2 in SEL.custs)if(SEL.custs[k2])cu[k2]=1;
@@ -260,7 +263,7 @@ function calcFor(p){var codes=curCodes();var res=codes.map(function(c){return de
 function matrix(daily,cols){var us=Object.keys(daily).sort(),head=[t('unit')].concat(cols.labels),rows=us.map(function(u){return [u].concat(cols.keys.map(function(k){var v=daily[u][k]||0;return v?f1(v):''}))}),tr=[t('total')];
   cols.keys.forEach(function(k){var x=0;us.forEach(function(u){x+=daily[u][k]||0});tr.push(x?f1(x):'')});
   return {head:head,rows:rows.concat([tr]),raw:us.map(function(u){return [u].concat(cols.keys.map(function(k){return daily[u][k]||0}))})}}
-function statusModel(){var p=params(),codes=selCodes(),R={},all={},noav=[];codes.forEach(function(c){var r=demand(M,c,p),d={};for(var u in r.daily)for(var k in r.daily[u])d[k]=(d[k]||0)+r.daily[u][k];R[c]=d;for(var k2 in d)all[k2]=1});
+function statusModel(){var p=params(),codes=(function(){var a={};Object.keys(M.codes).forEach(function(c){a[c]=1});if(AV)Object.keys(AV).forEach(function(c){a[c]=1});return Object.keys(a).sort()})(),R={},all={},noav=[];codes.forEach(function(c){var r=demand(M,c,p),d={};for(var u in r.daily)for(var k in r.daily[u])d[k]=(d[k]||0)+r.daily[u][k];R[c]=d;for(var k2 in d)all[k2]=1});
   var days=Object.keys(all).sort(),rows=[],tot={};codes.forEach(function(c){var a=availOf([c]);if(!a){noav.push(c);return}var v={};days.forEach(function(d){var x=R[c][d]||0;v[d]=a.total-(RND?Math.ceil(x-1e-9):x);tot[d]=(tot[d]||0)+v[d]});rows.push({code:c,av:a.total,vals:v,dem:R[c]})});
   return {days:days,rows:rows,tot:tot,noav:noav}}
 function missingModel(){var has={},first={};M.ops.forEach(function(o){has[o.key]=1});
@@ -273,7 +276,7 @@ function jsonData(){var S=statusModel(),p=params(),rows=[];S.rows.forEach(functi
   return {status:rows,missing:ms,noAvailable:S.noav,meta:{generated:new Date().toISOString().slice(0,19),from:p.from||'',to:p.to||'',hours:p.wh,efficiency:p.eff,offTime:p.off,operators:p.opr,db2Deduction:p.ded}}}
 function csvOf(a,at){if(!a.length)return '\ufeff';var ks=Object.keys(a[0]),q=function(v){v=v==null?'':String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   return '\ufeff'+['SnapshotAt'].concat(ks).join(',')+'\r\n'+a.map(function(r){return [at].concat(ks.map(function(k){return r[k]})).map(q).join(',')}).join('\r\n')+'\r\n'}
-function exportCsv(){if(!M||MODE!=='mc'||!selCodes().length)return;var J=jsonData(),n=new Date(),z=function(x){return (x<10?'0':'')+x},stamp=n.getFullYear()+'-'+z(n.getMonth()+1)+'-'+z(n.getDate())+'_'+z(n.getHours())+z(n.getMinutes()),at=stamp.replace('_',' ').replace(/(\d\d)(\d\d)$/,'$1:$2'),
+function exportCsv(){if(!M||MODE!=='mc')return;var J=jsonData(),n=new Date(),z=function(x){return (x<10?'0':'')+x},stamp=n.getFullYear()+'-'+z(n.getMonth()+1)+'-'+z(n.getDate())+'_'+z(n.getHours())+z(n.getMinutes()),at=stamp.replace('_',' ').replace(/(\d\d)(\d\d)$/,'$1:$2'),
     files=[['MachineStatus',csvOf(J.status,at)],['MissingStyles',csvOf(J.missing,at)]];
   if(window.showDirectoryPicker){window.showDirectoryPicker({mode:'readwrite'}).then(function(dir){return dir.getDirectoryHandle('history',{create:true}).then(function(hd){var jobs=[];files.forEach(function(f){jobs.push([dir,f[0]+'.csv',f[1]]);jobs.push([hd,f[0]+'_'+stamp+'.csv',f[1]])});
       return jobs.reduce(function(pr,jb){return pr.then(function(){return jb[0].getFileHandle(jb[1],{create:true})}).then(function(h){return h.createWritable()}).then(function(w){return w.write(jb[2]).then(function(){return w.close()})})},Promise.resolve())})}).then(function(){toast(t('pbiDone'))}).catch(function(e){if(e&&e.name!=='AbortError')toast(String(e))});return}
@@ -287,8 +290,7 @@ function vStatus(){var S=statusModel();if(!S.days.length)return '<div class="emp
   S.rows.forEach(function(r){h+='<tr><td class="sk sk0"><b>'+esc(r.code)+'</b></td><td class="n">'+f0(r.av)+'</td>'+S.days.map(function(d){var v=r.vals[d];return '<td class="n'+(v<-1e-9?' neg':'')+'">'+f0(v)+'</td>'}).join('')+'</tr>'});
   h+='<tr class="tot"><td class="sk sk0">'+esc(t('total'))+'</td><td class="n">'+f0(S.rows.reduce(function(a,r){return a+r.av},0))+'</td>'+S.days.map(function(d){var v=S.tot[d]||0;return '<td class="n'+(v<-1e-9?' neg':'')+'">'+f0(v)+'</td>'}).join('')+'</tr></tbody></table></div></div>'+vMissing();
   EXP={name:'status',sec:'status',aoa:[[t('codes'),t('avail')].concat(S.days)].concat(S.rows.map(function(r){return [r.code,r.av].concat(S.days.map(function(d){return r.vals[d]}))})),ncols:S.days.length};return h}
-function vMain(){if(!M)return '<div class="empty">'+esc(ST.wb?t('pressLoad'):t('pickF'))+'</div>';if(!selCodes().length)return '<div class="empty">'+esc(t('pickM'))+'</div>';
-  if(TAB==='status'&&MODE==='mc')return vStatus();
+function vMain(){if(!M)return '<div class="empty">'+esc(ST.wb?t('pressLoad'):t('pickF'))+'</div>';if(TAB==='status'&&MODE==='mc')return vStatus();if(!selCodes().length)return '<div class="empty">'+esc(t('pickM'))+'</div>';
   var p=params(),R=calcFor(p),ds=dates(R.daily),h='';if(!ds.length){return '<div class="empty">'+esc(t('pickM'))+'</div>'}
   if(TAB==='detail'){var th='<th class="sk sk0">'+esc(t('unit'))+'</th><th class="sk sk1">'+esc(t('style'))+'</th><th class="sk sk2">'+esc(t('sam'))+'</th><th class="sk sk3">'+esc(t('srcCol'))+'</th>'+ds.map(function(d){var l=lbl(d);return '<th class="n">'+l[0]+'<small>'+l[1]+'</small></th>'}).join('')+'<th class="n">'+esc(t('total'))+'</th>',body='',gsum={},gt=0;
     var gm={};Object.keys(R.detail).sort().forEach(function(u){var usum={},ut=0;Object.keys(R.detail[u]).sort().forEach(function(st){var x=R.detail[u][st],tot=0;
@@ -321,7 +323,7 @@ function draw(){document.body.classList.toggle('hc',MODE==='hc');var names={deta
     $('cmbBox').hidden=sc.length<2||MODE==='hc';$('cmbChips').innerHTML=sc.map(function(c){return '<span class="chip'+(CB[c]?' on':'')+'" data-cb="'+esc(c)+'">'+esc(c)+'</span>'}).join('');
     $('bCmb').disabled=Object.keys(CB).filter(function(c){return CB[c]&&sc.indexOf(c)>=0}).length<2;
     $('mSel').innerHTML=sc.length?'<button data-m="*"'+(CUR==='*'?' class="primary"':'')+'>'+esc(t('allSel'))+'</button>'+sc.map(function(c){return '<button data-m="'+esc(c)+'"'+(CUR===c?' class="primary"':'')+'>'+esc(c)+'</button>'}).join('')+okCb.map(function(x){return '<span class="cbtn"><button data-m="cb:'+x.id+'"'+(CUR==='cb:'+x.id?' class="primary"':'')+'>&#8721; '+esc(comboCodes(x).join(' + '))+'</button><button class="small" data-cx="'+x.id+'" title="'+esc(t('cbDel'))+'">&times;</button></span>'}).join(''):''}
-  if(!$('pm').contains(document.activeElement))renderPm();$('tabs').style.display=M?'':'none';$('view').innerHTML=vMain();$('bExport').disabled=!M||!selCodes().length;$('bJson').disabled=!M||!selCodes().length||MODE!=='mc'}
+  if(!$('pm').contains(document.activeElement))renderPm();$('tabs').style.display=M?'':'none';$('view').innerHTML=vMain();$('bExport').disabled=!M||!selCodes().length;$('bJson').disabled=!M||MODE!=='mc'}
 /* ---------- export: one sheet per selected machine, all 4 sections, totals as formulas ---------- */
 function exportXlsxPlain(){if(!M||!selCodes().length)return;var p=params(),wb=XLSX.utils.book_new(),r2=function(x){return Math.round(x*100)/100};
   var DC=4,L=function(i){var s='';i++;while(i){var r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
@@ -412,7 +414,7 @@ function exportXlsx(){if(!M||!selCodes().length)return;if(!window.ExcelJS)return
     hd(3,1,t('codes'));hd(4,1,'');hd(3,2,t('avail'));hd(4,2,'');SM.days.forEach(function(d,i){hd(3,3+i,d.slice(0,7));hd(4,3+i,+d.slice(8,10))});
     var rr=5,r0=5;SM.rows.forEach(function(row,ri){var inf=INFO[row.code];ws2.getCell(rr,1).value=row.code;ws2.getCell(rr,1).font={name:FONT,size:10,bold:true};
       ws2.getCell(rr,2).value=inf&&inf.avCell?{formula:inf.avCell.replace(/^'/,"'")+'',result:row.av}:row.av;
-      SM.days.forEach(function(d,i){var cell=ws2.getCell(rr,3+i),dm=inf&&inf.col[d]?Object.keys(inf.row).map(function(u){return "'"+inf.sheet+"'!"+inf.col[d]+inf.row[u]}).join('+'):'0';cell.value={formula:'$B'+rr+'-'+(RND?'ROUNDUP('+dm+'-0.000000001,0)':'('+dm+')'),result:row.vals[d]}});
+      SM.days.forEach(function(d,i){var cell=ws2.getCell(rr,3+i);if(!inf){cell.value=row.vals[d];return}var dm=inf&&inf.col[d]?Object.keys(inf.row).map(function(u){return "'"+inf.sheet+"'!"+inf.col[d]+inf.row[u]}).join('+'):'0';cell.value={formula:'$B'+rr+'-'+(RND?'ROUNDUP('+dm+'-0.000000001,0)':'('+dm+')'),result:row.vals[d]}});
       for(var c=1;c<=lc;c++){var x=ws2.getCell(rr,c);x.border=BOX;if(c>1){x.numFmt=NI;x.alignment={horizontal:'right'}}if(ri%2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF3F6FB'}}}rr++});
     ws2.getCell(rr,1).value=t('total');for(var c2=2;c2<=lc;c2++){var cl=L(c2-1),x2=ws2.getCell(rr,c2);x2.value={formula:'SUM('+cl+r0+':'+cl+(rr-1)+')',result:c2===2?SM.rows.reduce(function(a,r){return a+r.av},0):(SM.tot[SM.days[c2-3]]||0)};x2.numFmt=NI;x2.alignment={horizontal:'right'}}
     for(var c3=1;c3<=lc;c3++){var y=ws2.getCell(rr,c3);y.font={name:FONT,size:10,bold:true};y.fill={type:'pattern',pattern:'solid',fgColor:{argb:TOT}};y.border=BOX}

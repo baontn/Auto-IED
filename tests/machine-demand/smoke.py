@@ -251,5 +251,16 @@ with sync_playwright() as p:
         od5 = os.path.join(d, 'lo5'); subprocess.run([lo, '--headless', '--convert-to', 'xlsx', '--outdir', od5, xp5], capture_output=True, timeout=120)
         w5v = _ox.load_workbook(os.path.join(od5, 'st_out.xlsx'), data_only=True)['Machine Status']
         check(w5v['B5'].value == 19 and w5v['C5'].value == 0 and w5v['C6'].value == 0, 'status sheet recalculated: B5=%r C5=%r C6=%r' % (w5v['B5'].value, w5v['C5'].value, w5v['C6'].value))
+    # v1.10.1: per-machine conditions read from the sheet itself (Operator/Machines, Working hours, Efficiency, Off-time) + status for ALL machines
+    wbS = _ox.load_workbook(xa); ms = wbS.create_sheet('Machine Set up'); wbS.remove(wbS['Available'])
+    ms.append(['MachineCode', 'MachineName', 'Operator/Machines', 'Working hours', 'Efficiency', 'Off-time', 'Machine use for PDN']); ms.append(['A', 'Mach A', 2, 8, 1, 0.2, 19]); ms.append(['B', 'Mach B', 1, 8, 1, 0.2, 5])
+    xs = os.path.join(d, 'setup.xlsx'); wbS.save(xs)
+    pg2 = b.new_page(); pg2.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg2.set_input_files('#fData', xs); pg2.wait_for_timeout(500)
+    check(pg2.input_value('#shAv') == 'Machine Set up', 'setup sheet picked: %r' % pg2.input_value('#shAv'))
+    pg2.click('#bLoad'); pg2.wait_for_timeout(500); pg2.click('button[data-tab=status]'); pg2.wait_for_timeout(300)
+    # no machine selected: A = 19 - ceil(9.875) = 9 (opr 2, 8h, eff 100, off 20 -> 384 min), B has no demand = 5
+    rs = {r.split('\t')[0].strip(): [c.strip() for c in r.split('\t')] for r in pg2.locator('#view table.ds tbody tr').all_inner_texts()}
+    check(rs.get('A', [0, 0, 0])[2] == '9' and rs.get('B', [0, 0, 0])[2] == '5', 'status of all machines with sheet conditions: %r' % rs)
+    pg2.close()
     check(not errs4, 'page errors: %s' % errs4); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
