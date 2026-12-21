@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAM Saving: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.0: Hướng dẫn sử dụng</b><a href="sam-saving.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../sam-saving/SamSaving.html">Mở SAM Saving ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<div class="wrap">
+<nav class="toc"><b>Nội dung</b>
+<a href="#gioi-thieu">1. Giới thiệu</a>
+<a href="#vba">2. Quy trình VBA trên Excel</a>
+<a href="#dang-nhap">3. Cài đặt lần đầu &amp; Đăng nhập</a>
+<a href="#saving">4. Tab Style Saving</a>
+<a class="sub" href="#saving-rules">Quy tắc Saving chuẩn</a>
+<a class="sub" href="#saving-save">Lưu &amp; Cập nhật thư viện</a>
+<a href="#library">5. Tab Code Library</a>
+<a href="#dashboard">6. Tab Dashboard</a>
+<a href="#costing">7. Tab Costing Status</a>
+<a href="#detail">8. Tab Style Detail</a>
+<a href="#status">9. Tab Status &amp; Activity</a>
+<a href="#loi">10. Quy tắc &amp; Lỗi thường gặp</a>
+</nav>
+<main>
+
+<section id="gioi-thieu"><h1>SAM Saving</h1>
+<p class="lead">Quản lý thư viện SAM chuẩn (MK026 &lt; Version A), đề xuất SAM theo từng mã hàng mới trên kế hoạch, áp dụng quy tắc Saving chuẩn, theo dõi đơn hàng sắp vào chuyền còn ở giai đoạn Costing và tổng hợp Dashboard SAH/SAM theo tháng, bộ phận, PU và khách hàng. Chạy trên Chrome hoặc Edge, dữ liệu nằm hoàn toàn trên máy và thư mục dùng chung.</p>
+<h2>1. Giới thiệu</h2>
+<p><b>Nguyên tắc xây dựng Thư viện SAM chuẩn (Core SAM Library):</b></p>
+<ul>
+<li>Mỗi mã công đoạn (<code>GxCode</code>) là duy nhất.</li>
+<li>Nếu một <code>GxCode</code> có nhiều giá trị SAM ở các mã hàng khác nhau, hệ thống lấy giá trị có <b>ngày hiệu lực MK026 (MK026 Eff Date) mới nhất</b>.</li>
+<li>Chỉ lọc các mã có <b>MK026 SAM &lt; Version A SAM</b> (tức là có tiết kiệm SAM).</li>
+<li>Khi IE thực hiện Saving trên web, mỗi mã hàng được lưu thành file riêng (<code>additions\&lt;Style&gt;.json</code> và <code>.tsv</code>) trong thư mục dùng chung để nhiều người dùng song song không bị ghi đè dữ liệu (kiến trúc <b>Option A + C</b>).</li>
+</ul>
+<table><tr><th>Vai trò</th><th>Công việc chính</th></tr>
+<tr><td><b>IE Officer (Nhân viên IE)</b></td><td>Chọn mã hàng mới (DB1 MK023 / DB2 Costing), áp dụng SAM đề xuất từ Thư viện hoặc Quy tắc chuẩn / % trừ nhanh, nhập ghi chú Kaizen và lưu cập nhật Thư viện.</td></tr>
+<tr><td><b>Supervisor (Giám sát)</b></td><td>Chạy VBA cập nhật Plan &amp; Data Conso, theo dõi tiến độ Saving theo tuần, kiểm tra đơn hàng gấp ở tab <b>Costing Status</b> và xem báo cáo tổng hợp trên <b>Dashboard</b>.</td></tr></table>
+<div class="note">Các ảnh minh họa trong tài liệu dùng <b>dữ liệu mẫu giả lập</b> (tên Demo IE, mã hàng giả lập), không phải dữ liệu sản xuất thật.</div>
+</section>
+
+<section id="vba"><h2>2. Quy trình VBA trên Excel (<code>SamSavingVBA.bas</code>)</h2>
+<p>File trung tâm <code>SAM Saving Template.xlsm</code> dùng module <code>sam-saving/SamSavingVBA.bas</code> để lấy dữ liệu trực tiếp từ SQL (thay thế hoàn toàn Power Query). Cài một lần: mở file Excel → nhấn <code>Alt+F11</code> → <b>File → Import File…</b> → chọn <code>SamSavingVBA.bas</code>.</p>
+<div class="ok"><b>Thiết lập đường dẫn tự động (không hiện hộp thoại chọn thư mục):</b> Tạo sheet tên <code>Control Sheet</code> trong <code>SAM Saving Template.xlsm</code> và dán đường dẫn thư mục chứa các file <code>.tsv</code> (ví dụ <code>\\Server\Shared\data\sam_saving\additions</code>) vào ô <b>A1</b>.</div>
+<table><tr><th>Macro VBA</th><th>Chức năng</th><th>Khi nào chạy</th></tr>
+<tr><td><code>RunAll_PlanAndNewStyles</code></td><td>Chạy gộp <b>Bước 1 + Bước 2</b> trong 1 lần bấm.</td><td>Hằng ngày / khi có kế hoạch mới.</td></tr>
+<tr><td><code>Step1_GetPlan</code></td><td>Lấy kế hoạch sản xuất (<code>V_PlanDaily</code>) vào sheet <code>Plan</code>.</td><td>Khi cần cập nhật riêng kế hoạch.</td></tr>
+<tr><td><code>Step2_CheckDB_NewStyles</code></td><td>Kiểm tra từng mã hàng trên Plan theo thứ tự <b>DB3 (MK026) → DB1 (MK023) → DB2 (Costing)</b>:<br>• Nếu đã có ở DB3 (MK026) nhưng chưa có trong <code>Data Conso</code>: tự động kéo cả <b>Version A (MK023)</b>, <b>MK026 SAM</b> và <b>MK026 Eff Date</b> vào <code>Data Conso</code>.<br>• Nếu còn ở DB1 hoặc DB2 (chưa làm Saving): đưa sang sheet <code>New Styles</code> và <code>New Style Ops</code> để IE làm Saving.</td><td>Sau Bước 1 (hoặc dùng <code>RunAll_PlanAndNewStyles</code>).</td></tr>
+<tr><td><code>RefreshMK026_Recent</code></td><td>Đồng bộ nhanh (~2–5 giây) các mã hàng MK026 vừa chỉnh sửa trên hệ thống trong <b>N ngày gần đây</b> (kéo cả <code>MK026 SAM</code>, <code>MK026 Eff Date</code> và <code>Version A SAM</code> vào <code>Data Conso</code>). Giúp tự động cập nhật khi chuyền báo SAM thiếu và IE chỉnh trực tiếp trên MK026.</td><td>Hằng ngày hoặc sau khi sửa SAM trên MK026.</td></tr>
+<tr><td><code>Step4_SyncIELibraryFromFolder</code></td><td>Đọc toàn bộ file <code>*.tsv</code> trong đường dẫn ở <code>Control Sheet!A1</code> và gom vào sheet <code>IE Saved Library</code> trong Excel để lưu trữ tập trung (Option C).</td><td>Cuối ngày / cuối tuần.</td></tr></table>
+<p>Sau khi chạy macro, bấm <b>Save</b> file Excel rồi quay lại trình duyệt bấm <span class="btn">⟳ Refresh</span> — ứng dụng sẽ tự động đọc <code>Plan</code>, <code>New Styles</code>, <code>New Style Ops</code>, <code>Data Conso</code> và <code>IE Saved Library</code>.</p>
+</section>
+
+<section id="dang-nhap"><h2>3. Cài đặt lần đầu &amp; Đăng nhập</h2>
+<ol>
+<li>Mở <code>sam-saving/SamSaving.html</code> (hoặc <code>Open SamSaving.bat</code> / link GitHub Pages) bằng Microsoft Edge hoặc Google Chrome.</li>
+<li>Nhập <b>Họ tên</b> (tên này được lưu kèm vào mọi mã công đoạn bạn thực hiện Saving) và chọn <b>Vai trò</b> (IE Officer hoặc Supervisor).</li>
+<li>Bấm <span class="btn">Choose…</span> tại <b>Shared data folder</b> để chọn thư mục <code>data</code> dùng chung (nơi lưu kết quả Saving và lịch sử Plan theo ngày).</li>
+<li>Bấm <span class="btn">Choose…</span> tại <b>SAM Saving Template (.xlsm)</b> để chọn file Excel trung tâm.</li>
+<li>Bấm <span class="btn">Start</span> (hoặc <span class="btn">Quick Test</span> nếu chỉ muốn mở nhanh một file Excel cục bộ để kiểm thử mà không cần thư mục dùng chung).</li>
+</ol>
+<figure><a href="img/ss-01-login.png"><img src="img/ss-01-login.png" alt="Màn hình đăng nhập SAM Saving" loading="lazy"></a><figcaption>Màn hình đăng nhập: chuyển ngôn ngữ VI/EN, nhập tên, chọn vai trò và hai vị trí lưu trữ (chỉ cần chọn một lần, trình duyệt tự nhớ cho các lần sau).</figcaption></figure>
+</section>
+
+<section id="saving"><h2>4. Tab Style Saving (Thực hiện Saving theo mã hàng)</h2>
+<p>Giao diện chia 2 cột tương tự <b>Layout Check</b>:</p>
+<ul>
+<li><b>Cột trái (Danh sách mã hàng):</b> Tự động chỉ hiện các mã trong sheet <code>New Styles</code> (còn ở DB1/DB2 chưa lên MK026; có thể bật/tắt tùy chọn này trong nút cài đặt <span class="btn">⚙</span>). Có bộ lọc theo <b>PU</b>, <b>Chuyền phụ trách</b>, <b>Tuần</b>, ô tìm kiếm và trạng thái (<code>Ready</code>, <code>Need VBA Load</code>, <code>Saved</code>).</li>
+<li><b>Cột phải (Bảng công đoạn):</b> Hiển thị 5 thẻ KPI trực tiếp (Original SAM Ver A, After Saving SAM, Total SAM Saved, Matched in Library, Not in Library) và bảng chi tiết từng công đoạn.</li>
+</ul>
+<figure><a href="img/ss-02-saving.png"><img src="img/ss-02-saving.png" alt="Màn hình Style Saving" loading="lazy"></a><figcaption>Tab Style Saving sau khi bấm <b>Apply All Proposed MK026</b> và <b>Apply Standard Rules</b>: các công đoạn đã có Saving tô xanh và tự tính tổng SAM tiết kiệm.</figcaption></figure>
+
+<h3 id="saving-rules">4.1 Áp dụng đề xuất &amp; Quy tắc Saving chuẩn</h3>
+<ul>
+<li><span class="btn">✓ Apply All Proposed MK026</span>: Tự động điền SAM MK026 từ Thư viện cho tất cả các <code>GxCode</code> đã khớp.</li>
+<li><span class="btn">⚡ Apply Standard Rules</span>: Áp dụng 7 quy tắc Saving chuẩn của xưởng cho các công đoạn chưa có trong Thư viện:</li>
+</ul>
+<table><tr><th>Loại công đoạn / Bộ phận</th><th>Quy tắc giảm SAM</th><th>Loại</th></tr>
+<tr><td><b>Cutting</b> (Cắt thường)</td><td><code>-10%</code></td><td>Theo %</td></tr>
+<tr><td><b>Cutting auto</b> (Cắt tự động)</td><td><code>-30%</code></td><td>Theo %</td></tr>
+<tr><td><b>Spread fabric</b> (Trải vải)</td><td><code>-30%</code></td><td>Theo %</td></tr>
+<tr><td><b>Endline inspection</b> (Kiểm cuối chuyền)</td><td><code>-15%</code></td><td>Theo %</td></tr>
+<tr><td><b>Packing 110</b></td><td><code>-0.0141</code> phút</td><td>Trừ cố định</td></tr>
+<tr><td><b>Packing 120</b></td><td><code>-0.0034</code> phút</td><td>Trừ cố định</td></tr>
+<tr><td><b>Strap</b></td><td><code>-0.0050</code> phút</td><td>Trừ cố định</td></tr></table>
+<ul>
+<li><b>Trừ nhanh theo % (Dropdown):</b> Chọn mức <code>-5%</code>, <code>-10%</code>, <code>-15%</code>, <code>-20%</code> hoặc <code>-30%</code> ở thanh công cụ rồi bấm <span class="btn">Apply % to remaining</span> để áp cho các công đoạn còn lại, hoặc chọn dropdown <code>%</code> trực tiếp trên từng dòng.</li>
+<li>Có thể nhập tay giá trị <b>New Saving SAM</b> và ghi chú <b>Kaizen / Remark</b> cho từng công đoạn.</li>
+</ul>
+
+<h3 id="saving-save">4.2 Lưu &amp; Cập nhật Thư viện</h3>
+<p>Bấm <span class="btn">💾 Save Style &amp; Update Library</span> ở góc dưới phải:</p>
+<ul>
+<li>Lưu kết quả mã hàng vào <code>data\sam_saving\styles\&lt;Style&gt;.json</code>.</li>
+<li>Các mã công đoạn mới (hoặc có Saving mới) được ghi thành file riêng <code>data\sam_saving\additions\&lt;Style&gt;.json</code> và <code>.tsv</code> kèm <b>Ngày thực hiện</b>, <b>Người làm</b> và <b>Mã hàng nguồn</b>.</li>
+<li>Cập nhật ngay vào <b>Code Library</b>, <b>Dashboard</b>, <b>Style Detail</b> và ghi nhật ký vào tab <b>Activity</b>.</li>
+<li>Bấm <span class="btn">⬇ Export Style (.xlsx)</span> để xuất bảng công đoạn của mã hàng ra Excel.</li>
+</ul>
+</section>
+
+<section id="library"><h2>5. Tab Code Library (Thư viện SAM chuẩn)</h2>
+<p>Hiển thị toàn bộ mã công đoạn chuẩn đã hợp nhất từ <b>MK026 Database</b> và <b>IE Saving</b>:</p>
+<ul>
+<li>Cột đầu tiên là <b>Department</b> giúp dễ tra cứu theo bộ phận.</li>
+<li>Các thẻ KPI phía trên (Core Library Codes, From MK026 DB, Added by IE Saving, Avg Saving %) <b>tự động tính lại theo bộ lọc</b> khi bạn chọn <b>Department</b>, <b>Source</b> hoặc gõ từ khóa tìm kiếm.</li>
+<li><b>Quy tắc ưu tiên:</b> Nếu một mã vừa được IE Saving trên web, sau đó được đưa lên MK026 với <code>MK026 Eff Date</code> mới hơn, bản ghi MK026 sẽ tự động thay thế để thư viện luôn phản ánh đúng thực tế sản xuất.</li>
+<li>Bấm <span class="btn">⬇ Export IE Additions</span> để xuất riêng các mã do IE mới thêm hoặc <span class="btn">⬇ Export Excel</span> để xuất toàn bộ thư viện đang lọc.</li>
+</ul>
+<figure><a href="img/ss-03-library.png"><img src="img/ss-03-library.png" alt="Tab Code Library" loading="lazy"></a><figcaption>Tab Code Library: cột Department đứng đầu, các KPI cập nhật động theo bộ lọc bộ phận và nguồn dữ liệu.</figcaption></figure>
+</section>
+
+<section id="dashboard"><h2>6. Tab Dashboard (Tổng quan Saving)</h2>
+<p>Tổng hợp toàn cảnh tiết kiệm SAM và SAH (<code>SAH Saved = Plan Qty × ΔSAM / 60</code>) cho cả <b>mã hàng đã lên MK026</b> lẫn <b>mã hàng mới (DB1/DB2)</b>:</p>
+<ul>
+<li><b>Bộ lọc toàn cục (Global Filters):</b> Chọn <b>PU</b>, <b>Department</b>, phạm vi nhóm mã (<code>All Plan</code> / <code>MK026 Done Only</code> / <code>New Styles Only</code>), phạm vi thời gian (<code>All Plan Styles</code> / <code>Selected Week</code>) và chế độ (<code>Actual + Proposed</code> / <code>Actual Only</code>). Khi chọn 1 <b>Department</b> (ví dụ <code>Cutting</code>), <b>toàn bộ 3 đồng hồ Gauge, cả 4 biểu đồ và bảng PU × Department đều lọc đồng bộ</b>.</li>
+<li><b>3 đồng hồ Gauge:</b> Tỷ lệ Saving tổng (so mục tiêu 20%), Độ phủ mã hàng trên Plan, Tổng SAH tiết kiệm (đã xác nhận MK026 so với đề xuất).</li>
+<li><b>4 biểu đồ cột kết hợp đường (Dual-Axis Combo):</b> Theo <b>Tháng</b>, theo <b>Bộ phận</b>, theo <b>PU</b> và theo <b>Khách hàng</b> — cột xếp chồng thể hiện <b>SAH Saved</b> (trục trái), đường đỏ thể hiện <b>% Saved</b> (trục phải).</li>
+<li><b>Đóng băng lịch sử Plan theo ngày:</b> Mỗi lần tải kế hoạch, các ngày đã qua trước ngày hôm nay được lưu cố định vào <code>data\sam_saving\plan_daily_history.json</code> để số lượng sản xuất trong tháng không bị mất khi file Plan mới chỉ còn các ngày tương lai.</li>
+<li>Bấm <span class="btn">⬇ Export Excel</span> để xuất báo cáo 4 sheet (<code>Summary_PU_Dept</code>, <code>By_Month</code>, <code>By_Customer</code>, <code>Style_Details</code>).</li>
+</ul>
+<figure><a href="img/ss-04-dashboard.png"><img src="img/ss-04-dashboard.png" alt="Dashboard tổng quan tất cả bộ phận" loading="lazy"></a><figcaption>Dashboard toàn nhà máy: 3 Gauge đo hiệu suất và 4 biểu đồ Dual-Axis (cột SAH + đường % Saved trục phụ).</figcaption></figure>
+<figure><a href="img/ss-05-dashboard-dept.png"><img src="img/ss-05-dashboard-dept.png" alt="Dashboard lọc toàn cục theo bộ phận Cutting" loading="lazy"></a><figcaption>Khi chọn <b>Cutting</b> ở bộ lọc Department toàn cục: toàn bộ Gauge và 4 biểu đồ tự động cập nhật riêng cho bộ phận Cắt.</figcaption></figure>
+</section>
+
+<section id="costing"><h2>7. Tab Costing Status (Mã hàng sắp vào chuyền còn ở Costing)</h2>
+<p>Liệt kê các đơn hàng sắp lên chuyền nhưng vẫn còn ở giai đoạn <b>Costing (DB2)</b>, sắp xếp ưu tiên theo <b>Số ngày còn lại đến ngày lên chuyền (Days Left)</b>:</p>
+<ul>
+<li><span class="tag t-bad">OVERDUE / URGENT (≤ 3 ngày)</span>: Tô nền đỏ nổi bật và tự động cộng vào <b>huy hiệu đỏ</b> ngay trên tiêu đề tab <b>Costing Status</b> để IE/Giám sát nhìn thấy ngay.</li>
+<li><span class="tag t-warn">SOON (4–7 ngày)</span>: Tô nền vàng cảnh báo sớm.</li>
+<li><span class="tag t-ok">Upcoming (&gt; 7 ngày)</span>: Theo dõi bình thường.</li>
+<li><b>Bấm trực tiếp vào bất kỳ dòng nào</b> để nhảy sang tab <b>Style Saving</b> mở đúng mã hàng đó và thực hiện Saving ngay.</li>
+<li>Có thể chuyển bộ lọc sang <code>All Pending Saving (DB2 Costing + DB1 MK023)</code>, lọc theo PU hoặc số ngày còn lại, và xuất Excel.</li>
+</ul>
+<figure><a href="img/ss-06-costing.png"><img src="img/ss-06-costing.png" alt="Tab Costing Status" loading="lazy"></a><figcaption>Tab Costing Status: các mã hàng còn ≤ 3 ngày (hoặc quá hạn) được tô đỏ và đếm trên huy hiệu đỏ của tab.</figcaption></figure>
+</section>
+
+<section id="detail"><h2>8. Tab Style Detail (Chi tiết theo mã hàng &amp; công đoạn)</h2>
+<p>Tra cứu sâu đến từng công đoạn của tất cả các mã hàng trên kế hoạch (cả MK026 lẫn mã mới):</p>
+<ul>
+<li>Ô tìm kiếm riêng cho <b>Mã hàng (Style No)</b> và ô tìm kiếm cho <b>Mã công đoạn / Tên công đoạn / Loại máy</b>.</li>
+<li>Lọc kết hợp theo <b>Department</b>, <b>PU</b> và <b>Source</b> (<code>MK026</code>, <code>IE Saved</code>, <code>Proposed</code>, <code>Std Rule</code>, <code>No Saving</code>).</li>
+<li>Hiển thị 5 KPI động cho tập dòng đang lọc và nút <span class="btn">⬇ Export Excel</span>.</li>
+</ul>
+<figure><a href="img/ss-07-detail.png"><img src="img/ss-07-detail.png" alt="Tab Style Detail" loading="lazy"></a><figcaption>Tab Style Detail: tìm nhanh theo mã hàng, mã công đoạn, tên công đoạn hoặc bộ phận.</figcaption></figure>
+</section>
+
+<section id="status"><h2>9. Tab Status &amp; Activity (Tình trạng &amp; Nhật ký)</h2>
+<ul>
+<li><b>Tab Status:</b> Xem tổng hợp tiến độ Saving theo tuần của các mã hàng mới, lọc theo PU/trạng thái, bấm <span class="btn">📋 Copy missing styles (VBA)</span> để sao chép nhanh danh sách các mã thiếu công đoạn đưa vào Excel chạy VBA, hoặc xuất báo cáo Excel.</li>
+<li><b>Tab Activity:</b> Lưu đầy đủ lịch sử ai đã làm gì, mã hàng nào, vào thời gian nào (lưu theo tháng tại <code>data\sam_saving\activity\YYYY-MM.jsonl</code>).</li>
+</ul>
+<figure><a href="img/ss-08-status.png"><img src="img/ss-08-status.png" alt="Tab Status" loading="lazy"></a><figcaption>Tab Status: theo dõi trạng thái từng mã hàng trong tuần và xuất danh sách thiếu công đoạn cho VBA.</figcaption></figure>
+</section>
+
+<section id="loi"><h2>10. Quy tắc &amp; Lỗi thường gặp</h2>
+<table><tr><th>Tình huống</th><th>Cách xử lý</th></tr>
+<tr><td>Nhiều IE cùng làm Saving một lúc có bị ghi đè không?</td><td><b>Không.</b> Mỗi mã hàng ghi ra file riêng theo tên mã hàng trong <code>additions\</code> và <code>styles\</code>. Chỉ cần bấm <span class="btn">⟳ Refresh</span> để thấy mã đồng nghiệp vừa lưu.</td></tr>
+<tr><td>Chạy <code>Step4_SyncIELibraryFromFolder</code> bị hiện hộp thoại chọn thư mục mỗi lần</td><td>Tạo sheet <code>Control Sheet</code> trong <code>SAM Saving Template.xlsm</code> và dán đường dẫn đầy đủ tới thư mục <code>additions</code> vào ô <b>A1</b>.</td></tr>
+<tr><td>Mã hàng trên chuyền sửa lại SAM trên hệ thống MK026</td><td>Chạy macro <code>RefreshMK026_Recent</code> (nhập số ngày gần đây, mặc định 7 ngày), lưu file Excel rồi bấm <span class="btn">⟳ Refresh</span> trên web. Thư viện sẽ tự cập nhật theo ngày hiệu lực mới nhất.</td></tr>
+<tr><td>Không thấy một số mã hàng cũ ở cột trái Style Saving</td><td>Mặc định bộ lọc <b>Only show New Styles (DB1/DB2)</b> đang bật để IE tập trung vào mã chưa Saving. Bấm <span class="btn">⚙</span> nếu muốn xem cả các mã đã có MK026.</td></tr>
+<tr><td>Trình duyệt hỏi quyền truy cập thư mục sau khi mở lại</td><td>Bấm <b>Allow / Cho phép</b> (chính sách bảo mật chuẩn của Chrome/Edge với thư mục cục bộ).</td></tr></table>
+</section>
+
+</main></div></body></html>
