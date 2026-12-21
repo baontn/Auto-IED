@@ -262,5 +262,13 @@ with sync_playwright() as p:
     rs = {r.split('\t')[0].strip(): [c.strip() for c in r.split('\t')] for r in pg2.locator('#view table.ds tbody tr').all_inner_texts()}
     check(rs.get('A', [0, 0, 0])[2] == '9' and rs.get('B', [0, 0, 0])[2] == '5', 'status of all machines with sheet conditions: %r' % rs)
     pg2.close()
+    # real-file layout: 'Operator/Machines' holds text, 'Working hours' holds 2 -> read as operators per machine, hours from the page field
+    ms.delete_rows(1, 3); ms.append(['MachineCode', 'MachineName', 'Operator/Machines', 'Working hours', 'Efficiency', 'Off-time', 'Machine use for PDN']); ms.append(['A', 'Mach A', 'May cat', 2, 1, 0.2, 19])
+    xs2 = os.path.join(d, 'setup2.xlsx'); wbS.save(xs2)
+    pg3 = b.new_page(); pg3.goto('file://' + os.path.join(root, 'machine-demand', 'MachineDemand.html')); pg3.set_input_files('#fData', xs2); pg3.wait_for_timeout(500)
+    pg3.click('#bLoad'); pg3.wait_for_timeout(500); pg3.click('button[data-tab=status]'); pg3.wait_for_timeout(300)
+    rs3 = {r.split('\t')[0].strip(): [c.strip() for c in r.split('\t')] for r in pg3.locator('#view table.ds tbody tr').all_inner_texts()}
+    check('Số người/máy' in pg3.inner_text('#view') and rs3.get('A', [0, 0, 0])[2] == '9', 'working-hours column read as operators when values <= 5: %r' % rs3.get('A'))
+    pg3.close()
     check(not errs4, 'page errors: %s' % errs4); b.close()
 print('FAIL' if fails else 'PASS', fails); sys.exit(bool(fails))
