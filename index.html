@@ -55,7 +55,7 @@ ul{margin:8px 0 0 18px;padding:0}a{color:var(--accent)}
 
 <div class="card"><h2>SAM Saving <span class="tag">V1.6.0</span></h2>
 <div class="muted" data-t="ssDesc">Thư viện SAM chuẩn (MK026 &lt; Version A, lọc theo ngày hiệu lực mới nhất), nạp Master Plan theo tuần, so sánh từng mã hàng, đề xuất SAM MK026 và lưu code Saving mới kèm ngày, người làm và mã hàng nguồn.</div>
-<div class="acts"><a class="btn" href="sam-saving/SamSaving.html" data-t="openSs">Mở SAM Saving</a></div></div>
+<div class="acts"><a class="btn" href="sam-saving/SamSaving.html" data-t="openSs">Mở SAM Saving</a><a class="btn sec" id="manSs" href="manual/sam-saving.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
 </div>
 
 <div class="muted" data-t="foot">Lần đầu mở bằng đường dẫn này, chọn lại các thư mục (trình duyệt ghi nhớ theo địa chỉ trang). Sau khi cập nhật, nhấn Ctrl+F5 để lấy bản mới.</div>
@@ -75,7 +75,7 @@ var els=[].slice.call(document.querySelectorAll('[data-t]')); els.forEach(functi
 function lang(){try{var l=localStorage.getItem('ie_site_lang');if(l==='vi'||l==='en')return l;}catch(e){}return 'vi';}
 function setLang(l){try{localStorage.setItem('ie_site_lang',l);}catch(e){}
   els.forEach(function(e){e.innerHTML=T[l][e.dataset.t];}); document.title=T[l].title; document.documentElement.lang=l;
-  document.getElementById('manLc').href='manual/layout-check'+(l==='en'?'.en':'')+'.html'; document.getElementById('manPpc').href='manual/ppc'+(l==='en'?'.en':'')+'.html'; document.getElementById('manIbm').href='manual/ie-bao-cao-may'+(l==='en'?'.en':'')+'.html'; document.getElementById('manMd').href='manual/machine-demand'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLs').href='manual/layout-sim'+(l==='en'?'.en':'')+'.html'; document.getElementById('manD3').href='manual/design3d'+(l==='en'?'.en':'')+'.html';
+  document.getElementById('manLc').href='manual/layout-check'+(l==='en'?'.en':'')+'.html'; document.getElementById('manPpc').href='manual/ppc'+(l==='en'?'.en':'')+'.html'; document.getElementById('manIbm').href='manual/ie-bao-cao-may'+(l==='en'?'.en':'')+'.html'; document.getElementById('manMd').href='manual/machine-demand'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLs').href='manual/layout-sim'+(l==='en'?'.en':'')+'.html'; document.getElementById('manD3').href='manual/design3d'+(l==='en'?'.en':'')+'.html'; document.getElementById('manSs').href='manual/sam-saving'+(l==='en'?'.en':'')+'.html';
   [].forEach.call(document.querySelectorAll('.lang button'),function(b){b.classList.toggle('on',b.dataset.lang===l);});}
 [].forEach.call(document.querySelectorAll('.lang button'),function(b){b.onclick=function(){setLang(b.dataset.lang);};}); setLang(lang());
 </script></body></html>

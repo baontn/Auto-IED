@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAM Saving: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.0: User guide</b><a href="sam-saving.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../sam-saving/SamSaving.html">Open SAM Saving ›</a><a href="../index.html">‹ Home</a></header>
+<div class="wrap">
+<nav class="toc"><b>Contents</b>
+<a href="#intro">1. Introduction</a>
+<a href="#vba">2. Excel VBA Workflow</a>
+<a href="#login">3. First-Time Setup &amp; Login</a>
+<a href="#saving">4. Style Saving Tab</a>
+<a class="sub" href="#saving-rules">Standard Saving Rules</a>
+<a class="sub" href="#saving-save">Save &amp; Update Library</a>
+<a href="#library">5. Code Library Tab</a>
+<a href="#dashboard">6. Dashboard Tab</a>
+<a href="#costing">7. Costing Status Tab</a>
+<a href="#detail">8. Style Detail Tab</a>
+<a href="#status">9. Status &amp; Activity Tabs</a>
+<a href="#tips">10. Rules &amp; Troubleshooting</a>
+</nav>
+<main>
+
+<section id="intro"><h1>SAM Saving</h1>
+<p class="lead">Manage the Core SAM Library (MK026 &lt; Version A), propose MK026 SAM for new planned styles, apply standard saving rules, track orders close to loading that are still in Costing, and view SAH/SAM savings across Month, Department, PU and Customer. Runs in Chrome or Edge; all data stays on your computer and shared folder.</p>
+<h2>1. Introduction</h2>
+<p><b>Core SAM Library rules:</b></p>
+<ul>
+<li>Each operation code (<code>GxCode</code>) is unique.</li>
+<li>When a <code>GxCode</code> appears with multiple SAM values across styles, the library automatically keeps the <b>most recent MK026 Effective Date (MK026 Eff Date)</b>.</li>
+<li>Only operations where <b>MK026 SAM &lt; Version A SAM</b> are included in the Core Library.</li>
+<li>When IEs save new codes in the web app, each style is written to its own file (<code>additions\&lt;Style&gt;.json</code> and <code>.tsv</code>) inside the shared folder so multiple IEs can work simultaneously without overwriting each other (<b>Option A + C</b> architecture).</li>
+</ul>
+<table><tr><th>Role</th><th>Main tasks</th></tr>
+<tr><td><b>IE Officer</b></td><td>Select new planned styles (DB1 MK023 / DB2 Costing), apply Core Library proposals, Standard Saving Rules or quick % deductions, add Kaizen remarks, and save back to the library.</td></tr>
+<tr><td><b>Supervisor</b></td><td>Run the Excel VBA sync for Plan &amp; Data Conso, monitor weekly saving progress, review urgent orders in <b>Costing Status</b>, and track SAH/SAM savings on the <b>Dashboard</b>.</td></tr></table>
+<div class="note">All screenshots in this guide use <b>synthetic demo data</b> (Demo IE, sample style numbers), not real company data.</div>
+</section>
+
+<section id="vba"><h2>2. Excel VBA Workflow (<code>SamSavingVBA.bas</code>)</h2>
+<p>The central workbook <code>SAM Saving Template.xlsm</code> uses <code>sam-saving/SamSavingVBA.bas</code> to pull data directly from SQL (replacing Power Query). One-time import: open the workbook → press <code>Alt+F11</code> → <b>File → Import File…</b> → select <code>SamSavingVBA.bas</code>.</p>
+<div class="ok"><b>Auto-path setup (no folder picker popup):</b> Create a sheet named <code>Control Sheet</code> in <code>SAM Saving Template.xlsm</code> and paste the full path to the shared <code>additions</code> folder (e.g. <code>\\Server\Shared\data\sam_saving\additions</code>) into cell <b>A1</b>.</div>
+<table><tr><th>VBA Macro</th><th>What it does</th><th>When to run</th></tr>
+<tr><td><code>RunAll_PlanAndNewStyles</code></td><td>Runs <b>Step 1 + Step 2</b> in one click.</td><td>Daily or whenever the Master Plan updates.</td></tr>
+<tr><td><code>Step1_GetPlan</code></td><td>Pulls daily production plan (<code>V_PlanDaily</code>) into sheet <code>Plan</code>.</td><td>When refreshing Plan only.</td></tr>
+<tr><td><code>Step2_CheckDB_NewStyles</code></td><td>Checks each planned style in order <b>DB3 (MK026) → DB1 (MK023) → DB2 (Costing)</b>:<br>• If already in DB3 (MK026) but missing from <code>Data Conso</code>: automatically backfills <b>Version A (MK023)</b>, <b>MK026 SAM</b> and <b>MK026 Eff Date</b> into <code>Data Conso</code>.<br>• If still in DB1 or DB2 (not yet saved): writes the style and its operations to sheets <code>New Styles</code> and <code>New Style Ops</code>.</td><td>After Step 1 (or via <code>RunAll_PlanAndNewStyles</code>).</td></tr>
+<tr><td><code>RefreshMK026_Recent</code></td><td>Fast (~2–5s) sync for MK026 styles modified in the <b>last N days</b> (pulls <code>MK026 SAM</code>, <code>MK026 Eff Date</code> and matching <code>Version A SAM</code> into <code>Data Conso</code>). Keeps the library automatically updated when SAM is adjusted directly in MK026 after line loading.</td><td>Daily or after editing SAM in MK026.</td></tr>
+<tr><td><code>Step4_SyncIELibraryFromFolder</code></td><td>Reads all <code>*.tsv</code> files from the path in <code>Control Sheet!A1</code> and consolidates them into sheet <code>IE Saved Library</code> for Excel archiving (Option C).</td><td>End of day / week.</td></tr></table>
+<p>After running VBA, <b>Save</b> the Excel file and click <span class="btn">⟳ Refresh</span> in the web app — it automatically reloads <code>Plan</code>, <code>New Styles</code>, <code>New Style Ops</code>, <code>Data Conso</code> and <code>IE Saved Library</code>.</p>
+</section>
+
+<section id="login"><h2>3. First-Time Setup &amp; Login</h2>
+<ol>
+<li>Open <code>sam-saving/SamSaving.html</code> (or <code>Open SamSaving.bat</code> / the GitHub Pages link) in Microsoft Edge or Google Chrome.</li>
+<li>Enter <b>Your name</b> (recorded on every saving and new library code) and choose your <b>Role</b> (IE Officer or Supervisor).</li>
+<li>Click <span class="btn">Choose…</span> next to <b>Shared data folder</b> and select the shared <code>data</code> folder (used for multi-user saving files and daily plan history).</li>
+<li>Click <span class="btn">Choose…</span> next to <b>SAM Saving Template (.xlsm)</b> and select the central Excel file.</li>
+<li>Click <span class="btn">Start</span> (or <span class="btn">Quick Test</span> to load a local Excel file without a shared folder).</li>
+</ol>
+<figure><a href="img/ss-01-login.png"><img src="img/ss-01-login.png" alt="SAM Saving login screen" loading="lazy"></a><figcaption>Login screen: VI/EN language switch, user name, role, and shared folder / central workbook selection (remembered automatically after first setup).</figcaption></figure>
+</section>
+
+<section id="saving"><h2>4. Style Saving Tab</h2>
+<p>Split two-column workspace matching <b>Layout Check</b>:</p>
+<ul>
+<li><b>Left sidebar (Styles):</b> Automatically filtered to <code>New Styles</code> (DB1/DB2 styles awaiting saving; toggleable in Settings <span class="btn">⚙</span>). Filter by <b>PU</b>, <b>Lines</b>, <b>Week</b>, search box, and status (<code>Ready</code>, <code>Need VBA Load</code>, <code>Saved</code>).</li>
+<li><b>Right workspace:</b> 5 live KPI cards (Original SAM Ver A, After Saving SAM, Total SAM Saved, Matched in Library, Not in Library) and the operation-by-operation saving table.</li>
+</ul>
+<figure><a href="img/ss-02-saving.png"><img src="img/ss-02-saving.png" alt="Style Saving workspace" loading="lazy"></a><figcaption>Style Saving tab after clicking <b>Apply All Proposed MK026</b> and <b>Apply Standard Rules</b>: saved inputs highlight green and live KPIs update immediately.</figcaption></figure>
+
+<h3 id="saving-rules">4.1 Proposals &amp; Standard Saving Rules</h3>
+<ul>
+<li><span class="btn">✓ Apply All Proposed MK026</span>: Fills the Core Library MK026 SAM for every matched <code>GxCode</code> in one click.</li>
+<li><span class="btn">⚡ Apply Standard Rules</span>: Applies the 7 factory standard saving rules to operations not yet in the library:</li>
+</ul>
+<table><tr><th>Operation / Department</th><th>Standard Deduction</th><th>Type</th></tr>
+<tr><td><b>Cutting</b></td><td><code>-10%</code></td><td>Percentage</td></tr>
+<tr><td><b>Cutting auto</b></td><td><code>-30%</code></td><td>Percentage</td></tr>
+<tr><td><b>Spread fabric</b></td><td><code>-30%</code></td><td>Percentage</td></tr>
+<tr><td><b>Endline inspection</b></td><td><code>-15%</code></td><td>Percentage</td></tr>
+<tr><td><b>Packing 110</b></td><td><code>-0.0141</code> min</td><td>Fixed SAM</td></tr>
+<tr><td><b>Packing 120</b></td><td><code>-0.0034</code> min</td><td>Fixed SAM</td></tr>
+<tr><td><b>Strap</b></td><td><code>-0.0050</code> min</td><td>Fixed SAM</td></tr></table>
+<ul>
+<li><b>Quick % Deduct dropdown:</b> Pick <code>-5%</code>, <code>-10%</code>, <code>-15%</code>, <code>-20%</code> or <code>-30%</code> in the toolbar and click <span class="btn">Apply % to remaining</span>, or pick a percentage on any individual row.</li>
+<li>You can also type any custom <b>New Saving SAM</b> and add a <b>Kaizen / Remark</b> note per operation.</li>
+</ul>
+
+<h3 id="saving-save">4.2 Save &amp; Update Library</h3>
+<p>Click <span class="btn">💾 Save Style &amp; Update Library</span> at the bottom right:</p>
+<ul>
+<li>Saves the style breakdown to <code>data\sam_saving\styles\&lt;Style&gt;.json</code>.</li>
+<li>Writes new/saved operation codes to per-style files <code>data\sam_saving\additions\&lt;Style&gt;.json</code> and <code>.tsv</code> along with <b>Date</b>, <b>Saved By</b> and <b>Source Style</b>.</li>
+<li>Immediately refreshes <b>Code Library</b>, <b>Dashboard</b>, <b>Style Detail</b> and logs the action in <b>Activity</b>.</li>
+<li>Click <span class="btn">⬇ Export Style (.xlsx)</span> to download the style's saving sheet as Excel.</li>
+</ul>
+</section>
+
+<section id="library"><h2>5. Code Library Tab</h2>
+<p>Displays the unified Core SAM Library combining <b>MK026 Database</b> and <b>IE Saving</b>:</p>
+<ul>
+<li><b>Department</b> is shown as the first column for fast scanning.</li>
+<li>The KPI cards at the top (Core Library Codes, From MK026 DB, Added by IE Saving, Avg Saving %) <b>recalculate dynamically</b> whenever you filter by <b>Department</b>, <b>Source</b> or search text.</li>
+<li><b>Override rule:</b> When an IE-saved code later goes live in MK026 with a newer <code>MK026 Eff Date</code>, the MK026 record automatically supersedes the older IE Saving entry.</li>
+<li>Click <span class="btn">⬇ Export IE Additions</span> for IE-added codes only, or <span class="btn">⬇ Export Excel</span> for the full filtered library.</li>
+</ul>
+<figure><a href="img/ss-03-library.png"><img src="img/ss-03-library.png" alt="Code Library tab" loading="lazy"></a><figcaption>Code Library tab: Department first column, Source/Dept/Search filters and dynamic KPI cards.</figcaption></figure>
+</section>
+
+<section id="dashboard"><h2>6. Dashboard Tab</h2>
+<p>Gives a complete SAM &amp; SAH saving picture (<code>SAH Saved = Plan Qty × ΔSAM / 60</code>) across both <b>confirmed MK026 styles</b> and <b>New Styles (DB1/DB2)</b>:</p>
+<ul>
+<li><b>Global Filters:</b> Filter by <b>PU</b>, <b>Department</b>, style group (<code>All Plan</code> / <code>MK026 Done Only</code> / <code>New Styles Only</code>), plan range (<code>All Plan Styles</code> / <code>Selected Week</code>) and mode (<code>Actual + Proposed</code> / <code>Actual Only</code>). Selecting a <b>Department</b> (e.g. <code>Cutting</code>) updates <b>all 3 gauges, all 4 charts and the PU × Department table together</b>.</li>
+<li><b>3 Semicircle Gauges:</b> Overall SAM Saving % (vs 20% target), Plan Styles Saving Coverage, and Total SAH Saved (MK026 Confirmed vs Proposed).</li>
+<li><b>2×2 Dual-Axis Combo Charts:</b> Breakdown <b>By Month</b>, <b>By Department</b>, <b>By PU</b> and <b>By Customer</b> — stacked bars show <b>SAH Saved</b> (left axis) and the red line shows <b>% Saved</b> (right secondary axis).</li>
+<li><b>Frozen Past-Day Plan History:</b> Whenever you load a new Plan, quantities for dates before today are preserved in <code>data\sam_saving\plan_daily_history.json</code> so monthly totals remain accurate even after past dates drop off the live Plan.</li>
+<li>Click <span class="btn">⬇ Export Excel</span> for a 4-sheet workbook (<code>Summary_PU_Dept</code>, <code>By_Month</code>, <code>By_Customer</code>, <code>Style_Details</code>).</li>
+</ul>
+<figure><a href="img/ss-04-dashboard.png"><img src="img/ss-04-dashboard.png" alt="Dashboard overview across all departments" loading="lazy"></a><figcaption>Factory-wide Dashboard: 3 semicircle gauges and 2×2 dual-axis combo charts (SAH bars + % Saved line on secondary axis).</figcaption></figure>
+<figure><a href="img/ss-05-dashboard-dept.png"><img src="img/ss-05-dashboard-dept.png" alt="Dashboard filtered globally to Cutting" loading="lazy"></a><figcaption>Global Department filter set to <b>Cutting</b>: all gauges, charts and matrix update together for Cutting.</figcaption></figure>
+</section>
+
+<section id="costing"><h2>7. Costing Status Tab</h2>
+<p>Lists planned orders that are close to loading but still in the <b>Costing (DB2)</b> stage, ranked by <b>Days Remaining until Loading Date</b>:</p>
+<ul>
+<li><span class="tag t-bad">OVERDUE / URGENT (≤ 3 days)</span>: Highlighted in red and counted in the live <b>red badge</b> on the <b>Costing Status</b> tab header.</li>
+<li><span class="tag t-warn">SOON (4–7 days)</span>: Highlighted in amber as an early warning.</li>
+<li><span class="tag t-ok">Upcoming (&gt; 7 days)</span>: Normal tracking.</li>
+<li><b>Click any row</b> to jump straight to the <b>Style Saving</b> tab with that style open and ready to save.</li>
+<li>Switch the stage filter to <code>All Pending Saving (DB2 Costing + DB1 MK023)</code>, filter by PU or max days left, or export to Excel.</li>
+</ul>
+<figure><a href="img/ss-06-costing.png"><img src="img/ss-06-costing.png" alt="Costing Status tab" loading="lazy"></a><figcaption>Costing Status tab: orders within ≤ 3 days (or overdue) are highlighted red and counted on the tab badge.</figcaption></figure>
+</section>
+
+<section id="detail"><h2>8. Style Detail Tab</h2>
+<p>Operation-level view across all planned styles (both MK026 and New Styles):</p>
+<ul>
+<li>Separate search boxes for <b>Style No</b> and <b>Op Code / Opn Name / Machine</b>.</li>
+<li>Combine with <b>Department</b>, <b>PU</b> and <b>Source</b> (<code>MK026</code>, <code>IE Saved</code>, <code>Proposed</code>, <code>Std Rule</code>, <code>No Saving</code>) filters.</li>
+<li>Shows 5 dynamic KPIs for the filtered rows and an <span class="btn">⬇ Export Excel</span> button.</li>
+</ul>
+<figure><a href="img/ss-07-detail.png"><img src="img/ss-07-detail.png" alt="Style Detail tab" loading="lazy"></a><figcaption>Style Detail tab: search by style number, operation code/name, machine or department.</figcaption></figure>
+</section>
+
+<section id="status"><h2>9. Status &amp; Activity Tabs</h2>
+<ul>
+<li><b>Status Tab:</b> Weekly saving progress for new styles, PU/status filters, <span class="btn">📋 Copy missing styles (VBA)</span> to copy styles without operations directly for Excel VBA loading, and Excel export.</li>
+<li><b>Activity Tab:</b> Full monthly audit trail of who saved or updated which style and when (stored in <code>data\sam_saving\activity\YYYY-MM.jsonl</code>).</li>
+</ul>
+<figure><a href="img/ss-08-status.png"><img src="img/ss-08-status.png" alt="Status tab" loading="lazy"></a><figcaption>Status tab: weekly progress summary and one-click copy of missing styles for VBA.</figcaption></figure>
+</section>
+
+<section id="tips"><h2>10. Rules &amp; Troubleshooting</h2>
+<table><tr><th>Question / Issue</th><th>Solution</th></tr>
+<tr><td>Can multiple IEs save styles at the same time?</td><td><b>Yes.</b> Each style writes to its own file in <code>additions\</code> and <code>styles\</code> so users never overwrite each other. Click <span class="btn">⟳ Refresh</span> to pick up teammates' new codes.</td></tr>
+<tr><td><code>Step4_SyncIELibraryFromFolder</code> asks for the folder every time</td><td>Add a sheet named <code>Control Sheet</code> in <code>SAM Saving Template.xlsm</code> and put the full path to the <code>additions</code> folder in cell <b>A1</b>.</td></tr>
+<tr><td>SAM was adjusted directly in MK026 after line loading</td><td>Run <code>RefreshMK026_Recent</code> (e.g. last 7 days), save Excel, and click <span class="btn">⟳ Refresh</span> in the web app. The newer MK026 Effective Date automatically updates the library.</td></tr>
+<tr><td>Already-saved MK026 styles are not shown in the left sidebar</td><td>By default, <b>Only show New Styles (DB1/DB2)</b> is enabled so IEs focus on styles needing saving. Open <span class="btn">⚙</span> Settings to toggle it off when you want to view all planned styles.</td></tr>
+<tr><td>Browser asks for folder permission after reopening</td><td>Click <b>Allow</b> (standard Chrome/Edge security for local/network folders).</td></tr></table>
+</section>
+
+</main></div></body></html>
