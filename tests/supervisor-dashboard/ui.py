@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Supervisor Dashboard: opens the built page, connects a mocked data folder (synthetic records of Layout Check, SAM Saving and the prep shortage snapshot),
 checks the PU choice, week picker, tiles, attention list, work-flow bars, the drawers (styles of the week by status, saved styles with saving % and operations, machine status), language, no JS error.
 Usage: python tests/supervisor-dashboard/ui.py   (needs dashboard/SupervisorDashboard.html built, playwright, openpyxl; CHROME=<path> or CHANNEL=msedge on Windows)"""
@@ -57,6 +57,9 @@ URL = 'file:///' + str(ROOT / 'dashboard/SupervisorDashboard.html').replace('\\'
 def new_page(br, f):
     pg = br.new_page(viewport={'width': 1400, 'height': 1300}); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
     pg.add_init_script(mock(f)); pg.goto(URL); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300); return pg
+MS = os.environ.get('MSHOTS')          # manual screenshots: MSHOTS=manual/img python tests/supervisor-dashboard/ui.py
+def shot(pg, name):
+    if MS: pg.wait_for_timeout(350); pg.screenshot(path=str(pathlib.Path(MS) / ('sd-' + name + '.png')), clip={'x': 460, 'y': 380, 'width': 480, 'height': 520} if name == 'login' else {'x': 0, 'y': 0, 'width': 1400, 'height': 985})
 txt = lambda pg, sel: re.sub(r'\s+', ' ', pg.inner_text(sel))
 def login(pg, pu='PU1', name='Max Test'):
     pg.fill('#lgName', name); pg.select_option('#lgPU', pu); pg.click('#lgStart'); pg.wait_for_selector('.kpis', timeout=10000)
@@ -68,7 +71,7 @@ with sync_playwright() as p:
     pg.click('#lgDirBtn'); pg.wait_for_timeout(800)
     pus = pg.evaluate("[...document.querySelectorAll('#lgPU option')].map(o=>o.value)")
     check('after choosing the folder the PU choices come from Linemapping.xlsx, sorted, plus All PUs', pus == ['PU1', 'PU2', '*'] and 'chưa chọn' not in txt(pg, '#lgDir') and '✅' in txt(pg, '#lgDir'), str(pus) + txt(pg, '#lgDir'))
-    pg.click('#lgStart'); check('Start without a name is refused', pg.is_visible('#login') and 'ít nhất 2' in txt(pg, '#lgMsg'))
+    shot(pg, 'login'); pg.click('#lgStart'); check('Start without a name is refused', pg.is_visible('#login') and 'ít nhất 2' in txt(pg, '#lgMsg'))
     login(pg, 'PU1')
     check('logged in: window closed, user chip shows the name, log out button', not pg.is_visible('#login') and '👤 Max Test' in txt(pg, '#userChip') and pg.is_visible('#btnLogout'))
     check('sticky bar: PU switch (PU1 pressed), period, week picker', pg.get_attribute('#ctl [data-pu="PU1"]', 'aria-pressed') == 'true' and pg.locator('#ctl [data-per]').count() == 4 and pg.locator('#ctl [data-wk]').count() == 3)
@@ -81,7 +84,7 @@ with sync_playwright() as p:
     pg.click('#btnLogout'); pg.wait_for_selector('#login:not([hidden])'); check('Log out shows the login again with the remembered values', pg.input_value('#lgName') == 'Max Test' and pg.locator('.kpis').count() == 0)
     pg.select_option('#lgPU', '*'); pg.click('#lgStart'); pg.wait_for_selector('.kpis'); check('log in again with All PUs', pg.get_attribute('#ctl [data-pu="*"]', 'aria-pressed') == 'true'); pg.click('#ctl [data-pu="PU1"]'); pg.wait_for_selector('.kpis')
     check('the PU switch in the bar is remembered for the next start', pg.evaluate("localStorage.getItem('sd_pu')") == 'PU1')
-    wk0 = txt(pg, '#ctl .wkt'); check('week picker shows the current week (Tuần N · dd/mm – dd/mm)', re.match(r'Tuần \d+ · \d\d/\d\d – \d\d/\d\d$', wk0) is not None, wk0)
+    shot(pg, 'main'); wk0 = txt(pg, '#ctl .wkt'); check('week picker shows the current week (Tuần N · dd/mm – dd/mm)', re.match(r'Tuần \d+ · \d\d/\d\d – \d\d/\d\d$', wk0) is not None, wk0)
     k = [re.sub(r'\s+', ' ', e) for e in pg.evaluate("[...document.querySelectorAll('.kpi')].map(t=>t.innerText)")]
     check('3 tiles (Layout Check, Máy chuẩn bị, SAM Saving), no Shortage actions tile', len(k) == 3 and k[0].startswith('Layout Check') and k[1].startswith('Máy chuẩn bị') and k[2].startswith('SAM Saving'), str(k))
     check('LC tile: 1 failed this week (LC-F), 2 of 3 not done', re.search(r'\b1 không đạt \(tuần\)', k[0]) is not None and '33 % đã xong' in k[0] and '3 mã' in k[0], k[0])
@@ -94,7 +97,7 @@ with sync_playwright() as p:
     check('flow bars: LC, prep (machine groups) and SAM, segments clickable', pg.locator('.stack').count() == 3 and pg.locator('.stack i[data-flow]').count() >= 6)
     pg.click('.stack i[data-flow="LC|FAIL"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
     check('click Layout Check Fail -> drawer lists only the failed style of the week with its checks', 'LC-F' in d and 'LC-P' not in d and 'LC-N' not in d and 'A1-C' in d and ' 2' in d, d[:200])
-    pg.click('[data-dst="ALL"]'); d = txt(pg, '#drawer'); check('All status chip lists the 3 PU1 styles of the week, not the next-week or running style', all(x in d for x in ['LC-P', 'LC-F', 'LC-N']) and 'LC-NEXT' not in d and 'LC-RUN' not in d and 'LC-B' not in d, d[:300])
+    shot(pg, 'drawer-lc'); pg.click('[data-dst="ALL"]'); d = txt(pg, '#drawer'); check('All status chip lists the 3 PU1 styles of the week, not the next-week or running style', all(x in d for x in ['LC-P', 'LC-F', 'LC-N']) and 'LC-NEXT' not in d and 'LC-RUN' not in d and 'LC-B' not in d, d[:300])
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300); check('Esc closes the drawer', pg.locator('#drawer.on').count() == 0)
     pg.click('.legend [data-flow="SAM|SAVED"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer'); check('click SAM Saving: Saved -> LC-P saved by Hoa', 'LC-P' in d and 'Hoa' in d and 'LC-N' not in d, d[:200])
     pg.click('[data-dst="ALL"]'); d = txt(pg, '#drawer'); check('SAM drawer All: statuses of unsaved styles by days left', 'LC-N' in d and 'LC-F' in d and 'LC-P' in d, d[:300]); pg.click('#dclose'); pg.wait_for_timeout(300)
@@ -102,12 +105,12 @@ with sync_playwright() as p:
     pg.click('.kpi[data-open="PREP"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
     check('Prep drawer: factory machine status per group (BT1M short 4, SN2M tight, OL5T enough)', all(x in d for x in ['BT1M', 'SN2M', 'OL5T', 'Thiếu', 'Sát', 'Đủ']) , d[:400])
     check('Prep drawer: usage in the chosen PU (PU1: BT1M in use 9, prepped 3), no IE Tech / overdue words', '9' in d and 'Đang dùng' in d and 'chờ IE Tech' not in d and 'quá hạn' not in d, d[:600])
-    pg.click('[data-dpu="PU2"]'); d = txt(pg, '#drawer'); check('switching the drawer PU chip changes the usage table (PU2 has only BT1M)', 'BT1M' in d and pg.locator('#dbody table').nth(1).locator('tbody tr').count() == 1)
+    shot(pg, 'drawer-prep'); pg.click('[data-dpu="PU2"]'); d = txt(pg, '#drawer'); check('switching the drawer PU chip changes the usage table (PU2 has only BT1M)', 'BT1M' in d and pg.locator('#dbody table').nth(1).locator('tbody tr').count() == 1)
     pg.click('#dclose'); pg.wait_for_timeout(300)
     # --- saved per week bars -> styles with saving % and operations
     check('Styles saved per week: clickable bars', pg.locator('.bars [data-saved]').count() >= 2)
     pg.click('.bars [data-saved][aria-pressed="true"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
-    check('click this week bar -> saved styles with saving %, SAM and operations saved (3 / 4)', 'LC-P' in d and re.search(r'20[.,]0 %', d) and '3 / 4' in d and 'LC-OLD' not in d, d[:400]); pg.click('#dclose'); pg.wait_for_timeout(300)
+    check('click this week bar -> saved styles with saving %, SAM and operations saved (3 / 4)', 'LC-P' in d and re.search(r'20[.,]0 %', d) and '3 / 4' in d and 'LC-OLD' not in d, d[:400]); shot(pg, 'drawer-saved'); pg.click('#dclose'); pg.wait_for_timeout(300)
     older = [b.get_attribute('data-saved') for b in pg.locator('.bars [data-saved]').all()]; pg.click('.bars [data-saved]:not([aria-pressed="true"])'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
     check('click the older week bar -> LC-OLD with 1 / 2 operations; the page week follows the click', 'LC-OLD' in d and '1 / 2' in d and txt(pg, '#ctl .wkt') != wk0, d[:300])
     pg.click('#drawer [data-wk="0"]'); pg.wait_for_timeout(200); d = txt(pg, '#drawer'); check('week buttons inside the drawer move the drawer week (back to this week: LC-P)', 'LC-P' in d and txt(pg, '#ctl .wkt') == wk0); pg.click('#dclose'); pg.wait_for_timeout(300)
