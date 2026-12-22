@@ -27,6 +27,12 @@ header h1{font-size:16px;margin:0}
 .seg button{border:0;background:none;padding:4px 11px;border-radius:8px}
 .seg button[aria-pressed=true]{background:var(--panel);box-shadow:var(--sh);font-weight:600;color:var(--accent)}
 .seg .wkt{padding:0 8px;font-weight:600;white-space:nowrap}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}.overlay[hidden]{display:none}
+.modal{background:var(--panel);border-radius:12px;padding:20px;width:440px;max-width:100%;display:flex;flex-direction:column;gap:12px}.modal h2{margin:0;font-size:18px}
+.modal label{display:flex;flex-direction:column;gap:4px;font-weight:600}.modal input,.modal select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.setup{border:1px dashed var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}.setup div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.mrow{display:flex;align-items:center;gap:8px}.toolnav{justify-content:center;gap:10px}.toolnav a{color:var(--accent);text-decoration:none}
+.uchip{background:var(--sel);border-radius:16px;padding:4px 10px;font-weight:600}
 .lang button{padding:3px 8px;font-size:12px}.lang button.on{background:var(--sel);color:var(--accent);font-weight:600}
 main{padding:12px 16px 40px;max-width:1400px;margin:0 auto}
 #msg{padding:6px 16px;display:flex;align-items:center;gap:6px}.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
@@ -88,12 +94,26 @@ th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;backg
   <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v{{VERSION}}</span>
   <div id="ctl"></div>
   <span class="grow"></span>
-  <button class="primary" id="bDir" data-t="connect"></button><button id="bRef" data-t="refresh"></button>
+  <span class="uchip" id="userChip" hidden></span><button id="bRef" data-t="refresh" hidden></button><button id="btnLogout" data-t="logout" hidden></button>
   <a class="homebtn" href="../index.html" data-t="home"></a>
   <span class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span>
 </header>
 <div id="msg" class="muted small"></div>
 <main id="main"></main>
+<!-- ============ LOGIN (once; remembered on this computer) ============ -->
+<div class="overlay" id="login">
+  <div class="modal">
+    <div class="mrow"><h2 data-t="title"></h2><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
+    <div class="muted small" data-t="sub"></div>
+    <label><span data-t="yourName"></span><input id="lgName" autocomplete="name"></label>
+    <label><span data-t="puView"></span><select id="lgPU"></select></label>
+    <div class="setup"><b data-t="filesOnce"></b><div><span id="lgDir"></span><button id="lgDirBtn"></button></div></div>
+    <div class="tag t-bad" id="lgMsg" hidden></div>
+    <button class="primary" id="lgStart" data-t="start"></button>
+    <div class="muted small" data-t="nameNote"></div>
+    <div class="mrow small toolnav"><a href="../index.html" data-t="home"></a></div>
+  </div>
+</div>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle" tabindex="-1">
   <header><h2 id="dtitle"></h2><button id="dclose" aria-label="Close">✕</button></header>

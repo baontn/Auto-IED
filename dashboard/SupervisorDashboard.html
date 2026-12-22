@@ -27,6 +27,12 @@ header h1{font-size:16px;margin:0}
 .seg button{border:0;background:none;padding:4px 11px;border-radius:8px}
 .seg button[aria-pressed=true]{background:var(--panel);box-shadow:var(--sh);font-weight:600;color:var(--accent)}
 .seg .wkt{padding:0 8px;font-weight:600;white-space:nowrap}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}.overlay[hidden]{display:none}
+.modal{background:var(--panel);border-radius:12px;padding:20px;width:440px;max-width:100%;display:flex;flex-direction:column;gap:12px}.modal h2{margin:0;font-size:18px}
+.modal label{display:flex;flex-direction:column;gap:4px;font-weight:600}.modal input,.modal select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.setup{border:1px dashed var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}.setup div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.mrow{display:flex;align-items:center;gap:8px}.toolnav{justify-content:center;gap:10px}.toolnav a{color:var(--accent);text-decoration:none}
+.uchip{background:var(--sel);border-radius:16px;padding:4px 10px;font-weight:600}
 .lang button{padding:3px 8px;font-size:12px}.lang button.on{background:var(--sel);color:var(--accent);font-weight:600}
 main{padding:12px 16px 40px;max-width:1400px;margin:0 auto}
 #msg{padding:6px 16px;display:flex;align-items:center;gap:6px}.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
@@ -88,12 +94,26 @@ th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;backg
   <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v1.1</span>
   <div id="ctl"></div>
   <span class="grow"></span>
-  <button class="primary" id="bDir" data-t="connect"></button><button id="bRef" data-t="refresh"></button>
+  <span class="uchip" id="userChip" hidden></span><button id="bRef" data-t="refresh" hidden></button><button id="btnLogout" data-t="logout" hidden></button>
   <a class="homebtn" href="../index.html" data-t="home"></a>
   <span class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span>
 </header>
 <div id="msg" class="muted small"></div>
 <main id="main"></main>
+<!-- ============ LOGIN (once; remembered on this computer) ============ -->
+<div class="overlay" id="login">
+  <div class="modal">
+    <div class="mrow"><h2 data-t="title"></h2><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
+    <div class="muted small" data-t="sub"></div>
+    <label><span data-t="yourName"></span><input id="lgName" autocomplete="name"></label>
+    <label><span data-t="puView"></span><select id="lgPU"></select></label>
+    <div class="setup"><b data-t="filesOnce"></b><div><span id="lgDir"></span><button id="lgDirBtn"></button></div></div>
+    <div class="tag t-bad" id="lgMsg" hidden></div>
+    <button class="primary" id="lgStart" data-t="start"></button>
+    <div class="muted small" data-t="nameNote"></div>
+    <div class="mrow small toolnav"><a href="../index.html" data-t="home"></a></div>
+  </div>
+</div>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle" tabindex="-1">
   <header><h2 id="dtitle"></h2><button id="dclose" aria-label="Close">✕</button></header>
@@ -304,6 +324,7 @@ if (typeof module !== 'undefined') module.exports = SD;
 var LANG = 'vi'; try { LANG = localStorage.getItem('ie_site_lang') === 'en' ? 'en' : 'vi'; } catch (e) { }
 var I18N = {
   vi: {
+    yourName: 'Họ tên', namePh: 'VD: Nguyễn Văn A', puView: 'PU xem', filesOnce: 'Thư mục dữ liệu (chỉ cài đặt 1 lần trên máy này)', dataFolder: 'Thư mục dữ liệu', notChosen: 'chưa chọn', choose: 'Chọn…', change: 'Đổi…', start: 'Bắt đầu', nameNote: 'Chỉ cần đăng nhập 1 lần: tên, PU và thư mục dữ liệu được nhớ trên máy này. Bảng điều khiển chỉ đọc, không ghi gì vào thư mục.', logout: 'Đăng xuất', needName: 'Nhập họ tên (ít nhất 2 ký tự).', needFolder: 'Chọn thư mục dữ liệu dùng chung trước.',
     wkLbl: 'Tuần {0} · {1} – {2}', wkPrev: 'Tuần trước', wkNext: 'Tuần sau', wkThis: 'Tuần này', perLbl: 'Thời gian', puSegLbl: 'PU',
     sevAct: '● {0} cần xử lý', sevNC: '▲ {0} chưa kiểm', sevOk: '✓ Ổn', sevShort: '● {0} nhóm thiếu', sevTight: '▲ {0} nhóm sát', sevNoData: 'chưa có dữ liệu', sevD3: '● {0} mã ≤ 3 ngày', sevSamOk: '✓ đúng tiến độ',
     tFailWeek: 'không đạt (tuần)', tLcSub: '{0} % đã xong · {1} mã trong tuần', tFlagAll: '{0} báo Giám sát (mọi tuần)', tPrepUnit: 'máy thiếu (cao điểm)', tPrepSub: 'thiếu sớm nhất {0} · {1} / {2} nhóm', tPrepNone: 'Chưa có prep\\shortage.json (IE Báo cáo máy ghi file này)', tSamSub: 'tuần này: {0} / {1} mã đã Saving', tSamUnit: 'SAM · {0} %',
@@ -337,6 +358,7 @@ var I18N = {
     foot: 'Chỉ xem. Không có kết nối mạng; dữ liệu nằm trong thư mục data. Số liệu phụ thuộc vào việc các công cụ đã ghi bản ghi vào thư mục này.'
   },
   en: {
+    yourName: 'Your name', namePh: 'e.g. Nguyen Van A', puView: 'PU to view', filesOnce: 'Data folder (set once on this computer)', dataFolder: 'Data folder', notChosen: 'not chosen', choose: 'Choose…', change: 'Change…', start: 'Start', nameNote: 'You log in once: your name, PU and the data folder are remembered on this computer. The dashboard only reads and never writes to the folder.', logout: 'Log out', needName: 'Enter your name (at least 2 characters).', needFolder: 'Choose the shared data folder first.',
     wkLbl: 'Week {0} · {1} – {2}', wkPrev: 'Previous week', wkNext: 'Next week', wkThis: 'This week', perLbl: 'Period', puSegLbl: 'PU',
     sevAct: '● {0} to act', sevNC: '▲ {0} not checked', sevOk: '✓ OK', sevShort: '● {0} group(s) short', sevTight: '▲ {0} group(s) tight', sevNoData: 'no data yet', sevD3: '● {0} styles ≤ 3 d', sevSamOk: '✓ on track',
     tFailWeek: 'failed (week)', tLcSub: '{0} % done · {1} styles this week', tFlagAll: '{0} flagged (all weeks)', tPrepUnit: 'machines short (peak)', tPrepSub: 'first short {0} · {1} of {2} groups', tPrepNone: 'No prep\\shortage.json yet (written by IE Báo cáo máy)', tSamSub: 'this week: {0} / {1} styles saved', tSamUnit: 'SAM · {0} %',
@@ -373,7 +395,7 @@ var I18N = {
 function t(k, a) { var s = (I18N[LANG] || I18N.vi)[k]; if (s == null) s = I18N.en[k] != null ? I18N.en[k] : k; (a || []).forEach(function (x, i) { s = s.split('{' + i + '}').join(x); }); return s; }
 
 // ===================== Supervisor Dashboard: folder reading + screens =====================
-var S = { dir: null, d: null, files: 0, map: null, pu: null, per: 30, wk: null, attF: 'ALL', attMore: false, dr: null, dpu: '', loading: false };      // S.pu: null = not chosen yet, '' = all PUs; S.wk = Monday (ms) of the chosen week
+var S = { user: null, dir: null, d: null, files: 0, map: null, pu: null, per: 30, wk: null, attF: 'ALL', attMore: false, dr: null, dpu: '', loading: false };      // S.pu: null = not chosen yet, '' = all PUs; S.wk = Monday (ms) of the chosen week
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function fmt(n, d) { return n == null || isNaN(n) ? '–' : Number(n).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -421,10 +443,14 @@ async function load() {
   } catch (e) { S.err = e.message; S.d = null; }
   S.loading = false; render();
 }
-async function connect() { try { S.dir = await showDirectoryPicker({ mode: 'read' }); await kvSet('dir', S.dir); S.pu = null; } catch (e) { return; } load(); }
-async function reconnect() {
+async function chooseDir() {
+  var h; try { h = await showDirectoryPicker({ id: 'sdData', mode: 'read' }); } catch (e) { return; }
+  S.dir = h; S.pending = null; await kvSet('dir', h); await loadMap(); paintLogin();
+}
+async function reconnect() {                                           // the folder handle is remembered; granted = no click needed
   var h = await kvGet('dir'); if (!h) return;
-  try { var p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') S.dir = h; else if (p === 'prompt') S.pending = h; } catch (e) { }
+  S.dirName = h.name;
+  try { var p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') S.dir = h; else S.pending = h; } catch (e) { S.pending = h; }
 }
 function from() { return S.per ? Date.now() - S.per * 864e5 : null; }
 
@@ -439,14 +465,33 @@ var LCST = { PASS: ['stPass', 't-ok'], ACCEPTED: ['stAcc', 't-ok'], FAIL: ['stFa
 var SAMST = { SAVED: ['stSaved', 't-ok'], D3: ['stD3', 't-bad'], D7: ['stD7', 't-warn'], D14: ['stD8', 't-mute'] };
 
 // ---------- screens ----------
-function gate() {
-  var host = $('main'); if (!S.dir) { host.innerHTML = '<div class="gate card"><h2>' + esc(t('gateTitle')) + '</h2><p class="muted">' + esc(t('gateDir')) + '</p><p><button class="primary" id="gDir">' + esc(t('connect')) + '</button></p></div>'; $('gDir').onclick = connect; return; }
-  var pus = S.map ? SD.puChoices(S.map) : [], last = lsGet('sd_pu');
-  var h = '<div class="gate card"><h2>' + esc(t('gateTitle')) + '</h2><p class="muted">' + esc(t('gateHint')) + '</p>';
-  if (S.mapErr) h += '<p class="tag t-bad">' + esc(t(S.mapErr)) + '</p>';
-  h += '<div class="pubtns">' + pus.map(function (p) { return '<button data-pu="' + esc(p) + '"' + (p === last ? ' class="last"' : '') + '>' + esc(p) + (p === last ? '<small>' + esc(t('gateLast')) + '</small>' : '') + '</button>'; }).join('') + (pus.length ? '<button data-pu="*"' + (last === '*' ? ' class="last"' : '') + '>' + esc(t('gateAll')) + (last === '*' ? '<small>' + esc(t('gateLast')) + '</small>' : '') + '</button>' : '') + '</div>';
-  if (S.loading) h += '<div class="muted small">' + esc(t('loading')) + '</div>';
-  host.innerHTML = h + '</div>';
+// ---------- login: one time, then remembered (same as Layout Check: name, PU, data folder) ----------
+function puOptions() {
+  var pus = S.map ? SD.puChoices(S.map) : [], saved = lsGet('sd_pu');
+  if (!pus.length && saved && saved !== '*') pus = [saved];
+  return pus;
+}
+function paintLogin() {
+  var dirOk = !!(S.dir || S.pending), name = S.dir ? S.dir.name : (S.pending ? S.pending.name : '');
+  $('lgDir').innerHTML = (dirOk ? '✅ ' : '❌ ') + esc(t('dataFolder')) + ': ' + (dirOk ? '<b>' + esc(name) + '</b>' : esc(t('notChosen')));
+  $('lgDirBtn').textContent = dirOk ? t('change') : t('choose');
+  var pus = puOptions(), cur = $('lgPU').value || lsGet('sd_pu') || '', sel = $('lgPU');
+  sel.innerHTML = pus.map(function (p) { return '<option value="' + esc(p) + '">' + esc(p) + '</option>'; }).join('') + (pus.length ? '<option value="*">' + esc(t('gateAll')) + '</option>' : '');
+  sel.value = (cur === '*' || pus.indexOf(cur) >= 0) ? cur : (pus[0] || ''); sel.disabled = !pus.length;
+  $('lgMsg').textContent = S.mapErr ? t(S.mapErr) : ''; $('lgMsg').hidden = !S.mapErr;
+  if (!$('lgName').value) $('lgName').value = lsGet('sd_name') || '';
+  [].forEach.call(document.querySelectorAll('#login [data-t]'), function (e) { e.textContent = t(e.dataset.t); });
+  $('lgName').placeholder = t('namePh');
+}
+function showLogin() { S.user = null; $('login').hidden = false; paintLogin(); render(); }
+async function startSession() {
+  var name = $('lgName').value.trim().replace(/\s+/g, ' '), msg = $('lgMsg'); msg.hidden = true;
+  if (name.length < 2) { msg.textContent = t('needName'); msg.hidden = false; return; }
+  if (!S.dir && S.pending) { try { if ((await S.pending.requestPermission({ mode: 'read' })) === 'granted') { S.dir = S.pending; S.pending = null; } } catch (e) { } }
+  if (!S.dir) { msg.textContent = t('needFolder'); msg.hidden = false; return; }
+  if (!S.map) await loadMap(); paintLogin();
+  var pu = $('lgPU').value; if (!pu) { msg.textContent = S.mapErr ? t(S.mapErr) : t('needFolder'); msg.hidden = false; return; }
+  lsSet('sd_name', name); lsSet('sd_pu', pu); S.user = { name: name }; S.pu = pu === '*' ? '' : pu; S.attF = 'ALL'; $('login').hidden = true; load();
 }
 function ctlHtml() {
   var pus = S.map ? SD.puChoices(S.map) : [], cur = S.pu === '' ? '*' : S.pu;
@@ -538,9 +583,9 @@ function exportCsv() { var rows = [[t('at'), t('tool'), t('by'), t('what'), t('s
 function render() {
   [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = t(e.dataset.t); });
   [].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.classList.toggle('on', b.dataset.lang === LANG); });
-  var inDash = S.dir && S.pu !== null; $('bRef').hidden = !S.dir; $('ctl').innerHTML = inDash ? ctlHtml() : '';
+  var inDash = !!(S.user && S.dir && S.pu !== null); $('bRef').hidden = !inDash; $('btnLogout').hidden = !inDash; $('userChip').hidden = !inDash; $('userChip').textContent = S.user ? '👤 ' + S.user.name : ''; $('ctl').innerHTML = inDash ? ctlHtml() : '';
   $('msg').innerHTML = S.dir && S.d && !S.loading ? '<span class="dot"></span>' + esc(t('loaded', [S.files, dtm(S.d.at)])) : esc(S.loading ? t('loading') : '');
-  if (!inDash) gate(); else dashboard();
+  if (inDash) dashboard(); else $('main').innerHTML = '';
   drawer();
 }
 document.addEventListener('click', function (e) {
@@ -561,12 +606,19 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && S.dr) return closeDrawer();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('i[data-flow]')) { e.preventDefault(); e.target.click(); }
 });
-$('bDir').onclick = connect;
-$('bRef').onclick = async function () { if (S.pending && !S.dir) { try { if ((await S.pending.requestPermission({ mode: 'read' })) === 'granted') S.dir = S.pending; } catch (e) { } } load(); };
-[].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.onclick = function () { LANG = b.dataset.lang; lsSet('ie_site_lang', LANG); document.documentElement.lang = LANG; render(); }; });
+$('lgDirBtn').onclick = chooseDir; $('lgStart').onclick = startSession; $('btnLogout').onclick = showLogin;
+$('lgName').onkeydown = function (e) { if (e.key === 'Enter') startSession(); };
+$('bRef').onclick = function () { load(); };
+[].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.onclick = function () { LANG = b.dataset.lang; lsSet('ie_site_lang', LANG); document.documentElement.lang = LANG; render(); paintLogin(); }; });
 S.per = lsGet('sd_per') != null && [0, 7, 30, 90].indexOf(+lsGet('sd_per')) >= 0 ? +lsGet('sd_per') : 30; S.wk = SD.weekStart(Date.now());
 document.documentElement.lang = LANG;
-(async function () { await reconnect(); if (S.dir) load(); else render(); })();
+// start: remembered name + PU + a folder that is still allowed -> straight in; otherwise the login (prefilled) and one click on Start
+(async function () {
+  await reconnect(); if (S.dir) await loadMap();
+  var nm = (lsGet('sd_name') || '').trim(), pu = lsGet('sd_pu');
+  if (S.dir && nm.length >= 2 && pu && !S.mapErr && (pu === '*' || (S.map && SD.puChoices(S.map).indexOf(pu) >= 0))) { S.user = { name: nm }; S.pu = pu === '*' ? '' : pu; $('login').hidden = true; load(); }
+  else { paintLogin(); render(); }
+})();
 
 </script>
 </body>

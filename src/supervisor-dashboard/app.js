@@ -1,5 +1,5 @@
 // ===================== Supervisor Dashboard: folder reading + screens =====================
-var S = { dir: null, d: null, files: 0, map: null, pu: null, per: 30, wk: null, attF: 'ALL', attMore: false, dr: null, dpu: '', loading: false };      // S.pu: null = not chosen yet, '' = all PUs; S.wk = Monday (ms) of the chosen week
+var S = { user: null, dir: null, d: null, files: 0, map: null, pu: null, per: 30, wk: null, attF: 'ALL', attMore: false, dr: null, dpu: '', loading: false };      // S.pu: null = not chosen yet, '' = all PUs; S.wk = Monday (ms) of the chosen week
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function fmt(n, d) { return n == null || isNaN(n) ? '–' : Number(n).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -47,10 +47,14 @@ async function load() {
   } catch (e) { S.err = e.message; S.d = null; }
   S.loading = false; render();
 }
-async function connect() { try { S.dir = await showDirectoryPicker({ mode: 'read' }); await kvSet('dir', S.dir); S.pu = null; } catch (e) { return; } load(); }
-async function reconnect() {
+async function chooseDir() {
+  var h; try { h = await showDirectoryPicker({ id: 'sdData', mode: 'read' }); } catch (e) { return; }
+  S.dir = h; S.pending = null; await kvSet('dir', h); await loadMap(); paintLogin();
+}
+async function reconnect() {                                           // the folder handle is remembered; granted = no click needed
   var h = await kvGet('dir'); if (!h) return;
-  try { var p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') S.dir = h; else if (p === 'prompt') S.pending = h; } catch (e) { }
+  S.dirName = h.name;
+  try { var p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') S.dir = h; else S.pending = h; } catch (e) { S.pending = h; }
 }
 function from() { return S.per ? Date.now() - S.per * 864e5 : null; }
 
@@ -65,14 +69,33 @@ var LCST = { PASS: ['stPass', 't-ok'], ACCEPTED: ['stAcc', 't-ok'], FAIL: ['stFa
 var SAMST = { SAVED: ['stSaved', 't-ok'], D3: ['stD3', 't-bad'], D7: ['stD7', 't-warn'], D14: ['stD8', 't-mute'] };
 
 // ---------- screens ----------
-function gate() {
-  var host = $('main'); if (!S.dir) { host.innerHTML = '<div class="gate card"><h2>' + esc(t('gateTitle')) + '</h2><p class="muted">' + esc(t('gateDir')) + '</p><p><button class="primary" id="gDir">' + esc(t('connect')) + '</button></p></div>'; $('gDir').onclick = connect; return; }
-  var pus = S.map ? SD.puChoices(S.map) : [], last = lsGet('sd_pu');
-  var h = '<div class="gate card"><h2>' + esc(t('gateTitle')) + '</h2><p class="muted">' + esc(t('gateHint')) + '</p>';
-  if (S.mapErr) h += '<p class="tag t-bad">' + esc(t(S.mapErr)) + '</p>';
-  h += '<div class="pubtns">' + pus.map(function (p) { return '<button data-pu="' + esc(p) + '"' + (p === last ? ' class="last"' : '') + '>' + esc(p) + (p === last ? '<small>' + esc(t('gateLast')) + '</small>' : '') + '</button>'; }).join('') + (pus.length ? '<button data-pu="*"' + (last === '*' ? ' class="last"' : '') + '>' + esc(t('gateAll')) + (last === '*' ? '<small>' + esc(t('gateLast')) + '</small>' : '') + '</button>' : '') + '</div>';
-  if (S.loading) h += '<div class="muted small">' + esc(t('loading')) + '</div>';
-  host.innerHTML = h + '</div>';
+// ---------- login: one time, then remembered (same as Layout Check: name, PU, data folder) ----------
+function puOptions() {
+  var pus = S.map ? SD.puChoices(S.map) : [], saved = lsGet('sd_pu');
+  if (!pus.length && saved && saved !== '*') pus = [saved];
+  return pus;
+}
+function paintLogin() {
+  var dirOk = !!(S.dir || S.pending), name = S.dir ? S.dir.name : (S.pending ? S.pending.name : '');
+  $('lgDir').innerHTML = (dirOk ? '✅ ' : '❌ ') + esc(t('dataFolder')) + ': ' + (dirOk ? '<b>' + esc(name) + '</b>' : esc(t('notChosen')));
+  $('lgDirBtn').textContent = dirOk ? t('change') : t('choose');
+  var pus = puOptions(), cur = $('lgPU').value || lsGet('sd_pu') || '', sel = $('lgPU');
+  sel.innerHTML = pus.map(function (p) { return '<option value="' + esc(p) + '">' + esc(p) + '</option>'; }).join('') + (pus.length ? '<option value="*">' + esc(t('gateAll')) + '</option>' : '');
+  sel.value = (cur === '*' || pus.indexOf(cur) >= 0) ? cur : (pus[0] || ''); sel.disabled = !pus.length;
+  $('lgMsg').textContent = S.mapErr ? t(S.mapErr) : ''; $('lgMsg').hidden = !S.mapErr;
+  if (!$('lgName').value) $('lgName').value = lsGet('sd_name') || '';
+  [].forEach.call(document.querySelectorAll('#login [data-t]'), function (e) { e.textContent = t(e.dataset.t); });
+  $('lgName').placeholder = t('namePh');
+}
+function showLogin() { S.user = null; $('login').hidden = false; paintLogin(); render(); }
+async function startSession() {
+  var name = $('lgName').value.trim().replace(/\s+/g, ' '), msg = $('lgMsg'); msg.hidden = true;
+  if (name.length < 2) { msg.textContent = t('needName'); msg.hidden = false; return; }
+  if (!S.dir && S.pending) { try { if ((await S.pending.requestPermission({ mode: 'read' })) === 'granted') { S.dir = S.pending; S.pending = null; } } catch (e) { } }
+  if (!S.dir) { msg.textContent = t('needFolder'); msg.hidden = false; return; }
+  if (!S.map) await loadMap(); paintLogin();
+  var pu = $('lgPU').value; if (!pu) { msg.textContent = S.mapErr ? t(S.mapErr) : t('needFolder'); msg.hidden = false; return; }
+  lsSet('sd_name', name); lsSet('sd_pu', pu); S.user = { name: name }; S.pu = pu === '*' ? '' : pu; S.attF = 'ALL'; $('login').hidden = true; load();
 }
 function ctlHtml() {
   var pus = S.map ? SD.puChoices(S.map) : [], cur = S.pu === '' ? '*' : S.pu;
@@ -164,9 +187,9 @@ function exportCsv() { var rows = [[t('at'), t('tool'), t('by'), t('what'), t('s
 function render() {
   [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = t(e.dataset.t); });
   [].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.classList.toggle('on', b.dataset.lang === LANG); });
-  var inDash = S.dir && S.pu !== null; $('bRef').hidden = !S.dir; $('ctl').innerHTML = inDash ? ctlHtml() : '';
+  var inDash = !!(S.user && S.dir && S.pu !== null); $('bRef').hidden = !inDash; $('btnLogout').hidden = !inDash; $('userChip').hidden = !inDash; $('userChip').textContent = S.user ? '👤 ' + S.user.name : ''; $('ctl').innerHTML = inDash ? ctlHtml() : '';
   $('msg').innerHTML = S.dir && S.d && !S.loading ? '<span class="dot"></span>' + esc(t('loaded', [S.files, dtm(S.d.at)])) : esc(S.loading ? t('loading') : '');
-  if (!inDash) gate(); else dashboard();
+  if (inDash) dashboard(); else $('main').innerHTML = '';
   drawer();
 }
 document.addEventListener('click', function (e) {
@@ -187,9 +210,16 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && S.dr) return closeDrawer();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('i[data-flow]')) { e.preventDefault(); e.target.click(); }
 });
-$('bDir').onclick = connect;
-$('bRef').onclick = async function () { if (S.pending && !S.dir) { try { if ((await S.pending.requestPermission({ mode: 'read' })) === 'granted') S.dir = S.pending; } catch (e) { } } load(); };
-[].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.onclick = function () { LANG = b.dataset.lang; lsSet('ie_site_lang', LANG); document.documentElement.lang = LANG; render(); }; });
+$('lgDirBtn').onclick = chooseDir; $('lgStart').onclick = startSession; $('btnLogout').onclick = showLogin;
+$('lgName').onkeydown = function (e) { if (e.key === 'Enter') startSession(); };
+$('bRef').onclick = function () { load(); };
+[].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.onclick = function () { LANG = b.dataset.lang; lsSet('ie_site_lang', LANG); document.documentElement.lang = LANG; render(); paintLogin(); }; });
 S.per = lsGet('sd_per') != null && [0, 7, 30, 90].indexOf(+lsGet('sd_per')) >= 0 ? +lsGet('sd_per') : 30; S.wk = SD.weekStart(Date.now());
 document.documentElement.lang = LANG;
-(async function () { await reconnect(); if (S.dir) load(); else render(); })();
+// start: remembered name + PU + a folder that is still allowed -> straight in; otherwise the login (prefilled) and one click on Start
+(async function () {
+  await reconnect(); if (S.dir) await loadMap();
+  var nm = (lsGet('sd_name') || '').trim(), pu = lsGet('sd_pu');
+  if (S.dir && nm.length >= 2 && pu && !S.mapErr && (pu === '*' || (S.map && SD.puChoices(S.map).indexOf(pu) >= 0))) { S.user = { name: nm }; S.pu = pu === '*' ? '' : pu; $('login').hidden = true; load(); }
+  else { paintLogin(); render(); }
+})();

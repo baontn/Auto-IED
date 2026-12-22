@@ -2,6 +2,7 @@
 var LANG = 'vi'; try { LANG = localStorage.getItem('ie_site_lang') === 'en' ? 'en' : 'vi'; } catch (e) { }
 var I18N = {
   vi: {
+    yourName: 'Họ tên', namePh: 'VD: Nguyễn Văn A', puView: 'PU xem', filesOnce: 'Thư mục dữ liệu (chỉ cài đặt 1 lần trên máy này)', dataFolder: 'Thư mục dữ liệu', notChosen: 'chưa chọn', choose: 'Chọn…', change: 'Đổi…', start: 'Bắt đầu', nameNote: 'Chỉ cần đăng nhập 1 lần: tên, PU và thư mục dữ liệu được nhớ trên máy này. Bảng điều khiển chỉ đọc, không ghi gì vào thư mục.', logout: 'Đăng xuất', needName: 'Nhập họ tên (ít nhất 2 ký tự).', needFolder: 'Chọn thư mục dữ liệu dùng chung trước.',
     wkLbl: 'Tuần {0} · {1} – {2}', wkPrev: 'Tuần trước', wkNext: 'Tuần sau', wkThis: 'Tuần này', perLbl: 'Thời gian', puSegLbl: 'PU',
     sevAct: '● {0} cần xử lý', sevNC: '▲ {0} chưa kiểm', sevOk: '✓ Ổn', sevShort: '● {0} nhóm thiếu', sevTight: '▲ {0} nhóm sát', sevNoData: 'chưa có dữ liệu', sevD3: '● {0} mã ≤ 3 ngày', sevSamOk: '✓ đúng tiến độ',
     tFailWeek: 'không đạt (tuần)', tLcSub: '{0} % đã xong · {1} mã trong tuần', tFlagAll: '{0} báo Giám sát (mọi tuần)', tPrepUnit: 'máy thiếu (cao điểm)', tPrepSub: 'thiếu sớm nhất {0} · {1} / {2} nhóm', tPrepNone: 'Chưa có prep\\shortage.json (IE Báo cáo máy ghi file này)', tSamSub: 'tuần này: {0} / {1} mã đã Saving', tSamUnit: 'SAM · {0} %',
@@ -35,6 +36,7 @@ var I18N = {
     foot: 'Chỉ xem. Không có kết nối mạng; dữ liệu nằm trong thư mục data. Số liệu phụ thuộc vào việc các công cụ đã ghi bản ghi vào thư mục này.'
   },
   en: {
+    yourName: 'Your name', namePh: 'e.g. Nguyen Van A', puView: 'PU to view', filesOnce: 'Data folder (set once on this computer)', dataFolder: 'Data folder', notChosen: 'not chosen', choose: 'Choose…', change: 'Change…', start: 'Start', nameNote: 'You log in once: your name, PU and the data folder are remembered on this computer. The dashboard only reads and never writes to the folder.', logout: 'Log out', needName: 'Enter your name (at least 2 characters).', needFolder: 'Choose the shared data folder first.',
     wkLbl: 'Week {0} · {1} – {2}', wkPrev: 'Previous week', wkNext: 'Next week', wkThis: 'This week', perLbl: 'Period', puSegLbl: 'PU',
     sevAct: '● {0} to act', sevNC: '▲ {0} not checked', sevOk: '✓ OK', sevShort: '● {0} group(s) short', sevTight: '▲ {0} group(s) tight', sevNoData: 'no data yet', sevD3: '● {0} styles ≤ 3 d', sevSamOk: '✓ on track',
     tFailWeek: 'failed (week)', tLcSub: '{0} % done · {1} styles this week', tFlagAll: '{0} flagged (all weeks)', tPrepUnit: 'machines short (peak)', tPrepSub: 'first short {0} · {1} of {2} groups', tPrepNone: 'No prep\\shortage.json yet (written by IE Báo cáo máy)', tSamSub: 'this week: {0} / {1} styles saved', tSamUnit: 'SAM · {0} %',
