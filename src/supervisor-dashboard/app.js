@@ -1,0 +1,225 @@
+// ===================== Supervisor Dashboard: folder reading + screens =====================
+var S = { user: null, dir: null, d: null, files: 0, map: null, pu: null, per: 30, wk: null, attF: 'ALL', attMore: false, dr: null, dpu: '', loading: false };      // S.pu: null = not chosen yet, '' = all PUs; S.wk = Monday (ms) of the chosen week
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function fmt(n, d) { return n == null || isNaN(n) ? '–' : Number(n).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+function p2(x) { return (x < 10 ? '0' : '') + x; }
+function dt(ms) { if (ms == null) return '–'; var d = new Date(ms); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(); }
+function dd(ms) { if (ms == null) return '–'; var d = new Date(ms); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1); }
+function dtm(ms) { if (ms == null) return '–'; var d = new Date(ms); return dt(ms) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+function isoWeekNo(ms) { var d = new Date(ms); d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var n = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - n); var y0 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); return Math.ceil(((d - y0) / 864e5 + 1) / 7); }
+function wkText(ws) { return t('wkLbl', [isoWeekNo(ws), dd(ws), dd(SD.addDays(ws, 6))]); }
+// remembered folder handle (IndexedDB of this page only)
+function idb() { return new Promise(function (res, rej) { var q = indexedDB.open('supdash', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); }; q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }
+async function kvGet(k) { try { var db = await idb(); return await new Promise(function (r) { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { r(q.result); }; q.onerror = function () { r(null); }; }); } catch (e) { return null; } }
+async function kvSet(k, v) { try { var db = await idb(); await new Promise(function (r) { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = r; tx.onerror = r; }); } catch (e) { } }
+async function sub(root, path) { var d = root; try { for (var p of path.split('/')) d = await d.getDirectoryHandle(p); return d; } catch (e) { return null; } }
+async function listFiles(dir, ext) { var out = []; if (!dir) return out; try { for await (var e of dir.values()) if (e.kind === 'file' && e.name.toLowerCase().slice(-ext.length) === ext) out.push(e); } catch (x) { } return out; }
+async function pool(items, fn) { var i = 0, out = []; async function w() { while (i < items.length) { var it = items[i++]; try { var r = await fn(it); if (r != null) out.push(r); } catch (e) { } } } var ws = []; for (var k = 0; k < Math.min(16, items.length); k++) ws.push(w()); await Promise.all(ws); return out; }
+async function readJson(root, path) { var fs = await listFiles(await sub(root, path), '.json'); S.files += fs.length; return pool(fs, async function (f) { return JSON.parse(await (await f.getFile()).text()); }); }
+async function readJsonl(root, path, tool) { var fs = await listFiles(await sub(root, path), '.jsonl'); S.files += fs.length; var all = await pool(fs, async function (f) { var o = []; (await (await f.getFile()).text()).split(/\r?\n/).forEach(function (l) { if (l.trim()) { try { var j = JSON.parse(l); j.tool = tool; o.push(j); } catch (e) { } } }); return o; }); return [].concat.apply([], all); }
+async function readOne(root, name) { try { return JSON.parse(await (await (await root.getFileHandle(name)).getFile()).text()); } catch (e) { return null; } }
+
+// PU mapping = Layout Check: Linemapping.xlsx in the data folder (columns Line | PU)
+async function loadMap() {
+  S.mapErr = ''; S.map = null;
+  if (typeof XLSX === 'undefined') { S.mapErr = 'gateNoLib'; return; }
+  try {
+    var fh = await S.dir.getFileHandle('Linemapping.xlsx'), wb = XLSX.read(await (await fh.getFile()).arrayBuffer(), { type: 'array' });
+    var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null, blankrows: true });
+    S.map = SD.parseLineMap(rows); if (!Object.keys(S.map).length) S.mapErr = 'gateNoMap';
+  } catch (e) { S.mapErr = 'gateNoMap'; }
+}
+async function load() {
+  if (!S.dir) { render(); return; }
+  S.loading = true; S.files = 0; render();
+  try {
+    await loadMap(); render();
+    var r = await Promise.all([readJson(S.dir, 'validations'), readJson(S.dir, 'variations'), readJsonl(S.dir, 'activity', 'LC'),
+      readJson(S.dir, 'sam_saving/styles'), readJsonl(S.dir, 'sam_saving/activity', 'SAM'), readOne(S.dir, 'stylePlan.json'),
+      (async function () { var s = await sub(S.dir, 'sam_saving'); return (s && await readOne(s, 'style_plan.json')) || await readOne(S.dir, 'style_plan.json'); })(),
+      (async function () { var s = await sub(S.dir, 'prep'); return s ? await readOne(s, 'shortage.json') : null; })()]);
+    // plan: Layout Check plan (data\stylePlan.json) and SAM Saving plan (sam_saving\style_plan.json, else the Layout Check one); shortage = prep\shortage.json written by IE Bao cao may
+    S.d = { vals: r[0], vars: r[1], lcAct: r[2], saved: r[3], samAct: r[4], plan: r[5] || r[6] || { styles: {} }, samPlan: r[6] || r[5] || { styles: {} }, shortage: r[7], at: Date.now() };
+    S.err = '';
+  } catch (e) { S.err = e.message; S.d = null; }
+  S.loading = false; render();
+}
+async function chooseDir() {
+  var h; try { h = await showDirectoryPicker({ id: 'sdData', mode: 'read' }); } catch (e) { return; }
+  S.dir = h; S.pending = null; await kvSet('dir', h); await loadMap(); paintLogin();
+}
+async function reconnect() {                                           // the folder handle is remembered; granted = no click needed
+  var h = await kvGet('dir'); if (!h) return;
+  S.dirName = h.name;
+  try { var p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') S.dir = h; else S.pending = h; } catch (e) { S.pending = h; }
+}
+function from() { return S.per ? Date.now() - S.per * 864e5 : null; }
+
+// ---------- small builders ----------
+function tag(cls, txt) { return '<span class="tag ' + cls + '">' + esc(txt) + '</span>'; }
+function sev(cls, txt) { return '<span class="sev ' + cls + '">' + esc(txt) + '</span>'; }
+function kpi(open, label, pill, big, unit, foot) { return '<button class="kpi" data-open="' + open + '"><div class="top"><span class="name">' + esc(label) + '</span>' + pill + '</div><div class="num">' + big + ' <small>' + esc(unit) + '</small></div><div class="foot">' + foot + '&nbsp;</div></button>'; }
+function table(head, rows, num) { return '<div class="scroll"><table><thead><tr>' + head.map(function (h, i) { return '<th' + (num && num[i] ? ' class="n"' : '') + '>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (num && num[i] ? ' class="n"' : '') + '>' + c + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + head.length + '" class="empty">' + esc(t('empty')) + '</td></tr>') + '</tbody></table></div>'; }
+function chipRow(items, cur, attr) { return '<div class="chips" style="margin-bottom:10px">' + items.map(function (x) { return '<button class="chip" ' + attr + '="' + esc(x[0]) + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
+function stack(tool, parts, label) { var seg = parts.filter(function (p) { return p[1] > 0; }); return '<div class="stack" role="group" aria-label="' + esc(label) + '">' + seg.map(function (p) { return '<i class="' + p[2] + '" data-flow="' + tool + '|' + p[0] + '" style="flex:' + p[1] + '" tabindex="0" role="button" aria-label="' + esc(p[3] + ' ' + p[1]) + '" title="' + esc(p[3] + ' ' + p[1]) + '"></i>'; }).join('') + '</div><div class="legend">' + parts.map(function (p) { return '<button class="lg" data-flow="' + tool + '|' + p[0] + '" style="--c:var(' + p[4] + ')">' + esc(p[3] + ' ' + p[1]) + '</button>'; }).join('') + '</div>'; }
+var LCST = { PASS: ['stPass', 't-ok'], ACCEPTED: ['stAcc', 't-ok'], FAIL: ['stFail', 't-bad'], NC: ['stNotChecked', 't-warn'] };
+var SAMST = { SAVED: ['stSaved', 't-ok'], D3: ['stD3', 't-bad'], D7: ['stD7', 't-warn'], D14: ['stD8', 't-mute'] };
+
+// ---------- screens ----------
+// ---------- login: one time, then remembered (same as Layout Check: name, PU, data folder) ----------
+function puOptions() {
+  var pus = S.map ? SD.puChoices(S.map) : [], saved = lsGet('sd_pu');
+  if (!pus.length && saved && saved !== '*') pus = [saved];
+  return pus;
+}
+function paintLogin() {
+  var dirOk = !!(S.dir || S.pending), name = S.dir ? S.dir.name : (S.pending ? S.pending.name : '');
+  $('lgDir').innerHTML = (dirOk ? '✅ ' : '❌ ') + esc(t('dataFolder')) + ': ' + (dirOk ? '<b>' + esc(name) + '</b>' : esc(t('notChosen')));
+  $('lgDirBtn').textContent = dirOk ? t('change') : t('choose');
+  var pus = puOptions(), cur = $('lgPU').value || lsGet('sd_pu') || '', sel = $('lgPU');
+  sel.innerHTML = pus.map(function (p) { return '<option value="' + esc(p) + '">' + esc(p) + '</option>'; }).join('') + (pus.length ? '<option value="*">' + esc(t('gateAll')) + '</option>' : '');
+  sel.value = (cur === '*' || pus.indexOf(cur) >= 0) ? cur : (pus[0] || ''); sel.disabled = !pus.length;
+  $('lgMsg').textContent = S.mapErr ? t(S.mapErr) : ''; $('lgMsg').hidden = !S.mapErr;
+  if (!$('lgName').value) $('lgName').value = lsGet('sd_name') || '';
+  [].forEach.call(document.querySelectorAll('#login [data-t]'), function (e) { e.textContent = t(e.dataset.t); });
+  $('lgName').placeholder = t('namePh');
+}
+function showLogin() { S.user = null; $('login').hidden = false; paintLogin(); render(); }
+async function startSession() {
+  var name = $('lgName').value.trim().replace(/\s+/g, ' '), msg = $('lgMsg'); msg.hidden = true;
+  if (name.length < 2) { msg.textContent = t('needName'); msg.hidden = false; return; }
+  if (!S.dir && S.pending) { try { if ((await S.pending.requestPermission({ mode: 'read' })) === 'granted') { S.dir = S.pending; S.pending = null; } } catch (e) { } }
+  if (!S.dir) { msg.textContent = t('needFolder'); msg.hidden = false; return; }
+  if (!S.map) await loadMap(); paintLogin();
+  var pu = $('lgPU').value; if (!pu) { msg.textContent = S.mapErr ? t(S.mapErr) : t('needFolder'); msg.hidden = false; return; }
+  lsSet('sd_name', name); lsSet('sd_pu', pu); S.user = { name: name }; S.pu = pu === '*' ? '' : pu; S.attF = 'ALL'; $('login').hidden = true; load();
+}
+function ctlHtml() {
+  var pus = S.map ? SD.puChoices(S.map) : [], cur = S.pu === '' ? '*' : S.pu;
+  var h = '<div class="seg" role="group" aria-label="' + esc(t('puSegLbl')) + '">' + pus.map(function (p) { return '<button data-pu="' + esc(p) + '" aria-pressed="' + (p === cur) + '">' + esc(p) + '</button>'; }).join('') + '<button data-pu="*" aria-pressed="' + (cur === '*') + '">' + esc(t('gateAll')) + '</button></div>';
+  h += '<div class="seg" role="group" aria-label="' + esc(t('perLbl')) + '">' + [[7, t('d7')], [30, t('d30')], [90, t('d90')], [0, t('all')]].map(function (x) { return '<button data-per="' + x[0] + '" aria-pressed="' + (S.per === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+  h += '<div class="seg" role="group"><button data-wk="-1" title="' + esc(t('wkPrev')) + '" aria-label="' + esc(t('wkPrev')) + '">◀</button><span class="wkt">' + esc(wkText(S.wk)) + '</span><button data-wk="1" title="' + esc(t('wkNext')) + '" aria-label="' + esc(t('wkNext')) + '">▶</button><button data-wk="0">' + esc(t('wkThis')) + '</button></div>';
+  return h;
+}
+function compute() {
+  var d = S.d, pu = S.pu, o = { pu: pu, from: from(), now: Date.now(), lineMap: S.map || {}, plan: d.plan, weekStart: S.wk }, r = {};
+  r.o = o; r.sam = SD.samSummary(d.saved, d.samPlan, o); r.lc = SD.lcSummary(d.vals, d.vars, o);
+  r.lcw = SD.lcWeek(d.vals, d.plan, o); r.samw = SD.samWeek(d.saved, d.samPlan, o); r.prep = SD.prepStatus(d.shortage, { pu: pu });
+  r.at = SD.attention(r.sam, r.lc, r.prep, { max: 500, now: o.now });
+  return r;
+}
+function dashboard() {
+  var host = $('main'), d = S.d;
+  if (!d) { host.innerHTML = '<div class="card"><div class="empty">' + esc(S.loading ? t('loading') : t('err', [S.err || ''])) + '</div></div>'; return; }
+  var c = compute(), sam = c.sam, lc = c.lc, lcw = c.lcw, samw = c.samw, prep = c.prep, at = c.at;
+  var flagged = lc.fails.filter(function (f) { return f.rounds >= 2; }).length, urgent = sam.pending.filter(function (x) { return x.daysLeft <= 3; }).length;
+  // 1. three tiles
+  var f = lcw.counts.FAIL, nc = lcw.counts.NC;
+  var h = '<div class="kpis">' +
+    kpi('LC', t('tLc'), f ? sev('t-bad', t('sevAct', [f])) : nc ? sev('t-warn', t('sevNC', [nc])) : sev('t-ok', t('sevOk')), f, t('tFailWeek'), esc(t('tLcSub', [lcw.done, lcw.total])) + (flagged ? ' · ' + esc(t('tFlagAll', [flagged])) : '')) +
+    (prep ? kpi('PREP', t('tPrep'), prep.counts.SHORT ? sev('t-bad', t('sevShort', [prep.counts.SHORT])) : prep.counts.TIGHT ? sev('t-warn', t('sevTight', [prep.counts.TIGHT])) : sev('t-ok', t('sevOk')), prep.totalShort, t('tPrepUnit'), esc(t('tPrepSub', [SD.dm(prep.firstShort) || '–', prep.counts.SHORT, prep.groups.length])))
+      : kpi('PREP', t('tPrep'), sev('t-info', t('sevNoData')), '–', '', esc(t('tPrepNone')))) +
+    kpi('SAM', t('tSam'), urgent ? sev('t-bad', t('sevD3', [urgent])) : sev('t-ok', t('sevSamOk')), fmt(sam.saving, 1), t('tSamUnit', [fmt(sam.pct, 0)]), esc(t('tSamSub', [samw.counts.SAVED, samw.total]))) + '</div>';
+  // 2. needs attention + saved per week
+  var items = at.all.filter(function (x) { return S.attF === 'ALL' || x.tool === S.attF; }), lim = S.attMore ? 500 : 6, shown = items.slice(0, lim), bad = shown.filter(function (x) { return x.sev === 'bad'; }), soon = shown.filter(function (x) { return x.sev !== 'bad'; });
+  var rowH = function (x) { var open = ({ LC: 'LC', SAM: 'SAM', IBM: 'PREP' })[x.tool], lab = ({ flag: t('tagFlag'), fail: t('tagFail'), short: t('tagShort'), d3: t('tagD3'), soon: t('tagSoon') })[x.tag] || x.tag; return '<button class="row" data-open="' + open + '"><span class="ic ' + (x.sev === 'bad' ? 't-bad' : 't-warn') + '">' + (x.sev === 'bad' ? '!' : '•') + '</span><span>' + esc(t(x.key, x.args)) + '</span><span class="meta"><span class="tool">' + esc(x.tool) + '</span>' + tag(x.sev === 'bad' ? 't-bad' : 't-warn', lab) + '</span><span>›</span></button>'; };
+  var filt = [['ALL', t('attAll') + ' ' + at.total], ['LC', 'LC ' + at.byTool.LC], ['SAM', 'SAM ' + at.byTool.SAM], ['IBM', 'IBM ' + at.byTool.IBM]];
+  h += '<div class="grid"><div><section class="card"><div class="hd"><h2>' + esc(t('attTitle')) + ' <span class="cnt">' + at.total + '</span></h2>' + chipRow(filt, S.attF, 'data-attf').replace('margin-bottom:10px', 'margin:0') + '</div>' +
+    (shown.length ? (bad.length ? '<div class="grp">' + sev('t-bad', t('grpNow')) + ' ' + bad.length + '</div>' + bad.map(rowH).join('') : '') + (soon.length ? '<div class="grp">' + sev('t-warn', t('grpSoon')) + ' ' + soon.length + '</div>' + soon.map(rowH).join('') : '') : '<div class="empty">' + esc(t('attNone')) + '</div>') +
+    (items.length > 6 ? '<button class="more" data-more="1">' + esc(S.attMore ? t('showLess') : t('showMore', [items.length - 6])) + '</button>' : '') + '</section>';
+  // work flow (week)
+  var lcp = [['PASS', lcw.counts.PASS, 'c-ok', t('stPass'), '--ok'], ['ACCEPTED', lcw.counts.ACCEPTED, 'c-okl', t('stAcc'), '--okl'], ['FAIL', lcw.counts.FAIL, 'c-bad', t('stFail'), '--bad'], ['NC', lcw.counts.NC, 'c-warn', t('stNotChecked'), '--amber']];
+  var smp = [['SAVED', samw.counts.SAVED, 'c-ok', t('stSaved'), '--ok'], ['D14', samw.counts.D14, 'c-mute', t('stD8'), '--gray'], ['D7', samw.counts.D7, 'c-warn', t('stD7'), '--amber'], ['D3', samw.counts.D3, 'c-bad', t('stD3'), '--bad']];
+  var prp = prep ? [['ENOUGH', prep.counts.ENOUGH, 'c-ok', t('stEnough'), '--ok'], ['TIGHT', prep.counts.TIGHT, 'c-warn', t('stTight', [10]), '--amber'], ['SHORT', prep.counts.SHORT, 'c-bad', t('stShort'), '--bad']] : null;
+  h += '<section class="card"><div class="hd"><h2>' + esc(t('flowTitle')) + '</h2><span class="muted small">' + esc(t('flowHint')) + '</span></div>' +
+    '<div class="flow"><div class="lbl"><button class="lnk" data-flow="LC|ALL"><b>' + esc(t('tLc')) + '</b></button><span class="muted small">' + esc(t('flowLc', [lcw.done, lcw.total])) + '</span></div>' + stack('LC', lcp, t('tLc')) + '</div>' +
+    '<div class="flow"><div class="lbl"><button class="lnk" data-flow="PREP|ALL"><b>' + esc(t('tPrep')) + '</b></button><span class="muted small">' + (prep ? esc(t('flowPrep', [prep.groups.length])) : esc(t('tPrepNone'))) + '</span></div>' + (prp ? stack('PREP', prp, t('tPrep')) : '') + '</div>' +
+    '<div class="flow"><div class="lbl"><button class="lnk" data-flow="SAM|ALL"><b>' + esc(t('tSam')) + '</b></button><span class="muted small">' + esc(t('flowSam', [samw.done, samw.total])) + '</span></div>' + stack('SAM', smp, t('tSam')) + '</div></section></div>';
+  // right column: saved per week (click = styles + saving % + operations), who did what, recent activity
+  var wk = sam.byWeek.slice(-8), mx = Math.max.apply(null, wk.map(function (x) { return x.n; }).concat([1]));
+  var perMap = {}; sam.byPerson.forEach(function (x) { perMap[x.name] = perMap[x.name] || { sam: 0, lc: 0 }; perMap[x.name].sam = x.n; }); lc.byPerson.forEach(function (x) { perMap[x.name] = perMap[x.name] || { sam: 0, lc: 0 }; perMap[x.name].lc = x.n; });
+  var who = Object.keys(perMap).sort(function (a, b) { return perMap[b].sam + perMap[b].lc - perMap[a].sam - perMap[a].lc; }).slice(0, 6), wmax = Math.max.apply(null, who.map(function (n) { return perMap[n].sam + perMap[n].lc; }).concat([1]));
+  var fd = SD.feed((d.lcAct || []).concat(d.samAct || []), { from: from(), max: 4 });
+  h += '<div><section class="card"><div class="hd"><h2>' + esc(t('savedWkTitle')) + '</h2><span class="muted small">' + esc(t('tSam')) + '</span></div>' +
+    (wk.length ? '<div class="bars" role="group" aria-label="' + esc(t('savedWkTitle')) + '">' + wk.map(function (x) { return '<button data-saved="' + x.week + '" aria-pressed="' + (x.week === S.wk) + '" title="' + esc(wkText(x.week) + ': ' + x.n) + '"><span>' + x.n + '</span><i style="height:' + Math.max(4, Math.round(x.n / mx * 60)) + 'px"></i><span>W' + isoWeekNo(x.week) + '</span></button>'; }).join('') + '</div>' : '<div class="muted small">' + esc(t('empty')) + '</div>') + '</section>' +
+    '<section class="card"><div class="hd"><h2>' + esc(t('whoTitle')) + '</h2><span class="muted small">' + esc(S.per ? t('d' + S.per) : t('all')) + '</span></div>' + (who.length ? who.map(function (n) { var v = perMap[n]; return '<div class="person"><span>' + esc(n) + '</span><div class="pbar"><i style="width:' + Math.round((v.sam + v.lc) / wmax * 100) + '%"></i></div><span class="muted small">' + esc(t('whoRow', [v.sam, v.lc])) + '</span></div>'; }).join('') : '<div class="muted small">' + esc(t('empty')) + '</div>') + '</section>' +
+    '<section class="card"><div class="hd"><h2>' + esc(t('feedTitle')) + '</h2><button class="small" data-open="ACT">' + esc(t('attAll')) + '</button></div>' + (fd.length ? fd.map(function (e) { return '<div class="person" style="grid-template-columns:96px 1fr 44px"><span class="muted small">' + esc(dd(e.at) + ' ' + p2(new Date(e.at).getHours()) + ':' + p2(new Date(e.at).getMinutes())) + '</span><span>' + esc((e.by ? e.by + ' · ' : '') + e.what + ' ' + e.style) + '</span><span class="tool">' + esc(e.tool) + '</span></div>'; }).join('') : '<div class="muted small">' + esc(t('empty')) + '</div>') + '</section></div></div>';
+  h += '<div class="muted small">' + esc(t('foot')) + '</div>';
+  host.innerHTML = h;
+}
+
+// ---------- drawer ----------
+function openDrawer(kind, st, el) { S.dr = { kind: kind, st: st || 'ALL', el: el || null }; S.dpu = S.pu || ''; drawer(true); }
+function closeDrawer() { var el = S.dr && S.dr.el; S.dr = null; drawer(); if (el && document.body.contains(el)) el.focus(); }
+function wkSwitch() { return '<div class="dwk"><button data-wk="-1" aria-label="' + esc(t('wkPrev')) + '">◀</button><b>' + esc(wkText(S.wk)) + '</b><button data-wk="1" aria-label="' + esc(t('wkNext')) + '">▶</button><button data-wk="0">' + esc(t('wkThis')) + '</button></div>'; }
+function drawer(focus) {
+  var on = !!(S.dr && S.d); $('drawer').classList.toggle('on', on); $('scrim').classList.toggle('on', on); if (!on) return;
+  var k = S.dr.kind, st = S.dr.st, c = compute(), title = '', body = '';
+  if (k === 'LC' || k === 'SAM') {
+    var W = k === 'LC' ? c.lcw : c.samw, ST = k === 'LC' ? LCST : SAMST, order = Object.keys(ST), rows = W.rows.filter(function (r) { return st === 'ALL' || r.status === st; });
+    title = t(k === 'LC' ? 'tLc' : 'tSam');
+    body = wkSwitch() + chipRow([['ALL', t('xAll', [W.total])]].concat(order.map(function (s) { return [s, t(ST[s][0]) + ' ' + W.counts[s]]; })), st, 'data-dst') +
+      table([t('style'), t('xLine'), t('first'), t('xStatus'), t(k === 'LC' ? 'xChecked' : 'xSavedBy')], rows.map(function (r) { return [esc(r.style), esc(r.lines), dd(r.first), tag(ST[r.status][1], t(ST[r.status][0])), esc(r.by ? r.by + (k === 'LC' && r.rounds > 1 ? ' · ' + r.rounds : '') + (k === 'SAM' && r.saving != null ? ' · −' + fmt(r.saving, 2) : '') : '–')]; })) + '<p class="muted small">' + esc(t('dWeekNote')) + '</p>';
+  } else if (k === 'SAVED') {
+    var V = SD.samSavedWeek(S.d.saved, S.d.samPlan, { weekStart: S.wk, pu: S.pu, lineMap: S.map || {} });
+    title = t('savedWkDrawer', [isoWeekNo(S.wk)]);
+    body = wkSwitch() + '<p><b>' + esc(t('savedWkTotal', [V.total.n, fmt(V.total.saving, 2), fmt(V.total.pct, 1), V.total.opsSaved, V.total.opsTotal])) + '</b></p>' +
+      table([t('style'), t('puCol'), t('xSavedBy'), t('xSavedAt'), t('xVerA'), t('xFinal'), t('xSave'), t('xPct'), t('xOps')], V.rows.map(function (r) { return [esc(r.style), esc(r.pu), esc(r.by), dd(r.at), fmt(r.verA, 2), fmt(r.final, 2), fmt(r.saving, 2), fmt(r.pct, 1) + ' %', r.opsSaved + ' / ' + r.opsTotal]; }), [0, 0, 0, 0, 1, 1, 1, 1, 1]) + '<p class="muted small">' + esc(t('savedWkNote')) + '</p>';
+  } else if (k === 'PREP') {
+    title = t('tPrep'); var P = SD.prepStatus(S.d.shortage, { pu: S.dpu });
+    if (!P) body = '<p class="muted">' + esc(t('pNoSnap')) + '</p>';
+    else body = '<h3 style="margin-top:0">1 · ' + esc(t('p1')) + '</h3>' + table([t('xGroup'), t('xNeed'), t('xAvail'), t('xShortC'), t('xFirst'), t('xStatus')], P.groups.map(function (g) { return [esc(g.group), g.need, g.avail, g.short ? tag(g.status === 'SHORT' ? 't-bad' : 't-warn', g.short) : '0', esc(g.firstShort ? SD.dm(g.firstShort) : '–'), tag(({ SHORT: 't-bad', TIGHT: 't-warn', ENOUGH: 't-ok' })[g.status], g.status === 'SHORT' ? t('stShort') : g.status === 'TIGHT' ? t('stTight', [10]) : t('stEnough'))]; }), [0, 1, 1, 1, 0, 0]) +
+      '<p class="muted small">' + esc(t('pNote1')) + (P.at ? ' ' + esc(t('pSnapAt', [dtm(P.at), P.by])) : '') + '</p>' +
+      '<h3>2 · ' + esc(t('p2', [S.dpu || t('gateAll')])) + '</h3>' + chipRow(P.pus.map(function (p) { return [p, p]; }).concat([['', t('gateAll')]]), S.dpu, 'data-dpu') +
+      table([t('xGroup'), t('xInUse'), t('xPrepped'), t('xIdle')], P.puUse.map(function (g) { return [esc(g.group), g.inUse, g.prepped, g.idle]; }), [0, 1, 1, 1]) + '<p class="muted small">' + esc(t('pNote2')) + '</p>';
+  } else {
+    title = t('feedTitle'); var fd = SD.feed((S.d.lcAct || []).concat(S.d.samAct || []), { from: from(), max: 80 }); S.feedRows = fd;
+    body = '<div style="margin-bottom:8px"><button id="bCsv">' + esc(t('exportCsv')) + '</button></div>' + table([t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')], fd.map(function (e) { return [dtm(e.at), tag('t-info', e.tool), esc(e.by), esc(e.what), esc(e.style), esc(String(e.detail).slice(0, 120))]; }));
+  }
+  $('dtitle').textContent = title; $('dbody').innerHTML = body; $('dclose').setAttribute('aria-label', t('closeLbl'));
+  if ($('bCsv')) $('bCsv').onclick = exportCsv; if (focus) $('drawer').focus();
+}
+function exportCsv() { var rows = [[t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')]].concat((S.feedRows || []).map(function (e) { return [new Date(e.at).toISOString(), e.tool, e.by, e.what, e.style, e.detail]; })); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([SD.csv(rows)], { type: 'text/csv' })); a.download = 'supervisor_activity.csv'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }
+
+function render() {
+  [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = t(e.dataset.t); });
+  [].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.classList.toggle('on', b.dataset.lang === LANG); });
+  var inDash = !!(S.user && S.dir && S.pu !== null); $('bRef').hidden = !inDash; $('btnLogout').hidden = !inDash; $('userChip').hidden = !inDash; $('userChip').textContent = S.user ? '👤 ' + S.user.name : ''; $('ctl').innerHTML = inDash ? ctlHtml() : '';
+  $('msg').innerHTML = S.dir && S.d && !S.loading ? '<span class="dot"></span>' + esc(t('loaded', [S.files, dtm(S.d.at)])) : esc(S.loading ? t('loading') : '');
+  if (inDash) dashboard(); else $('main').innerHTML = '';
+  drawer();
+}
+document.addEventListener('click', function (e) {
+  var b;
+  if ((b = e.target.closest('[data-pu]'))) { var v = b.dataset.pu; lsSet('sd_pu', v); S.pu = v === '*' ? '' : v; S.attF = 'ALL'; return render(); }
+  if ((b = e.target.closest('[data-per]'))) { S.per = +b.dataset.per; lsSet('sd_per', String(S.per)); return render(); }
+  if ((b = e.target.closest('[data-wk]'))) { var n = +b.dataset.wk; S.wk = n === 0 ? SD.weekStart(Date.now()) : SD.addDays(S.wk, 7 * n); return render(); }
+  if ((b = e.target.closest('[data-flow]'))) { var f = b.dataset.flow.split('|'); return openDrawer(f[0], f[1], b); }
+  if ((b = e.target.closest('[data-saved]'))) { S.wk = +b.dataset.saved; render(); return openDrawer('SAVED', 'ALL', null); }
+  if ((b = e.target.closest('[data-open]'))) return openDrawer(b.dataset.open, 'ALL', b);
+  if ((b = e.target.closest('[data-attf]'))) { S.attF = b.dataset.attf; return render(); }
+  if ((b = e.target.closest('[data-more]'))) { S.attMore = !S.attMore; return render(); }
+  if ((b = e.target.closest('[data-dst]'))) { S.dr.st = b.dataset.dst; return drawer(); }
+  if ((b = e.target.closest('[data-dpu]'))) { S.dpu = b.dataset.dpu; return drawer(); }
+  if (e.target.id === 'scrim' || e.target.closest('#dclose')) return closeDrawer();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && S.dr) return closeDrawer();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('i[data-flow]')) { e.preventDefault(); e.target.click(); }
+});
+$('lgDirBtn').onclick = chooseDir; $('lgStart').onclick = startSession; $('btnLogout').onclick = showLogin;
+$('lgName').onkeydown = function (e) { if (e.key === 'Enter') startSession(); };
+$('bRef').onclick = function () { load(); };
+[].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.onclick = function () { LANG = b.dataset.lang; lsSet('ie_site_lang', LANG); document.documentElement.lang = LANG; render(); paintLogin(); }; });
+S.per = lsGet('sd_per') != null && [0, 7, 30, 90].indexOf(+lsGet('sd_per')) >= 0 ? +lsGet('sd_per') : 30; S.wk = SD.weekStart(Date.now());
+document.documentElement.lang = LANG;
+// start: remembered name + PU + a folder that is still allowed -> straight in; otherwise the login (prefilled) and one click on Start
+(async function () {
+  await reconnect(); if (S.dir) await loadMap();
+  var nm = (lsGet('sd_name') || '').trim(), pu = lsGet('sd_pu');
+  if (S.dir && nm.length >= 2 && pu && !S.mapErr && (pu === '*' || (S.map && SD.puChoices(S.map).indexOf(pu) >= 0))) { S.user = { name: nm }; S.pu = pu === '*' ? '' : pu; $('login').hidden = true; load(); }
+  else { paintLogin(); render(); }
+})();

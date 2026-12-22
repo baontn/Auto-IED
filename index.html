@@ -29,6 +29,10 @@ ul{margin:8px 0 0 18px;padding:0}a{color:var(--accent)}
 <div class="muted" data-t="intro">Mở bằng Chrome hoặc Edge. Dữ liệu (layout, thư mục data, kết quả kiểm tra) vẫn nằm trên máy và thư mục chung của bạn; trang này chỉ cung cấp chương trình.</div>
 
 <div class="grid">
+<div class="card"><h2>Supervisor Dashboard <span class="tag">v1.1</span></h2>
+<div class="muted" data-t="sdDesc">Bảng điều khiển cho Giám sát: tiến độ Layout Check, IE Báo cáo máy và SAM Saving từ thư mục data. Chỉ xem.</div>
+<div class="acts"><a class="btn" href="dashboard/SupervisorDashboard.html" data-t="openSd">Mở Supervisor Dashboard</a><a class="btn sec" id="manSd" href="manual/supervisor-dashboard.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
+
 <div class="card"><h2>Layout Check <span class="tag">V4.5.2</span></h2>
 <div class="muted" data-t="lcDesc">Kiểm tra layout so với CSDL máy theo nhóm máy: Nhân viên IE, IE Báo cáo máy, IE Tech, Giám sát.</div>
 <div class="acts"><a class="btn" href="layout-check/LayoutCheck.html" data-t="openLc">Mở Layout Check</a><a class="btn sec" id="manLc" href="manual/layout-check.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
@@ -37,9 +41,9 @@ ul{margin:8px 0 0 18px;padding:0}a{color:var(--accent)}
 <div class="muted" data-t="ibmDesc">Cập nhật MACHINE DATABASE, phân tích thiếu máy, chuẩn bị máy, IE Tech duyệt, chốt báo cáo, nhật ký.</div>
 <div class="acts"><a class="btn" href="ie-bao-cao-may/IE_BaoCaoMay.html" data-t="openIbm">Mở IE Báo cáo máy</a><a class="btn sec" id="manIbm" href="manual/ie-bao-cao-may.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
 
-<div class="card"><h2>PPC <span class="tag">v1.3</span></h2>
-<div class="muted" data-t="ppcDesc">Ứng dụng riêng cho PPC (tách từ IE Báo cáo máy): nối MC Report, kế hoạch và layout; xem Kế hoạch, Layout giống nhau, So khớp thao tác. Chỉ xem.</div>
-<div class="acts"><a class="btn" href="ppc/PPC.html" data-t="openPpc">Mở PPC</a><a class="btn sec" id="manPpc" href="manual/ppc.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
+<div class="card"><h2>SAM Saving <span class="tag">V1.6.1</span></h2>
+<div class="muted" data-t="ssDesc">Thư viện SAM chuẩn (MK026 &lt; Version A, lọc theo ngày hiệu lực mới nhất), nạp Master Plan theo tuần, so sánh từng mã hàng, đề xuất SAM MK026 và lưu code Saving mới kèm ngày, người làm và mã hàng nguồn.</div>
+<div class="acts"><a class="btn" href="sam-saving/SamSaving.html" data-t="openSs">Mở SAM Saving</a><a class="btn sec" id="manSs" href="manual/sam-saving.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
 
 <div class="card"><h2>Non C&amp;M Calculation <span class="tag">V1.10.4</span></h2>
 <div class="muted" data-t="mdDesc">Tính số máy cần theo kế hoạch từ file Data Conso: chọn loại máy, CM, khách hàng, giờ làm việc, hiệu suất; xem theo ngày, trung bình tuần (T2-T7), trung bình tháng và kế hoạch chi tiết; xuất Excel mỗi loại máy một sheet.</div>
@@ -49,13 +53,13 @@ ul{margin:8px 0 0 18px;padding:0}a{color:var(--accent)}
 <div class="muted" data-t="lsDesc">Mô phỏng bố trí chuyền theo tỷ lệ: mở layout Excel (hình vẽ hoặc ô) hoặc dán ảnh, kéo, xoay máy, chuyền nhánh, trình tự và quãng đường di chuyển, xem 3D, lưu dự án, mô phỏng WIP theo SAM, hiệu suất và số người của chuyền.</div>
 <div class="acts"><a class="btn" href="layout-sim/LayoutSim.html" data-t="openLs">Mở Layout Sim</a><a class="btn sec" id="manLs" href="manual/layout-sim.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
 
+<div class="card"><h2>PPC <span class="tag">v1.3</span></h2>
+<div class="muted" data-t="ppcDesc">Ứng dụng riêng cho PPC (tách từ IE Báo cáo máy): nối MC Report, kế hoạch và layout; xem Kế hoạch, Layout giống nhau, So khớp thao tác. Chỉ xem.</div>
+<div class="acts"><a class="btn" href="ppc/PPC.html" data-t="openPpc">Mở PPC</a><a class="btn sec" id="manPpc" href="manual/ppc.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
+
 <div class="card"><h2>3D Gá &amp; dụng cụ may <span class="tag">v1.7</span></h2>
 <div class="muted" data-t="d3Desc">Thiết kế gá, mẫu, thước canh và dụng cụ hỗ trợ may bằng 3D (không cần biết 3D), có sẵn ví dụ, có gộp / cắt hình, offset, bánh xe, tay cầm, bàn mẫu, thước đo, tạo 3D từ ảnh; xuất PDF có logo Crystal Martin Vietnam và tên IE, hoặc file STL, OBJ, DXF cho CAD.</div>
 <div class="acts"><a class="btn" href="design3d/Design3D.html" data-t="openD3">Mở 3D Gá &amp; dụng cụ may</a><a class="btn sec" id="manD3" href="manual/design3d.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
-
-<div class="card"><h2>SAM Saving <span class="tag">V1.6.1</span></h2>
-<div class="muted" data-t="ssDesc">Thư viện SAM chuẩn (MK026 &lt; Version A, lọc theo ngày hiệu lực mới nhất), nạp Master Plan theo tuần, so sánh từng mã hàng, đề xuất SAM MK026 và lưu code Saving mới kèm ngày, người làm và mã hàng nguồn.</div>
-<div class="acts"><a class="btn" href="sam-saving/SamSaving.html" data-t="openSs">Mở SAM Saving</a><a class="btn sec" id="manSs" href="manual/sam-saving.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
 </div>
 
 <div class="muted" data-t="foot">Lần đầu mở bằng đường dẫn này, chọn lại các thư mục (trình duyệt ghi nhớ theo địa chỉ trang). Sau khi cập nhật, nhấn Ctrl+F5 để lấy bản mới.</div>
@@ -68,6 +72,7 @@ ibmDesc:'Update the MACHINE DATABASE, analyse machine shortage, prep machines, I
 mdDesc:'Machine demand from the plan using the Data Conso file: pick machine types, CM, customer, working hours, efficiency; view by day, weekly average (Mon-Sat), monthly average and detail plan; Excel export with one sheet per machine type.',openMd:'Open Non C&M Calculation',
 lsDesc:'Line layout to scale: open a layout Excel file (shapes or cells) or paste a picture, drag and rotate machines, branch line, sequence and flow distance, 3D view, projects, WIP simulation from SAM, efficiency and line headcount.',openLs:'Open Layout Sim',
 d3Desc:'Design jigs, templates, seam guides and sewing aids in 3D (no 3D knowledge needed), with ready examples, with merge / cut, offset, wheels, handles, sample tables, a ruler and picture-to-3D; export a PDF with the Crystal Martin Vietnam logo and the IE name, or STL, OBJ, DXF files for CAD.',openD3:'Open 3D fixtures & sewing tools',
+sdDesc:'A dashboard for the Supervisor: progress of Layout Check, IE Báo cáo máy and SAM Saving from the data folder. View only.',openSd:'Open Supervisor Dashboard',
 ssDesc:'Core SAM Library (unique code, latest MK026 Eff Date, MK026 < Version A), weekly Master Plan view in Layout Check style, propose MK026 SAM per style, and save new IE savings back to the library with date, user and source style.',openSs:'Open SAM Saving',
 foot:'The first time you open it from this address, choose the folders again (the browser remembers per page address). After an update, press Ctrl+F5 to get the new version.',
 title:'IE tools: Layout Check and IE Báo cáo máy'}};
@@ -75,7 +80,7 @@ var els=[].slice.call(document.querySelectorAll('[data-t]')); els.forEach(functi
 function lang(){try{var l=localStorage.getItem('ie_site_lang');if(l==='vi'||l==='en')return l;}catch(e){}return 'vi';}
 function setLang(l){try{localStorage.setItem('ie_site_lang',l);}catch(e){}
   els.forEach(function(e){e.innerHTML=T[l][e.dataset.t];}); document.title=T[l].title; document.documentElement.lang=l;
-  document.getElementById('manLc').href='manual/layout-check'+(l==='en'?'.en':'')+'.html'; document.getElementById('manPpc').href='manual/ppc'+(l==='en'?'.en':'')+'.html'; document.getElementById('manIbm').href='manual/ie-bao-cao-may'+(l==='en'?'.en':'')+'.html'; document.getElementById('manMd').href='manual/machine-demand'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLs').href='manual/layout-sim'+(l==='en'?'.en':'')+'.html'; document.getElementById('manD3').href='manual/design3d'+(l==='en'?'.en':'')+'.html'; document.getElementById('manSs').href='manual/sam-saving'+(l==='en'?'.en':'')+'.html';
+  document.getElementById('manSd').href='manual/supervisor-dashboard'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLc').href='manual/layout-check'+(l==='en'?'.en':'')+'.html'; document.getElementById('manPpc').href='manual/ppc'+(l==='en'?'.en':'')+'.html'; document.getElementById('manIbm').href='manual/ie-bao-cao-may'+(l==='en'?'.en':'')+'.html'; document.getElementById('manMd').href='manual/machine-demand'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLs').href='manual/layout-sim'+(l==='en'?'.en':'')+'.html'; document.getElementById('manD3').href='manual/design3d'+(l==='en'?'.en':'')+'.html'; document.getElementById('manSs').href='manual/sam-saving'+(l==='en'?'.en':'')+'.html';
   [].forEach.call(document.querySelectorAll('.lang button'),function(b){b.classList.toggle('on',b.dataset.lang===l);});}
 [].forEach.call(document.querySelectorAll('.lang button'),function(b){b.onclick=function(){setLang(b.dataset.lang);};}); setLang(lang());
 </script></body></html>
