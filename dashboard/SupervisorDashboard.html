@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervisor Dashboard · Crystal IE</title>
+<link rel="icon" href="../icon.png">
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
+button,select{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--accent)} button.primary{background:var(--accent);color:var(--accent-tx);border-color:var(--accent);font-weight:600}
+.muted{color:var(--muted)} .small{font-size:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap;font-weight:500}
+.t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}.t-bad{background:var(--badbg);color:var(--bad)}.t-info{background:var(--infobg);color:var(--info)}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:10}
+header h1{font-size:16px;margin:0}
+.grow{margin-left:auto}.homebtn{color:var(--accent);text-decoration:none;font-size:13px}
+.lang button{padding:3px 8px;font-size:12px}.lang button.on{background:var(--sel);color:var(--accent);font-weight:600}
+main{padding:12px 16px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 4px}.card h3{font-size:13px;margin:12px 0 4px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.kpi .big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi.bad .big{color:var(--bad)}.kpi.ok .big{color:var(--ok)}.kpi.warn .big{color:var(--warn)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{max-height:320px;overflow:auto}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;min-width:80px}.bar>i{display:block;height:100%;background:var(--ok)}
+.empty{color:var(--muted);padding:10px 0}
+#msg{padding:6px 16px}
+svg text{fill:var(--muted);font-size:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v1.0</span><span class="muted small" data-t="sub"></span>
+  <span class="grow"></span>
+  <select id="fPu" aria-label="PU"></select>
+  <select id="fPer" aria-label="Period"><option value="7" data-t="d7"></option><option value="30" data-t="d30"></option><option value="90" data-t="d90"></option><option value="0" data-t="all"></option></select>
+  <button class="primary" id="bDir" data-t="connect"></button><button id="bRef" data-t="refresh"></button>
+  <a class="homebtn" href="../index.html" data-t="home"></a>
+  <span class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span>
+</header>
+<div id="msg" class="muted small"></div>
+<main id="main"></main>
+<script>
+// ===================== Supervisor Dashboard: pure logic (no DOM) =====================
+// Reads the records written by Layout Check, IE Báo cáo máy and SAM Saving into the shared `data` folder and summarises them. Nothing is written back.
+var SD = (function () {
+  var DAY = 864e5;
+  function up(s) { return String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ''); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function toMs(v) { if (v == null || v === '') return null; if (typeof v === 'number') return v > 20000 && v < 80000 ? Math.round((v - 25569) * DAY) : v; var m = Date.parse(v); return isNaN(m) ? null : m; }
+  function startOfDay(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  function weekStart(ms) { var d = new Date(startOfDay(ms)); var wd = (d.getDay() + 6) % 7; return new Date(d.getFullYear(), d.getMonth(), d.getDate() - wd).getTime(); }
+  function ageDays(atMs, nowMs) { return atMs == null ? null : Math.max(0, Math.floor((startOfDay(nowMs) - startOfDay(atMs)) / DAY)); }
+  function latestBy(list, keyFn, atFn) {                                   // latest record per key (ties: the later one in the list)
+    var m = {}; (list || []).forEach(function (r) { var k = keyFn(r); if (k == null || k === '') return; var a = String(atFn(r) || ''); if (!m[k] || a >= m[k].a) m[k] = { a: a, r: r }; });
+    return Object.keys(m).map(function (k) { return m[k].r; });
+  }
+  function inWindow(ms, fromMs) { return fromMs == null || (ms != null && ms >= fromMs); }
+  function bump(o, k, n) { o[k] = (o[k] || 0) + (n == null ? 1 : n); }
+  function round(x, d) { var f = Math.pow(10, d || 1); return Math.round(x * f) / f; }
+
+  // ---- PU of a planned style: the PU of the line(s) it first loads on ----
+  function puOfPlanStyle(p, lineMap, lineUnit) {
+    var set = {}; ((p && p.firstLines) || []).forEach(function (l) { var k = up(l); var pu = (lineMap && lineMap[k]) || (lineUnit && lineUnit[k]) || ''; if (pu) set[pu] = 1; });
+    var out = Object.keys(set); return out.length ? out : ['?'];
+  }
+
+  // ---- SAM Saving ----
+  // saved = records of sam_saving/styles/*.json { styleKey, style, savedAt, savedBy, summary{totalVerA,totalFinal,totalSaving,savingPct} }; plan = style_plan.json { styles{key:{style,firstDate(serial),firstLines,qty,baseline}}, lineUnit }
+  function samSummary(saved, plan, o) {
+    o = o || {}; var now = o.now || Date.now(), from = o.from == null ? null : o.from, pu = o.pu || '', lineMap = o.lineMap || {}, styles = (plan && plan.styles) || {}, lu = (plan && plan.lineUnit) || {};
+    var out = { n: 0, verA: 0, final: 0, saving: 0, pct: 0, sah: 0, sahKnown: 0, byPerson: [], byWeek: [], byPU: [], pending: [], plan: { total: 0, saved: 0 }, last: null }, per = {}, wk = {}, byPu = {};
+    var puFor = function (key) { return puOfPlanStyle(styles[key], lineMap, lu); };
+    var samePu = function (key) { return !pu || puFor(key).indexOf(pu) >= 0; };
+    (saved || []).forEach(function (r) {
+      var at = toMs(r.savedAt); if (!inWindow(at, from)) return; var sk = r.styleKey || up(r.style); if (!samePu(sk)) return;
+      var s = r.summary || {}, va = +s.totalVerA || 0, fi = +s.totalFinal || 0, sv = s.totalSaving != null ? +s.totalSaving : va - fi, qty = styles[sk] ? (+styles[sk].qty || 0) : 0, sah = qty ? qty * sv / 60 : 0;
+      out.n++; out.verA += va; out.final += fi; out.saving += sv; if (qty) { out.sah += sah; out.sahKnown++; }
+      var P = per[r.savedBy || '?'] = per[r.savedBy || '?'] || { name: r.savedBy || '?', n: 0, saving: 0, verA: 0, sah: 0, last: null }; P.n++; P.saving += sv; P.verA += va; P.sah += sah; if (at != null && (P.last == null || at > P.last)) P.last = at;
+      if (at != null) { var w = weekStart(at), W = wk[w] = wk[w] || { week: w, n: 0, saving: 0, sah: 0 }; W.n++; W.saving += sv; W.sah += sah; }
+      puFor(sk).forEach(function (p) { var B = byPu[p] = byPu[p] || { pu: p, n: 0, saving: 0, sah: 0, planned: 0 }; B.n++; B.saving += sv; B.sah += sah; });
+      if (at != null && (out.last == null || at > out.last.at)) out.last = { at: at, by: r.savedBy || '', style: r.style || sk };
+    });
+    out.pct = out.verA > 0 ? out.saving / out.verA * 100 : 0;
+    out.byPerson = Object.keys(per).map(function (k) { var P = per[k]; P.pct = P.verA > 0 ? P.saving / P.verA * 100 : 0; return P; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
+    out.byWeek = Object.keys(wk).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return wk[k]; });
+    // plan coverage: styles of the plan (not the baseline load) vs styles saved by an IE in the tool. MK026-done styles are NOT in the data folder, so "not saved here" can still be fine
+    var savedKey = {}; (saved || []).forEach(function (r) { savedKey[r.styleKey || up(r.style)] = 1; });
+    var today = startOfDay(now), horizon = o.horizonDays == null ? 14 : o.horizonDays;
+    Object.keys(styles).forEach(function (sk) {
+      var p = styles[sk]; if (p.baseline || !samePu(sk)) return; var fd = toMs(p.firstDate); if (fd == null) return;
+      out.plan.total++; var isSaved = !!savedKey[sk]; if (isSaved) out.plan.saved++;
+      puFor(sk).forEach(function (q) { var B = byPu[q] = byPu[q] || { pu: q, n: 0, saving: 0, sah: 0, planned: 0 }; B.planned++; });
+      var left = Math.round((fd - today) / DAY);
+      if (!isSaved && left <= horizon) out.pending.push({ key: sk, style: p.style || sk, customer: p.customer || '', pu: puFor(sk).join(', '), first: fd, daysLeft: left, qty: +p.qty || 0 });
+    });
+    out.pending.sort(function (a, b) { return a.daysLeft - b.daysLeft || a.style.localeCompare(b.style); });
+    out.byPU = Object.keys(byPu).sort().map(function (k) { return byPu[k]; });
+    return out;
+  }
+
+  // ---- Layout Check ----
+  // vals = validations/*.json { style, status PASS|ACCEPTED|FAIL, pu, user, savedAt }, acts = variations/*.json { style, action, by, at }
+  function lcSummary(vals, acts, o) {
+    o = o || {}; var now = o.now || Date.now(), from = o.from == null ? null : o.from, pu = o.pu || '';
+    var real = (vals || []).filter(function (v) { return v && v.status && v.status !== 'APPROVED' && (!pu || v.pu === pu); });
+    var rounds = {}; real.forEach(function (v) { bump(rounds, up(v.style)); });
+    var latest = latestBy(real, function (v) { return up(v.style); }, function (v) { return v.savedAt; });
+    var out = { total: latest.length, PASS: 0, ACCEPTED: 0, FAIL: 0, byPU: [], fails: [], recent: 0, byPerson: [], acts: {}, openActs: 0 }, byPu = {}, per = {};
+    latest.forEach(function (v) {
+      var at = toMs(v.savedAt); out[v.status] = (out[v.status] || 0) + 1;
+      var B = byPu[v.pu || '?'] = byPu[v.pu || '?'] || { pu: v.pu || '?', PASS: 0, ACCEPTED: 0, FAIL: 0, n: 0 }; B.n++; B[v.status] = (B[v.status] || 0) + 1;
+      if (v.status === 'FAIL') out.fails.push({ style: v.style, pu: v.pu || '?', by: v.user || '', at: at, age: ageDays(at, now), rounds: rounds[up(v.style)] });
+      if (inWindow(at, from)) { out.recent++; var P = per[v.user || '?'] = per[v.user || '?'] || { name: v.user || '?', n: 0, PASS: 0, ACCEPTED: 0, FAIL: 0 }; P.n++; P[v.status] = (P[v.status] || 0) + 1; }
+    });
+    out.fails.sort(function (a, b) { return (b.age || 0) - (a.age || 0) || a.style.localeCompare(b.style); });
+    out.byPU = Object.keys(byPu).sort().map(function (k) { return byPu[k]; });
+    out.byPerson = Object.keys(per).map(function (k) { return per[k]; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
+    var lastAct = latestBy(acts || [], function (a) { return up(a.style); }, function (a) { return a.at; });
+    lastAct.forEach(function (a) { bump(out.acts, a.action || '?'); if (a.action && a.action !== 'REOPEN' && !/FIXED|CLOSED|VERIFIED|DB_APPROVED/.test(a.action)) out.openActs++; });
+    return out;
+  }
+
+  // ---- IE Báo cáo máy: prep review, completion, actions ----
+  // props = prep/proposals, reviews = prep/reviews, complete = prep/complete, actions = prep/actions (latest per id)
+  function prepSummary(props, reviews, complete, actions, o) {
+    o = o || {}; var now = o.now || Date.now(), today = isoDay(now), pu = o.pu || '';
+    var latestFor = {}; (props || []).forEach(function (p) { (p.groups || []).forEach(function (g) { if (!latestFor[g] || String(p.at) > String(latestFor[g].at)) latestFor[g] = p; }); });
+    var last = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
+    var rows = {}; (props || []).forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (L && L !== p) return; if (pu && r.pu !== pu) return; rows[r.key + '@' + r.load] = r; }); });
+    var out = { rows: 0, PENDING: 0, KEPT: 0, ADJUSTED: 0, REMOVED: 0, overdue: 0, byGroup: [], proposals: (props || []).length, lastProp: null, complete: (complete || []).length, lastComplete: null, actions: { total: 0, byStatus: {}, byType: {}, open: [] } }, grp = {};
+    Object.keys(rows).forEach(function (k) {
+      var x = rows[k], r = last[x.key], st = 'PENDING';
+      if (r && !r.undo && r.decision !== 'DATE') st = r.decision === 'REMOVE' ? 'REMOVED' : r.decision === 'ADJUST' ? 'ADJUSTED' : 'KEPT';
+      out.rows++; out[st]++; var G = grp[x.group] = grp[x.group] || { group: x.group, rows: 0, PENDING: 0, overdue: 0 }; G.rows++;
+      if (st === 'PENDING') { G.PENDING++; if ((x.days || [])[0] && (x.days || [])[0] <= today) { out.overdue++; G.overdue++; } }
+    });
+    out.byGroup = Object.keys(grp).sort().map(function (k) { return grp[k]; }).sort(function (a, b) { return b.overdue - a.overdue || b.PENDING - a.PENDING || a.group.localeCompare(b.group); });
+    (props || []).forEach(function (p) { var a = toMs(p.at); if (a != null && (!out.lastProp || a > out.lastProp.at)) out.lastProp = { at: a, by: p.by || '' }; });
+    (complete || []).forEach(function (p) { var a = toMs(p.at || p.doneAt); if (a != null && (!out.lastComplete || a > out.lastComplete.at)) out.lastComplete = { at: a, by: p.by || p.user || '' }; });
+    var acts = latestBy(actions || [], function (a) { return a.id; }, function (a) { return a.at; });
+    acts.forEach(function (a) { if (a.status === 'CANCELLED') return; out.actions.total++; bump(out.actions.byStatus, a.status || '?'); bump(out.actions.byType, a.type || '?'); if (a.status === 'PLANNED') out.actions.open.push({ group: a.group, type: a.type, qty: a.qty, by: a.by || '', at: toMs(a.at), age: ageDays(toMs(a.at), now), note: a.note || '' }); });
+    out.actions.open.sort(function (a, b) { return (b.age || 0) - (a.age || 0); });
+    return out;
+  }
+
+  // ---- activity feed from the three tools ----
+  function feed(items, o) {
+    o = o || {}; var from = o.from == null ? null : o.from;
+    return (items || []).map(function (e) { return { at: toMs(e.at), tool: e.tool, by: e.user || e.by || '', what: e.action || e.type || '', style: e.style || '', detail: e.detail || e.note || '' }; })
+      .filter(function (e) { return e.at != null && inWindow(e.at, from); }).sort(function (a, b) { return b.at - a.at; }).slice(0, o.max || 60);
+  }
+  function csv(rows) { return '\ufeff' + rows.map(function (r) { return r.map(function (c) { var s = String(c == null ? '' : c); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }).join('\r\n') + '\r\n'; }
+  return { up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, prepSummary: prepSummary, feed: feed, csv: csv, round: round };
+})();
+if (typeof module !== 'undefined') module.exports = SD;
+
+// ===================== TEXTS (VI / EN) =====================
+var LANG = 'vi'; try { LANG = localStorage.getItem('ie_site_lang') === 'en' ? 'en' : 'vi'; } catch (e) { }
+var I18N = {
+  vi: {
+    title: 'Bảng điều khiển Giám sát', sub: 'Tiến độ Layout Check, IE Báo cáo máy và SAM Saving. Chỉ đọc thư mục data, không ghi gì.', home: 'Trang chủ', connect: 'Chọn thư mục data', refresh: '⟳ Làm mới', pu: 'PU', allPu: 'Tất cả PU', period: 'Thời gian', d7: '7 ngày', d30: '30 ngày', d90: '90 ngày', all: 'Tất cả',
+    needDir: 'Chọn thư mục data dùng chung (cùng thư mục của Layout Check, IE Báo cáo máy và SAM Saving).', loading: 'Đang đọc…', loaded: 'Đã đọc {0} file lúc {1}', noPerm: 'Cần cấp quyền đọc thư mục: bấm "Chọn thư mục data".', err: 'Lỗi: {0}', empty: 'Chưa có dữ liệu',
+    ovTitle: 'Tổng quan', ovSam: 'SAM đã tiết kiệm (IE lưu)', ovFail: 'Layout Check: Không đạt', ovPend: 'Prep chờ IE Tech', ovOver: 'Prep quá hạn', ovAct: 'Hành động thiếu máy chưa chốt', ovCost: 'Mã sắp lên chuyền chưa Saving',
+    samTitle: 'SAM Saving', samNote: 'Chỉ gồm mã do IE lưu trong công cụ SAM Saving. Mã đã có MK026 nằm trong file Excel trung tâm (xlsm), không có trong thư mục data, nên xem ở tab Dashboard của SAM Saving.',
+    kStyles: 'Mã hàng đã Saving', kSaving: 'SAM tiết kiệm', kPct: 'Tỷ lệ Saving', kSah: 'SAH tiết kiệm', kSahNote: '(Số lượng × ΔSAM / 60, chỉ mã có số lượng trên kế hoạch)', kCover: 'Phủ kế hoạch', kLast: 'Lần lưu gần nhất',
+    person: 'Người làm', styles: 'Mã hàng', saving: 'SAM tiết kiệm', pct: '%', sah: 'SAH', last: 'Gần nhất', week: 'Tuần', puCol: 'PU', planned: 'Trên kế hoạch', saved: 'Đã Saving',
+    pendTitle: 'Mã sắp lên chuyền chưa có Saving của IE (trong {0} ngày tới)', style: 'Mã hàng', customer: 'Khách hàng', first: 'Ngày lên chuyền', left: 'Còn lại', qty: 'Số lượng', overdue: 'quá hạn', d: ' ngày',
+    lcTitle: 'Layout Check', lcNote: 'Kết quả kiểm tra mới nhất của mỗi mã hàng (không tính ghi chú "Đã duyệt").', lcTotal: 'Mã đã kiểm tra', lcPass: 'Đạt', lcAcc: 'Chấp nhận', lcFail: 'Không đạt', lcRecent: 'Kiểm tra trong kỳ', failTitle: 'Mã Không đạt, lâu nhất trước', age: 'Số ngày', rounds: 'Lần kiểm', flag: 'Báo Giám sát (từ 2 lần)', by: 'Người', at: 'Lúc',
+    lcActs: 'Hành động mới nhất theo mã', lcOpen: 'Còn mở', 
+    prepTitle: 'IE Báo cáo máy: chuẩn bị máy', prepNote: 'Theo đề xuất mới nhất của từng nhóm máy và quyết định mới nhất của IE Tech.', pRows: 'Dòng chuẩn bị', pPend: 'Chờ IE Tech', pKept: 'Giữ', pAdj: 'Điều chỉnh', pRem: 'Bỏ', pOver: 'Quá hạn', group: 'Nhóm máy', pComplete: 'Hoàn tất duyệt', pLastProp: 'Đề xuất gần nhất', none: 'chưa có',
+    actTitle: 'Hành động thiếu máy', aType: 'Loại', aQty: 'SL', aNote: 'Ghi chú', aNone: 'Không có hành động đang dự kiến.', aPlanned: 'Dự kiến', aConf: 'Đã chốt',
+    feedTitle: 'Hoạt động gần đây', tool: 'Công cụ', what: 'Việc', detail: 'Chi tiết', exportCsv: '⬇ Xuất CSV', openTool: 'Mở công cụ',
+    foot: 'Chỉ xem. Không có kết nối mạng; dữ liệu nằm trong thư mục data. Số liệu phụ thuộc vào việc các công cụ đã ghi bản ghi vào thư mục này.'
+  },
+  en: {
+    title: 'Supervisor Dashboard', sub: 'Progress of Layout Check, IE Báo cáo máy and SAM Saving. Reads the data folder only, writes nothing.', home: 'Home', connect: 'Choose data folder', refresh: '⟳ Refresh', pu: 'PU', allPu: 'All PUs', period: 'Period', d7: '7 days', d30: '30 days', d90: '90 days', all: 'All',
+    needDir: 'Choose the shared data folder (the same folder used by Layout Check, IE Báo cáo máy and SAM Saving).', loading: 'Reading…', loaded: 'Read {0} files at {1}', noPerm: 'Read permission is needed: press "Choose data folder".', err: 'Error: {0}', empty: 'No data yet',
+    ovTitle: 'Overview', ovSam: 'SAM saved (by IE)', ovFail: 'Layout Check: Fail', ovPend: 'Prep waiting for IE Tech', ovOver: 'Prep overdue', ovAct: 'Shortage actions not confirmed', ovCost: 'Styles loading soon without Saving',
+    samTitle: 'SAM Saving', samNote: 'Only styles saved by an IE in the SAM Saving tool. Styles already on MK026 live in the central Excel file (xlsm), not in the data folder, so see the Dashboard tab of SAM Saving for them.',
+    kStyles: 'Styles with Saving', kSaving: 'SAM saved', kPct: 'Saving rate', kSah: 'SAH saved', kSahNote: '(Qty × ΔSAM / 60, only styles with a quantity on the plan)', kCover: 'Plan coverage', kLast: 'Last save',
+    person: 'Person', styles: 'Styles', saving: 'SAM saved', pct: '%', sah: 'SAH', last: 'Last', week: 'Week', puCol: 'PU', planned: 'On plan', saved: 'Saved',
+    pendTitle: 'Styles loading soon without an IE Saving (next {0} days)', style: 'Style', customer: 'Customer', first: 'Loading date', left: 'Left', qty: 'Qty', overdue: 'overdue', d: ' d',
+    lcTitle: 'Layout Check', lcNote: 'Latest check result of every style ("Approved" notes are not counted).', lcTotal: 'Styles checked', lcPass: 'Pass', lcAcc: 'Accepted', lcFail: 'Fail', lcRecent: 'Checks in the period', failTitle: 'Failed styles, oldest first', age: 'Days', rounds: 'Checks', flag: 'Flag to Supervisor (2+)', by: 'By', at: 'At',
+    lcActs: 'Latest action per style', lcOpen: 'Still open',
+    prepTitle: 'IE Báo cáo máy: prep machines', prepNote: 'By the latest proposal of each machine group and the latest IE Tech decision.', pRows: 'Prep rows', pPend: 'Waiting for IE Tech', pKept: 'Kept', pAdj: 'Adjusted', pRem: 'Removed', pOver: 'Overdue', group: 'Machine group', pComplete: 'Review completed', pLastProp: 'Last proposal', none: 'none',
+    actTitle: 'Shortage actions', aType: 'Type', aQty: 'Qty', aNote: 'Note', aNone: 'No planned action.', aPlanned: 'Planned', aConf: 'Confirmed',
+    feedTitle: 'Recent activity', tool: 'Tool', what: 'What', detail: 'Detail', exportCsv: '⬇ Export CSV', openTool: 'Open tool',
+    foot: 'View only. No network calls; the data comes from the data folder. Numbers depend on what the tools have written there.'
+  }
+};
+function t(k, a) { var s = (I18N[LANG] || I18N.vi)[k]; if (s == null) s = I18N.en[k] != null ? I18N.en[k] : k; (a || []).forEach(function (x, i) { s = s.split('{' + i + '}').join(x); }); return s; }
+
+// ===================== Supervisor Dashboard: folder reading + screen =====================
+var S = { dir: null, d: null, files: 0 };
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function fmt(n, d) { return n == null || isNaN(n) ? '–' : Number(n).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+function dt(ms) { if (ms == null) return '–'; var d = new Date(ms), p = function (x) { return (x < 10 ? '0' : '') + x; }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear(); }
+function dtm(ms) { if (ms == null) return '–'; var d = new Date(ms), p = function (x) { return (x < 10 ? '0' : '') + x; }; return dt(ms) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+// remembered folder handle (IndexedDB of this page only)
+function idb() { return new Promise(function (res, rej) { var q = indexedDB.open('supdash', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); }; q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }
+async function kvGet(k) { try { var db = await idb(); return await new Promise(function (r) { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { r(q.result); }; q.onerror = function () { r(null); }; }); } catch (e) { return null; } }
+async function kvSet(k, v) { try { var db = await idb(); await new Promise(function (r) { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = r; tx.onerror = r; }); } catch (e) { } }
+async function sub(root, path) { var d = root; try { for (var p of path.split('/')) d = await d.getDirectoryHandle(p); return d; } catch (e) { return null; } }
+async function listFiles(dir, ext) { var out = []; if (!dir) return out; try { for await (var e of dir.values()) if (e.kind === 'file' && e.name.toLowerCase().slice(-ext.length) === ext) out.push(e); } catch (x) { } return out; }
+async function pool(items, fn) { var i = 0, out = []; async function w() { while (i < items.length) { var it = items[i++]; try { var r = await fn(it); if (r != null) out.push(r); } catch (e) { } } } var ws = []; for (var k = 0; k < Math.min(16, items.length); k++) ws.push(w()); await Promise.all(ws); return out; }
+async function readJson(root, path) { var fs = await listFiles(await sub(root, path), '.json'); S.files += fs.length; return pool(fs, async function (f) { return JSON.parse(await (await f.getFile()).text()); }); }
+async function readJsonl(root, path, tool) { var fs = await listFiles(await sub(root, path), '.jsonl'); S.files += fs.length; var all = await pool(fs, async function (f) { var o = []; (await (await f.getFile()).text()).split(/\r?\n/).forEach(function (l) { if (l.trim()) { try { var j = JSON.parse(l); j.tool = tool; o.push(j); } catch (e) { } } }); return o; }); return [].concat.apply([], all); }
+async function readOne(root, name) { try { return JSON.parse(await (await (await root.getFileHandle(name)).getFile()).text()); } catch (e) { return null; } }
+
+async function load() {
+  if (!S.dir) { $('msg').textContent = t('needDir'); render(); return; }
+  $('msg').textContent = t('loading'); S.files = 0;
+  try {
+    var r = await Promise.all([readJson(S.dir, 'validations'), readJson(S.dir, 'variations'), readJsonl(S.dir, 'activity', 'LC'), readJson(S.dir, 'prep/proposals'), readJson(S.dir, 'prep/reviews'), readJson(S.dir, 'prep/complete'), readJson(S.dir, 'prep/actions'),
+      readJson(S.dir, 'sam_saving/styles'), readJsonl(S.dir, 'sam_saving/activity', 'SAM'), (async function () { var s = await sub(S.dir, 'sam_saving'); return (s && await readOne(s, 'style_plan.json')) || await readOne(S.dir, 'style_plan.json') || await readOne(S.dir, 'stylePlan.json'); })()]);
+    S.d = { vals: r[0], vars: r[1], lcAct: r[2], props: r[3], revs: r[4], comp: r[5], acts: r[6], saved: r[7], samAct: r[8], plan: r[9] || { styles: {} } };
+    $('msg').textContent = t('loaded', [S.files, dtm(Date.now())]);
+  } catch (e) { $('msg').textContent = t('err', [e.message]); S.d = null; }
+  render();
+}
+async function connect() {
+  try { S.dir = await showDirectoryPicker({ mode: 'read' }); await kvSet('dir', S.dir); } catch (e) { return; }
+  load();
+}
+async function reconnect() {
+  var h = await kvGet('dir'); if (!h) return;
+  try { var p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') { S.dir = h; return; } if (p === 'prompt') { S.pending = h; } } catch (e) { }
+}
+function from() { var d = +$('fPer').value; return d ? Date.now() - d * 864e5 : null; }
+function bars(list, key, label) {          // weekly bars (inline SVG)
+  if (!list.length) return '<div class="empty">' + esc(t('empty')) + '</div>';
+  var max = Math.max.apply(null, list.map(function (x) { return x[key]; })) || 1, w = 34, h = 90, W = list.length * w + 10;
+  return '<svg width="' + W + '" height="' + (h + 30) + '" role="img">' + list.map(function (x, i) { var bh = Math.round(x[key] / max * h); return '<rect x="' + (6 + i * w) + '" y="' + (h - bh + 4) + '" width="' + (w - 8) + '" height="' + bh + '" fill="var(--accent)"><title>' + esc(label(x)) + '</title></rect><text x="' + (6 + i * w) + '" y="' + (h + 18) + '">' + esc(dt(x.week).slice(0, 5)) + '</text><text x="' + (6 + i * w) + '" y="' + (h - bh) + '">' + fmt(x[key], x[key] < 100 ? 1 : 0) + '</text>'; }).join('') + '</svg>';
+}
+function kpi(label, val, cls, note) { return '<div class="kpi ' + (cls || '') + '"><div class="muted small">' + esc(label) + '</div><div class="big">' + val + '</div>' + (note ? '<div class="muted small">' + esc(note) + '</div>' : '') + '</div>'; }
+function table(head, rows, cls) { return '<div class="scroll"><table><thead><tr>' + head.map(function (h, i) { return '<th' + (cls && cls[i] ? ' class="n"' : '') + '>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (cls && cls[i] ? ' class="n"' : '') + '>' + c + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + head.length + '" class="empty">' + esc(t('empty')) + '</td></tr>') + '</tbody></table></div>'; }
+function puList(d) { var s = {}; (d.vals || []).forEach(function (v) { if (v.pu) s[v.pu] = 1; }); (d.props || []).forEach(function (p) { (p.rows || []).forEach(function (r) { if (r.pu) s[r.pu] = 1; }); });
+  var lu = (d.plan && d.plan.lineUnit) || {}; Object.keys(lu).forEach(function (k) { s[lu[k]] = 1; }); return Object.keys(s).sort(); }
+function fillPu(d) { var cur = $('fPu').value, l = puList(d); $('fPu').innerHTML = '<option value="">' + esc(t('allPu')) + '</option>' + l.map(function (p) { return '<option' + (p === cur ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join(''); }
+
+function render() {
+  [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = t(e.dataset.t); });
+  [].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.classList.toggle('on', b.dataset.lang === LANG); });
+  var host = $('main'), d = S.d; if (!d) { host.innerHTML = '<div class="card"><div class="empty">' + esc(t('needDir')) + '</div></div>'; return; }
+  fillPu(d); var pu = $('fPu').value, fr = from(), now = Date.now();
+  var sam = SD.samSummary(d.saved, d.plan, { pu: pu, from: fr, now: now }), lc = SD.lcSummary(d.vals, d.vars, { pu: pu, from: fr, now: now }), pr = SD.prepSummary(d.props, d.revs, d.comp, d.acts, { pu: pu, now: now });
+  var urgent = sam.pending.filter(function (x) { return x.daysLeft <= 3; }).length, planned = pr.actions.byStatus.PLANNED || 0;
+  var h = '<div class="card"><h2>' + esc(t('ovTitle')) + '</h2><div class="kpis">' + kpi(t('ovSam'), fmt(sam.saving, 1), 'ok', sam.n + ' ' + t('styles').toLowerCase()) + kpi(t('ovFail'), lc.FAIL, lc.FAIL ? 'bad' : 'ok') + kpi(t('ovPend'), pr.PENDING, pr.PENDING ? 'warn' : 'ok') + kpi(t('ovOver'), pr.overdue, pr.overdue ? 'bad' : 'ok') + kpi(t('ovAct'), planned, planned ? 'warn' : 'ok') + kpi(t('ovCost'), sam.pending.length, urgent ? 'bad' : sam.pending.length ? 'warn' : 'ok', urgent ? urgent + ' ≤ 3' + t('d') : '') + '</div></div>';
+  // ---- SAM Saving
+  h += '<div class="card"><h2>' + esc(t('samTitle')) + ' <a class="homebtn small" href="../sam-saving/SamSaving.html">' + esc(t('openTool')) + '</a></h2><div class="muted small">' + esc(t('samNote')) + '</div><div class="kpis">' +
+    kpi(t('kStyles'), sam.n) + kpi(t('kSaving'), fmt(sam.saving, 1)) + kpi(t('kPct'), fmt(sam.pct, 1) + ' %') + kpi(t('kSah'), fmt(sam.sah, 1), '', t('kSahNote')) + kpi(t('kCover'), sam.plan.saved + ' / ' + sam.plan.total, '', sam.plan.total ? fmt(sam.plan.saved / sam.plan.total * 100, 0) + ' %' : '') + kpi(t('kLast'), sam.last ? dt(sam.last.at) : '–', '', sam.last ? sam.last.by : '') + '</div><div class="cols"><div><h3>' + esc(t('week')) + ' · ' + esc(t('saving')) + '</h3>' +
+    bars(sam.byWeek, 'saving', function (x) { return dt(x.week) + ': ' + fmt(x.saving, 1) + ' / ' + x.n; }) + '<h3>' + esc(t('person')) + '</h3>' +
+    table([t('person'), t('styles'), t('saving'), t('pct'), t('sah'), t('last')], sam.byPerson.map(function (p) { return [esc(p.name), p.n, fmt(p.saving, 1), fmt(p.pct, 1), fmt(p.sah, 1), dt(p.last)]; }), [0, 1, 1, 1, 1, 0].map(function (x, i) { return i > 0 && i < 5; })) +
+    '</div><div><h3>' + esc(t('puCol')) + '</h3>' + table([t('puCol'), t('planned'), t('saved'), t('saving'), t('sah')], sam.byPU.map(function (b) { return [esc(b.pu), b.planned, b.n, fmt(b.saving, 1), fmt(b.sah, 1)]; }), [0, 1, 1, 1, 1]) +
+    '<h3>' + esc(t('pendTitle', [14])) + '</h3>' + table([t('style'), t('puCol'), t('customer'), t('first'), t('left'), t('qty')], sam.pending.slice(0, 80).map(function (x) { return [esc(x.style), esc(x.pu), esc(x.customer), dt(x.first), '<span class="tag ' + (x.daysLeft < 0 ? 't-bad' : x.daysLeft <= 3 ? 't-bad' : x.daysLeft <= 7 ? 't-warn' : 't-info') + '">' + (x.daysLeft < 0 ? esc(t('overdue')) : x.daysLeft + t('d')) + '</span>', fmt(x.qty)]; }), [0, 0, 0, 0, 0, 1]) + '</div></div></div>';
+  // ---- Layout Check
+  h += '<div class="card"><h2>' + esc(t('lcTitle')) + ' <a class="homebtn small" href="../layout-check/LayoutCheck.html">' + esc(t('openTool')) + '</a></h2><div class="muted small">' + esc(t('lcNote')) + '</div><div class="kpis">' + kpi(t('lcTotal'), lc.total) + kpi(t('lcPass'), lc.PASS, 'ok') + kpi(t('lcAcc'), lc.ACCEPTED, lc.ACCEPTED ? 'warn' : '') + kpi(t('lcFail'), lc.FAIL, lc.FAIL ? 'bad' : 'ok') + kpi(t('lcRecent'), lc.recent) + kpi(t('lcOpen'), lc.openActs, lc.openActs ? 'warn' : 'ok') + '</div><div class="cols"><div><h3>' + esc(t('failTitle')) + '</h3>' +
+    table([t('style'), t('puCol'), t('by'), t('age'), t('rounds')], lc.fails.slice(0, 80).map(function (f) { return [esc(f.style), esc(f.pu), esc(f.by), '<span class="tag ' + (f.age > 3 ? 't-bad' : 't-warn') + '">' + (f.age == null ? '–' : f.age) + '</span>', f.rounds >= 2 ? '<span class="tag t-bad" title="' + esc(t('flag')) + '">' + f.rounds + '</span>' : f.rounds]; }), [0, 0, 0, 0, 1]) +
+    '</div><div><h3>' + esc(t('puCol')) + '</h3>' + table([t('puCol'), t('lcPass'), t('lcAcc'), t('lcFail')], lc.byPU.map(function (b) { return [esc(b.pu), b.PASS, b.ACCEPTED, b.FAIL]; }), [0, 1, 1, 1]) + '<h3>' + esc(t('person')) + '</h3>' +
+    table([t('person'), t('lcTotal'), t('lcPass'), t('lcAcc'), t('lcFail')], lc.byPerson.map(function (p) { return [esc(p.name), p.n, p.PASS, p.ACCEPTED, p.FAIL]; }), [0, 1, 1, 1, 1]) + '<h3>' + esc(t('lcActs')) + '</h3>' + table(['', '#'], Object.keys(lc.acts).sort().map(function (k) { return [esc(k), lc.acts[k]]; }), [0, 1]) + '</div></div></div>';
+  // ---- IBM prep
+  h += '<div class="card"><h2>' + esc(t('prepTitle')) + ' <a class="homebtn small" href="../ie-bao-cao-may/IE_BaoCaoMay.html">' + esc(t('openTool')) + '</a></h2><div class="muted small">' + esc(t('prepNote')) + '</div><div class="kpis">' + kpi(t('pRows'), pr.rows) + kpi(t('pPend'), pr.PENDING, pr.PENDING ? 'warn' : 'ok') + kpi(t('pOver'), pr.overdue, pr.overdue ? 'bad' : 'ok') + kpi(t('pKept'), pr.KEPT) + kpi(t('pAdj'), pr.ADJUSTED) + kpi(t('pRem'), pr.REMOVED) + kpi(t('pComplete'), pr.complete, '', pr.lastComplete ? dt(pr.lastComplete.at) + ' · ' + pr.lastComplete.by : t('none')) + kpi(t('pLastProp'), pr.lastProp ? dt(pr.lastProp.at) : t('none'), '', pr.lastProp ? pr.lastProp.by : '') + '</div><div class="cols"><div><h3>' + esc(t('group')) + '</h3>' +
+    table([t('group'), t('pRows'), t('pPend'), t('pOver')], pr.byGroup.map(function (g) { return [esc(g.group), g.rows, g.PENDING, g.overdue ? '<span class="tag t-bad">' + g.overdue + '</span>' : 0]; }), [0, 1, 1, 1]) + '</div><div><h3>' + esc(t('actTitle')) + ' · ' + esc(t('aPlanned')) + '</h3>' +
+    table([t('group'), t('aType'), t('aQty'), t('by'), t('age')], pr.actions.open.slice(0, 60).map(function (a) { return [esc(a.group), esc(a.type), a.qty == null ? '' : a.qty, esc(a.by), a.age == null ? '–' : a.age + t('d')]; }), [0, 0, 1, 0, 1]) + '<div class="muted small">' + esc(t('aPlanned')) + ': ' + (pr.actions.byStatus.PLANNED || 0) + ' · ' + esc(t('aConf')) + ': ' + (pr.actions.byStatus.CONFIRMED || 0) + '</div></div></div></div>';
+  // ---- activity feed
+  var items = (d.lcAct || []).concat(d.samAct || [], (d.revs || []).map(function (r) { return { at: r.at, user: r.by, tool: 'IBM', action: 'REVIEW ' + (r.undo ? 'UNDO' : r.decision), style: String(r.key || '').split('|').slice(0, 3).join(' | ') }; }), (d.acts || []).map(function (a) { return { at: a.at, user: a.by, tool: 'IBM', action: 'ACTION ' + a.type + ' ' + a.status, style: a.group, detail: a.note }; }));
+  var fd = SD.feed(items, { from: fr, max: 80 }); S.feedRows = fd;
+  h += '<div class="card"><h2>' + esc(t('feedTitle')) + ' <button id="bCsv" class="small">' + esc(t('exportCsv')) + '</button></h2>' + table([t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')], fd.map(function (e) { return [dtm(e.at), '<span class="tag t-info">' + esc(e.tool) + '</span>', esc(e.by), esc(e.what), esc(e.style), esc(String(e.detail).slice(0, 120))]; })) + '</div><div class="muted small">' + esc(t('foot')) + '</div>';
+  host.innerHTML = h;
+  $('bCsv').onclick = function () { var rows = [[t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')]].concat((S.feedRows || []).map(function (e) { return [new Date(e.at).toISOString(), e.tool, e.by, e.what, e.style, e.detail]; })); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([SD.csv(rows)], { type: 'text/csv' })); a.download = 'supervisor_activity.csv'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); };
+}
+$('bDir').onclick = connect;
+$('bRef').onclick = async function () { if (S.pending && !S.dir) { try { if ((await S.pending.requestPermission({ mode: 'read' })) === 'granted') S.dir = S.pending; } catch (e) { } } load(); };
+$('fPu').onchange = render; $('fPer').onchange = function () { try { localStorage.setItem('sd_per', $('fPer').value); } catch (e) { } render(); };
+[].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.onclick = function () { LANG = b.dataset.lang; try { localStorage.setItem('ie_site_lang', LANG); } catch (e) { } document.documentElement.lang = LANG; render(); }; });
+try { var _p = localStorage.getItem('sd_per'); if (_p != null) $('fPer').value = _p; else $('fPer').value = '30'; } catch (e) { $('fPer').value = '30'; }
+document.documentElement.lang = LANG;
+(async function () { await reconnect(); if (S.dir) load(); else { $('msg').textContent = t('needDir'); S.pending && ($('msg').textContent = t('noPerm')); render(); } })();
+
+</script>
+</body>
+</html>

@@ -2,6 +2,9 @@
 
 Dates are the build dates in the working sessions (Nov 2026). "LC" = Layout Check, "IBM" = IE Báo cáo máy (IE_BaoCaoMay.html).
 
+## Supervisor Dashboard (folder dashboard, new)
+- **v1.0** New read-only tool `dashboard/SupervisorDashboard.html` (requested by the user: a Supervisor dashboard as a separate tool that also covers SAM Saving). Built by `python3 tools/build_supervisor_dashboard.py` from `src/supervisor-dashboard`. Reads the shared `data` folder (LC `validations` / `variations` / `activity`, IBM `prep/proposals, reviews, complete, actions`, SAM Saving `sam_saving/styles, activity, style_plan.json`) and shows Overview, SAM Saving (saved styles, SAM / SAH saved, plan coverage, weekly chart, by person / PU, styles loading soon without a Saving), Layout Check (latest result per style, failed styles by age, rounds), IBM prep (pending / overdue / by group, planned actions) and a merged activity feed with CSV export. PU / period filters, VI / EN. MK026-done styles are not in the data folder, so they are not counted. Tests `tests/supervisor-dashboard/test_core.js` (7) and `ui.py` (10), synthetic data only.
+
 ## Home page
 - SQL Data and Plan Compare cards removed from `index.html` (the tools and their manuals stay in the repo, only the links are gone).
 

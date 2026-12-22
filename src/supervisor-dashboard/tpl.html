@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervisor Dashboard · Crystal IE</title>
+<link rel="icon" href="../icon.png">
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
+button,select{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--accent)} button.primary{background:var(--accent);color:var(--accent-tx);border-color:var(--accent);font-weight:600}
+.muted{color:var(--muted)} .small{font-size:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;white-space:nowrap;font-weight:500}
+.t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}.t-bad{background:var(--badbg);color:var(--bad)}.t-info{background:var(--infobg);color:var(--info)}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:10}
+header h1{font-size:16px;margin:0}
+.grow{margin-left:auto}.homebtn{color:var(--accent);text-decoration:none;font-size:13px}
+.lang button{padding:3px 8px;font-size:12px}.lang button.on{background:var(--sel);color:var(--accent);font-weight:600}
+main{padding:12px 16px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 4px}.card h3{font-size:13px;margin:12px 0 4px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.kpi .big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi.bad .big{color:var(--bad)}.kpi.ok .big{color:var(--ok)}.kpi.warn .big{color:var(--warn)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{max-height:320px;overflow:auto}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;min-width:80px}.bar>i{display:block;height:100%;background:var(--ok)}
+.empty{color:var(--muted);padding:10px 0}
+#msg{padding:6px 16px}
+svg text{fill:var(--muted);font-size:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v{{VERSION}}</span><span class="muted small" data-t="sub"></span>
+  <span class="grow"></span>
+  <select id="fPu" aria-label="PU"></select>
+  <select id="fPer" aria-label="Period"><option value="7" data-t="d7"></option><option value="30" data-t="d30"></option><option value="90" data-t="d90"></option><option value="0" data-t="all"></option></select>
+  <button class="primary" id="bDir" data-t="connect"></button><button id="bRef" data-t="refresh"></button>
+  <a class="homebtn" href="../index.html" data-t="home"></a>
+  <span class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span>
+</header>
+<div id="msg" class="muted small"></div>
+<main id="main"></main>
+<script>
+/*__CORE__*/
+/*__I18N__*/
+/*__APP__*/
+</script>
+</body>
+</html>

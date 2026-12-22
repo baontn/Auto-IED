@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supervisor Dashboard: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Supervisor Dashboard v1.0: User guide</b><a href="supervisor-dashboard.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a></header>
+<div class="wrap"><main>
+<section id="intro"><h1>Supervisor Dashboard</h1>
+<p class="lead">One screen for the Supervisor with the progress of Layout Check, IE Báo cáo máy and SAM Saving. It only reads the shared <code>data</code> folder; it writes nothing and needs no MC Report or plan.</p></section>
+<section id="use"><h2>1. How to use</h2><ol><li>Open <code>dashboard/SupervisorDashboard.html</code> from the home page (Chrome or Edge).</li><li>Press <b>Choose data folder</b> and pick the shared data folder (the one the other tools use). The browser remembers it; next time press <b>Refresh</b>.</li><li>Choose the <b>PU</b> and the <b>Period</b> (7 / 30 / 90 days / all) at the top.</li></ol></section>
+<section id="cards"><h2>2. Cards</h2><ul>
+<li><b>Overview</b>: SAM saved, failed styles, prep rows waiting for IE Tech and overdue, shortage actions not confirmed, styles loading soon without a Saving.</li>
+<li><b>SAM Saving</b>: styles saved by an IE, SAM and % saved, SAH saved (= qty × ΔSAM / 60, only styles with a quantity on the plan), plan coverage, weekly chart, tables by person and by PU, styles loading within 14 days without a Saving (red ≤ 3 days, yellow ≤ 7 days).</li>
+<li><b>Layout Check</b>: latest result of every style (Pass / Accepted / Fail), failed styles oldest first (2 or more checks are marked red to flag to the Supervisor), by PU and by person, latest action per style.</li>
+<li><b>IE Báo cáo máy</b>: prep rows by the latest proposal of each machine group and the latest IE Tech decision (waiting / kept / adjusted / removed / overdue), by machine group, the planned shortage actions.</li>
+<li><b>Recent activity</b>: the logs of the three tools together; <b>Export CSV</b> button.</li></ul></section>
+<section id="notes"><h2>3. Limits</h2><ul>
+<li>It shows only what the tools have written to the data folder. SAM Saving: styles already on MK026 live in the central Excel file (xlsm), not in the data folder, so they are not counted here; see the Dashboard tab of SAM Saving.</li>
+<li>The PU comes from <code>lineUnit</code> in <code>style_plan.json</code> (or the Layout Check <code>validations</code>, the IBM <code>proposals</code>). It does not read <code>Linemapping.xlsx</code>, so a line missing from the plan can show PU "?".</li>
+<li>The PU filter does not apply to the shortage action table. Every open reads all the files again; the bigger the folder, the slower it is.</li>
+<li>It is a view, not access control. No network calls.</li></ul></section>
+</main></div></body></html>
