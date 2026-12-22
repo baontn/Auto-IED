@@ -62,7 +62,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .flow .lbl{display:flex;justify-content:space-between;margin-bottom:4px}
 .stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px}
 .stack i{display:block;min-width:4px}
-.c-ok{background:var(--ok)}.c-warn{background:#e0a100}.c-bad{background:var(--bad)}.c-mute{background:#98a2b3}
+.stack i[data-flow]{cursor:pointer}.stack i[data-flow]:hover{filter:brightness(1.12)}.lnk,.lg{border:0;background:none;padding:0}.lnk:hover b{color:var(--accent);text-decoration:underline}.lg{cursor:pointer;font-size:12px;color:var(--muted)}.lg::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--c)}.lg:hover{color:var(--text)}.tag.mute{background:var(--bg);color:var(--muted)}.c-ok{background:var(--ok)}.c-warn{background:#e0a100}.c-bad{background:var(--bad)}.c-mute{background:#98a2b3}
 .legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--muted)}
 .legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--c)}
 /* ---- bars ---- */
@@ -125,7 +125,7 @@ th{font-size:12px;color:var(--muted);position:sticky;top:0;background:var(--pane
     <button class="kpi" data-open="Prep machines">
       <div class="top"><span class="name">Prep machines</span><span class="sev bad">● 4 groups short</span></div>
       <div class="num">14 <small>machines short (peak)</small></div>
-      <div class="foot"><span>first short 28/12 · 12 prep rows waiting</span><svg class="spark" viewBox="0 0 84 24"><path d="M2 20 L16 18 L30 15 L44 14 L58 10 L72 8 L82 6"/></svg></div></button>
+      <div class="foot"><span>first short 28/12 · 4 of 31 groups</span><svg class="spark" viewBox="0 0 84 24"><path d="M2 20 L16 18 L30 15 L44 14 L58 10 L72 8 L82 6"/></svg></div></button>
     <button class="kpi" data-open="SAM Saving">
       <div class="top"><span class="name">SAM Saving</span><span class="sev ok">✓ on track</span></div>
       <div class="num">18.4 <small>SAM · 21 %</small></div>
@@ -135,30 +135,30 @@ th{font-size:12px;color:var(--muted);position:sticky;top:0;background:var(--pane
   <div class="grid">
     <div>
       <section class="card">
-        <div class="hd"><h2>Needs attention <span class="cnt">9</span></h2>
-          <div class="chips" role="group" aria-label="Filter by tool"><button class="chip" aria-pressed="true">All</button><button class="chip" aria-pressed="false">LC 3</button><button class="chip" aria-pressed="false">SAM 3</button><button class="chip" aria-pressed="false">IBM 3</button></div></div>
-        <div class="grp"><span class="sev bad">Act now</span> 4</div>
-        <button class="row" data-open="Prep machines"><span class="ic bad">!</span><span class="t"><b>4 prep rows overdue · BT1M</b><span class="muted sm">IE Tech has not decided · oldest started 2 days ago</span></span><span class="meta"><span class="tool">IBM</span><span class="tag bad">2 d late</span></span><span>›</span></button>
+        <div class="hd"><h2>Needs attention <span class="cnt">8</span></h2>
+          <div class="chips" role="group" aria-label="Filter by tool"><button class="chip" aria-pressed="true">All</button><button class="chip" aria-pressed="false">LC 3</button><button class="chip" aria-pressed="false">SAM 3</button><button class="chip" aria-pressed="false">IBM 2</button></div></div>
+        <div class="grp"><span class="sev bad">Act now</span> 3</div>
+        
         <button class="row" data-open="Layout Check"><span class="ic bad">!</span><span class="t"><b>VSS26-00133-2301 failed 3 times</b><span class="muted sm">Flag to Supervisor · last check by Hoa</span></span><span class="meta"><span class="tool">LC</span><span class="tag bad">5 d</span></span><span>›</span></button>
         <button class="row" data-open="SAM Saving"><span class="ic bad">!</span><span class="t"><b>DMO26-00301 loads in 2 days</b><span class="muted sm">No IE Saving yet · line J03</span></span><span class="meta"><span class="tool">SAM</span><span class="tag bad">2 d left</span></span><span>›</span></button>
         <button class="row" data-open="Layout Check"><span class="ic bad">!</span><span class="t"><b>HMM26-00189 loads tomorrow</b><span class="muted sm">Layout not checked · line G02</span></span><span class="meta"><span class="tool">LC</span><span class="tag bad">1 d left</span></span><span>›</span></button>
         <div class="grp"><span class="sev warn">Soon</span> 5</div>
         <button class="row" data-open="Prep machines"><span class="ic warn">•</span><span class="t"><b>BT1M short 4 machines from 28/12</b><span class="muted sm">Peak need 22, available 18 · PU1 and PU2 Intimate</span></span><span class="meta"><span class="tool">IBM</span><span class="tag warn">in 6 d</span></span><span>›</span></button>
         <button class="row" data-open="SAM Saving"><span class="ic warn">•</span><span class="t"><b>3 more styles load within 7 days</b><span class="muted sm">No IE Saving yet</span></span><span class="meta"><span class="tool">SAM</span><span class="tag warn">≤ 7 d</span></span><span>›</span></button>
-        <button class="more">Show 3 more</button>
+        <button class="more">Show 2 more</button>
       </section>
 
       <section class="card">
-        <div class="hd"><h2>Work flow</h2><span class="muted sm">share of items per stage</span></div>
-        <div class="flow"><div class="lbl"><b>Layout Check</b><span class="muted sm">68 % done · 44 items</span></div>
-          <div class="stack" role="img" aria-label="Layout Check: 30 Pass, 6 Accepted, 3 Fail, 5 Not checked"><i class="c-ok" style="flex:30"></i><i class="c-ok" style="flex:6;opacity:.55"></i><i class="c-bad" style="flex:3"></i><i class="c-warn" style="flex:5"></i></div>
-          <div class="legend"><span style="--c:var(--ok)">Pass 30</span><span style="--c:#7fc79a">Accepted 6</span><span style="--c:var(--bad)">Fail 3</span><span style="--c:#e0a100">Not checked 5</span></div></div>
-        <div class="flow"><div class="lbl"><b>Prep machines</b><span class="muted sm">70 % decided · 40 rows</span></div>
-          <div class="stack" role="img" aria-label="Prep: 20 kept, 5 adjusted, 3 removed, 8 waiting, 4 overdue"><i class="c-ok" style="flex:20"></i><i class="c-ok" style="flex:5;opacity:.55"></i><i class="c-mute" style="flex:3"></i><i class="c-warn" style="flex:8"></i><i class="c-bad" style="flex:4"></i></div>
-          <div class="legend"><span style="--c:var(--ok)">Kept 20</span><span style="--c:#7fc79a">Adjusted 5</span><span style="--c:#98a2b3">Removed 3</span><span style="--c:#e0a100">Waiting 8</span><span style="--c:var(--bad)">Overdue 4</span></div></div>
-        <div class="flow"><div class="lbl"><b>SAM Saving</b><span class="muted sm">64 % of the plan covered · 47 / 73 styles</span></div>
-          <div class="stack" role="img" aria-label="SAM: 47 saved, 14 due in 8-14 days, 8 in 4-7, 2 in 3 or less"><i class="c-ok" style="flex:47"></i><i class="c-mute" style="flex:14"></i><i class="c-warn" style="flex:8"></i><i class="c-bad" style="flex:2"></i></div>
-          <div class="legend"><span style="--c:var(--ok)">Saved 47</span><span style="--c:#98a2b3">Due 8–14 d: 14</span><span style="--c:#e0a100">4–7 d: 8</span><span style="--c:var(--bad)">≤ 3 d: 2</span></div></div>
+        <div class="hd"><h2>Work flow</h2><span class="muted sm">click a bar or a legend item to list the styles</span></div>
+        <div class="flow"><div class="lbl"><button class="lnk" data-flow="LC|ALL"><b>Layout Check</b></button><span class="muted sm">styles loading this week · 68 % done · 44 styles</span></div>
+          <div class="stack" role="group" aria-label="Layout Check by status"><i class="c-ok" data-flow="LC|PASS" style="flex:30" tabindex="0" role="button" aria-label="Pass 30"></i><i class="c-ok" data-flow="LC|ACC" style="flex:6;opacity:.55" tabindex="0" role="button" aria-label="Accepted 6"></i><i class="c-bad" data-flow="LC|FAIL" style="flex:3" tabindex="0" role="button" aria-label="Fail 3"></i><i class="c-warn" data-flow="LC|NC" style="flex:5" tabindex="0" role="button" aria-label="Not checked 5"></i></div>
+          <div class="legend"><button class="lg" data-flow="LC|PASS" style="--c:var(--ok)">Pass 30</button><button class="lg" data-flow="LC|ACC" style="--c:#7fc79a">Accepted 6</button><button class="lg" data-flow="LC|FAIL" style="--c:var(--bad)">Fail 3</button><button class="lg" data-flow="LC|NC" style="--c:#e0a100">Not checked 5</button></div></div>
+        <div class="flow"><div class="lbl"><button class="lnk" data-flow="PREP|ALL"><b>Prep machines</b></button><span class="muted sm">machine groups by stock vs plan need · 31 groups</span></div>
+          <div class="stack" role="group" aria-label="Machine groups by status"><i class="c-ok" data-flow="PREP|ENOUGH" style="flex:21" tabindex="0" role="button" aria-label="Enough 21"></i><i class="c-warn" data-flow="PREP|TIGHT" style="flex:6" tabindex="0" role="button" aria-label="Tight 6"></i><i class="c-bad" data-flow="PREP|SHORT" style="flex:4" tabindex="0" role="button" aria-label="Short 4"></i></div>
+          <div class="legend"><button class="lg" data-flow="PREP|ENOUGH" style="--c:var(--ok)">Enough 21</button><button class="lg" data-flow="PREP|TIGHT" style="--c:#e0a100">Tight (spare under 10 %) 6</button><button class="lg" data-flow="PREP|SHORT" style="--c:var(--bad)">Short 4</button></div></div>
+        <div class="flow"><div class="lbl"><button class="lnk" data-flow="SAM|ALL"><b>SAM Saving</b></button><span class="muted sm">styles loading this week · 64 % covered · 47 / 73 styles</span></div>
+          <div class="stack" role="group" aria-label="SAM Saving by status"><i class="c-ok" data-flow="SAM|SAVED" style="flex:47" tabindex="0" role="button" aria-label="Saved 47"></i><i class="c-mute" data-flow="SAM|D14" style="flex:14" tabindex="0" role="button" aria-label="Not saved, 8-14 days 14"></i><i class="c-warn" data-flow="SAM|D7" style="flex:8" tabindex="0" role="button" aria-label="Not saved, 4-7 days 8"></i><i class="c-bad" data-flow="SAM|D3" style="flex:2" tabindex="0" role="button" aria-label="Not saved, 3 days or less 2"></i></div>
+          <div class="legend"><button class="lg" data-flow="SAM|SAVED" style="--c:var(--ok)">Saved 47</button><button class="lg" data-flow="SAM|D14" style="--c:#98a2b3">Due 8–14 d: 14</button><button class="lg" data-flow="SAM|D7" style="--c:#e0a100">4–7 d: 8</button><button class="lg" data-flow="SAM|D3" style="--c:var(--bad)">≤ 3 d: 2</button></div></div>
       </section>
     </div>
 
@@ -182,14 +182,14 @@ th{font-size:12px;color:var(--muted);position:sticky;top:0;background:var(--pane
 <!-- ================= VIEW 2 ================= -->
 <div class="view" id="v2">
   <section class="card"><div class="hd"><h2>All PUs: where is the weakest spot?</h2><span class="muted sm">click a number to open the list behind it</span></div>
-  <div style="overflow:auto"><table class="matrix"><thead><tr><th>PU</th><th class="n">LC failed</th><th class="n">Oldest fail (d)</th><th class="n">Not checked ≤ 7 d</th><th class="n">Prep waiting</th><th class="n">Machines short</th><th class="n">No Saving ≤ 7 d</th><th>SAM coverage</th><th class="n">SAM saved</th></tr></thead><tbody>
-  <tr><td><b>PU1</b></td><td class="c m1"><button data-open="PU1 · Layout Check">2</button></td><td class="c m2"><button data-open="PU1 · Layout Check">5</button></td><td class="c m1"><button data-open="PU1">2</button></td><td class="c m1"><button data-open="PU1">7</button></td><td class="c m2"><button data-open="PU1">9</button></td><td class="c m2"><button data-open="PU1">3</button></td><td style="min-width:150px"><div class="pbar"><i style="width:71%;background:var(--ok)"></i></div><span class="sm muted">71 %</span></td><td class="n">11.2</td></tr>
-  <tr><td><b>PU2 Sport</b></td><td class="c m0"><button>0</button></td><td class="c m9">–</td><td class="c m1"><button>1</button></td><td class="c m1"><button>3</button></td><td class="c m0"><button>0</button></td><td class="c m1"><button>1</button></td><td><div class="pbar"><i style="width:48%;background:#e0a100"></i></div><span class="sm muted">48 %</span></td><td class="n">7.2</td></tr>
-  <tr><td><b>PU2 Intimate</b></td><td class="c m1"><button>1</button></td><td class="c m1">2</td><td class="c m0"><button>0</button></td><td class="c m1"><button>2</button></td><td class="c m2"><button>5</button></td><td class="c m0"><button>0</button></td><td><div class="pbar"><i style="width:80%;background:var(--ok)"></i></div><span class="sm muted">80 %</span></td><td class="n">4.0</td></tr>
-  <tr><td><b>All</b></td><td class="c m1"><b>3</b></td><td class="c m2"><b>5</b></td><td class="c m1"><b>3</b></td><td class="c m1"><b>12</b></td><td class="c m2"><b>14</b></td><td class="c m2"><b>4</b></td><td><div class="pbar"><i style="width:64%;background:#e0a100"></i></div><span class="sm muted">64 %</span></td><td class="n"><b>22.4</b></td></tr></tbody></table></div>
+  <div style="overflow:auto"><table class="matrix"><thead><tr><th>PU</th><th class="n">LC failed</th><th class="n">Oldest fail (d)</th><th class="n">Not checked ≤ 7 d</th><th class="n">Machines short</th><th class="n">No Saving ≤ 7 d</th><th>SAM coverage</th><th class="n">SAM saved</th></tr></thead><tbody>
+  <tr><td><b>PU1</b></td><td class="c m1"><button data-open="PU1 · Layout Check">2</button></td><td class="c m2"><button data-open="PU1 · Layout Check">5</button></td><td class="c m1"><button data-open="PU1">2</button></td><td class="c m2"><button data-open="PU1">9</button></td><td class="c m2"><button data-open="PU1">3</button></td><td style="min-width:150px"><div class="pbar"><i style="width:71%;background:var(--ok)"></i></div><span class="sm muted">71 %</span></td><td class="n">11.2</td></tr>
+  <tr><td><b>PU2 Sport</b></td><td class="c m0"><button>0</button></td><td class="c m9">–</td><td class="c m1"><button>1</button></td><td class="c m0"><button>0</button></td><td class="c m1"><button>1</button></td><td><div class="pbar"><i style="width:48%;background:#e0a100"></i></div><span class="sm muted">48 %</span></td><td class="n">7.2</td></tr>
+  <tr><td><b>PU2 Intimate</b></td><td class="c m1"><button>1</button></td><td class="c m1">2</td><td class="c m0"><button>0</button></td><td class="c m2"><button>5</button></td><td class="c m0"><button>0</button></td><td><div class="pbar"><i style="width:80%;background:var(--ok)"></i></div><span class="sm muted">80 %</span></td><td class="n">4.0</td></tr>
+  <tr><td><b>All</b></td><td class="c m1"><b>3</b></td><td class="c m2"><b>5</b></td><td class="c m1"><b>3</b></td><td class="c m2"><b>14</b></td><td class="c m2"><b>4</b></td><td><div class="pbar"><i style="width:64%;background:#e0a100"></i></div><span class="sm muted">64 %</span></td><td class="n"><b>22.4</b></td></tr></tbody></table></div>
   <div class="legend" style="margin-top:8px"><span style="--c:var(--ok)">none</span><span style="--c:#e0a100">some</span><span style="--c:var(--bad)">overdue / over service level</span><span class="muted">Colour is never the only signal: the number is always printed.</span></div></section>
   <div class="grid"><section class="card"><div class="hd"><h2>Top 5 across all PUs</h2></div>
-    <button class="row" data-open="Prep"><span class="ic bad">!</span><span class="t"><b>4 prep rows overdue · BT1M</b><span class="muted sm">PU1 · IE Tech</span></span><span class="meta"><span class="tool">IBM</span></span><span>›</span></button>
+    <button class="row" data-open="Prep"><span class="ic bad">!</span><span class="t"><b>BT1M short 4 machines from 28/12</b><span class="muted sm">PU1, PU2 Intimate</span></span><span class="meta"><span class="tool">IBM</span></span><span>›</span></button>
     <button class="row" data-open="LC"><span class="ic bad">!</span><span class="t"><b>VSS26-00133-2301 failed 3 times</b><span class="muted sm">PU1 · Hoa</span></span><span class="meta"><span class="tool">LC</span></span><span>›</span></button>
     <button class="row" data-open="SAM"><span class="ic bad">!</span><span class="t"><b>DMO26-00301 loads in 2 days</b><span class="muted sm">PU2 Sport</span></span><span class="meta"><span class="tool">SAM</span></span><span>›</span></button></section>
   <section class="card"><div class="hd"><h2>Unmapped lines</h2></div><p class="muted" style="margin:0">2 lines in the plan are not in Linemapping.xlsx: <b>K07</b>, <b>Z01</b>. They are shown as UNMAPPED and counted nowhere else.</p></section></div>
@@ -220,9 +220,9 @@ th{font-size:12px;color:var(--muted);position:sticky;top:0;background:var(--pane
    <li><b>Click jumped and scrolled.</b> Rows and tiles now open a right-hand drawer with the list; the page behind keeps its scroll position and the Esc key closes it (try it: click any row). Tabs at the bottom are no longer needed.</li>
    <li><b>"Work flow" boxes were 4 equal squares</b> which hid the proportion. A stacked bar shows share per stage, with a printed legend and an aria-label.</li>
    <li><b>No trend.</b> Each tile has a 6-week sparkline and a delta against last week, so "12 waiting" can be read as better or worse.</li>
-   <li><b>Needs attention:</b> grouped (Act now / Soon), filterable by tool, each row shows what, where (line), who and how late, with "Show 3 more" instead of a hard cut at 12.</li>
+   <li><b>Needs attention:</b> grouped (Act now / Soon), filterable by tool, each row shows what, where (line), who and how late, with "Show 2 more" instead of a hard cut at 12.</li>
    <li><b>Prep machines = shortage + usage, no "Shortage actions" tab.</b> The tile shows the factory-wide shortage (machines short at peak, groups short, first short date). The drawer has two parts: (1) shortage per machine group for the whole factory, (2) prep and usage of those groups per PU (in use, prepped not loaded, waiting IE Tech, idle). The matrix in view 2 uses "Machines short" instead of "Prep overdue".</li>
-   <li><b>Trust:</b> a freshness stamp (files read, time) and honest error and empty states (view 3).</li>
+   <li><b>Supervisor sees status, not jobs.</b> Prep rows "waiting IE Tech" or "overdue" are work for IE Tech and the consolidator, so they are removed from the tile, the attention list, the flow bar and the matrix. The Prep flow bar is machine groups by status (Enough / Tight / Short). Layout Check and SAM Saving bars open the styles loading in the chosen week, filtered by the clicked status.</li><li><b>Trust:</b> a freshness stamp (files read, time) and honest error and empty states (view 3).</li>
    <li><b>Accessibility:</b> real buttons (not clickable divs), visible focus ring, tabular numbers, contrast checked for light and dark, reduced-motion respected, aria-labels on charts.</li>
    <li><b>Performance:</b> render only the open drawer's table (cap 80 rows, "Show more"), read files once and keep the result in memory, redraw by section instead of rebuilding the whole page.</li>
    <li><b>Responsive:</b> grid collapses to one column under ~980 px; the matrix scrolls sideways; the drawer becomes full width on a phone or a small tablet used at the line.</li>
@@ -250,7 +250,7 @@ const LC=`<div class="chips" style="margin-bottom:10px"><button class="chip" ari
 <tr><td>DMO26-00104-1101</td><td>G02</td><td>Lan</td><td class="n"><span class="tag warn">2 d</span></td><td class="n">1</td></tr>
 <tr><td>HMM26-00189-1401</td><td>G02</td><td>Hoa</td><td class="n"><span class="tag warn">1 d</span></td><td class="n">1</td></tr></tbody></table>
 <p class="muted sm">Sorted: oldest first.</p>`;
-const PREP=`<h3 style="margin:0 0 6px;font-size:13px">1 · Machine shortage, whole factory</h3>
+const PREP=`<h3 style="margin:0 0 6px;font-size:13px">1 · Machine status, whole factory</h3>
 <table><thead><tr><th>Machine group</th><th class="n">Peak need</th><th class="n">Available</th><th class="n">Short</th><th>First short</th></tr></thead><tbody>
 <tr><td>BT1M</td><td class="n">22</td><td class="n">18</td><td class="n"><span class="tag bad">4</span></td><td>28/12</td></tr>
 <tr><td>SN2M</td><td class="n">40</td><td class="n">34</td><td class="n"><span class="tag bad">6</span></td><td>30/12</td></tr>
@@ -260,19 +260,29 @@ const PREP=`<h3 style="margin:0 0 6px;font-size:13px">1 · Machine shortage, who
 <p class="muted sm">Need = machines the plan asks for; available = factory stock after prep and returns.</p>
 <h3 style="margin:16px 0 6px;font-size:13px">2 · Prep and usage in PU1</h3>
 <div class="chips" style="margin-bottom:8px"><button class="chip" aria-pressed="true">PU1</button><button class="chip" aria-pressed="false">PU2 Sport</button><button class="chip" aria-pressed="false">PU2 Intimate</button></div>
-<table><thead><tr><th>Machine group</th><th class="n">In use</th><th class="n">Prepped, not yet loaded</th><th class="n">Waiting IE Tech</th><th class="n">Idle</th></tr></thead><tbody>
-<tr><td>BT1M</td><td class="n">9</td><td class="n">3</td><td class="n"><span class="tag bad">3 late</span></td><td class="n">0</td></tr>
-<tr><td>SN2M</td><td class="n">24</td><td class="n">5</td><td class="n"><span class="tag warn">5</span></td><td class="n">2</td></tr>
-<tr><td>BH1M</td><td class="n">4</td><td class="n">1</td><td class="n">0</td><td class="n">1</td></tr>
-<tr><td>OL5T</td><td class="n">8</td><td class="n">0</td><td class="n">0</td><td class="n">3</td></tr></tbody></table>
+<table><thead><tr><th>Machine group</th><th class="n">In use</th><th class="n">Prepped, not yet loaded</th><th class="n">Idle</th></tr></thead><tbody>
+<tr><td>BT1M</td><td class="n">9</td><td class="n">3</td><td class="n">0</td></tr>
+<tr><td>SN2M</td><td class="n">24</td><td class="n">5</td><td class="n">2</td></tr>
+<tr><td>BH1M</td><td class="n">4</td><td class="n">1</td><td class="n">1</td></tr>
+<tr><td>OL5T</td><td class="n">8</td><td class="n">0</td><td class="n">3</td></tr></tbody></table>
 <p class="muted sm">Idle = on a PU line but not needed by the plan in the next 14 days: candidates to move to a short group.</p>`;
 const SAM=`<table><thead><tr><th>Style</th><th>Line</th><th>Loads</th><th class="n">Left</th></tr></thead><tbody>
 <tr><td>DMO26-00301-1101</td><td>J03</td><td>24/12</td><td class="n"><span class="tag bad">2 d</span></td></tr>
 <tr><td>PKS24-00195-2201</td><td>J05</td><td>29/12</td><td class="n"><span class="tag warn">6 d</span></td></tr></tbody></table><p class="muted sm">Styles loading soon without an IE Saving.</p>`;
-const BODY={'Layout Check':LC,'Prep machines':PREP,'SAM Saving':SAM};
-function open(t,el){last=el;const k=['Layout Check','Prep machines','SAM Saving'].find(x=>t.includes(x))||(t.includes('PU')?'Prep machines':'Layout Check');$('#dtitle').textContent=t;$('#dbody').innerHTML=BODY[k]||BODY['Layout Check'];$$('#dbody .chip').forEach(b=>b.onclick=()=>b.parentNode.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b)));dr.classList.add('on');sc.classList.add('on');dr.focus()}
+const BODY={'Layout Check':'','Prep machines':PREP,'SAM Saving':''};
+let PS='ALL',PW='this';function open(t,el,st){last=el;PS=st||'ALL';PW='this';const k=['Layout Check','Prep machines','SAM Saving'].find(x=>t.includes(x))||(t.includes('PU')?'Prep machines':'Layout Check');$('#dtitle').textContent=t;$('#dbody').innerHTML=BODY[k]||'';if(k!=='Prep machines')renderStyles(k==='SAM Saving'?'SAM':'LC');$$('#dbody .chip').forEach(b=>b.onclick=()=>b.parentNode.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b)));dr.classList.add('on');sc.classList.add('on');dr.focus()}
 function close(){dr.classList.remove('on');sc.classList.remove('on');last&&last.focus()}
-document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o)open(o.dataset.open,o)});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-flow]');if(f){const [tool,st]=f.dataset.flow.split('|');open(tool==='LC'?'Layout Check':tool==='SAM'?'SAM Saving':'Prep machines',f,st);return}const o=e.target.closest('[data-open]');if(o)open(o.dataset.open,o)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('i[data-flow]')){e.preventDefault();e.target.click()}});
+const ST={LC:{PASS:['Pass','ok'],ACC:['Accepted','ok'],FAIL:['Fail','bad'],NC:['Not checked','warn']},SAM:{SAVED:['Saved','ok'],D3:['≤ 3 d','bad'],D7:['4–7 d','warn'],D14:['8–14 d','mute']}};
+const DATA={LC:{this:[['DMO26-00301-1101','J03','Mon 22/12','PASS','Hoa'],['PKS24-00195-2201','J05','Mon 22/12','PASS','Lan'],['VSS26-00133-2301','J03','Tue 23/12','FAIL','Hoa · 3 checks'],['HMM26-00189-1401','G02','Wed 24/12','NC','–'],['DMO26-00104-1101','G02','Thu 25/12','ACC','Lan'],['SNK26-00410-1101','G04','Fri 26/12','NC','–'],['ABC26-00077-1301','J01','Sat 27/12','PASS','Mai']],next:[['XYZ26-00021-1101','J03','Mon 29/12','NC','–'],['QRS26-00118-2201','G02','Tue 30/12','NC','–'],['LMN26-00305-1101','J05','Wed 31/12','PASS','Hoa']]},
+SAM:{this:[['DMO26-00301-1101','J03','Wed 24/12','D3','–'],['VSS26-00133-2301','J03','Mon 22/12','SAVED','Hoa · 10 → 8'],['PKS24-00195-2201','J05','Mon 29/12','D7','–'],['HMM26-00189-1401','G02','Sun 28/12','D7','–'],['SNK26-00410-1101','G04','Wed 31/12','D14','–'],['ABC26-00077-1301','J01','Fri 26/12','SAVED','Lan · 12 → 11']],next:[['XYZ26-00021-1101','J03','Mon 05/01','D14','–'],['QRS26-00118-2201','G02','Tue 30/12','D7','–']]}};
+function renderStyles(tool){const wk=DATA[tool][PW],all=Object.keys(ST[tool]);const cnt=s=>wk.filter(r=>r[3]===s).length;
+$('#dbody').innerHTML=`<div class="chips" style="margin-bottom:8px" id="wkc"><button class="chip" data-w="this" aria-pressed="${PW==='this'}">This week 22–28/12</button><button class="chip" data-w="next" aria-pressed="${PW==='next'}">Next week 29/12–04/01</button></div>
+<div class="chips" style="margin-bottom:10px" id="stc"><button class="chip" data-s="ALL" aria-pressed="${PS==='ALL'}">All ${wk.length}</button>${all.map(s=>`<button class="chip" data-s="${s}" aria-pressed="${PS===s}">${ST[tool][s][0]} ${cnt(s)}</button>`).join('')}</div>
+<table><thead><tr><th>Style</th><th>Line</th><th>Loads</th><th>Status</th><th>${tool==='LC'?'Checked by':'Saved by'}</th></tr></thead><tbody>${wk.filter(r=>PS==='ALL'||r[3]===PS).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="tag ${ST[tool][r[3]][1]}">${ST[tool][r[3]][0]}</span></td><td class="muted">${r[4]}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No styles with this status.</td></tr>'}</tbody></table>
+<p class="muted sm">Styles whose first loading date falls in the chosen week, sorted by loading date. Same PU filter as the page.</p>`;
+$$('#wkc .chip').forEach(b=>b.onclick=()=>{PW=b.dataset.w;renderStyles(tool)});$$('#stc .chip').forEach(b=>b.onclick=()=>{PS=b.dataset.s;renderStyles(tool)})}
 $('#dclose').onclick=close;sc.onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 </script>
 </body></html>
