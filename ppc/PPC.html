@@ -965,7 +965,7 @@ var I18N = {
     pgPU: 'PU', pgLine: 'Chuyền', pgStyle: 'Mã hàng', pgProd: 'Sản xuất', pgPrep: 'Chuẩn bị', pgTotal: 'Tổng sử dụng', pgAvail: 'Máy có sẵn', pgBal: 'Còn lại',
     pgPrepOf: '↳ chuẩn bị {0}', pgOnlyPrep: 'Chỉ hiện chuyền có chuẩn bị', pgSummary: '{1} dòng chuẩn bị · {2} chờ IE Tech · {3} bỏ tự động (cùng layout) · ngày thiếu: {4}',
     ps_PENDING: 'Chờ IE Tech', ps_KEPT: 'Đã giữ', ps_ADJUSTED: 'Đã chỉnh', ps_REMOVED: 'Đã bỏ', ps_AUTO_SKIP: 'Cùng layout — bỏ', pf_dateMoved: 'kế hoạch đổi ngày, kiểm tra lại', pf_qtyChanged: 'số máy thay đổi',
-    pSend: 'Gửi IE Tech duyệt chuẩn bị', pExport: 'Xuất Excel', pSent: 'Đã gửi {0} dòng chuẩn bị cho IE Tech (IE Tech mở công cụ này, chọn vai trò IE Tech).', pNeedLc: 'Cần kết nối thư mục data của Layout Check ở bước 1.',
+    pShortFail: 'Không ghi được prep\shortage.json (Supervisor Dashboard).', pSend: 'Gửi IE Tech duyệt chuẩn bị', pExport: 'Xuất Excel', pSent: 'Đã gửi {0} dòng chuẩn bị cho IE Tech (IE Tech mở công cụ này, chọn vai trò IE Tech).', pNeedLc: 'Cần kết nối thư mục data của Layout Check ở bước 1.',
     pExported: 'Đã xuất {0}.', pNone: 'không',
     n_mdbNotPasted: 'Đã duyệt trong IE Báo cáo máy ({0}, {1}) nhưng database chưa có — kiểm tra đã dán vào Table1 chưa',
     n_waitRecheck: 'Layout Check: CSDL đã khớp sau lần Không đạt ({0}, {1}) — chờ Nhân viên IE kiểm tra lại',
@@ -1197,7 +1197,7 @@ var I18N = {
     pgPU: 'PU', pgLine: 'Line', pgStyle: 'Style', pgProd: 'Production', pgPrep: 'Preparation', pgTotal: 'Total use', pgAvail: 'Available', pgBal: 'Balance',
     pgPrepOf: '↳ prep {0}', pgOnlyPrep: 'Only lines with prep', pgSummary: '{1} prep rows · {2} with IE Tech · {3} auto-skipped (same layout) · short days: {4}',
     ps_PENDING: 'With IE Tech', ps_KEPT: 'Kept', ps_ADJUSTED: 'Adjusted', ps_REMOVED: 'Removed', ps_AUTO_SKIP: 'Same layout — skipped', pf_dateMoved: 'plan changed the date, re-check', pf_qtyChanged: 'machine qty changed',
-    pSend: 'Send prep to IE Tech', pExport: 'Export Excel', pSent: '{0} prep rows sent to IE Tech (IE Tech opens this tool and picks the IE Tech role).', pNeedLc: 'Connect the Layout Check data folder in step 1.',
+    pShortFail: 'Could not write prep\shortage.json (Supervisor Dashboard).', pSend: 'Send prep to IE Tech', pExport: 'Export Excel', pSent: '{0} prep rows sent to IE Tech (IE Tech opens this tool and picks the IE Tech role).', pNeedLc: 'Connect the Layout Check data folder in step 1.',
     pExported: 'Exported {0}.', pNone: 'none',
     n_mdbNotPasted: 'Approved in the Consolidator tool ({0}, {1}) but not in the database — check the export was pasted into Table1',
     n_waitRecheck: 'Layout Check: database matches after the Fail ({0}, {1}) — waiting for the IE re-check',
@@ -2385,6 +2385,32 @@ function shortSummary(bal, days) {
   neg.forEach(function (d) { if (!worst || bal[d] < bal[worst]) worst = d; });
   return { n: neg.length, of: days.length, days: neg, worst: worst, gap: worst ? -bal[worst] : 0, first: neg[0] || null, last: neg[neg.length - 1] || null, sum: neg.reduce(function (s, d) { return s - bal[d]; }, 0) };
 }
+// v7.50: machine status of one group for the Supervisor Dashboard (data\prep\shortage.json). G = groupGrid result (days as ms), puOfLine(line) = PU name, horizon = working days that count as "next" (14).
+// need = peak production + prep, avail = machines available, firstShort = first day below zero (ISO) or ''.
+// Per PU: inUse = machines in production on the first day, prepped = peak prep quantity in the horizon, idle = in use on the first day but not needed by the plan in the horizon (could move to a short group).
+function shortageOfGroup(group, G, puOfLine, horizon) {
+  var days = G.days || [], iso = function (k) { return new Date(k).toISOString().slice(0, 10); }, hz = days.slice(0, horizon || 14);
+  var need = 0, first = '';
+  days.forEach(function (d) { need = Math.max(need, G.total[d] || 0); if (!first && G.bal[d] != null && G.bal[d] < 0) first = iso(d); });
+  var pus = {}, P = function (p) { return pus[p] = pus[p] || { inUse: 0, prepped: 0, idle: 0, peakProd: 0 }; };
+  var prodBy = {}, prepBy = {};
+  Object.keys(G.lines || {}).forEach(function (l) {
+    var L = G.lines[l], p = puOfLine(l);
+    days.forEach(function (d) {
+      var q = 0; Object.keys(L.styles).forEach(function (s) { q += L.styles[s][d] || 0; });
+      if (q) { (prodBy[p] = prodBy[p] || {})[d] = (prodBy[p][d] || 0) + q; }
+    });
+    (L.prep || []).forEach(function (x) { if (x.eff === false) return; (x.days || []).forEach(function (d, i) { var q = prepQtyAt(x, i); if (q) { (prepBy[p] = prepBy[p] || {})[d] = (prepBy[p][d] || 0) + q; } }); });
+  });
+  Object.keys(prodBy).concat(Object.keys(prepBy)).forEach(function (p) {
+    var o = P(p), pr = prodBy[p] || {}, pp = prepBy[p] || {};
+    o.inUse = days.length ? (pr[days[0]] || 0) : 0;
+    hz.forEach(function (d) { o.peakProd = Math.max(o.peakProd, pr[d] || 0); o.prepped = Math.max(o.prepped, pp[d] || 0); });
+    o.idle = Math.max(0, o.inUse - o.peakProd);
+  });
+  Object.keys(pus).forEach(function (p) { delete pus[p].peakProd; });
+  return { group: group, need: need, avail: G.avail == null ? null : G.avail, firstShort: first, pus: pus };
+}
 // actions of the Consolidator (one record per change, latest per id wins)
 var ACTION_TYPES = ['RENT', 'BUY', 'BORROW', 'AREA', 'DELAY', 'OTHER'], ACTION_QTY = ['RENT', 'BUY', 'BORROW', 'AREA', 'OTHER'];     // AREA = take machines back from an area that holds them (MC STATUS: lending, sample room, TRA...)     // DELAY moves a style (line, style, n working days); OTHER carries machines only when qty is given
 function latestActions(list) {
@@ -3406,9 +3432,16 @@ async function prepSend() {
   var h = await d.getFileHandle(st + '_' + user.replace(/[^\w\-]+/g, '_') + '.json', { create: true }), w = await h.createWritable();
   await w.write(JSON.stringify({ at: now.toISOString(), by: user, groups: PS.open, fill: { on: PS.fill.on, cap: PS.fill.cap }, from: pIso(pRange().from), rows: rows, grid: grid, groupMap: REF.groups || {},
     profiles: (function () { var o = {}, pl = lkPlan(); Object.keys(pl).forEach(function (k) { o[k] = 1; }); return lkProfiles(o); })(), pools: poolToSend(), dbBasis: REF.dbOver && Object.keys(REF.dbOver.items).length ? { overlay: Object.keys(REF.dbOver.items).length, at: REF.dbOver.at, by: REF.dbOver.by, styles: Object.keys(REF.dbOver.names).map(function (k) { return REF.dbOver.names[k]; }).slice(0, 40) } : null })); await w.close();
+  var shortOk = true; try { await writeShortage(user, now); } catch (e) { shortOk = false; }          // v7.50: machine status for the Supervisor Dashboard
   var pl = poolToSend(), lost = []; pl.forEach(function (d) { d.members.forEach(function (g) { if (PS.open.indexOf(g) < 0 && lost.indexOf(g) < 0) lost.push(g); }); });
-  $('pMsg2').textContent = t('pSent', [rows.filter(function (x) { return !x.same; }).length]) + (pl.length ? ' · ' + t('poolSent', [pl.length]) : '') + (lost.length ? ' · ' + t('poolLost', [lost.join(', ')]) : '');
+  $('pMsg2').textContent = t('pSent', [rows.filter(function (x) { return !x.same; }).length]) + (pl.length ? ' · ' + t('poolSent', [pl.length]) : '') + (lost.length ? ' · ' + t('poolLost', [lost.join(', ')]) : '') + (shortOk ? '' : ' · ' + t('pShortFail'));
   if (window.refreshPrepData) refreshPrepData().catch(function () { });          // the completion tags compare with the proposal just sent
+}
+// v7.50: data\prep\shortage.json = machine status per open group (need, available, first short day, usage per PU), read by the Supervisor Dashboard. Overwritten at every send.
+async function writeShortage(user, now) {
+  var groups = PS.open.map(function (g) { return shortageOfGroup(g, gridOf(g), function (l) { return puOf(REF.pu || {}, l); }, 14); });
+  var d = await LCDIR.getDirectoryHandle('prep', { create: true }), h = await d.getFileHandle('shortage.json', { create: true }), w = await h.createWritable();
+  await w.write(JSON.stringify({ version: 1, at: (now || new Date()).toISOString(), by: user, groups: groups })); await w.close();
 }
 async function prepExport() {
   var wb = new ExcelJS.Workbook(), Y = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF5D6' } }, R = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE8E8' } }, T = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };

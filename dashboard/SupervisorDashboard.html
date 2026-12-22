@@ -284,7 +284,7 @@ var SD = (function () {
       out.groups.push({ group: g.group, need: need, avail: av, short: sh, status: st, firstShort: sh ? (g.firstShort || '') : '' });
       var pm = g.pus || {}; Object.keys(pm).forEach(function (q) { puSet[q] = 1; });
       var use = { group: g.group, inUse: 0, prepped: 0, idle: 0, status: st }, any = false;
-      Object.keys(pm).forEach(function (q) { if (pu && q !== pu) return; any = true; use.inUse += +pm[q].inUse || 0; use.prepped += +pm[q].prepped || 0; use.idle += +pm[q].idle || 0; });
+      Object.keys(pm).forEach(function (q) { if (pu && up(q) !== up(pu)) return; any = true; use.inUse += +pm[q].inUse || 0; use.prepped += +pm[q].prepped || 0; use.idle += +pm[q].idle || 0; });
       if (any) out.puUse.push(use);
     });
     var rank = { SHORT: 0, TIGHT: 1, ENOUGH: 2 };

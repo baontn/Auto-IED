@@ -598,6 +598,32 @@ function shortSummary(bal, days) {
   neg.forEach(function (d) { if (!worst || bal[d] < bal[worst]) worst = d; });
   return { n: neg.length, of: days.length, days: neg, worst: worst, gap: worst ? -bal[worst] : 0, first: neg[0] || null, last: neg[neg.length - 1] || null, sum: neg.reduce(function (s, d) { return s - bal[d]; }, 0) };
 }
+// v7.50: machine status of one group for the Supervisor Dashboard (data\prep\shortage.json). G = groupGrid result (days as ms), puOfLine(line) = PU name, horizon = working days that count as "next" (14).
+// need = peak production + prep, avail = machines available, firstShort = first day below zero (ISO) or ''.
+// Per PU: inUse = machines in production on the first day, prepped = peak prep quantity in the horizon, idle = in use on the first day but not needed by the plan in the horizon (could move to a short group).
+function shortageOfGroup(group, G, puOfLine, horizon) {
+  var days = G.days || [], iso = function (k) { return new Date(k).toISOString().slice(0, 10); }, hz = days.slice(0, horizon || 14);
+  var need = 0, first = '';
+  days.forEach(function (d) { need = Math.max(need, G.total[d] || 0); if (!first && G.bal[d] != null && G.bal[d] < 0) first = iso(d); });
+  var pus = {}, P = function (p) { return pus[p] = pus[p] || { inUse: 0, prepped: 0, idle: 0, peakProd: 0 }; };
+  var prodBy = {}, prepBy = {};
+  Object.keys(G.lines || {}).forEach(function (l) {
+    var L = G.lines[l], p = puOfLine(l);
+    days.forEach(function (d) {
+      var q = 0; Object.keys(L.styles).forEach(function (s) { q += L.styles[s][d] || 0; });
+      if (q) { (prodBy[p] = prodBy[p] || {})[d] = (prodBy[p][d] || 0) + q; }
+    });
+    (L.prep || []).forEach(function (x) { if (x.eff === false) return; (x.days || []).forEach(function (d, i) { var q = prepQtyAt(x, i); if (q) { (prepBy[p] = prepBy[p] || {})[d] = (prepBy[p][d] || 0) + q; } }); });
+  });
+  Object.keys(prodBy).concat(Object.keys(prepBy)).forEach(function (p) {
+    var o = P(p), pr = prodBy[p] || {}, pp = prepBy[p] || {};
+    o.inUse = days.length ? (pr[days[0]] || 0) : 0;
+    hz.forEach(function (d) { o.peakProd = Math.max(o.peakProd, pr[d] || 0); o.prepped = Math.max(o.prepped, pp[d] || 0); });
+    o.idle = Math.max(0, o.inUse - o.peakProd);
+  });
+  Object.keys(pus).forEach(function (p) { delete pus[p].peakProd; });
+  return { group: group, need: need, avail: G.avail == null ? null : G.avail, firstShort: first, pus: pus };
+}
 // actions of the Consolidator (one record per change, latest per id wins)
 var ACTION_TYPES = ['RENT', 'BUY', 'BORROW', 'AREA', 'DELAY', 'OTHER'], ACTION_QTY = ['RENT', 'BUY', 'BORROW', 'AREA', 'OTHER'];     // AREA = take machines back from an area that holds them (MC STATUS: lending, sample room, TRA...)     // DELAY moves a style (line, style, n working days); OTHER carries machines only when qty is given
 function latestActions(list) {

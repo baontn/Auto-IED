@@ -201,9 +201,16 @@ async function prepSend() {
   var h = await d.getFileHandle(st + '_' + user.replace(/[^\w\-]+/g, '_') + '.json', { create: true }), w = await h.createWritable();
   await w.write(JSON.stringify({ at: now.toISOString(), by: user, groups: PS.open, fill: { on: PS.fill.on, cap: PS.fill.cap }, from: pIso(pRange().from), rows: rows, grid: grid, groupMap: REF.groups || {},
     profiles: (function () { var o = {}, pl = lkPlan(); Object.keys(pl).forEach(function (k) { o[k] = 1; }); return lkProfiles(o); })(), pools: poolToSend(), dbBasis: REF.dbOver && Object.keys(REF.dbOver.items).length ? { overlay: Object.keys(REF.dbOver.items).length, at: REF.dbOver.at, by: REF.dbOver.by, styles: Object.keys(REF.dbOver.names).map(function (k) { return REF.dbOver.names[k]; }).slice(0, 40) } : null })); await w.close();
+  var shortOk = true; try { await writeShortage(user, now); } catch (e) { shortOk = false; }          // v7.50: machine status for the Supervisor Dashboard
   var pl = poolToSend(), lost = []; pl.forEach(function (d) { d.members.forEach(function (g) { if (PS.open.indexOf(g) < 0 && lost.indexOf(g) < 0) lost.push(g); }); });
-  $('pMsg2').textContent = t('pSent', [rows.filter(function (x) { return !x.same; }).length]) + (pl.length ? ' · ' + t('poolSent', [pl.length]) : '') + (lost.length ? ' · ' + t('poolLost', [lost.join(', ')]) : '');
+  $('pMsg2').textContent = t('pSent', [rows.filter(function (x) { return !x.same; }).length]) + (pl.length ? ' · ' + t('poolSent', [pl.length]) : '') + (lost.length ? ' · ' + t('poolLost', [lost.join(', ')]) : '') + (shortOk ? '' : ' · ' + t('pShortFail'));
   if (window.refreshPrepData) refreshPrepData().catch(function () { });          // the completion tags compare with the proposal just sent
+}
+// v7.50: data\prep\shortage.json = machine status per open group (need, available, first short day, usage per PU), read by the Supervisor Dashboard. Overwritten at every send.
+async function writeShortage(user, now) {
+  var groups = PS.open.map(function (g) { return shortageOfGroup(g, gridOf(g), function (l) { return puOf(REF.pu || {}, l); }, 14); });
+  var d = await LCDIR.getDirectoryHandle('prep', { create: true }), h = await d.getFileHandle('shortage.json', { create: true }), w = await h.createWritable();
+  await w.write(JSON.stringify({ version: 1, at: (now || new Date()).toISOString(), by: user, groups: groups })); await w.close();
 }
 async function prepExport() {
   var wb = new ExcelJS.Workbook(), Y = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF5D6' } }, R = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE8E8' } }, T = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };

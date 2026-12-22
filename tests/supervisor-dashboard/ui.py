@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Supervisor Dashboard: opens the built page, connects a mocked data folder (synthetic records of Layout Check, SAM Saving and the prep shortage snapshot),
 checks the PU choice, week picker, tiles, attention list, work-flow bars, the drawers (styles of the week by status, saved styles with saving % and operations, machine status), language, no JS error.
 Usage: python tests/supervisor-dashboard/ui.py   (needs dashboard/SupervisorDashboard.html built, playwright, openpyxl; CHROME=<path> or CHANNEL=msedge on Windows)"""
