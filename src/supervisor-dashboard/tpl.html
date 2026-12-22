@@ -41,6 +41,7 @@ th{color:var(--muted);font-weight:600;font-size:12px}td.n,th.n{text-align:right;
 .board{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:12px}.board .card{margin:0}
 .stage{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.stage div{border:1px solid var(--line);border-radius:8px;padding:6px 2px;text-align:center;font-size:11px;color:var(--muted)}.stage b{display:block;font-size:20px;color:var(--text)}
 .stage .bd{border-color:var(--bad)}.stage .wr{border-color:var(--warn)}.stage .gd{border-color:var(--ok)}
+.go{cursor:pointer}.go:hover{border-color:var(--accent)}.go:focus-visible{outline:2px solid var(--accent)}.attn.go:hover{background:var(--sel)}
 .tabs2{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 10px;flex-wrap:wrap}.tabs2 button{border:none;border-radius:8px 8px 0 0}.tabs2 button.on{background:var(--sel);color:var(--accent);font-weight:600}
 @media(max-width:900px){.two{grid-template-columns:1fr}}
 #msg{padding:6px 16px}
