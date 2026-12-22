@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Supervisor Dashboard · Crystal IE</title>
 <link rel="icon" href="../icon.png">
+<script src="../layout-check/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f3f4f6;--panel:#fff;--text:#1d2330;--muted:#6b7280;--line:#e2e5ea;--accent:#1f6feb;--accent-tx:#fff;--ok:#15803d;--okbg:#e7f6ec;--warn:#9a6700;--warnbg:#fff5d6;--bad:#c4202b;--badbg:#fde8e8;--info:#0b5cad;--infobg:#e6f0ff;--sel:#eaf1ff}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--panel:#181c24;--text:#e6e9ef;--muted:#9aa3b2;--line:#2b313d;--accent:#4c8dff;--accent-tx:#0b0f17;--ok:#56d364;--okbg:#12301b;--warn:#e3b341;--warnbg:#3a2d0b;--bad:#ff7b72;--badbg:#3d1416;--info:#79b8ff;--infobg:#132a46;--sel:#1c2a40;color-scheme:dark}}
@@ -31,6 +32,17 @@ th{color:var(--muted);font-weight:600;font-size:12px}td.n,th.n{text-align:right;
 .scroll{max-height:320px;overflow:auto}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;min-width:80px}.bar>i{display:block;height:100%;background:var(--ok)}
 .empty{color:var(--muted);padding:10px 0}
+.gate{max-width:760px;margin:40px auto;text-align:center}.gate h2{font-size:20px;margin:0 0 6px}.pubtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:18px 0}
+.pubtns button{padding:18px 10px;font-size:16px;font-weight:600;border-radius:12px}.pubtns button.last{border-color:var(--accent);background:var(--sel)}.pubtns button small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px}.tile{border-left:5px solid var(--ok);margin:0}.tile.w{border-color:var(--warn)}.tile.b{border-color:var(--bad)}.tile .lbl{font-weight:600}.tile .big{font-size:30px;font-weight:700;line-height:1.1}.tile .big small{font-size:13px;font-weight:500;color:var(--muted)}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px}.two .card{margin:0}
+.attn{display:grid;grid-template-columns:78px 52px 1fr;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.attn:last-child{border:0}
+.spark{display:flex;align-items:flex-end;gap:3px;height:42px}.spark i{flex:1;max-width:28px;background:var(--accent);border-radius:2px 2px 0 0;opacity:.85;min-height:2px}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:12px}.board .card{margin:0}
+.stage{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.stage div{border:1px solid var(--line);border-radius:8px;padding:6px 2px;text-align:center;font-size:11px;color:var(--muted)}.stage b{display:block;font-size:20px;color:var(--text)}
+.stage .bd{border-color:var(--bad)}.stage .wr{border-color:var(--warn)}.stage .gd{border-color:var(--ok)}
+.tabs2{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 10px;flex-wrap:wrap}.tabs2 button{border:none;border-radius:8px 8px 0 0}.tabs2 button.on{background:var(--sel);color:var(--accent);font-weight:600}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
 #msg{padding:6px 16px}
 svg text{fill:var(--muted);font-size:10px}
 </style>
@@ -39,7 +51,7 @@ svg text{fill:var(--muted);font-size:10px}
 <header>
   <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v{{VERSION}}</span><span class="muted small" data-t="sub"></span>
   <span class="grow"></span>
-  <select id="fPu" aria-label="PU"></select>
+  <button id="bPu" hidden></button>
   <select id="fPer" aria-label="Period"><option value="7" data-t="d7"></option><option value="30" data-t="d30"></option><option value="90" data-t="d90"></option><option value="0" data-t="all"></option></select>
   <button class="primary" id="bDir" data-t="connect"></button><button id="bRef" data-t="refresh"></button>
   <a class="homebtn" href="../index.html" data-t="home"></a>

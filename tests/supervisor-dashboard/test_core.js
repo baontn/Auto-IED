@@ -42,4 +42,30 @@ ok('Feed and CSV', () => {
   const f = SD.feed([{ at: iso(3), tool: 'LC', user: 'a' }, { at: iso(1), tool: 'SAM', user: 'b' }, { at: iso(40), tool: 'LC' }, { tool: 'LC' }], { from: NOW - 10 * DAY }); assert.deepStrictEqual(f.map(x => x.tool), ['SAM', 'LC']);
   const c = SD.csv([['a', 'b,c', 'd"e']]); assert.ok(c.startsWith('\ufeff') && c.includes('"b,c","d""e"'));
 });
+
+ok('PU mapping like Layout Check: header in the first rows, base line fallback, sorted choices', () => {
+  const rows = [['Line mapping'], [], ['Line', 'PU'], ['A1', 'PU1'], ['b1', ' PU2 Sport'], ['G01', 'PU10'], ['H1', 'PU2 Intimate'], [null, 'PU9'], ['x', null]];
+  const m = SD.parseLineMap(rows); assert.deepStrictEqual(m, { A1: 'PU1', B1: 'PU2 SPORT', G01: 'PU10', H1: 'PU2 INTIMATE' });
+  assert.strictEqual(SD.lookupPU(m, 'a1-c'), 'PU1'); assert.strictEqual(SD.lookupPU(m, 'B1 (x)'), 'PU2 SPORT'); assert.strictEqual(SD.lookupPU(m, 'Z9'), 'UNMAPPED');
+  assert.deepStrictEqual(SD.puChoices(m), ['PU1', 'PU2 INTIMATE', 'PU2 SPORT', 'PU10'], 'PU2 before PU10'); assert.deepStrictEqual(SD.parseLineMap([['a', 'b']]), {});
+});
+ok('PU of styles / records comes from the Linemapping, the record snapshot is only a fallback', () => {
+  const map = { A1: 'PU1', B1: 'PU2' }, pl = { styles: { S1: { style: 'S1', firstDate: serial(2), firstLines: ['A1-C'], qty: 10 }, S2: { style: 'S2', firstDate: serial(3), firstLines: ['B1'] } } };
+  const sm = SD.samSummary([], pl, { now: NOW, lineMap: map, pu: 'PU1' }); assert.deepStrictEqual(sm.pending.map(x => x.key), ['S1']);
+  const v = [{ style: 'S1', status: 'FAIL', pu: 'OLDPU', user: 'a', savedAt: iso(1) }, { style: 'ZZ', status: 'PASS', pu: 'PU2', user: 'b', savedAt: iso(1) }];
+  assert.strictEqual(SD.lcSummary(v, [], { now: NOW, lineMap: map, plan: pl, pu: 'PU1' }).FAIL, 1, 'S1 is PU1 now although the record says OLDPU'); assert.strictEqual(SD.lcSummary(v, [], { now: NOW, lineMap: map, plan: pl, pu: 'PU2' }).total, 1, 'ZZ is not in the plan: the record PU is used');
+  const nc = SD.lcSummary(v.slice(1), [], { now: NOW, lineMap: map, plan: pl, pu: 'PU2' }); assert.deepStrictEqual(nc.notChecked.map(x => x.style), ['S2'], 'planned, not passed, loads within 14 days');
+});
+ok('Prep rows and actions follow the PU of the line', () => {
+  const map = { G1: 'PU1', G2: 'PU2' }, pr = [{ at: iso(1), groups: ['BT'], rows: [{ key: 'G1|X|Y|BT', line: 'G1', group: 'BT', pu: 'WRONG', load: dayIso(3), days: [dayIso(-1)] }, { key: 'G2|X|Y|BT', line: 'G2', group: 'BT', pu: 'WRONG', load: dayIso(3), days: [dayIso(1)] }] }];
+  assert.strictEqual(SD.prepSummary(pr, [], [], [], { now: NOW, lineMap: map, pu: 'PU1' }).rows, 1);
+  const a = [{ id: 1, group: 'BT', type: 'DELAY', status: 'PLANNED', line: 'G2', at: iso(2) }, { id: 2, group: 'BT', type: 'RENT', status: 'PLANNED', at: iso(2) }];
+  assert.strictEqual(SD.prepSummary([], [], [], a, { now: NOW, lineMap: map, pu: 'PU1' }).actions.total, 1, 'the DELAY of a PU2 line is hidden, the group-wide RENT stays');
+});
+ok('Needs attention: ranked, bad before warn, capped', () => {
+  const sam = { pending: [{ style: 'P', daysLeft: 2 }, { style: 'Q', daysLeft: 6 }] }, lc = { fails: [{ style: 'F', rounds: 3, age: 5 }, { style: 'G', rounds: 1, age: 1 }], notChecked: [{ style: 'N', daysLeft: 1 }] };
+  const pr = { PENDING: 5, overdue: 2, byGroup: [{ group: 'BT', overdue: 2 }], actions: { open: [{ type: 'RENT', qty: 2, group: 'BT', age: 6 }] } };
+  const r = SD.attention(sam, lc, pr, {}); assert.strictEqual(r.items[0].key, 'attPrep'); assert.strictEqual(r.items[1].key, 'attLcFlag'); assert.ok(r.items.slice(0, r.bad).every(x => x.sev === 'bad')); assert.ok(r.items.slice(r.bad).every(x => x.sev === 'warn'));
+  assert.strictEqual(SD.attention(sam, lc, pr, { max: 2 }).items.length, 2); assert.strictEqual(SD.attention(sam, lc, pr, { max: 2 }).total, r.total);
+});
 console.log(n, 'passed');

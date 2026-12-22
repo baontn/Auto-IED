@@ -17,11 +17,23 @@ var SD = (function () {
   function bump(o, k, n) { o[k] = (o[k] || 0) + (n == null ? 1 : n); }
   function round(x, d) { var f = Math.pow(10, d || 1); return Math.round(x * f) / f; }
 
-  // ---- PU of a planned style: the PU of the line(s) it first loads on ----
-  function puOfPlanStyle(p, lineMap, lineUnit) {
-    var set = {}; ((p && p.firstLines) || []).forEach(function (l) { var k = up(l); var pu = (lineMap && lineMap[k]) || (lineUnit && lineUnit[k]) || ''; if (pu) set[pu] = 1; });
-    var out = Object.keys(set); return out.length ? out : ['?'];
+  // ---- PU mapping: the same rules as Layout Check (Linemapping.xlsx, columns Line | PU; a line like J03-C or J03 (x) falls back to the text before - _ space or "(") ----
+  function K(v) { return v == null ? '' : String(v).trim().toUpperCase(); }
+  function baseLine(x) { x = K(x); var m = x.match(/^[^\-_ (]+/); return m ? m[0] : x; }
+  function lookupPU(map, ln) { var k = K(ln); if (!k) return 'UNMAPPED'; if (map && map[k]) return map[k]; return (map && map[baseLine(k)]) || 'UNMAPPED'; }
+  function parseLineMap(rows) {                                           // rows = sheet as array of arrays; the header row (Line, PU) is looked for in the first 20 rows
+    var h = null; for (var i = 0; i < Math.min(rows.length, 20) && !h; i++) { var r = rows[i] || [], c = {}; r.forEach(function (v, j) { var n = K(v); if (n === 'LINE' || n === 'PU') c[n] = j; }); if (c.LINE != null && c.PU != null) h = { row: i, col: c }; }
+    var map = {}; if (!h) return map;
+    for (var k = h.row + 1; k < rows.length; k++) { var q = rows[k] || [], l = K(q[h.col.LINE]), pu = K(q[h.col.PU]); if (l && pu) map[l] = pu; }
+    return map;
   }
+  function puSortKey(x) { return String(x).replace(/(\d+)/g, function (m) { return ('000000' + m).slice(-6); }); }
+  function puChoices(map) { var s = {}; Object.keys(map || {}).forEach(function (k) { s[map[k]] = 1; }); return Object.keys(s).sort(function (a, b) { return puSortKey(a).localeCompare(puSortKey(b)); }); }
+  function pusOf(map, lines, lineUnit) {
+    var set = {}; (lines || []).forEach(function (l) { var p = lookupPU(map, l); if (p === 'UNMAPPED' && lineUnit && lineUnit[K(l)]) p = lineUnit[K(l)]; set[p] = 1; });
+    var out = Object.keys(set); return out.length ? out : ['UNMAPPED'];
+  }
+  function puOfPlanStyle(p, lineMap, lineUnit) { return pusOf(lineMap, (p && p.firstLines) || [], lineUnit); }
 
   // ---- SAM Saving ----
   // saved = records of sam_saving/styles/*.json { styleKey, style, savedAt, savedBy, summary{totalVerA,totalFinal,totalSaving,savingPct} }; plan = style_plan.json { styles{key:{style,firstDate(serial),firstLines,qty,baseline}}, lineUnit }
@@ -61,19 +73,27 @@ var SD = (function () {
   // vals = validations/*.json { style, status PASS|ACCEPTED|FAIL, pu, user, savedAt }, acts = variations/*.json { style, action, by, at }
   function lcSummary(vals, acts, o) {
     o = o || {}; var now = o.now || Date.now(), from = o.from == null ? null : o.from, pu = o.pu || '';
-    var real = (vals || []).filter(function (v) { return v && v.status && v.status !== 'APPROVED' && (!pu || v.pu === pu); });
+    var styles = (o.plan && o.plan.styles) || {}, lineMap = o.lineMap || {}, byName = {}; Object.keys(styles).forEach(function (k) { byName[up(styles[k].style || k)] = styles[k]; });
+    var puOfV = function (v) { var p = byName[up(v.style)]; var l = p ? pusOf(lineMap, p.firstLines, (o.plan && o.plan.lineUnit) || null).filter(function (x) { return x !== 'UNMAPPED'; }) : []; return l.length ? l : [v.pu || 'UNMAPPED']; };
+    var real = (vals || []).filter(function (v) { return v && v.status && v.status !== 'APPROVED'; }).map(function (v) { return Object.assign({}, v, { _pus: puOfV(v) }); }).filter(function (v) { return !pu || v._pus.indexOf(pu) >= 0; });
     var rounds = {}; real.forEach(function (v) { bump(rounds, up(v.style)); });
     var latest = latestBy(real, function (v) { return up(v.style); }, function (v) { return v.savedAt; });
-    var out = { total: latest.length, PASS: 0, ACCEPTED: 0, FAIL: 0, byPU: [], fails: [], recent: 0, byPerson: [], acts: {}, openActs: 0 }, byPu = {}, per = {};
+    var out = { total: latest.length, PASS: 0, ACCEPTED: 0, FAIL: 0, byPU: [], fails: [], recent: 0, byPerson: [], acts: {}, openActs: 0, byWeek: [], notChecked: [] }, wk = {}, byPu = {}, per = {};
     latest.forEach(function (v) {
       var at = toMs(v.savedAt); out[v.status] = (out[v.status] || 0) + 1;
-      var B = byPu[v.pu || '?'] = byPu[v.pu || '?'] || { pu: v.pu || '?', PASS: 0, ACCEPTED: 0, FAIL: 0, n: 0 }; B.n++; B[v.status] = (B[v.status] || 0) + 1;
-      if (v.status === 'FAIL') out.fails.push({ style: v.style, pu: v.pu || '?', by: v.user || '', at: at, age: ageDays(at, now), rounds: rounds[up(v.style)] });
-      if (inWindow(at, from)) { out.recent++; var P = per[v.user || '?'] = per[v.user || '?'] || { name: v.user || '?', n: 0, PASS: 0, ACCEPTED: 0, FAIL: 0 }; P.n++; P[v.status] = (P[v.status] || 0) + 1; }
+      v._pus.forEach(function (pp) { var B = byPu[pp] = byPu[pp] || { pu: pp, PASS: 0, ACCEPTED: 0, FAIL: 0, n: 0 }; B.n++; B[v.status] = (B[v.status] || 0) + 1; });
+      if (v.status === 'FAIL') out.fails.push({ style: v.style, pu: v._pus.join(', '), by: v.user || '', at: at, age: ageDays(at, now), rounds: rounds[up(v.style)] });
+      if (inWindow(at, from)) { out.recent++; if (at != null) { var w0 = weekStart(at), W0 = wk[w0] = wk[w0] || { week: w0, n: 0 }; W0.n++; } var P = per[v.user || '?'] = per[v.user || '?'] || { name: v.user || '?', n: 0, PASS: 0, ACCEPTED: 0, FAIL: 0 }; P.n++; P[v.status] = (P[v.status] || 0) + 1; }
     });
     out.fails.sort(function (a, b) { return (b.age || 0) - (a.age || 0) || a.style.localeCompare(b.style); });
     out.byPU = Object.keys(byPu).sort().map(function (k) { return byPu[k]; });
     out.byPerson = Object.keys(per).map(function (k) { return per[k]; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
+    out.byWeek = Object.keys(wk).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return wk[k]; });
+    // plan styles of this PU that are not passed yet and load within the horizon (Layout Check "styleList": not Pass / Accepted)
+    var passed = {}; latest.forEach(function (v) { if (v.status !== 'FAIL') passed[up(v.style)] = 1; }); var failed = {}; latest.forEach(function (v) { if (v.status === 'FAIL') failed[up(v.style)] = 1; });
+    var today = startOfDay(now), hz = o.horizonDays == null ? 14 : o.horizonDays;
+    Object.keys(styles).forEach(function (k) { var p = styles[k]; if (p.baseline) return; var nm = up(p.style || k); if (passed[nm] || failed[nm]) return; var ps = pusOf(lineMap, p.firstLines, (o.plan && o.plan.lineUnit) || null); if (pu && ps.indexOf(pu) < 0) return; var fd = toMs(p.firstDate); if (fd == null) return; var left = Math.round((fd - today) / DAY); if (left <= hz) out.notChecked.push({ style: p.style || k, pu: ps.join(', '), first: fd, daysLeft: left }); });
+    out.notChecked.sort(function (a, b) { return a.daysLeft - b.daysLeft || a.style.localeCompare(b.style); });
     var lastAct = latestBy(acts || [], function (a) { return up(a.style); }, function (a) { return a.at; });
     lastAct.forEach(function (a) { bump(out.acts, a.action || '?'); if (a.action && a.action !== 'REOPEN' && !/FIXED|CLOSED|VERIFIED|DB_APPROVED/.test(a.action)) out.openActs++; });
     return out;
@@ -85,7 +105,7 @@ var SD = (function () {
     o = o || {}; var now = o.now || Date.now(), today = isoDay(now), pu = o.pu || '';
     var latestFor = {}; (props || []).forEach(function (p) { (p.groups || []).forEach(function (g) { if (!latestFor[g] || String(p.at) > String(latestFor[g].at)) latestFor[g] = p; }); });
     var last = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
-    var rows = {}; (props || []).forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (L && L !== p) return; if (pu && r.pu !== pu) return; rows[r.key + '@' + r.load] = r; }); });
+    var rows = {}; (props || []).forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (L && L !== p) return; var rp = (o.lineMap && r.line && lookupPU(o.lineMap, r.line) !== 'UNMAPPED') ? lookupPU(o.lineMap, r.line) : (r.pu || 'UNMAPPED'); if (pu && rp !== pu) return; rows[r.key + '@' + r.load] = Object.assign({}, r, { _pu: rp }); }); });
     var out = { rows: 0, PENDING: 0, KEPT: 0, ADJUSTED: 0, REMOVED: 0, overdue: 0, byGroup: [], proposals: (props || []).length, lastProp: null, complete: (complete || []).length, lastComplete: null, actions: { total: 0, byStatus: {}, byType: {}, open: [] } }, grp = {};
     Object.keys(rows).forEach(function (k) {
       var x = rows[k], r = last[x.key], st = 'PENDING';
@@ -97,11 +117,27 @@ var SD = (function () {
     (props || []).forEach(function (p) { var a = toMs(p.at); if (a != null && (!out.lastProp || a > out.lastProp.at)) out.lastProp = { at: a, by: p.by || '' }; });
     (complete || []).forEach(function (p) { var a = toMs(p.at || p.doneAt); if (a != null && (!out.lastComplete || a > out.lastComplete.at)) out.lastComplete = { at: a, by: p.by || p.user || '' }; });
     var acts = latestBy(actions || [], function (a) { return a.id; }, function (a) { return a.at; });
-    acts.forEach(function (a) { if (a.status === 'CANCELLED') return; out.actions.total++; bump(out.actions.byStatus, a.status || '?'); bump(out.actions.byType, a.type || '?'); if (a.status === 'PLANNED') out.actions.open.push({ group: a.group, type: a.type, qty: a.qty, by: a.by || '', at: toMs(a.at), age: ageDays(toMs(a.at), now), note: a.note || '' }); });
+    acts.forEach(function (a) { if (a.status === 'CANCELLED') return; var ap = a.line ? lookupPU(o.lineMap || {}, a.line) : (a.pu || ''); if (pu && ap && ap !== 'UNMAPPED' && ap !== pu) return; out.actions.total++; bump(out.actions.byStatus, a.status || '?'); bump(out.actions.byType, a.type || '?'); if (a.status === 'PLANNED') out.actions.open.push({ group: a.group, type: a.type, qty: a.qty, by: a.by || '', at: toMs(a.at), age: ageDays(toMs(a.at), now), note: a.note || '' }); });
     out.actions.open.sort(function (a, b) { return (b.age || 0) - (a.age || 0); });
     return out;
   }
 
+
+  // ---- "Needs attention": one ranked list over the three tools ----
+  // bad = act now, warn = soon. rank: bad before warn, then the oldest / closest first
+  function attention(sam, lc, pr, o) {
+    o = o || {}; var out = [], lim = o.max || 12;
+    pr.byGroup.forEach(function (g) { if (g.overdue) out.push({ sev: 'bad', tag: 'overdue', tool: 'IBM', key: 'attPrep', args: [g.overdue, g.group], rank: 1000 + g.overdue }); });
+    lc.fails.forEach(function (f) { out.push({ sev: 'bad', tag: f.rounds >= 2 ? 'flag' : 'fail', tool: 'LC', key: f.rounds >= 2 ? 'attLcFlag' : 'attLcFail', args: [f.style, f.rounds, f.age == null ? '?' : f.age], rank: 900 + (f.rounds >= 2 ? 50 : 0) + (f.age || 0) }); });
+    sam.pending.forEach(function (x) { if (x.daysLeft <= 3) out.push({ sev: 'bad', tag: 'd3', tool: 'SAM', key: x.daysLeft < 0 ? 'attSamLate' : 'attSam', args: [x.style, Math.abs(x.daysLeft)], rank: 800 - x.daysLeft }); });
+    lc.notChecked.forEach(function (x) { if (x.daysLeft <= 3) out.push({ sev: 'bad', tag: 'd3', tool: 'LC', key: x.daysLeft < 0 ? 'attLcNotLate' : 'attLcNot', args: [x.style, Math.abs(x.daysLeft)], rank: 700 - x.daysLeft }); });
+    pr.actions.open.forEach(function (a) { out.push({ sev: (a.age || 0) >= 3 ? 'bad' : 'warn', tag: (a.age || 0) + 'd', tool: 'IBM', key: 'attAct', args: [a.type, a.qty == null ? '' : a.qty, a.group, a.age == null ? '?' : a.age], rank: 500 + (a.age || 0) }); });
+    var s7 = sam.pending.filter(function (x) { return x.daysLeft > 3 && x.daysLeft <= 7; }).length; if (s7) out.push({ sev: 'warn', tag: 'soon', tool: 'SAM', key: 'attSam7', args: [s7], rank: 300 });
+    var l7 = lc.notChecked.filter(function (x) { return x.daysLeft > 3 && x.daysLeft <= 7; }).length; if (l7) out.push({ sev: 'warn', tag: 'soon', tool: 'LC', key: 'attLc7', args: [l7], rank: 290 });
+    if (pr.PENDING - pr.overdue > 0) out.push({ sev: 'warn', tag: 'wait', tool: 'IBM', key: 'attPrepWait', args: [pr.PENDING - pr.overdue], rank: 280 });
+    out.sort(function (a, b) { return (b.sev === 'bad') - (a.sev === 'bad') || b.rank - a.rank; });
+    return { total: out.length, bad: out.filter(function (x) { return x.sev === 'bad'; }).length, items: out.slice(0, lim) };
+  }
   // ---- activity feed from the three tools ----
   function feed(items, o) {
     o = o || {}; var from = o.from == null ? null : o.from;
@@ -109,6 +145,6 @@ var SD = (function () {
       .filter(function (e) { return e.at != null && inWindow(e.at, from); }).sort(function (a, b) { return b.at - a.at; }).slice(0, o.max || 60);
   }
   function csv(rows) { return '\ufeff' + rows.map(function (r) { return r.map(function (c) { var s = String(c == null ? '' : c); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }).join('\r\n') + '\r\n'; }
-  return { up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, prepSummary: prepSummary, feed: feed, csv: csv, round: round };
+  return { K: K, lookupPU: lookupPU, parseLineMap: parseLineMap, puChoices: puChoices, pusOf: pusOf, attention: attention, up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, prepSummary: prepSummary, feed: feed, csv: csv, round: round };
 })();
 if (typeof module !== 'undefined') module.exports = SD;
