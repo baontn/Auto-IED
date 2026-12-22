@@ -1,65 +1,114 @@
 #!/usr/bin/env python3
-"""Supervisor Dashboard: opens the built page, connects a mocked data folder (synthetic records of LC, IBM and SAM Saving), checks the cards, filters, language, CSV, read-only.
-Usage: python3 tests/supervisor-dashboard/ui.py   (needs the built dashboard/SupervisorDashboard.html and playwright)"""
-import sys, os, pathlib, json, datetime, io, base64
+"""Supervisor Dashboard: opens the built page, connects a mocked data folder (synthetic records of Layout Check, SAM Saving and the prep shortage snapshot),
+checks the PU choice, week picker, tiles, attention list, work-flow bars, the drawers (styles of the week by status, saved styles with saving % and operations, machine status), language, no JS error.
+Usage: python tests/supervisor-dashboard/ui.py   (needs dashboard/SupervisorDashboard.html built, playwright, openpyxl; CHROME=<path> or CHANNEL=msedge on Windows)"""
+import sys, os, pathlib, json, datetime, io, base64, re
 import openpyxl
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CHROME = dict(executable_path=os.environ.get('CHROME', '/opt/pw-browsers/chromium'), args=['--no-sandbox'])
+CHROME = dict(executable_path=os.environ['CHROME'], args=['--no-sandbox']) if os.environ.get('CHROME') else (dict(channel=os.environ['CHANNEL']) if os.environ.get('CHANNEL') else dict(channel='msedge') if os.name == 'nt' else dict(executable_path='/opt/pw-browsers/chromium', args=['--no-sandbox']))
 ok = []
-def check(n, c, x=''): ok.append(bool(c)); print(('PASS ' if c else 'FAIL ') + n, x)
-now = datetime.datetime.now(); iso = lambda d: (now - datetime.timedelta(days=d)).isoformat()
-day = lambda d: (now + datetime.timedelta(days=d)).strftime('%Y-%m-%d'); serial = lambda d: int((now + datetime.timedelta(days=d)).timestamp() // 86400 + 25569)
+def check(n, c, x=''): ok.append(bool(c)); print(('PASS ' if c else 'FAIL ') + n, x if not c else '')
+now = datetime.datetime.now(); today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+mon = today - datetime.timedelta(days=today.weekday())
+iso = lambda d: (now - datetime.timedelta(days=d)).isoformat()
+at_wk = lambda k, h=10: (mon + datetime.timedelta(days=k)).replace(hour=h).isoformat()          # a moment of the current week (Monday + k)
+serial = lambda k: int((mon + datetime.timedelta(days=k)).timestamp() // 86400 + 25569)          # Excel serial of Monday + k
+day = lambda d: (today + datetime.timedelta(days=d)).strftime('%Y-%m-%d')
 wb = openpyxl.Workbook(); ws = wb.active; ws.append(['Line mapping']); ws.append(['Line', 'PU'])
 for l, u in (('A1', 'PU1'), ('G1', 'PU1'), ('B1', 'PU2'), ('G2', 'PU2')): ws.append([l, u])
 buf = io.BytesIO(); wb.save(buf); LM = {'__b64': base64.b64encode(buf.getvalue()).decode()}
-FS = {
- 'Linemapping.xlsx': LM,
- 'stylePlan.json': {'lineUnit': {}, 'styles': {'LC-N': {'style': 'LC-N', 'firstDate': serial(1), 'firstLines': ['A1-C']}, 'LC-A': {'style': 'LC-A', 'firstDate': serial(-3), 'firstLines': ['A1']}}},
- 'validations': {'a.json': {'style': 'LC-A', 'status': 'FAIL', 'pu': 'PU1', 'user': 'Hoa', 'savedAt': iso(6)}, 'b.json': {'style': 'LC-A', 'status': 'FAIL', 'pu': 'PU1', 'user': 'Hoa', 'savedAt': iso(4)}, 'c.json': {'style': 'LC-B', 'status': 'PASS', 'pu': 'PU2', 'user': 'Lan', 'savedAt': iso(1)}},
- 'variations': {'v.json': {'style': 'LC-A', 'action': 'LAYOUT_TO_FIX', 'at': iso(3), 'by': 'Mai'}},
- 'activity': {'2026-12.jsonl': json.dumps({'at': iso(1), 'user': 'Lan', 'action': 'CHECK', 'style': 'LC-B'}) + '\n'},
- 'prep': {'proposals': {'p.json': {'at': iso(1), 'by': 'Mai', 'groups': ['BT1M'], 'rows': [{'key': 'G1|X|Y|BT1M', 'line': 'G1', 'group': 'BT1M', 'pu': 'PU1', 'load': day(3), 'days': [day(-1)]}, {'key': 'G2|X|Y|BT1M', 'line': 'G2', 'group': 'BT1M', 'pu': 'PU2', 'load': day(5), 'days': [day(2)]}]}},
-          'reviews': {'r.json': {'key': 'G2|X|Y|BT1M', 'decision': 'KEEP', 'at': iso(0), 'by': 'Tech'}}, 'complete': {}, 'actions': {'a1.json': {'id': 'x1', 'group': 'BT1M', 'type': 'RENT', 'qty': 2, 'status': 'PLANNED', 'by': 'Mai', 'at': iso(5)}}},
- 'sam_saving': {'styles': {'s.json': {'styleKey': 'S3', 'style': 'S3', 'savedAt': iso(1), 'savedBy': 'Hoa', 'summary': {'totalVerA': 10, 'totalFinal': 8, 'totalSaving': 2}}},
-                'activity': {'2026-12.jsonl': json.dumps({'at': iso(1), 'user': 'Hoa', 'action': 'SAVE_STYLE', 'style': 'S3', 'detail': 'VerA 10 -> 8'}) + '\n'},
-                'style_plan.json': {'lineUnit': {}, 'styles': {'S1': {'style': 'S1', 'firstDate': serial(2), 'firstLines': ['A1'], 'qty': 100, 'customer': 'Cu'}, 'S3': {'style': 'S3', 'firstDate': serial(-1), 'firstLines': ['A1-D'], 'qty': 600}}}},
-}
-MOCK = """
-(function(){ const FS=%s; const reads=[];
- function mk(name,node){ return { kind:'directory', name, async *values(){ for (const k of Object.keys(node)) yield mk2(k,node[k]); }, async getDirectoryHandle(n){ if(!(n in node)||typeof node[n]!=='object'||('kind' in node[n])) throw new Error('nf'); return mk(n,node[n]); }, async getFileHandle(n){ if(!(n in node)) throw new Error('nf'); return mk2(n,node[n]); } }; }
- function mk2(n,v){ if (v&&v.__b64) return { kind:'file', name:n, async getFile(){ const b=atob(v.__b64); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return { arrayBuffer: async()=>u.buffer, size:u.length }; } }; if (typeof v==='string'||(n.endsWith('.json')&&v&&typeof v==='object'&&!Array.isArray(v)&&!('kind' in v)&&Object.keys(v).length>=0&&(n.endsWith('.json')))) return { kind:'file', name:n, async getFile(){ reads.push(n); return { text: async()=> typeof v==='string'?v:JSON.stringify(v), size:1 }; } }; return mk(n,v); }
- window.__reads=reads; window.showDirectoryPicker=async()=>mk('data',FS); })();
-""" % json.dumps(FS)
+PLAN = {'lineUnit': {}, 'styles': {
+    'LC-P': {'style': 'LC-P', 'firstDate': serial(0), 'firstLines': ['A1'], 'qty': 100}, 'LC-F': {'style': 'LC-F', 'firstDate': serial(1), 'firstLines': ['A1-C'], 'qty': 200},
+    'LC-N': {'style': 'LC-N', 'firstDate': serial(2), 'firstLines': ['A1'], 'qty': 300}, 'LC-B': {'style': 'LC-B', 'firstDate': serial(3), 'firstLines': ['B1'], 'qty': 50},
+    'LC-NEXT': {'style': 'LC-NEXT', 'firstDate': serial(7), 'firstLines': ['A1']}, 'LC-RUN': {'style': 'LC-RUN', 'firstDate': serial(1), 'firstLines': ['A1'], 'baseline': True}, 'LC-OLD': {'style': 'LC-OLD', 'firstDate': serial(-20), 'firstLines': ['A1'], 'baseline': True}}}
+OPS = [{'opNo': 1, 'verA': 2, 'newSam': 1.5}, {'opNo': 2, 'verA': 3, 'newSam': 3}, {'opNo': 3, 'verA': 4, 'newSam': 3}, {'opNo': 4, 'verA': 1, 'newSam': 0.5}]
+SHORT = {'version': 1, 'at': iso(0), 'by': 'Cons', 'groups': [
+    {'group': 'BT1M', 'need': 22, 'avail': 18, 'firstShort': day(1), 'pus': {'PU1': {'inUse': 9, 'prepped': 3, 'idle': 0}, 'PU2': {'inUse': 5, 'prepped': 0, 'idle': 2}}},
+    {'group': 'SN2M', 'need': 40, 'avail': 43, 'pus': {'PU1': {'inUse': 24, 'prepped': 5, 'idle': 2}}}, {'group': 'OL5T', 'need': 15, 'avail': 20, 'pus': {'PU1': {'inUse': 8, 'prepped': 0, 'idle': 3}}}]}
+def fs(with_short=True):
+    prep = {'proposals': {}, 'reviews': {}, 'actions': {}}
+    if with_short: prep['shortage.json'] = SHORT
+    return {
+     'Linemapping.xlsx': LM, 'stylePlan.json': PLAN,
+     'validations': {'a.json': {'style': 'LC-P', 'status': 'PASS', 'pu': 'PU1', 'user': 'Hoa', 'savedAt': iso(1)}, 'b.json': {'style': 'LC-F', 'status': 'FAIL', 'pu': 'PU1', 'user': 'Hoa', 'savedAt': iso(4)},
+                     'c.json': {'style': 'LC-F', 'status': 'FAIL', 'pu': 'PU1', 'user': 'Hoa', 'savedAt': iso(2)}, 'd.json': {'style': 'LC-B', 'status': 'PASS', 'pu': 'PU2', 'user': 'Lan', 'savedAt': iso(1)}},
+     'variations': {'v.json': {'style': 'LC-F', 'action': 'LAYOUT_TO_FIX', 'at': iso(3), 'by': 'Mai'}},
+     'activity': {'2026-12.jsonl': json.dumps({'at': iso(1), 'user': 'Lan', 'action': 'CHECK', 'style': 'LC-B'}) + '\n'},
+     'prep': prep,
+     'sam_saving': {'styles': {'s1.json': {'styleKey': 'LC-P', 'style': 'LC-P', 'savedAt': at_wk(0, 15), 'savedBy': 'Hoa', 'summary': {'totalVerA': 10, 'totalFinal': 8, 'totalSaving': 2, 'savingPct': 20}, 'ops': OPS},
+                                'ops_old.json': {'styleKey': 'LC-OLD', 'style': 'LC-OLD', 'savedAt': (mon - datetime.timedelta(days=3)).isoformat(), 'savedBy': 'Lan', 'summary': {'totalVerA': 6, 'totalFinal': 5, 'totalSaving': 1}, 'ops': OPS[:2]}},
+                    'activity': {'2026-12.jsonl': json.dumps({'at': iso(1), 'user': 'Hoa', 'action': 'SAVE_STYLE', 'style': 'LC-P', 'detail': 'VerA 10 -> 8'}) + '\n'},
+                    'style_plan.json': PLAN}}
+def mock(f):
+    return """
+(function(){ const FS=%s;
+ function mk(name,node){ return { kind:'directory', name, async *values(){ for (const k of Object.keys(node)) yield mk2(k,node[k]); }, async getDirectoryHandle(n){ if(!(n in node)||typeof node[n]!=='object'||('kind' in node[n])||node[n].__b64) throw new Error('nf'); return mk(n,node[n]); }, async getFileHandle(n){ if(!(n in node)) throw new Error('nf'); return mk2(n,node[n]); } }; }
+ function mk2(n,v){ if (v&&v.__b64) return { kind:'file', name:n, async getFile(){ const b=atob(v.__b64); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return { arrayBuffer: async()=>u.buffer, size:u.length }; } }; if (typeof v==='string'||(n.endsWith('.json')&&v&&typeof v==='object'&&!Array.isArray(v)&&!('kind' in v))||(n.endsWith('.jsonl'))) return { kind:'file', name:n, async getFile(){ return { text: async()=> typeof v==='string'?v:JSON.stringify(v), size:1 }; } }; return mk(n,v); }
+ window.showDirectoryPicker=async()=>mk('data',FS); })();
+""" % json.dumps(f)
+URL = 'file:///' + str(ROOT / 'dashboard/SupervisorDashboard.html').replace('\\', '/')
+def new_page(br, f):
+    pg = br.new_page(viewport={'width': 1400, 'height': 1300}); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+    pg.add_init_script(mock(f)); pg.goto(URL); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300); return pg
+txt = lambda pg, sel: re.sub(r'\s+', ' ', pg.inner_text(sel))
 with sync_playwright() as p:
-    br = p.chromium.launch(**CHROME); pg = br.new_page(viewport={'width': 1400, 'height': 1200}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.add_init_script(MOCK); pg.goto('file://' + str(ROOT / 'dashboard/SupervisorDashboard.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
-    check('before connecting: the gate asks for the data folder, no dashboard', 'thư mục data' in pg.inner_text('#main') and pg.locator('.tiles').count() == 0)
+    br = p.chromium.launch(**CHROME)
+    pg = new_page(br, fs())
+    check('before connecting: the gate asks for the data folder, no dashboard', 'thư mục data' in pg.inner_text('#main') and pg.locator('.kpis').count() == 0)
     pg.click('#gDir'); pg.wait_for_selector('[data-pu]', timeout=10000)
-    pus = pg.evaluate("[...document.querySelectorAll('[data-pu]')].map(b=>b.dataset.pu)")
+    pus = pg.evaluate("[...document.querySelectorAll('#main [data-pu]')].map(b=>b.dataset.pu)")
     check('the PU choices come from Linemapping.xlsx, sorted, plus All PUs', pus == ['PU1', 'PU2', '*'], str(pus))
-    check('no dashboard before a PU is chosen', pg.locator('.tiles').count() == 0 and pg.is_hidden('#bPu'))
-    pg.wait_for_timeout(800); pg.click('[data-pu="PU1"]'); pg.wait_for_selector('.tiles'); tx = pg.inner_text('#main')
-    check('PU chip shows the chosen PU', 'PU1' in pg.inner_text('#bPu'))
-    k = pg.evaluate("[...document.querySelectorAll('.tile')].map(t=>t.innerText.replace(/\\s+/g,' '))")
-    check('tiles for PU1: LC 1 failed, prep 1 waiting, action 1, SAM', k[0].startswith('Layout Check 1') and k[1].startswith('Máy chuẩn bị 1') and k[2].startswith('Hành động thiếu máy 1') and k[3].startswith('SAM Saving 2.0'), str(k))
-    att = pg.evaluate("[...document.querySelectorAll('.attn')].map(a=>a.innerText.replace(/\\s+/g,' '))")
-    check('needs attention: overdue prep first, then the failed check, SAM and not-checked styles', len(att) >= 4 and 'quá hạn' in att[0] and 'LC-A' in att[1] and any('S1' in a for a in att) and any('LC-N' in a for a in att), str(att))
-    check('A1-C maps to PU1 through its base line (LC-N is in the list)', any('LC-N' in a for a in att))
-    check('flow boards for the three tools are shown', pg.locator('.board .card').count() == 3 and pg.locator('.stage').count() == 3)
-    pg.click('.tile[data-go="lc"]'); pg.wait_for_timeout(200); check('click the Layout Check tile -> LC details open', 'LC-A' in pg.inner_text('#detail') and 'on' in (pg.get_attribute('[data-tab="lc"]', 'class') or ''))
-    pg.click('.board .card[data-go="sam"]'); pg.wait_for_timeout(200); check('click the SAM Saving card -> SAM details open', 'S1' in pg.inner_text('#detail') and 'on' in (pg.get_attribute('[data-tab="sam"]', 'class') or ''))
-    pg.click('.attn[data-go="prep"]'); pg.wait_for_timeout(200); check('click an IBM attention row -> prep details open', 'BT1M' in pg.inner_text('#detail'))
-    pg.click('[data-tab="lc"]'); pg.wait_for_timeout(150); check('detail tab LC lists the failed style', 'LC-A' in pg.inner_text('#detail'))
-    pg.click('[data-tab="act"]'); pg.wait_for_timeout(150); d = pg.inner_text('#detail'); check('activity tab merges the three tools', all(x in d for x in ['LC', 'SAM', 'IBM']))
-    pg.screenshot(path=str(pathlib.Path(os.environ.get('SHOT', '/tmp')) / 'sd_pu1.png'), full_page=True)
-    pg.click('#bPu'); pg.wait_for_selector('[data-pu]'); check('Change PU returns to the gate', pg.locator('.tiles').count() == 0)
-    pg.click('[data-pu="PU2"]'); pg.wait_for_selector('.tiles'); k2 = pg.evaluate("[...document.querySelectorAll('.tile')].map(t=>t.innerText.replace(/\\s+/g,' '))")
-    check('PU2 numbers differ: no failed check, prep row of G2 is decided', k2[0].startswith('Layout Check 0') and k2[1].startswith('Máy chuẩn bị 0') and k2[3].startswith('SAM Saving 0.0'), str(k2))
-    pg.click('#bPu'); pg.click('[data-pu="*"]'); pg.wait_for_selector('.tiles'); k3 = pg.evaluate("[...document.querySelectorAll('.tile')][1].innerText.replace(/\\s+/g,' ')")
-    check('All PUs counts both', k3.startswith('Máy chuẩn bị 1'), k3)
-    check('the last PU choice is remembered', pg.evaluate("localStorage.getItem('sd_pu')") == '*')
-    pg.click('.lang [data-lang="en"]'); pg.wait_for_timeout(100); check('English switch', pg.inner_text('h1') == 'Supervisor Dashboard')
-    pg.click('[data-tab="act"]') if pg.locator('[data-tab="act"]').count() else None
+    check('no dashboard before a PU is chosen', pg.locator('.kpis').count() == 0 and pg.locator('#ctl [data-wk]').count() == 0)
+    pg.wait_for_timeout(800); pg.click('#main [data-pu="PU1"]'); pg.wait_for_selector('.kpis')
+    check('sticky bar: PU switch (PU1 pressed), period, week picker', pg.get_attribute('#ctl [data-pu="PU1"]', 'aria-pressed') == 'true' and pg.locator('#ctl [data-per]').count() == 4 and pg.locator('#ctl [data-wk]').count() == 3)
+    wk0 = txt(pg, '#ctl .wkt'); check('week picker shows the current week (Tuần N · dd/mm – dd/mm)', re.match(r'Tuần \d+ · \d\d/\d\d – \d\d/\d\d$', wk0) is not None, wk0)
+    k = [txt(pg, '.kpi') if False else re.sub(r'\s+', ' ', e) for e in pg.evaluate("[...document.querySelectorAll('.kpi')].map(t=>t.innerText)")]
+    check('3 tiles (Layout Check, Máy chuẩn bị, SAM Saving), no Shortage actions tile', len(k) == 3 and k[0].startswith('Layout Check') and k[1].startswith('Máy chuẩn bị') and k[2].startswith('SAM Saving'), str(k))
+    check('LC tile: 1 failed this week (LC-F), 2 of 3 not done', re.search(r'\b1 không đạt \(tuần\)', k[0]) is not None and '33 % đã xong' in k[0] and '3 mã' in k[0], k[0])
+    check('Prep tile: 4 machines short, 1 group short', k[1].count('4') >= 1 and '1 nhóm thiếu' in k[1] and 'máy thiếu' in k[1], k[1])
+    att = [re.sub(r'\s+', ' ', e) for e in pg.evaluate("[...document.querySelectorAll('.row')].map(a=>a.innerText)")]
+    check('needs attention lists the flagged check, the machine shortage and a SAM item', any('LC-F' in a and 'báo Giám sát' in a for a in att) and any('BT1M thiếu 4 máy' in a for a in att) and any('LC-N' in a for a in att), str(att))
+    check('no prep rows or shortage actions in the list', not any('chờ IE Tech' in a or 'quá hạn' in a or 'Dự kiến' in a for a in att))
+    pg.click('[data-attf="IBM"]'); n = pg.locator('.row').count(); check('tool filter IBM leaves only the machine shortage row', n == 1, str(n)); pg.click('[data-attf="ALL"]')
+    # --- flow bars by week -> drawer
+    check('flow bars: LC, prep (machine groups) and SAM, segments clickable', pg.locator('.stack').count() == 3 and pg.locator('.stack i[data-flow]').count() >= 6)
+    pg.click('.stack i[data-flow="LC|FAIL"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
+    check('click Layout Check Fail -> drawer lists only the failed style of the week with its checks', 'LC-F' in d and 'LC-P' not in d and 'LC-N' not in d and 'A1-C' in d and ' 2' in d, d[:200])
+    pg.click('[data-dst="ALL"]'); d = txt(pg, '#drawer'); check('All status chip lists the 3 PU1 styles of the week, not the next-week or running style', all(x in d for x in ['LC-P', 'LC-F', 'LC-N']) and 'LC-NEXT' not in d and 'LC-RUN' not in d and 'LC-B' not in d, d[:300])
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300); check('Esc closes the drawer', pg.locator('#drawer.on').count() == 0)
+    pg.click('.legend [data-flow="SAM|SAVED"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer'); check('click SAM Saving: Saved -> LC-P saved by Hoa', 'LC-P' in d and 'Hoa' in d and 'LC-N' not in d, d[:200])
+    pg.click('[data-dst="ALL"]'); d = txt(pg, '#drawer'); check('SAM drawer All: statuses of unsaved styles by days left', 'LC-N' in d and 'LC-F' in d and 'LC-P' in d, d[:300]); pg.click('#dclose'); pg.wait_for_timeout(300)
+    # --- prep tile -> machine status + usage per PU
+    pg.click('.kpi[data-open="PREP"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
+    check('Prep drawer: factory machine status per group (BT1M short 4, SN2M tight, OL5T enough)', all(x in d for x in ['BT1M', 'SN2M', 'OL5T', 'Thiếu', 'Sát', 'Đủ']) , d[:400])
+    check('Prep drawer: usage in the chosen PU (PU1: BT1M in use 9, prepped 3), no IE Tech / overdue words', '9' in d and 'Đang dùng' in d and 'chờ IE Tech' not in d and 'quá hạn' not in d, d[:600])
+    pg.click('[data-dpu="PU2"]'); d = txt(pg, '#drawer'); check('switching the drawer PU chip changes the usage table (PU2 has only BT1M)', 'BT1M' in d and pg.locator('#dbody table').nth(1).locator('tbody tr').count() == 1)
+    pg.click('#dclose'); pg.wait_for_timeout(300)
+    # --- saved per week bars -> styles with saving % and operations
+    check('Styles saved per week: clickable bars', pg.locator('.bars [data-saved]').count() >= 2)
+    pg.click('.bars [data-saved][aria-pressed="true"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
+    check('click this week bar -> saved styles with saving %, SAM and operations saved (3 / 4)', 'LC-P' in d and re.search(r'20[.,]0 %', d) and '3 / 4' in d and 'LC-OLD' not in d, d[:400]); pg.click('#dclose'); pg.wait_for_timeout(300)
+    older = [b.get_attribute('data-saved') for b in pg.locator('.bars [data-saved]').all()]; pg.click('.bars [data-saved]:not([aria-pressed="true"])'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
+    check('click the older week bar -> LC-OLD with 1 / 2 operations; the page week follows the click', 'LC-OLD' in d and '1 / 2' in d and txt(pg, '#ctl .wkt') != wk0, d[:300])
+    pg.click('#drawer [data-wk="0"]'); pg.wait_for_timeout(200); d = txt(pg, '#drawer'); check('week buttons inside the drawer move the drawer week (back to this week: LC-P)', 'LC-P' in d and txt(pg, '#ctl .wkt') == wk0); pg.click('#dclose'); pg.wait_for_timeout(300)
+    # --- week picker
+    pg.click('#ctl [data-wk="1"]'); wk1 = txt(pg, '#ctl .wkt'); check('next week: label changes, flow shows next-week style only', wk1 != wk0 and '1 mã' in txt(pg, '.flow'), wk1 + ' / ' + txt(pg, '.flow')[:120])
+    pg.click('#ctl [data-wk="-1"]'); pg.click('#ctl [data-wk="-1"]'); check('previous weeks: no styles', '0 mã' in txt(pg, '.flow')); pg.click('#ctl [data-wk="0"]'); check('This week button returns', txt(pg, '#ctl .wkt') == wk0)
+    # --- PU switch from the bar, no gate
+    pg.click('#ctl [data-pu="PU2"]'); k2 = [re.sub(r'\s+', ' ', e) for e in pg.evaluate("[...document.querySelectorAll('.kpi')].map(t=>t.innerText)")]
+    check('PU2 from the bar: 0 failed, LC 1 style loading this week (LC-B)', re.search(r'\b0 không đạt \(tuần\)', k2[0]) and '1 mã' in k2[0], k2[0])
+    check('machine shortage is factory-wide (same 4 short under PU2)', 'máy thiếu' in k2[1] and re.search(r'\b4 máy thiếu', k2[1]), k2[1])
+    pg.click('#ctl [data-pu="*"]'); pg.wait_for_timeout(100); check('All PUs: 4 styles of the week in the LC bar', '4 mã' in txt(pg, '.flow'), txt(pg, '.flow')[:150])
+    check('the PU choice is remembered', pg.evaluate("localStorage.getItem('sd_pu')") == '*')
+    pg.click('.lang [data-lang="en"]'); pg.wait_for_timeout(100); check('English switch', pg.inner_text('h1') == 'Supervisor Dashboard' and 'Week' in txt(pg, '#ctl .wkt'))
+    pg.click('.row'); pg.wait_for_selector('#drawer.on'); pg.click('#dclose'); pg.wait_for_timeout(250)
+    pg.click('[data-open="ACT"]'); pg.wait_for_selector('#drawer.on'); check('Recent activity drawer has the CSV button and no IBM rows', pg.locator('#bCsv').count() == 1 and 'IBM' not in txt(pg, '#dbody')); pg.click('#dclose')
+    pg.screenshot(path=str(pathlib.Path(os.environ.get('SHOT', os.environ.get('TEMP', '.'))) / 'sd_v11.png'), full_page=True)
+    check('no JavaScript error', not pg.errs, str(pg.errs)); pg.close()
+    # --- no snapshot yet
+    pg = new_page(br, fs(False)); pg.click('#gDir'); pg.wait_for_selector('#main [data-pu]'); pg.wait_for_timeout(600); pg.click('#main [data-pu="PU1"]'); pg.wait_for_selector('.kpis')
+    k3 = re.sub(r'\s+', ' ', pg.evaluate("document.querySelectorAll('.kpi')[1].innerText")); check('without prep\\shortage.json the Prep tile says so and the page still works', 'chưa có dữ liệu' in k3 and 'shortage.json' in k3 and pg.locator('.stack').count() == 2, k3)
+    pg.click('.kpi[data-open="PREP"]'); pg.wait_for_selector('#drawer.on'); check('Prep drawer explains the missing snapshot', 'shortage.json' in txt(pg, '#dbody')); check('no JavaScript error (no snapshot)', not pg.errs, str(pg.errs))
     br.close()
 print(sum(ok), '/', len(ok), 'passed'); sys.exit(0 if all(ok) else 1)
