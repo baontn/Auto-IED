@@ -51,13 +51,27 @@ const gsd = C.parseGsdPaste('OM2T\t2\tTake two panels\t154\t0.077\nOMOT\t2\tMove
 assert.strictEqual(gsd.length, 2);
 assert.strictEqual(C.sumGsdSam(gsd), 0.116);
 
-// 6. SAM Saving lookup builder
+// 6. SAM Saving lookup builder + SAM Saving workbook parser (Data Conso / New Style Ops)
+const wbRecs = C.parseSamWorkbook({
+  'Data Conso': [
+    ['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'BaseSAM'],
+    ['HMM26-00059-3302(XX)', 31, 'NSMNPUPU0074', 'manualRemove basting threads*10', 'MAN', 0.539]
+  ]
+});
+assert.strictEqual(wbRecs.length, 1);
+assert.strictEqual(wbRecs[0].opNo, '31');
+assert.strictEqual(wbRecs[0].smv, 0.539);
+
 const sam = C.buildSamLookup(
   { styles: { K1: { style: 'HMM26-00149-3906(XX)', qty: 45000, customer: 'HM' } } },
-  [{ style: 'HMM26-00149-3906(XX)', rows: [{ gxCode: 'NKLGOLAT2106', desc: '3OL join', verA: 1.3223 }] }],
-  []
+  [{ style: 'HMM26-00149-3906(XX)', ops: [{ opNo: 34, code: 'NKLGOLAT2106', opName: '3OL join', verA: 1.3223 }] }],
+  [],
+  wbRecs
 );
-assert.strictEqual(sam.styles.length, 1);
+assert.strictEqual(sam.styles.length, 2);
 assert.strictEqual(sam.opsByCode['NKLGOLAT2106'].smv, 1.3223);
+assert.strictEqual(sam.opsByCode['NKLGOLAT2106'].opNo, '34');
+assert.strictEqual(sam.opsByCode['NSMNPUPU0074'].desc, 'manualRemove basting threads*10');
+assert.strictEqual(sam.opsByStyle['HMM26-00059-3302(XX)'].length, 1);
 
 console.log('ALL KZCore unit tests passed!');

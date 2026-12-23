@@ -464,10 +464,66 @@
     };
   }
 
+  /* ---- Parse SAM Saving Workbook (Data Conso / New Style Ops / IE Saved Library) ---- */
+  function parseSamWorkbook(sheetsAoa) {
+    var records = [];
+    var targetNames = ['data conso', 'new style ops', 'ie saved library'];
+    var sheetKeys = Object.keys(sheetsAoa || {});
+
+    sheetKeys.forEach(function (sn) {
+      var low = sn.toLowerCase().trim();
+      var isTarget = targetNames.indexOf(low) >= 0 || sheetKeys.length === 1;
+      if (!isTarget) return;
+      var rows = sheetsAoa[sn];
+      if (!rows || rows.length < 2) return;
+
+      var hdrRow = -1, col = {};
+      for (var i = 0; i < Math.min(rows.length, 10); i++) {
+        var r = rows[i] || [];
+        var map = {};
+        for (var c = 0; c < r.length; c++) {
+          var h = cleanStr(r[c]).toUpperCase().replace(/\s+/g, ' ');
+          if (h && !(h in map)) map[h] = c;
+        }
+        if ('GXCODE' in map || 'CODE' in map || 'OPN CODE' in map) {
+          hdrRow = i; col = map; break;
+        }
+      }
+      if (hdrRow < 0) return;
+
+      var cStyle = col['STYLENO'] !== undefined ? col['STYLENO'] : (col['STYLE NO'] !== undefined ? col['STYLE NO'] : (col['STYLE'] !== undefined ? col['STYLE'] : col['SOURCE STYLE']));
+      var cOpNo = col['OPERATIONNO'] !== undefined ? col['OPERATIONNO'] : (col['OPERATION NO'] !== undefined ? col['OPERATION NO'] : (col['GXNO'] !== undefined ? col['GXNO'] : (col['OPNO'] !== undefined ? col['OPNO'] : col['OP#'])));
+      var cCode = col['GXCODE'] !== undefined ? col['GXCODE'] : (col['CODE'] !== undefined ? col['CODE'] : col['OPN CODE']);
+      var cName = col['OPN NAME'] !== undefined ? col['OPN NAME'] : (col['OPERATIONNAME'] !== undefined ? col['OPERATIONNAME'] : (col['OPERATION NAME'] !== undefined ? col['OPERATION NAME'] : col['GXNAME']));
+      var cSam = col['VERSION A SAM'] !== undefined ? col['VERSION A SAM']
+        : (col['VERSION A'] !== undefined ? col['VERSION A']
+        : (col['ORIGINAL SAM'] !== undefined ? col['ORIGINAL SAM']
+        : (col['BASESAM'] !== undefined ? col['BASESAM']
+        : (col['BASE SAM'] !== undefined ? col['BASE SAM']
+        : (col['SAMVALUE'] !== undefined ? col['SAMVALUE']
+        : (col['SAM'] !== undefined ? col['SAM'] : col['MK026 SAM']))))));
+
+      for (var r2 = hdrRow + 1; r2 < rows.length; r2++) {
+        var row = rows[r2] || [];
+        var code = normOpCode(row[cCode]);
+        if (!code) continue;
+        records.push({
+          style: cStyle !== undefined ? cleanStr(row[cStyle]) : '',
+          opNo: cOpNo !== undefined ? cleanStr(row[cOpNo]) : '',
+          code: code,
+          desc: cName !== undefined ? cleanStr(row[cName]) : '',
+          smv: cSam !== undefined ? roundN(num(row[cSam]), 4) : 0
+        });
+      }
+    });
+    return records;
+  }
+
   /* ---- SAM Saving Lookup Index Builder ---- */
-  function buildSamLookup(stylePlan, savedStyles, additions) {
+  function buildSamLookup(stylePlan, savedStyles, additions, wbRecords) {
     var stylesMap = {};
     var opsMap = {};
+    var opsByStyle = {};
 
     if (stylePlan && stylePlan.styles) {
       Object.keys(stylePlan.styles).forEach(function (k) {
@@ -482,41 +538,57 @@
       });
     }
 
-    function addOp(code, desc, smv, style) {
+    function addOp(opNo, code, desc, smv, style) {
       var nc = normOpCode(code);
       if (!nc) return;
-      if (!opsMap[nc] || (num(smv) > 0 && !opsMap[nc].smv)) {
-        opsMap[nc] = {
-          code: nc,
-          desc: cleanStr(desc),
-          smv: roundN(num(smv), 4),
-          style: cleanStr(style)
-        };
+      var stClean = cleanStr(style);
+      var dClean = cleanStr(desc);
+      var smvN = roundN(num(smv), 4);
+      var opNoClean = cleanStr(opNo);
+
+      if (!opsMap[nc]) {
+        opsMap[nc] = { opNo: opNoClean, code: nc, desc: dClean, smv: smvN, style: stClean };
+      } else {
+        if (!opsMap[nc].desc && dClean) opsMap[nc].desc = dClean;
+        if (!opsMap[nc].smv && smvN > 0) opsMap[nc].smv = smvN;
+        if (!opsMap[nc].opNo && opNoClean) opsMap[nc].opNo = opNoClean;
+        if (!opsMap[nc].style && stClean) opsMap[nc].style = stClean;
+      }
+
+      if (stClean) {
+        var sk = stClean.toUpperCase();
+        if (!stylesMap[sk]) stylesMap[sk] = { style: stClean, qty: 0, customer: '', firstLines: [] };
+        if (!opsByStyle[sk]) opsByStyle[sk] = [];
+        var exists = opsByStyle[sk].some(function (x) { return x.code === nc && x.opNo === opNoClean; });
+        if (!exists) opsByStyle[sk].push({ opNo: opNoClean, code: nc, desc: dClean, smv: smvN, style: stClean });
       }
     }
 
     (savedStyles || []).forEach(function (rec) {
       if (!rec) return;
       var stName = rec.style || rec.styleKey || '';
-      if (stName && !stylesMap[stName.toUpperCase()]) {
-        stylesMap[stName.toUpperCase()] = { style: stName, qty: 0, customer: rec.customer || '', firstLines: [] };
-      }
-      var rows = rec.rows || rec.ops || rec.operations || [];
+      var rows = rec.ops || rec.rows || rec.operations || [];
       rows.forEach(function (r) {
-        addOp(r.gxCode || r.code || r.opCode, r.desc || r.description || r.opName, r.verA || r.samBefore || r.smv || r.sam, stName);
+        addOp(r.opNo || r.opnNo, r.code || r.gxCode || r.opCode, r.opName || r.desc || r.description, r.verA || r.newSam || r.samBefore || r.smv || r.sam, stName);
       });
     });
 
     (additions || []).forEach(function (a) {
       if (!a) return;
-      addOp(a.gxCode || a.code || a.opCode, a.desc || a.description, a.verA || a.sam || a.mk026, a.style || a.sourceStyle);
+      addOp(a.opNo || '', a.code || a.gxCode || a.opCode, a.opName || a.desc || a.description, a.verA || a.sam || a.mk || a.mk026, a.sourceStyle || a.style);
+    });
+
+    (wbRecords || []).forEach(function (w) {
+      if (!w) return;
+      addOp(w.opNo, w.code, w.desc, w.smv, w.style);
     });
 
     return {
       styles: Object.keys(stylesMap).sort().map(function (k) { return stylesMap[k]; }),
       stylesByKey: stylesMap,
       ops: Object.keys(opsMap).sort().map(function (k) { return opsMap[k]; }),
-      opsByCode: opsMap
+      opsByCode: opsMap,
+      opsByStyle: opsByStyle
     };
   }
 
@@ -790,6 +862,7 @@
     checkDuplicateCodes: checkDuplicateCodes,
     parseKpSeq: parseKpSeq,
     nextKpNumber: nextKpNumber,
+    parseSamWorkbook: parseSamWorkbook,
     buildSamLookup: buildSamLookup,
     parseLegacyMaster: parseLegacyMaster,
     buildAnalytics: buildAnalytics

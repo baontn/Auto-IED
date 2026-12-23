@@ -18,7 +18,10 @@
     items: [],
     historyCodes: [],
     kpCounter: {},
-    samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {} },
+    samWbRecords: [],
+    samWbName: '',
+    samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {}, opsByStyle: {} },
+    pickStyleVal: '',
     tab: 'form',
     qFilter: 'pending',
     sumSub: 'approved',
@@ -211,7 +214,7 @@
           var legAdd = await readJson(ssDir, 'library_additions.json', null);
           if (Array.isArray(legAdd)) additions = additions.concat(legAdd);
         }
-        S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions);
+        S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions, S.samWbRecords);
         populateDatalists();
       } catch (e) {}
 
@@ -335,6 +338,38 @@
       }
     }
     return '';
+  }
+
+  /* ---- Load SAM Saving Workbook (.xlsm / Data Conso / New Style Ops) ---- */
+  async function loadSamWorkbookFile(file) {
+    busyOn(t('busyLoading'));
+    try {
+      var buf = await file.arrayBuffer();
+      var wb = XLSX.read(buf, { type: 'array' });
+      var aoaMap = {};
+      wb.SheetNames.forEach(function (sn) {
+        var low = sn.toLowerCase().trim();
+        if (low === 'data conso' || low === 'new style ops' || low === 'ie saved library' || wb.SheetNames.length === 1) {
+          aoaMap[sn] = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true });
+        }
+      });
+      S.samWbRecords = C.parseSamWorkbook(aoaMap);
+      S.samWbName = file.name;
+      // Rebuild lookup combining data/sam_saving + workbook
+      var merged = C.buildSamLookup(
+        { styles: S.samLookup.stylesByKey },
+        [],
+        S.samLookup.ops.map(function (o) { return { opNo: o.opNo, code: o.code, opName: o.desc, verA: o.smv, sourceStyle: o.style }; }),
+        S.samWbRecords
+      );
+      S.samLookup = merged;
+      populateDatalists();
+      updateStatusBar();
+      toast(t('samWbLoaded', { n: S.samWbRecords.length, f: file.name }));
+      if (S.tab === 'form') renderFormTab();
+    } finally {
+      busyOff();
+    }
   }
 
   /* ---- Datalists for SAM Saving Lookup ---- */
@@ -526,8 +561,27 @@
     }).join('') + '</div></div></div>');
 
     // Section 2: Operations & Styles + Duplicate Check
-    html.push('<div class="card"><h2>' + esc(t('secOps')) + ' <button type="button" class="sm" id="addOpBtn" style="margin-left:auto">' + esc(t('addOp')) + '</button></h2>');
-    html.push('<div class="muted small" style="margin-bottom:8px">' + esc(t('samLookupHint')) + '</div>');
+    html.push('<div class="card"><h2>' + esc(t('secOps'))
+      + ' <span class="grow"></span>'
+      + '<button type="button" class="sm" id="btnSamWb">' + esc(t('btnLoadSamWb')) + '</button>'
+      + '<input type="file" id="inSamWb" accept=".xlsx,.xlsm,.xlsb" hidden>'
+      + ' <button type="button" class="sm" id="addOpBtn">' + esc(t('addOp')) + '</button></h2>');
+    html.push('<div class="muted small" style="margin-bottom:8px">' + esc(t('samLookupHint'))
+      + (S.samWbName ? ' <span class="tag t-ok">' + esc(S.samWbName) + '</span>' : '') + '</div>');
+
+    // Quick Style -> Operation picker (when SAM Saving styles with ops are loaded)
+    var styleOpsList = S.pickStyleVal ? (S.samLookup.opsByStyle[S.pickStyleVal.toUpperCase()] || []) : [];
+    if (S.samLookup.styles.length || S.samLookup.ops.length) {
+      html.push('<div class="row" style="margin-bottom:8px;background:var(--bg);padding:8px 10px;border-radius:8px">'
+        + '<span class="small muted" style="font-weight:600">' + esc(t('pickStyleOp')) + '</span>'
+        + '<input id="pickStyleIn" list="dlStyles" value="' + esc(S.pickStyleVal) + '" placeholder="' + esc(t('pickStyleOpPh')) + '" style="width:230px">'
+        + '<select id="pickOpSel" style="flex:1;min-width:220px"><option value="">-- ' + styleOpsList.length + ' ops --</option>'
+        + styleOpsList.map(function (o, i) {
+          return '<option value="' + i + '">' + esc((o.opNo ? '#' + o.opNo + ' · ' : '') + o.code + ' · ' + o.desc + ' (' + o.smv + 'm)') + '</option>';
+        }).join('') + '</select>'
+        + '<button type="button" class="sm primary" id="btnAddStyleOp">' + esc(t('addFromStyle')) + '</button>'
+        + '</div>');
+    }
     html.push('<div class="scroll"><table><thead><tr>'
       + '<th style="width:76px">' + esc(t('colOpnNo')) + '</th>'
       + '<th style="width:180px">' + esc(t('colOpCode')) + '</th>'
@@ -702,6 +756,39 @@
       b.onclick = function () { f.employees.splice(Number(b.getAttribute('data-rm-emp')), 1); renderFormTab(); };
     });
 
+    $('btnSamWb').onclick = async function () {
+      if (window.showOpenFilePicker) {
+        try {
+          var handles = await window.showOpenFilePicker({ types: [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }] });
+          if (handles && handles[0]) {
+            await idb.set('samFile', handles[0]);
+            await loadSamWorkbookFile(await handles[0].getFile());
+            return;
+          }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      $('inSamWb').click();
+    };
+    $('inSamWb').onchange = async function (e) {
+      if (e.target.files[0]) await loadSamWorkbookFile(e.target.files[0]);
+      e.target.value = '';
+    };
+    if ($('pickStyleIn')) {
+      $('pickStyleIn').onchange = function (e) { S.pickStyleVal = e.target.value.trim(); renderFormTab(); };
+      $('btnAddStyleOp').onclick = function () {
+        var idxSel = $('pickOpSel').value;
+        var list = S.samLookup.opsByStyle[S.pickStyleVal.toUpperCase()] || [];
+        if (idxSel === '' || !list[Number(idxSel)]) return;
+        var o = list[Number(idxSel)];
+        var target = (f.operations.length === 1 && !f.operations[0].code) ? f.operations[0] : null;
+        var newRow = { opnNo: o.opNo || '', code: o.code, desc: o.desc || '', smv: o.smv || '', styles: [o.style || S.pickStyleVal] };
+        if (target) f.operations[0] = newRow; else f.operations.push(newRow);
+        var stHit = S.samLookup.stylesByKey[(o.style || S.pickStyleVal).toUpperCase()];
+        if (!f.qty6m && stHit && stHit.qty > 0) f.qty6m = stHit.qty;
+        renderFormTab();
+      };
+    }
+
     $('addOpBtn').onclick = function () { f.operations.push({ opnNo: '', code: '', desc: '', smv: '', styles: [] }); renderFormTab(); };
     [].forEach.call(document.querySelectorAll('[data-oi]'), function (inp) {
       var idx = Number(inp.getAttribute('data-oi'));
@@ -719,10 +806,15 @@
           }
         } else {
           f.operations[idx][key] = inp.value;
-          // Auto-fill description & SMV from SAM Saving library when operation code matches
+          // Auto-fill Opn No, description, SMV & style from SAM Saving library when operation code matches
           if (key === 'code') {
             var hit = S.samLookup.opsByCode[C.normOpCode(inp.value)];
             if (hit) {
+              if (!f.operations[idx].opnNo && hit.opNo) {
+                f.operations[idx].opnNo = hit.opNo;
+                var nEl = document.querySelector('[data-oi="' + idx + '"][data-ok="opnNo"]');
+                if (nEl) nEl.value = hit.opNo;
+              }
               if (!f.operations[idx].desc && hit.desc) {
                 f.operations[idx].desc = hit.desc;
                 var dEl = document.querySelector('[data-oi="' + idx + '"][data-ok="desc"]');
@@ -732,6 +824,11 @@
                 f.operations[idx].smv = hit.smv;
                 var sEl = document.querySelector('[data-oi="' + idx + '"][data-ok="smv"]');
                 if (sEl) sEl.value = hit.smv;
+              }
+              if (!(f.operations[idx].styles || []).length && hit.style) {
+                f.operations[idx].styles = [hit.style];
+                var stEl = document.querySelector('[data-oi="' + idx + '"][data-ok="styles"]');
+                if (stEl) stEl.value = hit.style;
               }
             }
           }
@@ -1445,6 +1542,16 @@
         applyLang();
       };
     });
+
+    // Try reconnecting remembered SAM Saving workbook handle
+    var savedSamFh = await idb.get('samFile');
+    if (savedSamFh && savedSamFh.queryPermission) {
+      try {
+        if ((await savedSamFh.queryPermission({ mode: 'read' })) === 'granted') {
+          await loadSamWorkbookFile(await savedSamFh.getFile());
+        }
+      } catch (e) {}
+    }
 
     // Try reconnecting remembered data folder
     var savedDir = await idb.get('dataDir');
