@@ -91,6 +91,17 @@ def main():
             page.screenshot(path=str(OUT_DIR / "ss-02-saving.png"))
             print("Captured ss-02-saving.png")
 
+            # Send to Main PU for Review and capture Main PU Review tab
+            btn_send = page.locator("#btnSendReview")
+            if btn_send.count() > 0:
+                btn_send.click()
+                time.sleep(0.4)
+            page.click('button[data-tab="reviews"]')
+            time.sleep(0.4)
+            clear_toasts(page)
+            page.screenshot(path=str(OUT_DIR / "ss-09-reviews.png"))
+            print("Captured ss-09-reviews.png")
+
             # 3. Code Library tab
             page.click('button[data-tab="library"]')
             time.sleep(0.4)

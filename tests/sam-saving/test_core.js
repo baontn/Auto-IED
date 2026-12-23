@@ -348,4 +348,40 @@ test('computeStatusByPU counts Complete Saving (MK026 + IE Saved), MK023, and Co
   assert.strictEqual(pu2.pct, 0);
 });
 
+test('checkCrossPuRule enforces PU1 (VSS/PNK/AEO), PU3 (UQO), and PU2 (remaining) Main PU ownership', () => {
+  const pus = ['PU1', 'PU2 Intimate', 'PU2 Sport', 'PU3'];
+  // PU1 running own customers (VSS, PNK, AEO) -> no cross-PU approval needed
+  assert.strictEqual(C.checkCrossPuRule('PU1', 'VSS', pus).required, false);
+  assert.strictEqual(C.checkCrossPuRule('PU1', 'PNK', pus).required, false);
+  assert.strictEqual(C.checkCrossPuRule('PU1', 'AEO', pus).required, false);
+  // PU1 running UQO -> must send to PU3
+  const r1 = C.checkCrossPuRule('PU1', 'UQO', pus);
+  assert.strictEqual(r1.required, true);
+  assert.strictEqual(r1.defaultTarget, 'PU3');
+  // PU1 running H&M (remaining) -> must send to PU2
+  const r2 = C.checkCrossPuRule('PU1', 'H&M', pus);
+  assert.strictEqual(r2.required, true);
+  assert.ok(/PU2/i.test(r2.defaultTarget));
+  // PU3 running UQO -> no approval needed
+  assert.strictEqual(C.checkCrossPuRule('PU3', 'UNIQLO', pus).required, false);
+  // PU3 running NIKE (remaining) -> must send to PU2
+  const r3 = C.checkCrossPuRule('PU3', 'NIKE', pus);
+  assert.strictEqual(r3.required, true);
+  assert.ok(/PU2/i.test(r3.defaultTarget));
+  // PU3 running VSS -> must send to PU1
+  const r4 = C.checkCrossPuRule('PU3', 'VS', pus);
+  assert.strictEqual(r4.required, true);
+  assert.strictEqual(r4.defaultTarget, 'PU1');
+  // PU2 running M&S (remaining) -> no approval needed
+  assert.strictEqual(C.checkCrossPuRule('PU2 Intimate', 'M&S', pus).required, false);
+  // PU2 running UQO -> must send to PU3
+  const r5 = C.checkCrossPuRule('PU2 Sport', 'UNIQLO', pus);
+  assert.strictEqual(r5.required, true);
+  assert.strictEqual(r5.defaultTarget, 'PU3');
+  // PU2 running VSS -> must send to PU1
+  const r6 = C.checkCrossPuRule('PU2 Intimate', 'VS', pus);
+  assert.strictEqual(r6.required, true);
+  assert.strictEqual(r6.defaultTarget, 'PU1');
+});
+
 console.log(`All ${passed} tests passed!`);

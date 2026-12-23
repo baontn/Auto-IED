@@ -159,7 +159,7 @@
         }
         if (!(h in map)) map[h] = c;
       }
-      if (('STYLENO' in map || 'STYLE NO' in map) && ('GXCODE' in map || 'CODE' in map)) {
+      if (('STYLENO' in map || 'STYLE NO' in map) && ('GXCODE' in map || 'OPN CODE' in map || 'OPNCODE' in map || 'CODE' in map)) {
         hdrRow = i;
         col = map;
         samCols = sams;
@@ -167,12 +167,12 @@
       }
     }
     if (hdrRow < 0) {
-      throw new Error('Cannot find header row (StyleNo / GxCode) in Data Conso sheet.');
+      throw new Error('Cannot find header row (StyleNo / OPN Code) in Data Conso sheet.');
     }
 
     const cStyle = col['STYLENO'] ?? col['STYLE NO'];
     const cOpNo = col['OPERATIONNO'] ?? col['OPERATION NO'] ?? col['OPNO'] ?? 1;
-    const cCode = col['GXCODE'] ?? col['CODE'];
+    const cCode = col['GXCODE'] ?? col['OPN CODE'] ?? col['OPNCODE'] ?? col['CODE'];
     const cOpName = col['OPN NAME'] ?? col['OPERATIONNAME'] ?? col['OPERATION NAME'] ?? 3;
     const cMachine = col['MACHINE'] ?? 4;
     const cType = col['TYPE'] ?? 5;
@@ -1430,6 +1430,83 @@
     return { byPu: list, totals };
   }
 
+  // Cross-PU Main PU Review & Approval rules:
+  //   - Main PU for VSS, PNK, AEO  -> PU1
+  //   - Main PU for UQO (Uniqlo)   -> PU3
+  //   - Main PU for all remaining  -> PU2 Sport & Intimate
+  // Whenever a PU runs a style belonging to another Main PU, Main PU approval is required
+  // before the running PU can export Excel or save the proposal to the database/library.
+  // Returns: { required, ownerGroup, reason, suggestedTargets, defaultTarget }
+  function checkCrossPuRule(stylePu, customer, availablePus) {
+    const puRaw = String(stylePu || '').trim();
+    const puUp = puRaw.toUpperCase();
+    const custRaw = String(customer || '').trim();
+    const custUp = custRaw.toUpperCase();
+    const allPus = (availablePus && availablePus.length)
+      ? [...new Set(availablePus.filter(Boolean))]
+      : ['PU1', 'PU2 Intimate', 'PU2 Sport', 'PU3'];
+
+    const isPU1 = /\bPU\s*1\b|^PU1/i.test(puUp);
+    const isPU2 = /\bPU\s*2\b|^PU2/i.test(puUp);
+    const isPU3 = /\bPU\s*3\b|^PU3/i.test(puUp);
+
+    const isPu1Cust = /\bVSS\b|\bVS\b|VICTORIA|\bPNK\b|PINK|\bAEO\b|AMERICAN\s*EAGLE/i.test(custUp);
+    const isPu3Cust = /\bUQO\b|UNIQLO/i.test(custUp);
+
+    const matchPus = re => allPus.filter(p => re.test(p) && p !== puRaw);
+    const pu1List = matchPus(/PU\s*1/i);
+    const pu2List = matchPus(/PU\s*2/i);
+    const pu3List = matchPus(/PU\s*3/i);
+
+    if (!puRaw || !custUp) {
+      return { required: false, ownerGroup: '', reason: '', suggestedTargets: allPus.filter(p => p !== puRaw), defaultTarget: '' };
+    }
+
+    // 1. VSS / PNK / AEO -> Main PU is PU1
+    if (isPu1Cust) {
+      if (!isPU1) {
+        const targets = pu1List.length ? pu1List : ['PU1'];
+        return {
+          required: true,
+          ownerGroup: 'PU1',
+          reason: `${puRaw} running ${custRaw} (Main PU: PU1 — VSS/PNK/AEO) requires PU1 approval before Excel export & database save.`,
+          suggestedTargets: targets,
+          defaultTarget: targets[0]
+        };
+      }
+      return { required: false, ownerGroup: 'PU1', reason: '', suggestedTargets: allPus.filter(p => p !== puRaw), defaultTarget: '' };
+    }
+
+    // 2. UQO (Uniqlo) -> Main PU is PU3
+    if (isPu3Cust) {
+      if (!isPU3) {
+        const targets = pu3List.length ? pu3List : ['PU3'];
+        return {
+          required: true,
+          ownerGroup: 'PU3',
+          reason: `${puRaw} running ${custRaw} (Main PU: PU3 — UQO) requires PU3 approval before Excel export & database save.`,
+          suggestedTargets: targets,
+          defaultTarget: targets[0]
+        };
+      }
+      return { required: false, ownerGroup: 'PU3', reason: '', suggestedTargets: allPus.filter(p => p !== puRaw), defaultTarget: '' };
+    }
+
+    // 3. All remaining customers -> Main PU is PU2 Sport & Intimate
+    if (!isPU2) {
+      const targets = pu2List.length ? pu2List : ['PU2 Sport', 'PU2 Intimate'];
+      return {
+        required: true,
+        ownerGroup: 'PU2',
+        reason: `${puRaw} running ${custRaw} (Main PU: PU2 Sport & Intimate) requires PU2 approval before Excel export & database save.`,
+        suggestedTargets: targets,
+        defaultTarget: targets[0]
+      };
+    }
+
+    return { required: false, ownerGroup: 'PU2', reason: '', suggestedTargets: allPus.filter(p => p !== puRaw), defaultTarget: '' };
+  }
+
   return {
     IGNORE_STYLES,
     STANDARD_SAVING_RULES,
@@ -1439,6 +1516,6 @@
     parseDataConso, buildCoreLibrary,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,
-    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows, computeStatusByPU
+    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows, computeStatusByPU, checkCrossPuRule
   };
 });
