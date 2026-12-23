@@ -737,7 +737,7 @@
       kaizenDate: C.todayIso(),
       employees: [{ id: S.user.id || '', name: S.user.name || '' }],
       benefits: { productivity: true, costSaving: true, others: false },
-      operations: [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [] }],
+      operations: [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [], gsdBefore: [], gsdAfter: [] }],
       styles: [],
       styleQtys: {},
       problemStatement: '',
@@ -747,7 +747,6 @@
       videosAfter: [],
       imagesBefore: [],
       imagesAfter: [],
-      gsdBlocks: [{ id: 'blk_0', label: 'OPN 1', before: [], after: [] }],
       gsdBefore: [],
       gsdAfter: [],
       samBefore: '',
@@ -861,10 +860,14 @@
   function renderFormTab() {
     if (!S.form) S.form = newBlankForm();
     var f = S.form;
-    // Normalize v1.3 fields on legacy drafts
+    // Normalize v1.4.2 fields on legacy drafts (migrate gsdBlocks -> operations[i].gsdBefore/After)
     if (!Array.isArray(f.videosBefore)) f.videosBefore = C.getVideos(f, 'Before');
     if (!Array.isArray(f.videosAfter)) f.videosAfter = C.getVideos(f, 'After');
-    if (!Array.isArray(f.gsdBlocks) || !f.gsdBlocks.length) f.gsdBlocks = C.getGsdBlocks(f);
+    if (!f.operations || !f.operations.length) f.operations = [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [], gsdBefore: [], gsdAfter: [] }];
+    f.operations.forEach(function (o, oi) {
+      if (!Array.isArray(o.gsdBefore)) o.gsdBefore = (f.gsdBlocks && f.gsdBlocks[oi] && f.gsdBlocks[oi].before) || (oi === 0 && f.gsdBefore) || [];
+      if (!Array.isArray(o.gsdAfter)) o.gsdAfter = (f.gsdBlocks && f.gsdBlocks[oi] && f.gsdBlocks[oi].after) || (oi === 0 && f.gsdAfter) || [];
+    });
     if (!f.styleQtys) f.styleQtys = {};
     var machList = (S.samLookup.machines && S.samLookup.machines.length) ? S.samLookup.machines : C.DEFAULT_CONFIG.defaultMachines;
     var sb = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey);
@@ -998,32 +1001,43 @@
       + '<div class="dropzone" id="dzAfter" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgA">' + esc(t('addImgAfter')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgA" accept="image/*" multiple hidden></div><div class="thumbs" id="thAfter"></div></div></div>');
     html.push('</div></div>');
 
-    // Section 4: Multi-Operation GSD Blocks + Combined Git-Style Diff
-    var activeBlkIdx = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, f.gsdBlocks.length - 1);
-    var activeBlk = f.gsdBlocks[activeBlkIdx] || f.gsdBlocks[0];
+    // Section 4: Operation-Synced GSD Paste + Combined Git-Style Diff
+    var opsLen = f.operations.length;
+    if (S.gsdTab !== 'all' && Number(S.gsdTab) >= opsLen) S.gsdTab = '0';
+    var activeOpIdx = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, opsLen - 1);
+    var activeOp = f.operations[activeOpIdx] || f.operations[0];
     html.push('<div class="card"><h2>' + esc(t('secGsd')) + '</h2>');
-    html.push('<div class="pill-tabs">'
-      + (f.gsdBlocks.length > 1 ? ('<button type="button" class="pill-tab' + (S.gsdTab === 'all' ? ' on' : '') + '" data-gtab="all">' + esc(t('gsdAllTab')) + ' (' + f.gsdBlocks.length + ')</button>') : '')
-      + f.gsdBlocks.map(function (blk, bi) {
-        var sbG = C.sumGsdSam(blk.before), saG = C.sumGsdSam(blk.after);
-        var rem = blk.before && blk.before.length && (!blk.after || !blk.after.length);
-        var isOn = (f.gsdBlocks.length === 1 && bi === 0) || (S.gsdTab === String(bi));
-        return '<button type="button" class="pill-tab' + (isOn ? ' on' : '') + (rem && !isOn ? ' rem' : '') + '" data-gtab="' + bi + '">'
-          + esc(blk.label || ('OPN ' + (bi + 1))) + ' · ' + sbG.toFixed(2) + ' → ' + saG.toFixed(2)
-          + (rem ? (' (' + esc(t('gsdRemovedOp')) + ')') : '') + '</button>';
-      }).join('')
-      + '<button type="button" class="pill-tab" id="btnAddGsdBlk">' + esc(t('gsdAddBlock')) + '</button>'
-      + '</div>');
-
-    if (S.gsdTab !== 'all' || f.gsdBlocks.length === 1) {
-      html.push('<div class="row" style="margin-bottom:8px"><input id="gsdBlkLbl" value="' + esc(activeBlk.label || '') + '" placeholder="OPN 34" style="width:180px">'
-        + (f.gsdBlocks.length > 1 ? '<button type="button" class="sm bad" id="btnRmGsdBlk">✕</button>' : '') + '</div>');
-      html.push('<div class="grid2">'
-        + renderGsdEditorHtml('Before', activeBlk.before)
-        + renderGsdEditorHtml('After', activeBlk.after)
+    if (opsLen > 1) {
+      html.push('<div class="pill-tabs">'
+        + '<button type="button" class="pill-tab' + (S.gsdTab === 'all' ? ' on' : '') + '" data-gtab="all">' + esc(t('gsdAllTab')) + ' (' + opsLen + ')</button>'
+        + f.operations.map(function (o, bi) {
+          var sbG = C.sumGsdSam(o.gsdBefore), saG = C.sumGsdSam(o.gsdAfter);
+          var rem = o.gsdBefore && o.gsdBefore.length && (!o.gsdAfter || !o.gsdAfter.length);
+          var isOn = S.gsdTab === String(bi);
+          var tagLbl = (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (bi + 1))) + (o.code ? (' · ' + o.code) : '');
+          return '<button type="button" class="pill-tab' + (isOn ? ' on' : '') + (rem && !isOn ? ' rem' : '') + '" data-gtab="' + bi + '">'
+            + esc(tagLbl) + ' (' + (sbG || C.num(o.smv)).toFixed(2) + ' → ' + saG.toFixed(2) + ')'
+            + (rem ? (' · ' + esc(t('gsdRemovedOp'))) : '') + '</button>';
+        }).join('')
         + '</div>');
     }
-    html.push(renderGsdBlocksDiffHtml(f.gsdBlocks) + '</div>');
+
+    if (S.gsdTab !== 'all' || opsLen === 1) {
+      var maLbl = activeOp.machineAfter === '__OTHER__' ? (activeOp.machineAfterOther || 'Other') : (activeOp.machineAfter || '');
+      var mcBadge = (activeOp.machineBefore || maLbl) ? ('<span class="tag t-mute">' + esc((activeOp.machineBefore || '—') + ' → ' + (maLbl || '—')) + '</span>') : '';
+      html.push('<div id="gsdOpBanner" class="row" style="margin-bottom:10px;padding:8px 12px;border-radius:9px;background:var(--sel);border:1px solid var(--line)">'
+        + '<span class="tag t-info"><b>' + esc(activeOp.opnNo ? ('OPN ' + activeOp.opnNo) : ('OPN ' + (activeOpIdx + 1))) + '</b></span>'
+        + (activeOp.code ? ('<b>' + esc(activeOp.code) + '</b>') : '<span class="muted small">(no code)</span>')
+        + '<span class="small" style="flex:1">' + esc(activeOp.desc || '') + '</span>'
+        + mcBadge
+        + '<span class="tag t-ok">SMV: <b>' + C.num(activeOp.smv).toFixed(4) + '</b></span>'
+        + '</div>');
+      html.push('<div class="grid2">'
+        + renderGsdEditorHtml('Before', activeOp.gsdBefore)
+        + renderGsdEditorHtml('After', activeOp.gsdAfter)
+        + '</div>');
+    }
+    html.push(renderGsdBlocksDiffHtml(C.getGsdBlocks(f)) + '</div>');
 
     // Section 5: Multi-Style Qty Breakdown + 6-Month Impact & Actions
     html.push('<div class="card"><h2>' + esc(t('secImpact')) + '</h2>');
@@ -1136,6 +1150,18 @@
       var dr = $('fDupReason');
       if (dr) dr.oninput = function () { S.form.dupOverrideReason = dr.value; };
     }
+    var gban = $('gsdOpBanner');
+    if (gban && f.operations.length) {
+      var ai = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, f.operations.length - 1);
+      var ao = f.operations[ai] || f.operations[0];
+      var maL = ao.machineAfter === '__OTHER__' ? (ao.machineAfterOther || 'Other') : (ao.machineAfter || '');
+      var mcB = (ao.machineBefore || maL) ? ('<span class="tag t-mute">' + esc((ao.machineBefore || '—') + ' → ' + (maL || '—')) + '</span>') : '';
+      gban.innerHTML = '<span class="tag t-info"><b>' + esc(ao.opnNo ? ('OPN ' + ao.opnNo) : ('OPN ' + (ai + 1))) + '</b></span>'
+        + (ao.code ? ('<b>' + esc(ao.code) + '</b>') : '<span class="muted small">(no code)</span>')
+        + '<span class="small" style="flex:1">' + esc(ao.desc || '') + '</span>'
+        + mcB
+        + '<span class="tag t-ok">SMV: <b>' + C.num(ao.smv).toFixed(4) + '</b></span>';
+    }
   }
 
   function bindFormEvents() {
@@ -1228,8 +1254,9 @@
         if (idxSel === '' || !list[Number(idxSel)]) return;
         var o = list[Number(idxSel)];
         var target = (f.operations.length === 1 && !f.operations[0].code) ? f.operations[0] : null;
-        var newRow = { opnNo: o.opNo || '', code: o.code, desc: o.desc || '', machineBefore: o.machine || '', machineAfter: o.machine || '', machineAfterOther: '', smv: o.smv || '', styles: [o.style || S.pickStyleVal] };
+        var newRow = { opnNo: o.opNo || '', code: o.code, desc: o.desc || '', machineBefore: o.machine || '', machineAfter: o.machine || '', machineAfterOther: '', smv: o.smv || '', styles: [o.style || S.pickStyleVal], gsdBefore: [], gsdAfter: [] };
         if (target) f.operations[0] = newRow; else f.operations.push(newRow);
+        S.gsdTab = String(f.operations.length - 1);
         var stHit = S.samLookup.stylesByKey[(o.style || S.pickStyleVal).toUpperCase()];
         if (stHit && stHit.qty > 0) f.qtyManualOverride = false;
         renderFormTab();
@@ -1237,10 +1264,9 @@
     }
 
     $('addOpBtn').onclick = function () {
-      var n = f.operations.length + 1;
       var prevStyles = (f.operations[f.operations.length - 1] && f.operations[f.operations.length - 1].styles) || [];
-      f.operations.push({ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: prevStyles.slice() });
-      f.gsdBlocks.push({ id: 'blk_' + Date.now(), label: 'OPN ' + n, before: [], after: [] });
+      f.operations.push({ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: prevStyles.slice(), gsdBefore: [], gsdAfter: [] });
+      S.gsdTab = String(f.operations.length - 1);
       renderFormTab();
     };
 
@@ -1303,7 +1329,6 @@
         } else {
           f.operations[idx][key] = inp.value;
           if (key === 'opnNo') {
-            if (f.gsdBlocks[idx]) f.gsdBlocks[idx].label = inp.value ? ('OPN ' + inp.value) : ('OPN ' + (idx + 1));
             autoFillOpByNumber(idx);
           }
           // Auto-fill Opn No, description, Machine Before, SMV & style from SAM Saving library
@@ -1342,7 +1367,15 @@
       };
     });
     [].forEach.call(document.querySelectorAll('[data-rm-op]'), function (b) {
-      b.onclick = function () { f.operations.splice(Number(b.getAttribute('data-rm-op')), 1); renderFormTab(); };
+      b.onclick = function () {
+        var rIdx = Number(b.getAttribute('data-rm-op'));
+        f.operations.splice(rIdx, 1);
+        if (S.gsdTab !== 'all' && Number(S.gsdTab) >= f.operations.length) {
+          S.gsdTab = String(Math.max(0, f.operations.length - 1));
+        }
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
     });
 
     // Image upload & Ctrl+V paste
@@ -1374,44 +1407,26 @@
       };
     });
 
-    // Multi-OPN GSD tabs & paste apply/clear
+    // Operation-Synced GSD tabs & paste apply/clear
     [].forEach.call(document.querySelectorAll('[data-gtab]'), function (b) {
       b.onclick = function () { S.gsdTab = b.getAttribute('data-gtab'); renderFormTab(); };
     });
-    if ($('btnAddGsdBlk')) {
-      $('btnAddGsdBlk').onclick = function () {
-        var ni = f.gsdBlocks.length;
-        f.gsdBlocks.push({ id: 'blk_' + Date.now(), label: 'OPN ' + (ni + 1), before: [], after: [] });
-        S.gsdTab = String(ni);
-        renderFormTab();
-      };
-    }
-    var activeBlkIdx = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, f.gsdBlocks.length - 1);
-    var activeBlk = f.gsdBlocks[activeBlkIdx] || f.gsdBlocks[0];
-    if ($('gsdBlkLbl')) {
-      $('gsdBlkLbl').oninput = function (e) { activeBlk.label = e.target.value; };
-    }
-    if ($('btnRmGsdBlk')) {
-      $('btnRmGsdBlk').onclick = function () {
-        f.gsdBlocks.splice(activeBlkIdx, 1);
-        S.gsdTab = '0';
-        renderFormTab();
-      };
-    }
+    var activeOpIdx = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, f.operations.length - 1);
+    var activeOp = f.operations[activeOpIdx] || f.operations[0];
     function syncGsdTotalsToSam() {
       var tb = 0, ta = 0;
-      f.gsdBlocks.forEach(function (b) { tb += C.sumGsdSam(b.before); ta += C.sumGsdSam(b.after); });
+      f.operations.forEach(function (o) { tb += C.sumGsdSam(o.gsdBefore); ta += C.sumGsdSam(o.gsdAfter); });
       if (tb > 0) f.samBefore = C.roundN(tb, 4);
-      if (ta > 0 || f.gsdBlocks.some(function (b) { return b.after && b.after.length; })) f.samAfter = C.roundN(ta, 4);
+      if (ta > 0 || f.operations.some(function (o) { return o.gsdAfter && o.gsdAfter.length; })) f.samAfter = C.roundN(ta, 4);
     }
     ['Before', 'After'].forEach(function (side) {
-      var keyLow = side.toLowerCase();
+      var propKey = 'gsd' + side;
       if ($('gsdApply' + side)) {
         $('gsdApply' + side).onclick = function () {
           var txt = $('gsdPaste' + side).value;
           var parsed = C.parseGsdPaste(txt);
           if (parsed.length) {
-            activeBlk[keyLow] = parsed;
+            activeOp[propKey] = parsed;
             syncGsdTotalsToSam();
             renderFormTab();
           }
@@ -1419,7 +1434,7 @@
       }
       if ($('gsdClear' + side)) {
         $('gsdClear' + side).onclick = function () {
-          activeBlk[keyLow] = [];
+          activeOp[propKey] = [];
           syncGsdTotalsToSam();
           renderFormTab();
         };

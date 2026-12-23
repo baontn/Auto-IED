@@ -367,17 +367,13 @@
 
     var gsdBeforeSum = 0;
     var gsdAfterSum = 0;
-    if (item.gsdBlocks && item.gsdBlocks.length) {
-      item.gsdBlocks.forEach(function (blk) {
-        gsdBeforeSum += sumGsdSam(blk.before);
-        gsdAfterSum += sumGsdSam(blk.after);
-      });
-      gsdBeforeSum = roundN(gsdBeforeSum, 4);
-      gsdAfterSum = roundN(gsdAfterSum, 4);
-    } else {
-      gsdBeforeSum = sumGsdSam(item.gsdBefore);
-      gsdAfterSum = sumGsdSam(item.gsdAfter);
-    }
+    var blocks = getGsdBlocks(item);
+    blocks.forEach(function (blk) {
+      gsdBeforeSum += sumGsdSam(blk.before);
+      gsdAfterSum += sumGsdSam(blk.after);
+    });
+    gsdBeforeSum = roundN(gsdBeforeSum, 4);
+    gsdAfterSum = roundN(gsdAfterSum, 4);
 
     var samBefore = item.samBefore !== null && item.samBefore !== undefined && item.samBefore !== ''
       ? num(item.samBefore)
@@ -739,14 +735,32 @@
     return { styles: list, totalQty: totalQty };
   }
 
-  /* ---- Normalize Multi-Operation GSD Blocks (backward compatible) ---- */
+  /* ---- Normalize Multi-Operation GSD Blocks (synced 1:1 with operations, backward compatible) ---- */
   function getGsdBlocks(item) {
-    if (item && item.gsdBlocks && item.gsdBlocks.length) return item.gsdBlocks;
     var ops = (item && item.operations) || [];
-    var lbl = ops[0] && ops[0].opnNo ? ('OPN ' + ops[0].opnNo) : 'OPN 1';
+    var hasOpGsd = ops.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length); });
+    if (hasOpGsd) {
+      return ops.map(function (o, i) {
+        var lbl = (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1)))
+          + (o.code ? (' · ' + o.code) : '')
+          + (o.desc ? (' — ' + o.desc.slice(0, 42)) : '');
+        return {
+          id: 'op_' + i,
+          label: lbl,
+          opnNo: o.opnNo || '',
+          code: o.code || '',
+          desc: o.desc || '',
+          smv: num(o.smv),
+          before: o.gsdBefore || [],
+          after: o.gsdAfter || []
+        };
+      });
+    }
+    if (item && item.gsdBlocks && item.gsdBlocks.length) return item.gsdBlocks;
+    var lbl0 = ops[0] && ops[0].opnNo ? ('OPN ' + ops[0].opnNo) : 'OPN 1';
     return [{
       id: 'blk_0',
-      label: lbl,
+      label: lbl0,
       before: (item && item.gsdBefore) || [],
       after: (item && item.gsdAfter) || []
     }];
