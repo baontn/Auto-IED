@@ -1,4 +1,4 @@
-// Supervisor Dashboard pure logic. Run: node tests/supervisor-dashboard/test_core.js  (synthetic data only)
+﻿// Supervisor Dashboard pure logic. Run: node tests/supervisor-dashboard/test_core.js  (synthetic data only)
 const SD = require('../../src/supervisor-dashboard/core.js'), assert = require('assert');
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS', name); };
 const NOW = Date.UTC(2026, 11, 22, 5), DAY = 864e5, iso = d => new Date(NOW - d * DAY).toISOString(), serial = d => Math.round((NOW + d * DAY) / DAY + 25569);
@@ -25,19 +25,6 @@ ok('LC: latest action per style, open ones counted', () => {
   const r = SD.lcSummary(vals, [{ style: 'A1', action: 'LAYOUT_TO_FIX', at: iso(3) }, { style: 'A1', action: 'TECH_LAYOUT_FIXED', at: iso(2) }, { style: 'B1', action: 'LAYOUT_TO_FIX', at: iso(2) }], { now: NOW });
   assert.deepStrictEqual(r.acts, { TECH_LAYOUT_FIXED: 1, LAYOUT_TO_FIX: 1 }); assert.strictEqual(r.openActs, 1);
 });
-const today = SD.isoDay(NOW), dayIso = d => SD.isoDay(NOW + d * DAY);
-const rows = [{ key: 'G1|X|Y|BT', group: 'BT', pu: 'PU1', load: dayIso(3), days: [dayIso(-1), dayIso(0)] }, { key: 'G1|Y|Z|BT', group: 'BT', pu: 'PU1', load: dayIso(6), days: [dayIso(3)] }, { key: 'G2|X|Y|BT', group: 'BT', pu: 'PU2', load: dayIso(6), days: [dayIso(3)] }, { key: 'G3|X|Y|BT', group: 'BT', pu: 'PU1', load: dayIso(7), days: [dayIso(4)] }, { key: 'H1|X|Y|SN', group: 'SN', pu: 'PU1', load: dayIso(7), days: [dayIso(4)] }];
-const props = [{ at: iso(5), groups: ['BT'], rows: [{ key: 'OLD|X|Y|BT', group: 'BT', pu: 'PU1', load: dayIso(1), days: [dayIso(-3)] }] }, { at: iso(1), by: 'Mai', groups: ['BT', 'SN'], rows }];
-const revs = [{ key: 'G1|Y|Z|BT', decision: 'KEEP', at: iso(0), by: 'T' }, { key: 'G2|X|Y|BT', decision: 'ADJUST', at: iso(0) }, { key: 'G3|X|Y|BT', decision: 'REMOVE', at: iso(1) }, { key: 'G3|X|Y|BT', decision: 'DATE', undo: true, at: iso(0) }, { key: 'H1|X|Y|SN', decision: 'DATE', at: iso(0) }];
-ok('Prep: only the latest proposal of a group, decisions and undo, overdue', () => {
-  const r = SD.prepSummary(props, revs, [], [], { now: NOW }); assert.strictEqual(r.rows, 5, 'the older proposal row is replaced');
-  assert.deepStrictEqual([r.PENDING, r.KEPT, r.ADJUSTED, r.REMOVED], [3, 1, 1, 0], 'undo and date-only records are pending again');
-  assert.strictEqual(r.overdue, 1); assert.strictEqual(SD.prepSummary(props, revs, [], [], { now: NOW, pu: 'PU2' }).rows, 1);
-});
-ok('Prep: actions use the latest record per id and skip cancelled', () => {
-  const a = [{ id: 1, group: 'BT', type: 'RENT', status: 'PLANNED', at: iso(4) }, { id: 1, group: 'BT', type: 'RENT', status: 'CONFIRMED', at: iso(1) }, { id: 2, group: 'SN', type: 'BUY', status: 'PLANNED', at: iso(6), qty: 3 }, { id: 3, group: 'SN', type: 'BUY', status: 'CANCELLED', at: iso(1) }];
-  const r = SD.prepSummary([], [], [], a, { now: NOW }).actions; assert.deepStrictEqual(r.byStatus, { CONFIRMED: 1, PLANNED: 1 }); assert.strictEqual(r.total, 2); assert.strictEqual(r.open[0].age, 6);
-});
 ok('Feed and CSV', () => {
   const f = SD.feed([{ at: iso(3), tool: 'LC', user: 'a' }, { at: iso(1), tool: 'SAM', user: 'b' }, { at: iso(40), tool: 'LC' }, { tool: 'LC' }], { from: NOW - 10 * DAY }); assert.deepStrictEqual(f.map(x => x.tool), ['SAM', 'LC']);
   const c = SD.csv([['a', 'b,c', 'd"e']]); assert.ok(c.startsWith('\ufeff') && c.includes('"b,c","d""e"'));
@@ -56,16 +43,52 @@ ok('PU of styles / records comes from the Linemapping, the record snapshot is on
   assert.strictEqual(SD.lcSummary(v, [], { now: NOW, lineMap: map, plan: pl, pu: 'PU1' }).FAIL, 1, 'S1 is PU1 now although the record says OLDPU'); assert.strictEqual(SD.lcSummary(v, [], { now: NOW, lineMap: map, plan: pl, pu: 'PU2' }).total, 1, 'ZZ is not in the plan: the record PU is used');
   const nc = SD.lcSummary(v.slice(1), [], { now: NOW, lineMap: map, plan: pl, pu: 'PU2' }); assert.deepStrictEqual(nc.notChecked.map(x => x.style), ['S2'], 'planned, not passed, loads within 14 days');
 });
-ok('Prep rows and actions follow the PU of the line', () => {
-  const map = { G1: 'PU1', G2: 'PU2' }, pr = [{ at: iso(1), groups: ['BT'], rows: [{ key: 'G1|X|Y|BT', line: 'G1', group: 'BT', pu: 'WRONG', load: dayIso(3), days: [dayIso(-1)] }, { key: 'G2|X|Y|BT', line: 'G2', group: 'BT', pu: 'WRONG', load: dayIso(3), days: [dayIso(1)] }] }];
-  assert.strictEqual(SD.prepSummary(pr, [], [], [], { now: NOW, lineMap: map, pu: 'PU1' }).rows, 1);
-  const a = [{ id: 1, group: 'BT', type: 'DELAY', status: 'PLANNED', line: 'G2', at: iso(2) }, { id: 2, group: 'BT', type: 'RENT', status: 'PLANNED', at: iso(2) }];
-  assert.strictEqual(SD.prepSummary([], [], [], a, { now: NOW, lineMap: map, pu: 'PU1' }).actions.total, 1, 'the DELAY of a PU2 line is hidden, the group-wide RENT stays');
+const DOW = (NOW => (new Date(NOW).getDay() + 6) % 7)(NOW);                         // 0 = Monday
+const WS = SD.weekStart(NOW), WE = SD.addDays(WS, 7), inWk = k => serial(k - DOW) ;     // serial of the Monday + k
+const wkPlan = { lineUnit: {}, styles: {
+  W1: { style: 'W1', firstDate: serial(-DOW), firstLines: ['A1'] }, W2: { style: 'W2', firstDate: serial(1 - DOW), firstLines: ['A1'] }, W3: { style: 'W3', firstDate: serial(2 - DOW), firstLines: ['B1'] },
+  W4: { style: 'W4', firstDate: serial(3 - DOW), firstLines: ['A1'] }, OUT: { style: 'OUT', firstDate: serial(8 - DOW), firstLines: ['A1'] }, BASE: { style: 'BASE', firstDate: serial(-DOW), firstLines: ['A1'], baseline: true } } };
+ok('LC week: styles loading in the week by their latest check status, PU filter, baseline and other weeks left out', () => {
+  const vals = [{ style: 'W1', status: 'PASS', user: 'Hoa', savedAt: iso(1) }, { style: 'W2', status: 'FAIL', user: 'Lan', savedAt: iso(3) }, { style: 'W2', status: 'FAIL', user: 'Lan', savedAt: iso(1) }, { style: 'W3', status: 'ACCEPTED', user: 'Mai', savedAt: iso(1) }, { style: 'W4', status: 'APPROVED', user: 'X', savedAt: iso(1) }];
+  const r = SD.lcWeek(vals, wkPlan, { now: NOW, weekStart: WS, lineMap: { A1: 'PU1', B1: 'PU2' } });
+  assert.deepStrictEqual(r.counts, { PASS: 1, ACCEPTED: 1, FAIL: 1, NC: 1 }); assert.strictEqual(r.total, 4); assert.strictEqual(r.done, 50);
+  assert.deepStrictEqual(r.rows.map(x => x.style), ['W1', 'W2', 'W3', 'W4'], 'sorted by loading date; OUT (next week) and BASE (baseline) are not here'); assert.strictEqual(r.rows[1].rounds, 2);
+  const p1 = SD.lcWeek(vals, wkPlan, { now: NOW, weekStart: WS, lineMap: { A1: 'PU1', B1: 'PU2' }, pu: 'PU2' }); assert.deepStrictEqual(p1.rows.map(x => x.style), ['W3']);
+  assert.strictEqual(SD.lcWeek(vals, wkPlan, { now: NOW, weekStart: SD.addDays(WS, 7), lineMap: { A1: 'PU1' } }).rows.length, 1, 'next week has OUT');
 });
-ok('Needs attention: ranked, bad before warn, capped', () => {
+ok('SAM week: saved or by days left (3 or less incl. late, 4-7, 8+) for the styles loading in the week', () => {
+  const sv = [{ styleKey: 'W1', style: 'W1', savedAt: iso(2), savedBy: 'Hoa', summary: { totalVerA: 10, totalFinal: 8 } }];
+  const r = SD.samWeek(sv, wkPlan, { now: NOW, weekStart: SD.addDays(WS, 7), lineMap: { A1: 'PU1' } }); assert.strictEqual(r.rows[0].style, 'OUT');
+  const w = SD.samWeek(sv, wkPlan, { now: NOW, weekStart: WS, lineMap: { A1: 'PU1', B1: 'PU2' } }); assert.strictEqual(w.rows.find(x => x.style === 'W1').status, 'SAVED'); assert.strictEqual(w.rows.find(x => x.style === 'W1').saving, 2);
+  assert.strictEqual(w.counts.SAVED + w.counts.D3 + w.counts.D7 + w.counts.D14, w.total); assert.strictEqual(w.rows.filter(x => x.status !== 'SAVED').every(x => (x.daysLeft <= 3 ? 'D3' : x.daysLeft <= 7 ? 'D7' : 'D14') === x.status), true);
+});
+ok('Styles saved in a week: saving, saving % and operations saved of the saved record', () => {
+  const ops = [{ opNo: 1, verA: 2, newSam: 1.5 }, { opNo: 2, verA: 3, newSam: 3 }, { opNo: 3, verA: 4, newSam: 3 }, { opNo: 4, verA: null, newSam: null }];
+  const sv = [{ styleKey: 'W1', style: 'W1', savedAt: new Date(SD.addDays(WS, 1) + 36e5 * 10).toISOString(), savedBy: 'Hoa', summary: { totalVerA: 9, totalFinal: 7.5, totalSaving: 1.5, savingPct: 16.6667 }, ops }, { styleKey: 'W2', style: 'W2', savedAt: new Date(SD.addDays(WS, -3)).toISOString(), savedBy: 'Lan', summary: { totalVerA: 5, totalFinal: 4 }, ops: [] }];
+  const r = SD.samSavedWeek(sv, wkPlan, { weekStart: WS, lineMap: { A1: 'PU1' } });
+  assert.strictEqual(r.rows.length, 1); assert.deepStrictEqual([r.rows[0].opsSaved, r.rows[0].opsTotal], [2, 4]); assert.ok(Math.abs(r.rows[0].pct - 16.6667) < 1e-6); assert.strictEqual(r.total.saving, 1.5); assert.strictEqual(r.total.opsSaved, 2);
+  assert.strictEqual(SD.samSavedWeek(sv, wkPlan, { weekStart: WS, lineMap: { A1: 'PU1' }, pu: 'PU2' }).rows.length, 0, 'PU filter');
+  assert.deepStrictEqual(SD.opsSavedOf([{ verA: 1, newSam: 1 }, { verA: 1, newSam: 0.9 }]), { saved: 1, total: 2 });
+});
+ok('Prep machines: ENOUGH / TIGHT (spare under 10 %) / SHORT from the shortage snapshot, PU usage, no snapshot = null', () => {
+  const snap = { at: iso(0), by: 'Cons', groups: [
+    { group: 'BT1M', need: 22, avail: 18, firstShort: '2026-12-28', pus: { PU1: { inUse: 9, prepped: 3, idle: 0 }, 'PU2 SPORT': { inUse: 5, prepped: 0, idle: 2 } } },
+    { group: 'SN2M', need: 40, avail: 43, pus: { PU1: { inUse: 24, prepped: 5, idle: 2 } } },
+    { group: 'OL5T', need: 15, avail: 20, pus: { PU1: { inUse: 8, prepped: 0, idle: 3 } } }, { group: 'FL4M', need: 12, avail: 8, firstShort: '2026-12-24', pus: {} }] };
+  const r = SD.prepStatus(snap, {}); assert.deepStrictEqual(r.counts, { ENOUGH: 1, TIGHT: 1, SHORT: 2 }); assert.strictEqual(r.totalShort, 8); assert.strictEqual(r.firstShort, '2026-12-24');
+  assert.deepStrictEqual(r.groups.map(g => g.group), ['BT1M', 'FL4M', 'SN2M', 'OL5T'], 'short first (most short first), then tight, then enough'); assert.strictEqual(r.groups[2].status, 'TIGHT');
+  const p1 = SD.prepStatus(snap, { pu: 'PU1' }); assert.deepStrictEqual(p1.puUse.map(x => [x.group, x.inUse, x.prepped, x.idle]), [['BT1M', 9, 3, 0], ['SN2M', 24, 5, 2], ['OL5T', 8, 0, 3]]);
+  const all = SD.prepStatus(snap, {}); assert.strictEqual(all.puUse.find(x => x.group === 'BT1M').inUse, 14, 'all PUs add up'); assert.deepStrictEqual(all.pus, ['PU1', 'PU2 SPORT']);
+  assert.strictEqual(SD.prepStatus(null, {}), null); assert.strictEqual(SD.prepStatus({ groups: [] }, {}), null);
+  assert.strictEqual(SD.prepStatus({ groups: [{ group: 'X', need: 100, avail: 109 }] }, {}).groups[0].status, 'TIGHT'); assert.strictEqual(SD.prepStatus({ groups: [{ group: 'X', need: 100, avail: 110 }] }, {}).groups[0].status, 'ENOUGH');
+});
+ok('Needs attention: ranked, bad before warn, machine shortage, filters by tool', () => {
   const sam = { pending: [{ style: 'P', daysLeft: 2 }, { style: 'Q', daysLeft: 6 }] }, lc = { fails: [{ style: 'F', rounds: 3, age: 5 }, { style: 'G', rounds: 1, age: 1 }], notChecked: [{ style: 'N', daysLeft: 1 }] };
-  const pr = { PENDING: 5, overdue: 2, byGroup: [{ group: 'BT', overdue: 2 }], actions: { open: [{ type: 'RENT', qty: 2, group: 'BT', age: 6 }] } };
-  const r = SD.attention(sam, lc, pr, {}); assert.strictEqual(r.items[0].key, 'attPrep'); assert.strictEqual(r.items[1].key, 'attLcFlag'); assert.ok(r.items.slice(0, r.bad).every(x => x.sev === 'bad')); assert.ok(r.items.slice(r.bad).every(x => x.sev === 'warn'));
-  assert.strictEqual(SD.attention(sam, lc, pr, { max: 2 }).items.length, 2); assert.strictEqual(SD.attention(sam, lc, pr, { max: 2 }).total, r.total);
+  const prep = SD.prepStatus({ groups: [{ group: 'BT1M', need: 22, avail: 18, firstShort: SD.isoDay(NOW + DAY) }, { group: 'SN2M', need: 40, avail: 30, firstShort: SD.isoDay(NOW + 20 * DAY) }] }, {});
+  const r = SD.attention(sam, lc, prep, { now: NOW, max: 100 }); assert.strictEqual(r.items[0].key, 'attLcFlag');
+  assert.ok(r.items.slice(0, r.bad).every(x => x.sev === 'bad')); assert.ok(r.items.slice(r.bad).every(x => x.sev === 'warn'));
+  const sh = r.items.filter(x => x.key === 'attShort'); assert.deepStrictEqual(sh.map(x => [x.args[0], x.sev]), [['BT1M', 'bad'], ['SN2M', 'warn']], 'short within 3 days = act now, later = soon');
+  assert.deepStrictEqual(r.byTool, { LC: 3, SAM: 2, IBM: 2 }); assert.strictEqual(SD.attention(sam, lc, null, { now: NOW }).byTool.IBM, 0);
+  assert.strictEqual(SD.attention(sam, lc, prep, { now: NOW, max: 2 }).items.length, 2); assert.strictEqual(SD.attention(sam, lc, prep, { now: NOW, max: 2 }).total, r.total);
 });
 console.log(n, 'passed');

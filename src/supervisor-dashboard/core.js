@@ -99,44 +99,93 @@ var SD = (function () {
     return out;
   }
 
-  // ---- IE Báo cáo máy: prep review, completion, actions ----
-  // props = prep/proposals, reviews = prep/reviews, complete = prep/complete, actions = prep/actions (latest per id)
-  function prepSummary(props, reviews, complete, actions, o) {
-    o = o || {}; var now = o.now || Date.now(), today = isoDay(now), pu = o.pu || '';
-    var latestFor = {}; (props || []).forEach(function (p) { (p.groups || []).forEach(function (g) { if (!latestFor[g] || String(p.at) > String(latestFor[g].at)) latestFor[g] = p; }); });
-    var last = {}; (reviews || []).slice().sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }).forEach(function (r) { last[r.key] = r; });
-    var rows = {}; (props || []).forEach(function (p) { (p.rows || []).forEach(function (r) { var L = latestFor[r.group]; if (L && L !== p) return; var rp = (o.lineMap && r.line && lookupPU(o.lineMap, r.line) !== 'UNMAPPED') ? lookupPU(o.lineMap, r.line) : (r.pu || 'UNMAPPED'); if (pu && rp !== pu) return; rows[r.key + '@' + r.load] = Object.assign({}, r, { _pu: rp }); }); });
-    var out = { rows: 0, PENDING: 0, KEPT: 0, ADJUSTED: 0, REMOVED: 0, overdue: 0, byGroup: [], proposals: (props || []).length, lastProp: null, complete: (complete || []).length, lastComplete: null, actions: { total: 0, byStatus: {}, byType: {}, open: [] } }, grp = {};
-    Object.keys(rows).forEach(function (k) {
-      var x = rows[k], r = last[x.key], st = 'PENDING';
-      if (r && !r.undo && r.decision !== 'DATE') st = r.decision === 'REMOVE' ? 'REMOVED' : r.decision === 'ADJUST' ? 'ADJUSTED' : 'KEPT';
-      out.rows++; out[st]++; var G = grp[x.group] = grp[x.group] || { group: x.group, rows: 0, PENDING: 0, overdue: 0 }; G.rows++;
-      if (st === 'PENDING') { G.PENDING++; if ((x.days || [])[0] && (x.days || [])[0] <= today) { out.overdue++; G.overdue++; } }
+  // ---- styles loading in one week (Monday..Sunday): Layout Check status and SAM Saving status per plan style ----
+  function addDays(ms, n) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); }
+  function weekStyles(plan, o, fn) {                                       // plan styles whose first loading date is in the week o.weekStart, of the chosen PU (o.pu '' = all)
+    o = o || {}; var ws = o.weekStart == null ? weekStart(o.now || Date.now()) : o.weekStart, we = addDays(ws, 7), lineMap = o.lineMap || {}, styles = (plan && plan.styles) || {}, lu = (plan && plan.lineUnit) || {}, out = [];
+    Object.keys(styles).forEach(function (k) {
+      var p = styles[k]; if (p.baseline) return; var fd = toMs(p.firstDate); if (fd == null || fd < ws || fd >= we) return;
+      var ps = pusOf(lineMap, p.firstLines, lu); if (o.pu && ps.indexOf(o.pu) < 0) return;
+      out.push(fn(k, p, fd, ps));
     });
-    out.byGroup = Object.keys(grp).sort().map(function (k) { return grp[k]; }).sort(function (a, b) { return b.overdue - a.overdue || b.PENDING - a.PENDING || a.group.localeCompare(b.group); });
-    (props || []).forEach(function (p) { var a = toMs(p.at); if (a != null && (!out.lastProp || a > out.lastProp.at)) out.lastProp = { at: a, by: p.by || '' }; });
-    (complete || []).forEach(function (p) { var a = toMs(p.at || p.doneAt); if (a != null && (!out.lastComplete || a > out.lastComplete.at)) out.lastComplete = { at: a, by: p.by || p.user || '' }; });
-    var acts = latestBy(actions || [], function (a) { return a.id; }, function (a) { return a.at; });
-    acts.forEach(function (a) { if (a.status === 'CANCELLED') return; var ap = a.line ? lookupPU(o.lineMap || {}, a.line) : (a.pu || ''); if (pu && ap && ap !== 'UNMAPPED' && ap !== pu) return; out.actions.total++; bump(out.actions.byStatus, a.status || '?'); bump(out.actions.byType, a.type || '?'); if (a.status === 'PLANNED') out.actions.open.push({ group: a.group, type: a.type, qty: a.qty, by: a.by || '', at: toMs(a.at), age: ageDays(toMs(a.at), now), note: a.note || '' }); });
-    out.actions.open.sort(function (a, b) { return (b.age || 0) - (a.age || 0); });
-    return out;
+    out.sort(function (a, b) { return a.first - b.first || a.style.localeCompare(b.style); });
+    return { ws: ws, rows: out };
+  }
+  // status of a style = its latest Layout Check record: PASS | ACCEPTED | FAIL, else NC (not checked)
+  function lcWeek(vals, plan, o) {
+    o = o || {}; var real = (vals || []).filter(function (v) { return v && v.status && v.status !== 'APPROVED'; }), rounds = {}; real.forEach(function (v) { bump(rounds, up(v.style)); });
+    var last = {}; latestBy(real, function (v) { return up(v.style); }, function (v) { return v.savedAt; }).forEach(function (v) { last[up(v.style)] = v; });
+    var now = o.now || Date.now(), W = weekStyles(plan, o, function (k, p, fd, ps) {
+      var nm = p.style || k, v = last[up(nm)], at = v ? toMs(v.savedAt) : null;
+      return { key: k, style: nm, pu: ps.join(', '), lines: (p.firstLines || []).join(', '), first: fd, status: v ? v.status : 'NC', by: v ? (v.user || '') : '', at: at, age: ageDays(at, now), rounds: v ? rounds[up(nm)] : 0 };
+    });
+    var c = { PASS: 0, ACCEPTED: 0, FAIL: 0, NC: 0 }; W.rows.forEach(function (r) { c[r.status] = (c[r.status] || 0) + 1; });
+    return { ws: W.ws, total: W.rows.length, counts: c, done: W.rows.length ? Math.round((c.PASS + c.ACCEPTED) / W.rows.length * 100) : 0, rows: W.rows };
+  }
+  // status of a style = saved by an IE in SAM Saving (SAVED), else by days left to the first loading day: D3 (3 or less, late included) | D7 (4-7) | D14 (8 or more)
+  function samWeek(saved, plan, o) {
+    o = o || {}; var now = o.now || Date.now(), today = startOfDay(now), sv = {};
+    latestBy(saved || [], function (r) { return r.styleKey || up(r.style); }, function (r) { return r.savedAt; }).forEach(function (r) { sv[r.styleKey || up(r.style)] = r; });
+    var W = weekStyles(plan, o, function (k, p, fd, ps) {
+      var r = sv[k], left = Math.round((fd - today) / DAY), st = r ? 'SAVED' : left <= 3 ? 'D3' : left <= 7 ? 'D7' : 'D14', s = r ? (r.summary || {}) : {};
+      return { key: k, style: p.style || k, pu: ps.join(', '), lines: (p.firstLines || []).join(', '), first: fd, status: st, by: r ? (r.savedBy || '') : '', at: r ? toMs(r.savedAt) : null, saving: r ? (s.totalSaving != null ? +s.totalSaving : (+s.totalVerA || 0) - (+s.totalFinal || 0)) : null, daysLeft: left };
+    });
+    var c = { SAVED: 0, D3: 0, D7: 0, D14: 0 }; W.rows.forEach(function (r) { c[r.status]++; });
+    return { ws: W.ws, total: W.rows.length, counts: c, done: W.rows.length ? Math.round(c.SAVED / W.rows.length * 100) : 0, rows: W.rows };
   }
 
+  // styles saved by an IE in SAM Saving during the week o.weekStart (by save date): SAM before / after, saving %, operations saved (new SAM below Ver A) of all operations
+  function opsSavedOf(ops) { var n = 0, tot = 0; (ops || []).forEach(function (x) { tot++; if (x && x.verA != null && x.newSam != null && +x.newSam < +x.verA - 1e-9) n++; }); return { saved: n, total: tot }; }
+  function samSavedWeek(saved, plan, o) {
+    o = o || {}; var ws = o.weekStart == null ? weekStart(o.now || Date.now()) : o.weekStart, we = addDays(ws, 7), lineMap = o.lineMap || {}, styles = (plan && plan.styles) || {}, lu = (plan && plan.lineUnit) || {}, rows = [];
+    latestBy(saved || [], function (r) { return r.styleKey || up(r.style); }, function (r) { return r.savedAt; }).forEach(function (r) {
+      var at = toMs(r.savedAt); if (at == null || at < ws || at >= we) return; var sk = r.styleKey || up(r.style), p = styles[sk], ps = p ? pusOf(lineMap, p.firstLines, lu) : ['?'];
+      if (o.pu && ps.indexOf(o.pu) < 0) return;
+      var s = r.summary || {}, va = +s.totalVerA || 0, fi = +s.totalFinal || 0, sv = s.totalSaving != null ? +s.totalSaving : va - fi, ops = opsSavedOf(r.ops);
+      rows.push({ key: sk, style: r.style || sk, pu: ps.join(', '), by: r.savedBy || '', at: at, verA: va, final: fi, saving: sv, pct: s.savingPct != null ? +s.savingPct : (va > 0 ? sv / va * 100 : 0), opsSaved: ops.saved, opsTotal: ops.total || +s.totalOps || 0 });
+    });
+    rows.sort(function (a, b) { return b.at - a.at; });
+    var t = { n: rows.length, verA: 0, saving: 0, opsSaved: 0, opsTotal: 0 }; rows.forEach(function (r) { t.verA += r.verA; t.saving += r.saving; t.opsSaved += r.opsSaved; t.opsTotal += r.opsTotal; });
+    t.pct = t.verA > 0 ? t.saving / t.verA * 100 : 0;
+    return { ws: ws, rows: rows, total: t };
+  }
+
+  // ---- Prep machines (supervisor view = machine status only): snapshot written by IE Bao cao may as data\prep\shortage.json ----
+  // { version:1, at, by, groups:[{ group, need (peak need in the period), avail, firstShort 'YYYY-MM-DD'|'', pus:{ 'PU1':{inUse, prepped, idle} } }] }
+  // ENOUGH: available >= need and the spare is at least tightPct % of the need; TIGHT: spare under tightPct %; SHORT: need above available
+  function prepStatus(snap, o) {
+    o = o || {}; if (!snap || !snap.groups || !snap.groups.length) return null;
+    var tp = o.tightPct == null ? 10 : o.tightPct, pu = o.pu || '', out = { at: toMs(snap.at), by: snap.by || '', groups: [], counts: { ENOUGH: 0, TIGHT: 0, SHORT: 0 }, totalShort: 0, firstShort: '', puUse: [], pus: [] }, puSet = {};
+    snap.groups.forEach(function (g) {
+      var need = +g.need || 0, av = +g.avail || 0, spare = av - need, st = need > av ? 'SHORT' : (need > 0 && spare / need * 100 < tp ? 'TIGHT' : 'ENOUGH'), sh = Math.max(0, -spare);
+      out.counts[st]++; out.totalShort += sh; if (sh && g.firstShort && (!out.firstShort || g.firstShort < out.firstShort)) out.firstShort = g.firstShort;
+      out.groups.push({ group: g.group, need: need, avail: av, short: sh, status: st, firstShort: sh ? (g.firstShort || '') : '' });
+      var pm = g.pus || {}; Object.keys(pm).forEach(function (q) { puSet[q] = 1; });
+      var use = { group: g.group, inUse: 0, prepped: 0, idle: 0, status: st }, any = false;
+      Object.keys(pm).forEach(function (q) { if (pu && q !== pu) return; any = true; use.inUse += +pm[q].inUse || 0; use.prepped += +pm[q].prepped || 0; use.idle += +pm[q].idle || 0; });
+      if (any) out.puUse.push(use);
+    });
+    var rank = { SHORT: 0, TIGHT: 1, ENOUGH: 2 };
+    out.groups.sort(function (a, b) { return rank[a.status] - rank[b.status] || b.short - a.short || a.group.localeCompare(b.group); });
+    out.puUse.sort(function (a, b) { return rank[a.status] - rank[b.status] || b.idle - a.idle || a.group.localeCompare(b.group); });
+    out.pus = Object.keys(puSet).sort(function (a, b) { return puSortKey(a).localeCompare(puSortKey(b)); });
+    return out;
+  }
+  function dm(iso) { var m = String(iso || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? m[3] + '/' + m[2] : ''; }
 
   // ---- "Needs attention": one ranked list over the three tools ----
-  // bad = act now, warn = soon. rank: bad before warn, then the oldest / closest first
-  function attention(sam, lc, pr, o) {
-    o = o || {}; var out = [], lim = o.max || 12;
-    pr.byGroup.forEach(function (g) { if (g.overdue) out.push({ sev: 'bad', tag: 'overdue', tool: 'IBM', key: 'attPrep', args: [g.overdue, g.group], rank: 1000 + g.overdue }); });
+  // bad = act now, warn = soon. rank: bad before warn, then the oldest / closest first. prep = prepStatus() or null
+  function attention(sam, lc, prep, o) {
+    o = o || {}; var out = [], lim = o.max || 12, today = isoDay(o.now || Date.now()), in3 = isoDay(addDays(startOfDay(o.now || Date.now()), 3));
     lc.fails.forEach(function (f) { out.push({ sev: 'bad', tag: f.rounds >= 2 ? 'flag' : 'fail', tool: 'LC', key: f.rounds >= 2 ? 'attLcFlag' : 'attLcFail', args: [f.style, f.rounds, f.age == null ? '?' : f.age], rank: 900 + (f.rounds >= 2 ? 50 : 0) + (f.age || 0) }); });
     sam.pending.forEach(function (x) { if (x.daysLeft <= 3) out.push({ sev: 'bad', tag: 'd3', tool: 'SAM', key: x.daysLeft < 0 ? 'attSamLate' : 'attSam', args: [x.style, Math.abs(x.daysLeft)], rank: 800 - x.daysLeft }); });
     lc.notChecked.forEach(function (x) { if (x.daysLeft <= 3) out.push({ sev: 'bad', tag: 'd3', tool: 'LC', key: x.daysLeft < 0 ? 'attLcNotLate' : 'attLcNot', args: [x.style, Math.abs(x.daysLeft)], rank: 700 - x.daysLeft }); });
-    pr.actions.open.forEach(function (a) { out.push({ sev: (a.age || 0) >= 3 ? 'bad' : 'warn', tag: (a.age || 0) + 'd', tool: 'IBM', key: 'attAct', args: [a.type, a.qty == null ? '' : a.qty, a.group, a.age == null ? '?' : a.age], rank: 500 + (a.age || 0) }); });
+    if (prep) prep.groups.forEach(function (g) { if (g.status === 'SHORT') { var soon = g.firstShort && g.firstShort <= in3; out.push({ sev: soon ? 'bad' : 'warn', tag: 'short', tool: 'IBM', key: 'attShort', args: [g.group, g.short, dm(g.firstShort) || '?', g.need, g.avail], rank: (soon ? 600 : 400) + g.short }); } });
     var s7 = sam.pending.filter(function (x) { return x.daysLeft > 3 && x.daysLeft <= 7; }).length; if (s7) out.push({ sev: 'warn', tag: 'soon', tool: 'SAM', key: 'attSam7', args: [s7], rank: 300 });
     var l7 = lc.notChecked.filter(function (x) { return x.daysLeft > 3 && x.daysLeft <= 7; }).length; if (l7) out.push({ sev: 'warn', tag: 'soon', tool: 'LC', key: 'attLc7', args: [l7], rank: 290 });
-    if (pr.PENDING - pr.overdue > 0) out.push({ sev: 'warn', tag: 'wait', tool: 'IBM', key: 'attPrepWait', args: [pr.PENDING - pr.overdue], rank: 280 });
     out.sort(function (a, b) { return (b.sev === 'bad') - (a.sev === 'bad') || b.rank - a.rank; });
-    return { total: out.length, bad: out.filter(function (x) { return x.sev === 'bad'; }).length, items: out.slice(0, lim) };
+    var all = o.max === 0 ? out : out;
+    return { total: out.length, bad: out.filter(function (x) { return x.sev === 'bad'; }).length, byTool: { LC: out.filter(function (x) { return x.tool === 'LC'; }).length, SAM: out.filter(function (x) { return x.tool === 'SAM'; }).length, IBM: out.filter(function (x) { return x.tool === 'IBM'; }).length }, items: out.slice(0, lim), all: all };
   }
   // ---- activity feed from the three tools ----
   function feed(items, o) {
@@ -145,6 +194,6 @@ var SD = (function () {
       .filter(function (e) { return e.at != null && inWindow(e.at, from); }).sort(function (a, b) { return b.at - a.at; }).slice(0, o.max || 60);
   }
   function csv(rows) { return '\ufeff' + rows.map(function (r) { return r.map(function (c) { var s = String(c == null ? '' : c); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }).join('\r\n') + '\r\n'; }
-  return { K: K, lookupPU: lookupPU, parseLineMap: parseLineMap, puChoices: puChoices, pusOf: pusOf, attention: attention, up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, prepSummary: prepSummary, feed: feed, csv: csv, round: round };
+  return { K: K, lookupPU: lookupPU, parseLineMap: parseLineMap, puChoices: puChoices, pusOf: pusOf, attention: attention, lcWeek: lcWeek, samWeek: samWeek, samSavedWeek: samSavedWeek, opsSavedOf: opsSavedOf, prepStatus: prepStatus, addDays: addDays, dm: dm, up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, feed: feed, csv: csv, round: round };
 })();
 if (typeof module !== 'undefined') module.exports = SD;
