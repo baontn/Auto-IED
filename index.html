@@ -60,6 +60,10 @@ ul{margin:8px 0 0 18px;padding:0}a{color:var(--accent)}
 <div class="card"><h2>3D Gá &amp; dụng cụ may <span class="tag">v1.7</span></h2>
 <div class="muted" data-t="d3Desc">Thiết kế gá, mẫu, thước canh và dụng cụ hỗ trợ may bằng 3D (không cần biết 3D), có sẵn ví dụ, có gộp / cắt hình, offset, bánh xe, tay cầm, bàn mẫu, thước đo, tạo 3D từ ảnh; xuất PDF có logo Crystal Martin Vietnam và tên IE, hoặc file STL, OBJ, DXF cho CAD.</div>
 <div class="acts"><a class="btn" href="design3d/Design3D.html" data-t="openD3">Mở 3D Gá &amp; dụng cụ may</a><a class="btn sec" id="manD3" href="manual/design3d.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
+
+<div class="card"><h2>Quản lý Kaizen <span class="tag">v1.0.0</span></h2>
+<div class="muted" data-t="kzDesc">Phiếu chi tiết Kaizen của Nhân viên IED (tích hợp tra cứu SAM Saving, dán bảng GSD, ảnh Trước/Sau, kiểm tra trùng mã công đoạn), Giám sát duyệt &amp; tự động cấp mã KP, tổng hợp theo PU và Master toàn nhà máy (SAH 6 tháng, xuất Excel có công thức).</div>
+<div class="acts"><a class="btn" href="kaizen/Kaizen.html" data-t="openKz">Mở Quản lý Kaizen</a><a class="btn sec" id="manKz" href="manual/kaizen.html" data-t="manual">📖 Hướng dẫn sử dụng</a></div></div>
 </div>
 
 <div class="muted" data-t="foot">Lần đầu mở bằng đường dẫn này, chọn lại các thư mục (trình duyệt ghi nhớ theo địa chỉ trang). Sau khi cập nhật, nhấn Ctrl+F5 để lấy bản mới.</div>
@@ -74,13 +78,14 @@ lsDesc:'Line layout to scale: open a layout Excel file (shapes or cells) or past
 d3Desc:'Design jigs, templates, seam guides and sewing aids in 3D (no 3D knowledge needed), with ready examples, with merge / cut, offset, wheels, handles, sample tables, a ruler and picture-to-3D; export a PDF with the Crystal Martin Vietnam logo and the IE name, or STL, OBJ, DXF files for CAD.',openD3:'Open 3D fixtures & sewing tools',
 sdDesc:'A dashboard for the Supervisor: progress of Layout Check, IE Báo cáo máy and SAM Saving from the data folder. View only.',openSd:'Open Supervisor Dashboard',
 ssDesc:'Core SAM Library (unique code, latest MK026 Eff Date, MK026 < Version A), weekly Master Plan view in Layout Check style, propose MK026 SAM per style, and save new IE savings back to the library with date, user and source style.',openSs:'Open SAM Saving',
+kzDesc:'IED Officer Kaizen Detail Sheet (with SAM Saving lookup, GSD paste, Before/After photos, duplicate operation-code check), Supervisor approval & auto KP numbering, PU Coordinator summary and All-PU Master (6-month SAH, formula Excel export).',openKz:'Open Kaizen Management',
 foot:'The first time you open it from this address, choose the folders again (the browser remembers per page address). After an update, press Ctrl+F5 to get the new version.',
 title:'IE tools: Layout Check and IE Báo cáo máy'}};
 var els=[].slice.call(document.querySelectorAll('[data-t]')); els.forEach(function(e){T.vi[e.dataset.t]=e.innerHTML;}); T.vi.title=document.title;
 function lang(){try{var l=localStorage.getItem('ie_site_lang');if(l==='vi'||l==='en')return l;}catch(e){}return 'vi';}
 function setLang(l){try{localStorage.setItem('ie_site_lang',l);}catch(e){}
   els.forEach(function(e){e.innerHTML=T[l][e.dataset.t];}); document.title=T[l].title; document.documentElement.lang=l;
-  document.getElementById('manSd').href='manual/supervisor-dashboard'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLc').href='manual/layout-check'+(l==='en'?'.en':'')+'.html'; document.getElementById('manPpc').href='manual/ppc'+(l==='en'?'.en':'')+'.html'; document.getElementById('manIbm').href='manual/ie-bao-cao-may'+(l==='en'?'.en':'')+'.html'; document.getElementById('manMd').href='manual/machine-demand'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLs').href='manual/layout-sim'+(l==='en'?'.en':'')+'.html'; document.getElementById('manD3').href='manual/design3d'+(l==='en'?'.en':'')+'.html'; document.getElementById('manSs').href='manual/sam-saving'+(l==='en'?'.en':'')+'.html';
+  document.getElementById('manSd').href='manual/supervisor-dashboard'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLc').href='manual/layout-check'+(l==='en'?'.en':'')+'.html'; document.getElementById('manPpc').href='manual/ppc'+(l==='en'?'.en':'')+'.html'; document.getElementById('manIbm').href='manual/ie-bao-cao-may'+(l==='en'?'.en':'')+'.html'; document.getElementById('manMd').href='manual/machine-demand'+(l==='en'?'.en':'')+'.html'; document.getElementById('manLs').href='manual/layout-sim'+(l==='en'?'.en':'')+'.html'; document.getElementById('manD3').href='manual/design3d'+(l==='en'?'.en':'')+'.html'; document.getElementById('manSs').href='manual/sam-saving'+(l==='en'?'.en':'')+'.html'; document.getElementById('manKz').href='manual/kaizen'+(l==='en'?'.en':'')+'.html';
   [].forEach.call(document.querySelectorAll('.lang button'),function(b){b.classList.toggle('on',b.dataset.lang===l);});}
 [].forEach.call(document.querySelectorAll('.lang button'),function(b){b.onclick=function(){setLang(b.dataset.lang);};}); setLang(lang());
 </script></body></html>

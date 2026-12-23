@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>User Guide — Kaizen Management</title>
+<link rel="icon" href="../icon.png">
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--text:#1b2230;--muted:#667085;--line:#e4e7ec;--accent:#0058a0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--panel);border-bottom:3px solid var(--accent);padding:10px 18px;display:flex;gap:12px;align-items:center}
+header a{color:var(--accent);text-decoration:none;font-weight:600}
+main{max-width:900px;margin:20px auto;padding:0 16px 40px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:14px 0}
+h1{font-size:22px;margin:0} h2{font-size:17px;color:var(--accent);margin:0 0 8px}
+code{background:#eef3f9;padding:1px 6px;border-radius:4px;font-size:13px}
+</style></head><body>
+<header><a href="../index.html">← IE Tools Home</a><a href="../kaizen/Kaizen.html">Open Kaizen Management</a><a href="kaizen.html" style="margin-left:auto">Tiếng Việt</a></header>
+<main>
+<h1>User Guide — Kaizen Management (v1.0.0)</h1>
+
+<div class="card">
+<h2>1. Sign-in &amp; Shared Data Folder</h2>
+<ul>
+<li>Open <code>kaizen/Kaizen.html</code> in Chrome or Edge.</li>
+<li>Enter your <b>Employee ID</b>, <b>Full Name</b>, <b>Role</b> (<i>IED Officer</i>, <i>IED Supervisor</i>, <i>PU Coordinator</i>, or <i>Master Coordinator</i>) and <b>Production Unit (PU)</b>.</li>
+<li>Click <b>Choose data folder</b> (the same shared <code>data</code> folder used by Layout Check / SAM Saving). The tool automatically reads canonical PUs from <code>Linemapping.xlsx</code> and operation/style lookup data from <code>data/sam_saving/</code>.</li>
+<li>Each Kaizen is stored as an individual JSON file in <code>data/kaizen/items/</code> so multiple officers and supervisors can work concurrently without conflicts.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>2. End-to-End 3-Step Workflow</h2>
+<ol>
+<li><b>IED Officer — Detail Form</b>: Fill general info (supports multi-employee teams), enter Operation Codes &amp; Styles (auto-completes SMV and Qty from SAM Saving), paste Before/After photos (<code>Ctrl+V</code>), paste GSD tables from Excel, and enter <b>Qty 6 Months</b>. Duplicate Operation Codes are checked live against 2022–2026 history, and 6-month SAH + reward tier (<code>Star / Token / Token/Quarterly / 6S</code>) are calculated automatically.</li>
+<li><b>IED Supervisor — Approval &amp; Auto KP Numbering</b>: Open <b>Approvals &amp; My Items</b> → click <b>Review</b> → click <b>Approve &amp; Issue KP No</b> (auto-generates sequential <code>KP-XXXX.YYYY</code>), or <b>Request Revision</b> / <b>Reject</b> (logged in <i>Kaizen Rejects</i>).</li>
+<li><b>PU Coordinator &amp; Master Coordinator — Summary &amp; Export</b>: The <b>Kaizen Summary</b> tab aggregates approved Kaizens per PU or factory-wide, tracks <b>PDN Communication (+5M)</b> and <b>New SAM Conversion (+6M)</b> milestones, exports corporate Excel workbooks with <b>live formulas</b>, and supports PU Pack <code>.json</code> export/merge.</li>
+</ol>
+</div>
+
+<div class="card">
+<h2>3. One-Time Legacy Excel Import</h2>
+<p>Open <b>Import &amp; Policy Setup</b> → select <code>Kaizen_List_2026.xlsx</code> to import all historical operation codes from <code>check code</code>, seed the KP number counter, and optionally import existing 2026 approved records.</p>
+</div>
+</main></body></html>

@@ -1,0 +1,1507 @@
+/* ============================================================================
+ * Kaizen Management Application UI (IE Tools)
+ * ============================================================================ */
+(function () {
+  'use strict';
+  var C = window.KZCore;
+  var EX = window.KZExport;
+
+  /* ---- State ---- */
+  var S = {
+    lang: (function () {
+      try { var l = localStorage.getItem('ie_site_lang') || localStorage.getItem('kz_lang'); return l === 'en' ? 'en' : 'vi'; } catch (e) { return 'vi'; }
+    })(),
+    user: { id: '', name: '', role: 'officer', pu: 'PU1', dept: 'IED' },
+    dataDir: null,
+    pus: C.DEFAULT_CONFIG.defaultPUs.slice(),
+    cfg: Object.assign({}, C.DEFAULT_CONFIG),
+    items: [],
+    historyCodes: [],
+    kpCounter: {},
+    samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {} },
+    tab: 'form',
+    qFilter: 'pending',
+    sumSub: 'approved',
+    sumPu: '',
+    sumMonth: '',
+    sumTier: '',
+    sumSearch: '',
+    form: null,
+    drawerId: null,
+    mediaUrls: {}
+  };
+
+  /* ---- Helpers ---- */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function t(k, vars) {
+    var dict = window.KZ_I18N[S.lang] || window.KZ_I18N.vi;
+    var s = dict[k] !== undefined ? dict[k] : (window.KZ_I18N.vi[k] || k);
+    if (vars) Object.keys(vars).forEach(function (vk) { s = s.replace('{' + vk + '}', vars[vk]); });
+    return s;
+  }
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.style.display = 'none'; }, 3200);
+  }
+  var busyCount = 0, busyTimer = null, busyShownAt = 0;
+  function busyOn(label) {
+    busyCount++;
+    $('busyTxt').textContent = label || t('busyLoading');
+    if (busyCount === 1) {
+      clearTimeout(busyTimer);
+      busyTimer = setTimeout(function () {
+        if (busyCount > 0) {
+          busyShownAt = Date.now();
+          $('busyBar').style.display = 'block';
+          $('busyPill').style.display = 'flex';
+        }
+      }, 250);
+    }
+  }
+  function busyOff() {
+    busyCount = Math.max(0, busyCount - 1);
+    if (busyCount === 0) {
+      clearTimeout(busyTimer);
+      var elapsed = Date.now() - busyShownAt;
+      var wait = $('busyPill').style.display === 'flex' ? Math.max(0, 500 - elapsed) : 0;
+      setTimeout(function () {
+        if (busyCount === 0) {
+          $('busyBar').style.display = 'none';
+          $('busyPill').style.display = 'none';
+        }
+      }, wait);
+    }
+  }
+
+  /* ---- IndexedDB (remember data folder handle) ---- */
+  var idb = {
+    open: function () {
+      return new Promise(function (res, rej) {
+        var req = indexedDB.open('kaizen_ietools', 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore('kv'); };
+        req.onsuccess = function () { res(req.result); };
+        req.onerror = function () { rej(req.error); };
+      });
+    },
+    get: async function (k) {
+      try {
+        var db = await idb.open();
+        return await new Promise(function (res) {
+          var tx = db.transaction('kv', 'readonly');
+          var r = tx.objectStore('kv').get(k);
+          r.onsuccess = function () { res(r.result); };
+          r.onerror = function () { res(null); };
+        });
+      } catch (e) { return null; }
+    },
+    set: async function (k, v) {
+      try {
+        var db = await idb.open();
+        await new Promise(function (res) {
+          var tx = db.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put(v, k);
+          tx.oncomplete = res; tx.onerror = res;
+        });
+      } catch (e) {}
+    }
+  };
+
+  /* ---- File System Access API helpers ---- */
+  async function getSubDir(parent, name, create) {
+    try { return await parent.getDirectoryHandle(name, { create: !!create }); } catch (e) { return null; }
+  }
+  async function readText(dir, name) {
+    try {
+      var fh = await dir.getFileHandle(name);
+      var f = await fh.getFile();
+      return await f.text();
+    } catch (e) { return null; }
+  }
+  async function writeText(dir, name, text) {
+    var fh = await dir.getFileHandle(name, { create: true });
+    var w = await fh.createWritable();
+    await w.write(text);
+    await w.close();
+  }
+  async function appendLine(dir, name, line) {
+    var prev = (await readText(dir, name)) || '';
+    await writeText(dir, name, prev + line + '\n');
+  }
+  async function readJson(dir, name, fallback) {
+    var txt = await readText(dir, name);
+    if (!txt) return fallback;
+    try { return JSON.parse(txt); } catch (e) { return fallback; }
+  }
+
+  /* ---- LocalStorage fallback (when no data folder picked) ---- */
+  function saveLocalState() {
+    try {
+      localStorage.setItem('kz_items_v1', JSON.stringify(S.items));
+      localStorage.setItem('kz_hist_v1', JSON.stringify(S.historyCodes));
+      localStorage.setItem('kz_cfg_v1', JSON.stringify(S.cfg));
+      localStorage.setItem('kz_cnt_v1', JSON.stringify(S.kpCounter));
+    } catch (e) {}
+  }
+  function loadLocalState() {
+    try {
+      var it = localStorage.getItem('kz_items_v1');
+      if (it) S.items = JSON.parse(it);
+      var hs = localStorage.getItem('kz_hist_v1');
+      if (hs) S.historyCodes = JSON.parse(hs);
+      var cf = localStorage.getItem('kz_cfg_v1');
+      if (cf) S.cfg = Object.assign({}, C.DEFAULT_CONFIG, JSON.parse(cf));
+      var cn = localStorage.getItem('kz_cnt_v1');
+      if (cn) S.kpCounter = JSON.parse(cn);
+    } catch (e) {}
+  }
+
+  /* ---- Data Folder Load & Save ---- */
+  async function loadAllData() {
+    busyOn(t('busyLoading'));
+    try {
+      if (!S.dataDir) {
+        loadLocalState();
+        updateStatusBar();
+        return;
+      }
+      // 1. Canonical PUs from data/Linemapping.xlsx
+      try {
+        var lmFh = await S.dataDir.getFileHandle('Linemapping.xlsx');
+        var lmBuf = await (await lmFh.getFile()).arrayBuffer();
+        var lmWb = XLSX.read(lmBuf, { type: 'array' });
+        var lmWs = lmWb.Sheets[lmWb.SheetNames[0]];
+        var parsed = C.parseLineMap(XLSX.utils.sheet_to_json(lmWs, { header: 1 }));
+        if (parsed.pus.length) S.pus = parsed.pus;
+      } catch (e) {}
+
+      // 2. SAM Saving lookup from data/sam_saving/
+      try {
+        var ssDir = await getSubDir(S.dataDir, 'sam_saving', false);
+        var stylePlan = ssDir ? await readJson(ssDir, 'style_plan.json', null) : null;
+        if (!stylePlan) stylePlan = await readJson(S.dataDir, 'style_plan.json', null);
+        var savedStyles = [];
+        var additions = [];
+        if (ssDir) {
+          var stDir = await getSubDir(ssDir, 'styles', false);
+          if (stDir) {
+            for await (var [fn, h] of stDir.entries()) {
+              if (h.kind === 'file' && fn.endsWith('.json')) {
+                var rec = await readJson(stDir, fn, null);
+                if (rec) savedStyles.push(rec);
+              }
+            }
+          }
+          var addDir = await getSubDir(ssDir, 'additions', false);
+          if (addDir) {
+            for await (var [fn2, h2] of addDir.entries()) {
+              if (h2.kind === 'file' && fn2.endsWith('.json')) {
+                var aRec = await readJson(addDir, fn2, null);
+                if (Array.isArray(aRec)) additions = additions.concat(aRec);
+                else if (aRec) additions.push(aRec);
+              }
+            }
+          }
+          var legAdd = await readJson(ssDir, 'library_additions.json', null);
+          if (Array.isArray(legAdd)) additions = additions.concat(legAdd);
+        }
+        S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions);
+        populateDatalists();
+      } catch (e) {}
+
+      // 3. Kaizen data from data/kaizen/
+      var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+      S.cfg = Object.assign({}, C.DEFAULT_CONFIG, await readJson(kzDir, 'config.json', {}));
+      S.kpCounter = await readJson(kzDir, 'kp_counter.json', {});
+      S.historyCodes = await readJson(kzDir, 'history_codes.json', []);
+
+      var itemsDir = await getSubDir(kzDir, 'items', true);
+      var loaded = [];
+      for await (var [fn3, h3] of itemsDir.entries()) {
+        if (h3.kind === 'file' && fn3.endsWith('.json')) {
+          var item = await readJson(itemsDir, fn3, null);
+          if (item && item.id) loaded.push(item);
+        }
+      }
+      loaded.sort(function (a, b) { return String(b.updatedAt || b.kaizenDate || '').localeCompare(String(a.updatedAt || a.kaizenDate || '')); });
+      S.items = loaded;
+      updateStatusBar();
+    } finally {
+      busyOff();
+    }
+  }
+
+  async function saveItem(item, actionName) {
+    busyOn(t('busySaving'));
+    try {
+      item.updatedAt = new Date().toISOString();
+      var idx = S.items.findIndex(function (x) { return x.id === item.id; });
+      if (idx >= 0) S.items[idx] = item; else S.items.unshift(item);
+
+      if (S.dataDir) {
+        var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+        var itemsDir = await getSubDir(kzDir, 'items', true);
+        await writeText(itemsDir, item.id + '.json', JSON.stringify(item, null, 2));
+        var actDir = await getSubDir(kzDir, 'activity', true);
+        await appendLine(actDir, C.todayIso() + '.jsonl', JSON.stringify({
+          at: item.updatedAt, by: S.user.name, role: S.user.role, pu: item.pu,
+          action: actionName || 'SAVE', id: item.id, kpNo: item.kpNo || '', status: item.status
+        }));
+      } else {
+        saveLocalState();
+      }
+      updateStatusBar();
+    } finally {
+      busyOff();
+    }
+  }
+
+  async function saveMetaFiles(saveCfg, saveHist, saveCnt) {
+    if (S.dataDir) {
+      var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+      if (saveCfg) await writeText(kzDir, 'config.json', JSON.stringify(S.cfg, null, 2));
+      if (saveHist) await writeText(kzDir, 'history_codes.json', JSON.stringify(S.historyCodes));
+      if (saveCnt) await writeText(kzDir, 'kp_counter.json', JSON.stringify(S.kpCounter, null, 2));
+    } else {
+      saveLocalState();
+    }
+  }
+
+  /* ---- Image compression & storage ---- */
+  function compressImageFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var maxW = 1000, scale = Math.min(1, maxW / img.width);
+          var cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * scale);
+          cv.height = Math.round(img.height * scale);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          resolve(cv.toDataURL('image/jpeg', 0.78));
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function storeMediaImage(dataUrl, itemId, side) {
+    if (!S.dataDir) return dataUrl; // Local mode stores dataUrl directly
+    try {
+      var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+      var mDir = await getSubDir(kzDir, 'media', true);
+      var fname = itemId + '_' + side + '_' + Date.now() + '.jpg';
+      var bin = atob(dataUrl.split(',')[1]);
+      var arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var fh = await mDir.getFileHandle(fname, { create: true });
+      var w = await fh.createWritable();
+      await w.write(new Blob([arr], { type: 'image/jpeg' }));
+      await w.close();
+      S.mediaUrls[fname] = dataUrl;
+      return 'media:' + fname;
+    } catch (e) {
+      return dataUrl;
+    }
+  }
+
+  async function resolveMediaSrc(ref) {
+    if (!ref) return '';
+    if (ref.indexOf('data:') === 0) return ref;
+    if (ref.indexOf('media:') === 0) {
+      var fname = ref.slice(6);
+      if (S.mediaUrls[fname]) return S.mediaUrls[fname];
+      if (S.dataDir) {
+        try {
+          var kzDir = await getSubDir(S.dataDir, 'kaizen', false);
+          var mDir = kzDir ? await getSubDir(kzDir, 'media', false) : null;
+          if (mDir) {
+            var fh = await mDir.getFileHandle(fname);
+            var url = URL.createObjectURL(await fh.getFile());
+            S.mediaUrls[fname] = url;
+            return url;
+          }
+        } catch (e) {}
+      }
+    }
+    return '';
+  }
+
+  /* ---- Datalists for SAM Saving Lookup ---- */
+  function populateDatalists() {
+    $('dlStyles').innerHTML = S.samLookup.styles.slice(0, 600).map(function (s) {
+      return '<option value="' + esc(s.style) + '">' + esc((s.customer ? s.customer + ' · ' : '') + (s.qty ? 'Qty ' + s.qty : '')) + '</option>';
+    }).join('');
+    $('dlOps').innerHTML = S.samLookup.ops.slice(0, 800).map(function (o) {
+      return '<option value="' + esc(o.code) + '">' + esc(o.desc + (o.smv ? ' (' + o.smv + 'm)' : '')) + '</option>';
+    }).join('');
+  }
+
+  /* ---- Empty / Blank Form Factory ---- */
+  function newBlankForm() {
+    return {
+      id: 'KZ_' + Date.now() + '_' + (S.user.id || 'IE').replace(/[^A-Za-z0-9]/g, ''),
+      kpNo: '',
+      status: 'DRAFT',
+      type: 'Technical',
+      pu: S.user.pu || S.pus[0] || 'PU1',
+      department: S.user.dept || 'IED',
+      kaizenType: 'Change method',
+      projectName: '',
+      kaizenDate: C.todayIso(),
+      employees: [{ id: S.user.id || '', name: S.user.name || '' }],
+      benefits: { productivity: true, costSaving: true, others: false },
+      operations: [{ opnNo: '', code: '', desc: '', smv: '', styles: [] }],
+      styles: [],
+      problemStatement: '',
+      beforeDesc: '',
+      afterDesc: '',
+      videoBefore: '',
+      videoAfter: '',
+      imagesBefore: [],
+      imagesAfter: [],
+      gsdBefore: [],
+      gsdAfter: [],
+      samBefore: '',
+      samAfter: '',
+      qty6m: '',
+      costUsd: '',
+      remarks: '',
+      dupOverrideReason: '',
+      createdBy: S.user.name,
+      createdById: S.user.id
+    };
+  }
+
+  /* ---- Language & Header Sync ---- */
+  function applyLang() {
+    document.documentElement.lang = S.lang;
+    [].forEach.call(document.querySelectorAll('[data-t]'), function (el) {
+      el.textContent = t(el.getAttribute('data-t'));
+    });
+    [].forEach.call(document.querySelectorAll('.lang button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-lang') === S.lang);
+    });
+    renderRoleBar();
+    renderTabs();
+    updateStatusBar();
+    if ($('loginModal').hidden) renderMain();
+  }
+
+  function updateStatusBar() {
+    var dotCls = S.dataDir ? 'dot' : 'dot local';
+    var txt = S.dataDir
+      ? t('statusConnected', { n: S.items.length, h: S.historyCodes.length })
+      : t('statusLocal');
+    var samBadge = (S.samLookup.styles.length || S.samLookup.ops.length)
+      ? ' <span class="tag t-info">' + esc(t('samLoaded', { s: S.samLookup.styles.length, o: S.samLookup.ops.length })) + '</span>'
+      : '';
+    $('statusBar').innerHTML = '<span class="' + dotCls + '"></span><span>' + esc(txt) + '</span>' + samBadge;
+  }
+
+  function renderRoleBar() {
+    var rb = $('roleBar');
+    if ($('loginModal').hidden === false) { rb.hidden = true; return; }
+    rb.hidden = false;
+    var roles = [
+      ['officer', t('roleOfficer')],
+      ['sup', t('roleSup')],
+      ['pucoord', t('rolePuCoord')],
+      ['master', t('roleMaster')]
+    ];
+    rb.innerHTML = roles.map(function (r) {
+      return '<button data-role="' + r[0] + '" class="' + (S.user.role === r[0] ? 'on' : '') + '">' + esc(r[1]) + '</button>';
+    }).join('');
+    [].forEach.call(rb.querySelectorAll('button'), function (b) {
+      b.onclick = function () {
+        S.user.role = b.getAttribute('data-role');
+        saveUserProfile();
+        if (S.user.role === 'master') S.sumPu = '';
+        else if (S.user.role === 'pucoord' || S.user.role === 'sup') S.sumPu = S.user.pu;
+        if (S.user.role === 'sup' && S.tab === 'form') S.tab = 'queue';
+        if ((S.user.role === 'pucoord' || S.user.role === 'master') && S.tab === 'form') S.tab = 'summary';
+        renderRoleBar();
+        renderTabs();
+        renderMain();
+      };
+    });
+    $('userChip').textContent = (S.user.id ? S.user.id + ' · ' : '') + S.user.name + ' (' + S.user.pu + ')';
+  }
+
+  function renderTabs() {
+    var nav = $('navTabs');
+    if (!$('loginModal').hidden) { nav.hidden = true; return; }
+    nav.hidden = false;
+    var pendingCnt = S.items.filter(function (it) {
+      return it.status === 'SUBMITTED' && (S.user.role === 'master' || it.pu === S.user.pu);
+    }).length;
+    var tabs = [
+      ['form', t('tabForm')],
+      ['queue', t('tabQueue') + (pendingCnt ? ' <span class="badge">' + pendingCnt + '</span>' : '')],
+      ['summary', t('tabSummary')],
+      ['dash', t('tabDash')],
+      ['setup', t('tabSetup')]
+    ];
+    nav.innerHTML = tabs.map(function (tb) {
+      return '<button data-tab="' + tb[0] + '" class="' + (S.tab === tb[0] ? 'on' : '') + '">' + tb[1] + '</button>';
+    }).join('');
+    [].forEach.call(nav.querySelectorAll('button'), function (b) {
+      b.onclick = function () {
+        S.tab = b.getAttribute('data-tab');
+        renderTabs();
+        renderMain();
+      };
+    });
+  }
+
+  /* ---- Main Router ---- */
+  function renderMain() {
+    if (S.tab === 'form') renderFormTab();
+    else if (S.tab === 'queue') renderQueueTab();
+    else if (S.tab === 'summary') renderSummaryTab();
+    else if (S.tab === 'dash') renderDashTab();
+    else if (S.tab === 'setup') renderSetupTab();
+  }
+
+  /* ============================================================================
+   * TAB 1: IED OFFICER DETAIL FORM
+   * ============================================================================ */
+  function renderFormTab() {
+    if (!S.form) S.form = newBlankForm();
+    var f = S.form;
+    var m = C.calcMetrics(f, S.cfg);
+    var opCodes = (f.operations || []).map(function (o) { return o.code; }).filter(Boolean);
+    var dups = C.checkDuplicateCodes(opCodes, f.id, S.items, S.historyCodes);
+
+    var html = [];
+    html.push('<div class="row" style="margin-bottom:10px">');
+    html.push('<button class="primary" id="fNewBtn">' + esc(t('newKaizen')) + '</button>');
+    html.push('<span class="muted small">' + esc(t('editingKaizen')) + '<b>' + esc(f.kpNo || f.id) + '</b> <span class="tag t-info">' + esc(t('st' + (f.status || 'DRAFT'))) + '</span></span>');
+    if (f.reviewComment) {
+      html.push('<span class="tag t-warn">' + esc(t('reviewNoteLabel') + ': ' + f.reviewComment) + '</span>');
+    }
+    html.push('</div>');
+
+    // Section 1: Header Info
+    html.push('<div class="card"><h2>' + esc(t('secHeader')) + '</h2>');
+    html.push('<div class="grid3">');
+    html.push('<div class="fld" style="grid-column:span 2"><label>' + esc(t('fProjectName')) + '</label><input id="fProj" value="' + esc(f.projectName) + '" placeholder="Combine OPN 34/35..."></div>');
+    html.push('<div class="fld"><label>' + esc(t('fKpNo')) + '</label><input value="' + esc(f.kpNo || t('fKpAuto')) + '" disabled></div>');
+    html.push('</div>');
+
+    html.push('<div class="grid4" style="margin-top:10px">');
+    html.push('<div class="fld"><label>' + esc(t('fPu')) + '</label><select id="fPu">' + S.pus.map(function (p) { return '<option' + (p === f.pu ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div>');
+    html.push('<div class="fld"><label>' + esc(t('fDept')) + '</label><input id="fDept" value="' + esc(f.department) + '" list="dlDepts"><datalist id="dlDepts">' + S.cfg.departments.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist></div>');
+    html.push('<div class="fld"><label>' + esc(t('fType')) + '</label><select id="fType">' + S.cfg.types.map(function (tp) { return '<option' + (tp === f.type ? ' selected' : '') + '>' + esc(tp) + '</option>'; }).join('') + '</select></div>');
+    html.push('<div class="fld"><label>' + esc(t('fKaizenType')) + '</label><select id="fKType">' + S.cfg.kaizenTypes.map(function (kt) { return '<option' + (kt === f.kaizenType ? ' selected' : '') + '>' + esc(kt) + '</option>'; }).join('') + '</select></div>');
+    html.push('</div>');
+
+    html.push('<div class="grid2" style="margin-top:10px">');
+    html.push('<div class="fld"><label>' + esc(t('fDate')) + '</label><input type="date" id="fDate" value="' + esc(f.kaizenDate) + '"></div>');
+    html.push('<div class="fld"><label>' + esc(t('fBenefits')) + '</label><div class="chkrow">'
+      + '<label><input type="checkbox" id="bProd"' + (f.benefits.productivity ? ' checked' : '') + '> ' + esc(t('bProd')) + '</label>'
+      + '<label><input type="checkbox" id="bCost"' + (f.benefits.costSaving ? ' checked' : '') + '> ' + esc(t('bCost')) + '</label>'
+      + '<label><input type="checkbox" id="bOther"' + (f.benefits.others ? ' checked' : '') + '> ' + esc(t('bOther')) + '</label>'
+      + '</div></div>');
+    html.push('</div>');
+
+    // Multi-employee list
+    html.push('<div style="margin-top:10px"><div class="row" style="margin-bottom:6px"><label class="small muted" style="font-weight:600">' + esc(t('fEmployees')) + '</label><button type="button" class="sm" id="addEmpBtn">' + esc(t('addEmp')) + '</button></div>');
+    html.push('<div id="empRows">' + (f.employees || []).map(function (e, idx) {
+      return '<div class="row" style="margin-bottom:6px">'
+        + '<input data-ei="' + idx + '" data-ek="id" value="' + esc(e.id) + '" placeholder="' + esc(t('fEmpId')) + '" style="width:140px">'
+        + '<input data-ei="' + idx + '" data-ek="name" value="' + esc(e.name) + '" placeholder="' + esc(t('fEmpName')) + '" style="flex:1">'
+        + (f.employees.length > 1 ? '<button type="button" class="sm bad" data-rm-emp="' + idx + '">✕</button>' : '')
+        + '</div>';
+    }).join('') + '</div></div></div>');
+
+    // Section 2: Operations & Styles + Duplicate Check
+    html.push('<div class="card"><h2>' + esc(t('secOps')) + ' <button type="button" class="sm" id="addOpBtn" style="margin-left:auto">' + esc(t('addOp')) + '</button></h2>');
+    html.push('<div class="muted small" style="margin-bottom:8px">' + esc(t('samLookupHint')) + '</div>');
+    html.push('<div class="scroll"><table><thead><tr>'
+      + '<th style="width:76px">' + esc(t('colOpnNo')) + '</th>'
+      + '<th style="width:180px">' + esc(t('colOpCode')) + '</th>'
+      + '<th>' + esc(t('colOpDesc')) + '</th>'
+      + '<th style="width:95px">' + esc(t('colSmv')) + '</th>'
+      + '<th style="width:240px">' + esc(t('colStyles')) + '</th>'
+      + '<th style="width:40px"></th></tr></thead><tbody>');
+    (f.operations || []).forEach(function (o, idx) {
+      html.push('<tr>'
+        + '<td><input data-oi="' + idx + '" data-ok="opnNo" value="' + esc(o.opnNo) + '" placeholder="34"></td>'
+        + '<td><input data-oi="' + idx + '" data-ok="code" list="dlOps" value="' + esc(o.code) + '" placeholder="NBPFSNAT0141"></td>'
+        + '<td><input data-oi="' + idx + '" data-ok="desc" value="' + esc(o.desc) + '"></td>'
+        + '<td><input type="number" step="0.0001" data-oi="' + idx + '" data-ok="smv" value="' + esc(o.smv) + '"></td>'
+        + '<td><input data-oi="' + idx + '" data-ok="styles" list="dlStyles" value="' + esc((o.styles || []).join(', ')) + '" placeholder="HMM26-00149-3906(XX)"></td>'
+        + '<td>' + (f.operations.length > 1 ? '<button type="button" class="sm bad" data-rm-op="' + idx + '">✕</button>' : '') + '</td>'
+        + '</tr>');
+    });
+    html.push('</tbody></table></div>');
+
+    // Duplicate check box
+    html.push('<div id="dupBox" style="margin-top:10px">' + renderDupBoxHtml(dups, f.dupOverrideReason) + '</div>');
+    html.push('</div>');
+
+    // Section 3: Problem, Photos & Video
+    html.push('<div class="card"><h2>' + esc(t('secEvidence')) + '</h2>');
+    html.push('<div class="fld"><label>' + esc(t('fProblem')) + '</label><textarea id="fProb">' + esc(f.problemStatement) + '</textarea></div>');
+    html.push('<div class="grid2" style="margin-top:10px">');
+    html.push('<div class="fld"><label>' + esc(t('fBeforeDesc')) + '</label><textarea id="fBefDesc">' + esc(f.beforeDesc) + '</textarea>'
+      + '<label style="margin-top:6px">' + esc(t('fVideoBefore')) + '</label><input id="fVidB" value="' + esc(f.videoBefore) + '" placeholder="Video code / link">'
+      + '<div class="dropzone" id="dzBefore" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgB">' + esc(t('addImgBefore')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgB" accept="image/*" multiple hidden></div><div class="thumbs" id="thBefore"></div></div></div>');
+    html.push('<div class="fld"><label>' + esc(t('fAfterDesc')) + '</label><textarea id="fAftDesc">' + esc(f.afterDesc) + '</textarea>'
+      + '<label style="margin-top:6px">' + esc(t('fVideoAfter')) + '</label><input id="fVidA" value="' + esc(f.videoAfter) + '" placeholder="Video code / link">'
+      + '<div class="dropzone" id="dzAfter" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgA">' + esc(t('addImgAfter')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgA" accept="image/*" multiple hidden></div><div class="thumbs" id="thAfter"></div></div></div>');
+    html.push('</div></div>');
+
+    // Section 4: GSD Motion Breakdown
+    html.push('<div class="card"><h2>' + esc(t('secGsd')) + '</h2><div class="grid2">');
+    html.push(renderGsdEditorHtml('Before', f.gsdBefore));
+    html.push(renderGsdEditorHtml('After', f.gsdAfter));
+    html.push('</div></div>');
+
+    // Section 5: 6-Month Impact & Actions
+    html.push('<div class="card"><h2>' + esc(t('secImpact')) + '</h2>');
+    html.push('<div class="grid4">');
+    html.push('<div class="fld"><label>' + esc(t('fSamBefore')) + '</label><input type="number" step="0.0001" id="fSamB" value="' + esc(f.samBefore) + '" placeholder="' + m.samBefore + '"></div>');
+    html.push('<div class="fld"><label>' + esc(t('fSamAfter')) + '</label><input type="number" step="0.0001" id="fSamA" value="' + esc(f.samAfter) + '" placeholder="' + m.samAfter + '"></div>');
+    html.push('<div class="fld"><label>' + esc(t('fQty6m')) + '</label><input type="number" step="1" id="fQty" value="' + esc(f.qty6m) + '" placeholder="50000"></div>');
+    html.push('<div class="fld"><label>' + esc(t('fCostUsd')) + '</label><input type="number" step="0.01" id="fUsd" value="' + esc(f.costUsd) + '" placeholder="0"></div>');
+    html.push('</div>');
+    html.push('<div class="fld" style="margin-top:10px"><label>' + esc(t('fRemarks')) + '</label><input id="fRem" value="' + esc(f.remarks) + '"></div>');
+    html.push('<div class="metrics-strip" id="metricsStrip">' + renderMetricsStripHtml(m) + '</div>');
+
+    html.push('<div class="row" style="margin-top:14px">');
+    html.push('<button type="button" id="btnDraft">' + esc(t('btnDraft')) + '</button>');
+    html.push('<button type="button" class="primary" id="btnSubmit">' + esc(t('btnSubmit')) + '</button>');
+    html.push('<button type="button" class="sm" id="btnExpDet">' + esc(t('btnExportDetail')) + '</button>');
+    html.push('</div></div>');
+
+    $('main').innerHTML = html.join('');
+    bindFormEvents();
+    renderThumbs('Before', f.imagesBefore);
+    renderThumbs('After', f.imagesAfter);
+  }
+
+  function renderDupBoxHtml(dups, reason) {
+    if (!dups.length) return '<div class="alert ok">✓ ' + esc(t('dupNone')) + '</div>';
+    var rows = dups.slice(0, 8).map(function (d) {
+      return '<tr><td><span class="tag ' + (d.matchType === 'EXACT' ? 't-bad' : 't-warn') + '">' + esc(d.matchType) + '</span></td>'
+        + '<td><b>' + esc(d.matchedCode) + '</b></td>'
+        + '<td>' + esc(d.kpNo || d.source) + '</td>'
+        + '<td>' + esc(d.period) + '</td>'
+        + '<td>' + esc(d.pu + (d.projectName ? ' · ' + d.projectName : '')) + '</td></tr>';
+    }).join('');
+    return '<div class="alert warn"><b>⚠ ' + esc(t('dupFound', { n: dups.length })) + '</b>'
+      + '<table style="margin-top:6px;background:var(--panel)"><tbody>' + rows + '</tbody></table>'
+      + '<div class="fld" style="margin-top:8px"><label>' + esc(t('dupOverrideLabel')) + '</label>'
+      + '<input id="fDupReason" value="' + esc(reason || '') + '" placeholder="' + esc(t('dupOverridePh')) + '"></div></div>';
+  }
+
+  function renderGsdEditorHtml(side, rows) {
+    var total = C.sumGsdSam(rows);
+    var tableHtml = rows && rows.length
+      ? '<div class="scroll" style="max-height:200px;margin-top:6px"><table><thead><tr><th>Code</th><th class="n">Freq</th><th>Description</th><th class="n">TMU</th><th class="n">SAM</th></tr></thead><tbody>'
+        + rows.map(function (r) {
+          return '<tr><td>' + esc(r.code) + '</td><td class="n">' + r.freq + '</td><td>' + esc(r.desc) + '</td><td class="n">' + r.tmu + '</td><td class="n">' + r.sam + '</td></tr>';
+        }).join('') + '</tbody></table></div>'
+      : '';
+    return '<div><h3>' + esc(t('gsd' + side)) + ' <span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + total.toFixed(4) + '</span></h3>'
+      + '<textarea id="gsdPaste' + side + '" rows="2" placeholder="' + esc(t('gsdPastePh')) + '"></textarea>'
+      + '<div class="row" style="margin-top:4px"><button type="button" class="sm" id="gsdApply' + side + '">' + esc(t('gsdApply')) + '</button>'
+      + '<button type="button" class="sm" id="gsdClear' + side + '">' + esc(t('gsdClear')) + '</button></div>'
+      + tableHtml + '</div>';
+  }
+
+  function renderMetricsStripHtml(m) {
+    var tierCls = m.counterCheck === 'Token/Quarterly' ? 't-ok' : (m.counterCheck === 'Token' ? 't-info' : (m.counterCheck === '6S' ? 't-warn' : 't-mute'));
+    return '<div class="mbox"><div class="ml">' + esc(t('mOutBefore')) + ' / ' + esc(t('mOutAfter')) + '</div><div class="mv">' + m.outputBefore + ' → ' + m.outputAfter + '</div></div>'
+      + '<div class="mbox"><div class="ml">' + esc(t('mSamSave')) + '</div><div class="mv">' + m.samSaving.toFixed(4) + '</div></div>'
+      + '<div class="mbox"><div class="ml">' + esc(t('mPctProd')) + '</div><div class="mv">' + (m.pctProd * 100).toFixed(1) + '%</div></div>'
+      + '<div class="mbox"><div class="ml">' + esc(t('mSah6m')) + '</div><div class="mv" style="color:var(--ok)">' + m.sahSaving.toLocaleString() + '</div></div>'
+      + (m.costUsd > 0 ? '<div class="mbox"><div class="ml">' + esc(t('mCostVnd')) + '</div><div class="mv">' + m.costVnd.toLocaleString() + '</div></div>' : '')
+      + '<div class="mbox"><div class="ml">' + esc(t('mTier')) + '</div><div class="mv"><span class="tag ' + tierCls + '">' + esc(m.counterCheck) + '</span></div></div>'
+      + '<div class="mbox"><div class="ml">' + esc(t('mPdnDate')) + '</div><div class="mv">' + esc(m.commPdnLabel) + '</div></div>'
+      + '<div class="mbox"><div class="ml">' + esc(t('mSamDate')) + '</div><div class="mv">' + esc(m.convertSamLabel) + '</div></div>';
+  }
+
+  async function renderThumbs(side, refs) {
+    var box = $('th' + side);
+    if (!box) return;
+    var arr = refs || [];
+    var parts = [];
+    for (var i = 0; i < arr.length; i++) {
+      var src = await resolveMediaSrc(arr[i]);
+      if (src) {
+        parts.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"><button type="button" data-rm-img="' + side + ':' + i + '">✕</button></div>');
+      }
+    }
+    box.innerHTML = parts.join('');
+    [].forEach.call(box.querySelectorAll('[data-rm-img]'), function (b) {
+      b.onclick = function () {
+        var p = b.getAttribute('data-rm-img').split(':');
+        S.form['images' + p[0]].splice(Number(p[1]), 1);
+        renderThumbs(p[0], S.form['images' + p[0]]);
+      };
+    });
+  }
+
+  function refreshFormLiveCalcs() {
+    var f = S.form;
+    var m = C.calcMetrics(f, S.cfg);
+    var strip = $('metricsStrip');
+    if (strip) strip.innerHTML = renderMetricsStripHtml(m);
+    var opCodes = (f.operations || []).map(function (o) { return o.code; }).filter(Boolean);
+    var dups = C.checkDuplicateCodes(opCodes, f.id, S.items, S.historyCodes);
+    var db = $('dupBox');
+    if (db) {
+      db.innerHTML = renderDupBoxHtml(dups, f.dupOverrideReason);
+      var dr = $('fDupReason');
+      if (dr) dr.oninput = function () { S.form.dupOverrideReason = dr.value; };
+    }
+  }
+
+  function bindFormEvents() {
+    var f = S.form;
+    $('fNewBtn').onclick = function () { S.form = newBlankForm(); renderFormTab(); };
+    $('fProj').oninput = function (e) { f.projectName = e.target.value; };
+    $('fPu').onchange = function (e) { f.pu = e.target.value; };
+    $('fDept').oninput = function (e) { f.department = e.target.value; };
+    $('fType').onchange = function (e) { f.type = e.target.value; };
+    $('fKType').onchange = function (e) { f.kaizenType = e.target.value; };
+    $('fDate').onchange = function (e) { f.kaizenDate = e.target.value; refreshFormLiveCalcs(); };
+    $('bProd').onchange = function (e) { f.benefits.productivity = e.target.checked; };
+    $('bCost').onchange = function (e) { f.benefits.costSaving = e.target.checked; };
+    $('bOther').onchange = function (e) { f.benefits.others = e.target.checked; };
+    $('fProb').oninput = function (e) { f.problemStatement = e.target.value; };
+    $('fBefDesc').oninput = function (e) { f.beforeDesc = e.target.value; };
+    $('fAftDesc').oninput = function (e) { f.afterDesc = e.target.value; };
+    $('fVidB').oninput = function (e) { f.videoBefore = e.target.value; };
+    $('fVidA').oninput = function (e) { f.videoAfter = e.target.value; };
+    $('fSamB').oninput = function (e) { f.samBefore = e.target.value; refreshFormLiveCalcs(); };
+    $('fSamA').oninput = function (e) { f.samAfter = e.target.value; refreshFormLiveCalcs(); };
+    $('fQty').oninput = function (e) { f.qty6m = e.target.value; refreshFormLiveCalcs(); };
+    $('fUsd').oninput = function (e) { f.costUsd = e.target.value; refreshFormLiveCalcs(); };
+    $('fRem').oninput = function (e) { f.remarks = e.target.value; refreshFormLiveCalcs(); };
+    if ($('fDupReason')) $('fDupReason').oninput = function (e) { f.dupOverrideReason = e.target.value; };
+
+    $('addEmpBtn').onclick = function () { f.employees.push({ id: '', name: '' }); renderFormTab(); };
+    [].forEach.call(document.querySelectorAll('[data-ei]'), function (inp) {
+      inp.oninput = function () { f.employees[Number(inp.getAttribute('data-ei'))][inp.getAttribute('data-ek')] = inp.value; };
+    });
+    [].forEach.call(document.querySelectorAll('[data-rm-emp]'), function (b) {
+      b.onclick = function () { f.employees.splice(Number(b.getAttribute('data-rm-emp')), 1); renderFormTab(); };
+    });
+
+    $('addOpBtn').onclick = function () { f.operations.push({ opnNo: '', code: '', desc: '', smv: '', styles: [] }); renderFormTab(); };
+    [].forEach.call(document.querySelectorAll('[data-oi]'), function (inp) {
+      var idx = Number(inp.getAttribute('data-oi'));
+      var key = inp.getAttribute('data-ok');
+      inp.oninput = function () {
+        if (key === 'styles') {
+          f.operations[idx].styles = inp.value.split(/[,;\n]+/).map(C.cleanStr).filter(Boolean);
+          // Auto-fill 6m qty from SAM Saving style plan if empty
+          if (!f.qty6m && f.operations[idx].styles.length) {
+            var stHit = S.samLookup.stylesByKey[f.operations[idx].styles[0].toUpperCase()];
+            if (stHit && stHit.qty > 0) {
+              f.qty6m = stHit.qty;
+              $('fQty').value = stHit.qty;
+            }
+          }
+        } else {
+          f.operations[idx][key] = inp.value;
+          // Auto-fill description & SMV from SAM Saving library when operation code matches
+          if (key === 'code') {
+            var hit = S.samLookup.opsByCode[C.normOpCode(inp.value)];
+            if (hit) {
+              if (!f.operations[idx].desc && hit.desc) {
+                f.operations[idx].desc = hit.desc;
+                var dEl = document.querySelector('[data-oi="' + idx + '"][data-ok="desc"]');
+                if (dEl) dEl.value = hit.desc;
+              }
+              if (!f.operations[idx].smv && hit.smv) {
+                f.operations[idx].smv = hit.smv;
+                var sEl = document.querySelector('[data-oi="' + idx + '"][data-ok="smv"]');
+                if (sEl) sEl.value = hit.smv;
+              }
+            }
+          }
+        }
+        refreshFormLiveCalcs();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-rm-op]'), function (b) {
+      b.onclick = function () { f.operations.splice(Number(b.getAttribute('data-rm-op')), 1); renderFormTab(); };
+    });
+
+    // Image upload & Ctrl+V paste
+    ['Before', 'After'].forEach(function (side) {
+      var btn = $('btnImg' + side[0]);
+      var inp = $('inImg' + side[0]);
+      var dz = $('dz' + side);
+      btn.onclick = function () { inp.click(); };
+      inp.onchange = async function () {
+        for (var i = 0; i < inp.files.length; i++) {
+          var dUrl = await compressImageFile(inp.files[i]);
+          var ref = await storeMediaImage(dUrl, f.id, side.toLowerCase());
+          f['images' + side].push(ref);
+        }
+        inp.value = '';
+        renderThumbs(side, f['images' + side]);
+      };
+      dz.onpaste = async function (ev) {
+        var items = (ev.clipboardData || {}).items || [];
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].type.indexOf('image/') === 0) {
+            ev.preventDefault();
+            var dUrl = await compressImageFile(items[i].getAsFile());
+            var ref = await storeMediaImage(dUrl, f.id, side.toLowerCase());
+            f['images' + side].push(ref);
+            renderThumbs(side, f['images' + side]);
+          }
+        }
+      };
+    });
+
+    // GSD paste apply/clear
+    ['Before', 'After'].forEach(function (side) {
+      $('gsdApply' + side).onclick = function () {
+        var txt = $('gsdPaste' + side).value;
+        var parsed = C.parseGsdPaste(txt);
+        if (parsed.length) {
+          f['gsd' + side] = parsed;
+          var sum = C.sumGsdSam(parsed);
+          if (sum > 0) f['sam' + side] = sum;
+          renderFormTab();
+        }
+      };
+      $('gsdClear' + side).onclick = function () {
+        f['gsd' + side] = [];
+        renderFormTab();
+      };
+    });
+
+    $('btnDraft').onclick = async function () {
+      if (!C.cleanStr(f.projectName)) { toast(t('errProjectName')); return; }
+      f.status = 'DRAFT';
+      await saveItem(Object.assign({}, f), 'DRAFT');
+      toast(t('savedDraft'));
+      renderTabs();
+    };
+
+    $('btnSubmit').onclick = async function () {
+      if (!C.cleanStr(f.projectName)) { toast(t('errProjectName')); return; }
+      var opCodes = (f.operations || []).map(function (o) { return o.code; }).filter(Boolean);
+      var dups = C.checkDuplicateCodes(opCodes, f.id, S.items, S.historyCodes);
+      if (dups.length && !C.cleanStr(f.dupOverrideReason)) {
+        toast(t('errDupReason'));
+        if ($('fDupReason')) $('fDupReason').focus();
+        return;
+      }
+      f.status = 'SUBMITTED';
+      f.submittedAt = new Date().toISOString();
+      f.submittedBy = S.user.name;
+      f.dupCheckResult = dups.length ? ('Match: ' + dups[0].matchedCode + ' (' + (dups[0].period || dups[0].kpNo) + ')') : 'OK';
+      await saveItem(Object.assign({}, f), 'SUBMIT');
+      toast(t('submittedOk'));
+      S.form = newBlankForm();
+      S.tab = 'queue';
+      renderTabs();
+      renderMain();
+    };
+
+    $('btnExpDet').onclick = async function () {
+      busyOn(t('busyExport'));
+      try { await EX.exportDetailExcel(f, S.cfg); } finally { busyOff(); }
+    };
+  }
+
+  /* ============================================================================
+   * TAB 2: APPROVAL QUEUE & MY SUBMISSIONS
+   * ============================================================================ */
+  function renderQueueTab() {
+    var filters = [
+      ['pending', t('qPending')],
+      ['mine', t('qMine')],
+      ['revision', t('qRevision')],
+      ['rejected', t('qRejected')],
+      ['all', t('qAll')]
+    ];
+    var list = S.items.filter(function (it) {
+      if (S.qFilter === 'pending') return it.status === 'SUBMITTED' && (S.user.role === 'master' || it.pu === S.user.pu);
+      if (S.qFilter === 'mine') return (it.createdBy === S.user.name) || (it.employees || []).some(function (e) { return e.id && e.id === S.user.id; });
+      if (S.qFilter === 'revision') return it.status === 'REVISION' || it.status === 'DRAFT';
+      if (S.qFilter === 'rejected') return it.status === 'REJECTED';
+      return true;
+    });
+
+    var html = [];
+    html.push('<div class="card"><div class="row" style="margin-bottom:10px">');
+    filters.forEach(function (fl) {
+      html.push('<button class="sm ' + (S.qFilter === fl[0] ? 'primary' : '') + '" data-qf="' + fl[0] + '">' + esc(fl[1]) + '</button>');
+    });
+    html.push('</div>');
+
+    if (!list.length) {
+      html.push('<div class="muted" style="padding:16px 0">' + esc(t('noRows')) + '</div></div>');
+      $('main').innerHTML = html.join('');
+    } else {
+      html.push('<div class="scroll"><table><thead><tr>'
+        + '<th>' + esc(t('colKp')) + '</th><th>Status</th><th>' + esc(t('colPu')) + '</th><th>' + esc(t('colEmp')) + '</th>'
+        + '<th>' + esc(t('colOp')) + '</th><th>' + esc(t('colProj')) + '</th><th class="n">' + esc(t('colProd')) + '</th>'
+        + '<th class="n">' + esc(t('colSah')) + '</th><th>' + esc(t('colTier')) + '</th><th>' + esc(t('colAction')) + '</th></tr></thead><tbody>');
+      list.forEach(function (it) {
+        var m = C.calcMetrics(it, S.cfg);
+        var stCls = it.status === 'APPROVED' ? 't-ok' : (it.status === 'SUBMITTED' ? 't-info' : (it.status === 'REJECTED' ? 't-bad' : 't-warn'));
+        var empStr = (it.employees || []).map(function (e) { return e.name || e.id; }).join(', ');
+        var opStr = (it.operations || []).map(function (o) { return o.code; }).filter(Boolean).join(', ');
+        html.push('<tr>'
+          + '<td><b>' + esc(it.kpNo || '—') + '</b></td>'
+          + '<td><span class="tag ' + stCls + '">' + esc(t('st' + it.status)) + '</span></td>'
+          + '<td>' + esc(it.pu) + '</td>'
+          + '<td>' + esc(empStr) + '</td>'
+          + '<td class="small">' + esc(opStr) + (it.dupOverrideReason ? ' <span class="tag t-warn">Override</span>' : '') + '</td>'
+          + '<td>' + esc(it.projectName) + (it.reviewComment ? '<div class="small muted">💬 ' + esc(it.reviewComment) + '</div>' : '') + '</td>'
+          + '<td class="n">' + (m.pctProd * 100).toFixed(0) + '%</td>'
+          + '<td class="n"><b>' + m.sahSaving.toLocaleString() + '</b></td>'
+          + '<td><span class="tag t-info">' + esc(m.counterCheck) + '</span></td>'
+          + '<td style="white-space:nowrap">'
+          + '<button class="sm primary" data-rev="' + esc(it.id) + '">' + esc(t('btnReview')) + '</button> '
+          + (it.status !== 'APPROVED' ? '<button class="sm" data-edit="' + esc(it.id) + '">' + esc(t('btnEdit')) + '</button>' : '')
+          + '</td></tr>');
+      });
+      html.push('</tbody></table></div></div>');
+      $('main').innerHTML = html.join('');
+    }
+
+    [].forEach.call(document.querySelectorAll('[data-qf]'), function (b) {
+      b.onclick = function () { S.qFilter = b.getAttribute('data-qf'); renderQueueTab(); };
+    });
+    [].forEach.call(document.querySelectorAll('[data-rev]'), function (b) {
+      b.onclick = function () { openDrawer(b.getAttribute('data-rev')); };
+    });
+    [].forEach.call(document.querySelectorAll('[data-edit]'), function (b) {
+      b.onclick = function () {
+        var it = S.items.find(function (x) { return x.id === b.getAttribute('data-edit'); });
+        if (it) { S.form = JSON.parse(JSON.stringify(it)); S.tab = 'form'; renderTabs(); renderMain(); }
+      };
+    });
+  }
+
+  /* ============================================================================
+   * REVIEW & APPROVAL DRAWER
+   * ============================================================================ */
+  async function openDrawer(id) {
+    var it = S.items.find(function (x) { return x.id === id; });
+    if (!it) return;
+    S.drawerId = id;
+    var m = C.calcMetrics(it, S.cfg);
+    var opCodes = (it.operations || []).map(function (o) { return o.code; }).filter(Boolean);
+    var dups = C.checkDuplicateCodes(opCodes, it.id, S.items, S.historyCodes);
+    var canApprove = (S.user.role === 'sup' || S.user.role === 'pucoord' || S.user.role === 'master') && it.status !== 'APPROVED';
+
+    $('dTitle').textContent = (it.kpNo ? it.kpNo + ' · ' : '') + it.projectName;
+    var parts = [];
+    parts.push('<div class="row" style="margin-bottom:10px">'
+      + '<span class="tag t-info">' + esc(t('st' + it.status)) + '</span>'
+      + '<span class="tag t-mute">' + esc(it.pu + ' · ' + it.department) + '</span>'
+      + '<span class="tag t-mute">' + esc(it.type + ' · ' + it.kaizenType) + '</span>'
+      + '<span class="tag t-ok">' + esc(m.counterCheck) + '</span>'
+      + '<span class="grow"></span>'
+      + '<button class="sm" id="dExpXl">' + esc(t('btnExportDetail')) + '</button>'
+      + '<button class="sm" id="dPrint">' + esc(t('btnPrintDetail')) + '</button>'
+      + '</div>');
+
+    parts.push('<div class="metrics-strip">' + renderMetricsStripHtml(m) + '</div>');
+
+    if (dups.length) {
+      parts.push('<div class="alert warn" style="margin-top:10px"><b>⚠ ' + esc(t('dupFound', { n: dups.length })) + '</b>'
+        + (it.dupOverrideReason ? '<div style="margin-top:4px"><b>Officer Override:</b> ' + esc(it.dupOverrideReason) + '</div>' : '')
+        + '</div>');
+    }
+
+    parts.push('<h3>' + esc(t('secHeader')) + '</h3>');
+    parts.push('<div class="small"><b>' + esc(t('fEmployees')) + ':</b> ' + esc((it.employees || []).map(function (e) { return (e.id ? e.id + ' - ' : '') + e.name; }).join(' | ')) + '</div>');
+    parts.push('<div class="small"><b>' + esc(t('fDate')) + ':</b> ' + esc(C.fmtDisplayDate(m.kaizenDate)) + (it.reviewedBy ? ' · <b>Reviewed by:</b> ' + esc(it.reviewedBy) : '') + '</div>');
+
+    parts.push('<h3>' + esc(t('secOps')) + '</h3><table><thead><tr><th>Opn</th><th>Code</th><th>Description</th><th class="n">SMV</th><th>Styles</th></tr></thead><tbody>'
+      + (it.operations || []).map(function (o) {
+        return '<tr><td>' + esc(o.opnNo) + '</td><td><b>' + esc(o.code) + '</b></td><td>' + esc(o.desc) + '</td><td class="n">' + esc(o.smv) + '</td><td>' + esc((o.styles || []).join(', ')) + '</td></tr>';
+      }).join('') + '</tbody></table>');
+
+    if (it.problemStatement || it.beforeDesc || it.afterDesc) {
+      parts.push('<h3>' + esc(t('secEvidence')) + '</h3>');
+      if (it.problemStatement) parts.push('<div class="small"><b>Problem:</b> ' + esc(it.problemStatement) + '</div>');
+      parts.push('<div class="grid2" style="margin-top:6px"><div class="mbox"><div class="ml">BEFORE</div><div>' + esc(it.beforeDesc || '—') + '</div><div class="thumbs" id="dImgB"></div></div>'
+        + '<div class="mbox"><div class="ml">AFTER</div><div>' + esc(it.afterDesc || '—') + '</div><div class="thumbs" id="dImgA"></div></div></div>');
+    }
+
+    if ((it.gsdBefore && it.gsdBefore.length) || (it.gsdAfter && it.gsdAfter.length)) {
+      parts.push('<h3>' + esc(t('secGsd')) + '</h3><div class="grid2">'
+        + '<div><b>Before (' + C.sumGsdSam(it.gsdBefore).toFixed(4) + ')</b><div class="small muted">' + (it.gsdBefore || []).length + ' motions</div></div>'
+        + '<div><b>After (' + C.sumGsdSam(it.gsdAfter).toFixed(4) + ')</b><div class="small muted">' + (it.gsdAfter || []).length + ' motions</div></div></div>');
+    }
+
+    if (canApprove) {
+      parts.push('<div class="card no-print" style="margin-top:14px;border-color:var(--accent)">'
+        + '<div class="fld"><label>' + esc(t('reviewNoteLabel')) + '</label><textarea id="dRevNote" placeholder="' + esc(t('reviewNotePh')) + '">' + esc(it.reviewComment || '') + '</textarea></div>'
+        + '<div class="row" style="margin-top:10px">'
+        + '<button class="ok" id="dBtnApp">' + esc(t('btnApprove')) + '</button>'
+        + '<button class="warn" id="dBtnRev">' + esc(t('btnRevision')) + '</button>'
+        + '<button class="bad" id="dBtnRej">' + esc(t('btnReject')) + '</button>'
+        + '</div></div>');
+    }
+
+    $('dBody').innerHTML = parts.join('');
+    $('scrim').classList.add('on');
+    $('drawer').classList.add('on');
+
+    // Load images async
+    ['Before', 'After'].forEach(async function (side) {
+      var box = $('dImg' + side[0]);
+      if (!box) return;
+      var imgs = it['images' + side] || [];
+      var out = [];
+      for (var i = 0; i < imgs.length; i++) {
+        var src = await resolveMediaSrc(imgs[i]);
+        if (src) out.push('<div class="thumb"><img src="' + esc(src) + '"></div>');
+      }
+      box.innerHTML = out.join('');
+    });
+
+    $('dExpXl').onclick = async function () {
+      busyOn(t('busyExport'));
+      try { await EX.exportDetailExcel(it, S.cfg); } finally { busyOff(); }
+    };
+    $('dPrint').onclick = function () { window.print(); };
+
+    if (canApprove) {
+      $('dBtnApp').onclick = async function () {
+        var yr = Number((it.kaizenDate || C.todayIso()).slice(0, 4)) || new Date().getFullYear();
+        if (!it.kpNo) {
+          var gen = C.nextKpNumber(yr, S.items, S.kpCounter);
+          it.kpNo = gen.kpNo;
+          S.kpCounter[String(gen.year)] = gen.seq;
+          await saveMetaFiles(false, false, true);
+        }
+        it.status = 'APPROVED';
+        it.reviewComment = $('dRevNote').value.trim();
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'APPROVE');
+        toast(t('approvedMsg', { kp: it.kpNo }));
+        closeDrawer();
+        renderTabs();
+        renderMain();
+      };
+      $('dBtnRev').onclick = async function () {
+        var note = $('dRevNote').value.trim();
+        if (!note) { toast(t('needReviewNote')); return; }
+        it.status = 'REVISION';
+        it.reviewComment = note;
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'REVISION');
+        toast(t('revisionMsg'));
+        closeDrawer();
+        renderTabs();
+        renderMain();
+      };
+      $('dBtnRej').onclick = async function () {
+        var note = $('dRevNote').value.trim();
+        if (!note) { toast(t('needReviewNote')); return; }
+        it.status = 'REJECTED';
+        it.reviewComment = note;
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'REJECT');
+        toast(t('rejectedMsg'));
+        closeDrawer();
+        renderTabs();
+        renderMain();
+      };
+    }
+  }
+
+  function closeDrawer() {
+    $('scrim').classList.remove('on');
+    $('drawer').classList.remove('on');
+    S.drawerId = null;
+  }
+
+  /* ============================================================================
+   * TAB 3: PU KAIZEN SUMMARY & ALL-PU MASTER SUMMARY
+   * ============================================================================ */
+  function renderSummaryTab() {
+    var monthsSet = {};
+    S.items.forEach(function (it) { if (it.kaizenDate) monthsSet[it.kaizenDate.slice(0, 7)] = true; });
+    var months = Object.keys(monthsSet).sort().reverse();
+
+    var q = S.sumSearch.trim().toLowerCase();
+    var filtered = S.items.filter(function (it) {
+      if (S.sumSub === 'approved' && it.status !== 'APPROVED') return false;
+      if (S.sumSub === 'rejected' && it.status !== 'REJECTED') return false;
+      if (S.sumPu && it.pu !== S.sumPu) return false;
+      if (S.sumMonth && (it.kaizenDate || '').slice(0, 7) !== S.sumMonth) return false;
+      var m = C.calcMetrics(it, S.cfg);
+      if (S.sumTier && m.counterCheck !== S.sumTier) return false;
+      if (q) {
+        var hay = [it.kpNo, it.projectName, it.pu, it.department, it.kaizenType,
+          (it.employees || []).map(function (e) { return e.id + ' ' + e.name; }).join(' '),
+          (it.operations || []).map(function (o) { return o.code + ' ' + (o.styles || []).join(' '); }).join(' ')
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+
+    var totSah = 0, totUsd = 0;
+    filtered.forEach(function (it) {
+      var m = C.calcMetrics(it, S.cfg);
+      totSah += m.sahSaving; totUsd += m.costUsd;
+    });
+
+    var html = [];
+    html.push('<div class="card">');
+    html.push('<div class="row" style="margin-bottom:10px">'
+      + '<button class="sm ' + (S.sumSub === 'approved' ? 'primary' : '') + '" id="subApp">' + esc(t('sumTabApproved')) + '</button>'
+      + '<button class="sm ' + (S.sumSub === 'rejected' ? 'primary' : '') + '" id="subRej">' + esc(t('sumTabRejected')) + '</button>'
+      + '<span class="grow"></span>'
+      + '<button class="sm primary" id="btnExpSum">' + esc(t('btnExportExcel')) + '</button>'
+      + '<button class="sm" id="btnExpPack">' + esc(t('btnExportPack')) + '</button>'
+      + '<button class="sm" id="btnImpPack">' + esc(t('btnImportPack')) + '</button>'
+      + '<input type="file" id="inPackFile" accept=".json" hidden>'
+      + '</div>');
+
+    html.push('<div class="grid4" style="margin-bottom:10px">'
+      + '<select id="fltPu"><option value="">' + esc(t('sumAllPu')) + '</option>' + S.pus.map(function (p) { return '<option' + (p === S.sumPu ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select>'
+      + '<select id="fltMo"><option value="">' + esc(t('sumAllMonth')) + '</option>' + months.map(function (mo) { return '<option' + (mo === S.sumMonth ? ' selected' : '') + '>' + esc(mo) + '</option>'; }).join('') + '</select>'
+      + '<select id="fltTier"><option value="">' + esc(t('sumAllTier')) + '</option>' + ['Token/Quarterly', 'Token', 'Star', '6S'].map(function (tr) { return '<option' + (tr === S.sumTier ? ' selected' : '') + '>' + esc(tr) + '</option>'; }).join('') + '</select>'
+      + '<input id="fltQ" value="' + esc(S.sumSearch) + '" placeholder="' + esc(t('sumSearch')) + '">'
+      + '</div>');
+
+    html.push('<div class="row small muted" style="margin-bottom:8px">'
+      + '<span><b>' + filtered.length + '</b> records</span>'
+      + '<span>· SAH (6M): <b style="color:var(--ok)">' + C.roundN(totSah, 2).toLocaleString() + '</b></span>'
+      + '<span>· Cost (USD): <b>' + C.roundN(totUsd, 2).toLocaleString() + '</b></span>'
+      + '</div>');
+
+    if (!filtered.length) {
+      html.push('<div class="muted" style="padding:16px 0">' + esc(t('noRows')) + '</div></div>');
+    } else {
+      html.push('<div class="scroll"><table><thead><tr>'
+        + '<th>' + esc(t('colNo')) + '</th><th>' + esc(t('colKp')) + '</th><th>' + esc(t('colPu')) + '</th>'
+        + '<th>' + esc(t('colEmp')) + '</th><th>' + esc(t('colOp')) + '</th><th>' + esc(t('colProj')) + '</th>'
+        + '<th>' + esc(t('colDate')) + '</th><th class="n">' + esc(t('colSamBA')) + '</th><th class="n">' + esc(t('colQty')) + '</th>'
+        + '<th class="n">' + esc(t('colProd')) + '</th><th class="n">' + esc(t('colSah')) + '</th><th>' + esc(t('colTier')) + '</th>'
+        + '<th>' + esc(t('colMilestone')) + '</th><th>' + esc(t('colAction')) + '</th></tr></thead><tbody>');
+
+      filtered.slice(0, 300).forEach(function (it, idx) {
+        var m = C.calcMetrics(it, S.cfg);
+        var empStr = (it.employees || []).map(function (e) { return e.name || e.id; }).join(', ');
+        var opStr = (it.operations || []).map(function (o) { return o.code; }).filter(Boolean).join('\n');
+        var tierCls = m.counterCheck === 'Token/Quarterly' ? 't-ok' : (m.counterCheck === 'Token' ? 't-info' : (m.counterCheck === '6S' ? 't-warn' : 't-mute'));
+        html.push('<tr>'
+          + '<td>' + (idx + 1) + '</td>'
+          + '<td><b>' + esc(it.kpNo || '—') + '</b></td>'
+          + '<td>' + esc(it.pu) + '</td>'
+          + '<td class="small">' + esc(empStr) + '</td>'
+          + '<td class="small" style="white-space:pre-line">' + esc(opStr) + '</td>'
+          + '<td>' + esc(it.projectName) + '</td>'
+          + '<td class="small" style="white-space:nowrap">' + esc(C.fmtDisplayDate(m.kaizenDate)) + '</td>'
+          + '<td class="n small">' + m.samBefore.toFixed(2) + ' → ' + m.samAfter.toFixed(2) + '</td>'
+          + '<td class="n">' + m.qty6m.toLocaleString() + '</td>'
+          + '<td class="n">' + (m.pctProd * 100).toFixed(0) + '%</td>'
+          + '<td class="n"><b>' + m.sahSaving.toLocaleString() + '</b></td>'
+          + '<td><span class="tag ' + tierCls + '">' + esc(m.counterCheck) + '</span></td>'
+          + '<td class="small" style="white-space:nowrap">'
+          + (S.sumSub === 'approved'
+            ? ('<button class="sm ' + (it.pdnCommunicated ? 'ok' : '') + '" data-pdn="' + esc(it.id) + '" title="PDN ' + esc(m.commPdnLabel) + '">PDN ' + esc(m.commPdnLabel) + '</button> '
+              + '<button class="sm ' + (it.samConverted ? 'ok' : '') + '" data-sam="' + esc(it.id) + '" title="SAM ' + esc(m.convertSamLabel) + '">SAM ' + esc(m.convertSamLabel) + '</button>')
+            : esc(it.reviewComment || ''))
+          + '</td>'
+          + '<td><button class="sm" data-open="' + esc(it.id) + '">👁</button></td>'
+          + '</tr>');
+      });
+      html.push('</tbody></table></div></div>');
+    }
+
+    $('main').innerHTML = html.join('');
+    $('subApp').onclick = function () { S.sumSub = 'approved'; renderSummaryTab(); };
+    $('subRej').onclick = function () { S.sumSub = 'rejected'; renderSummaryTab(); };
+    $('fltPu').onchange = function (e) { S.sumPu = e.target.value; renderSummaryTab(); };
+    $('fltMo').onchange = function (e) { S.sumMonth = e.target.value; renderSummaryTab(); };
+    $('fltTier').onchange = function (e) { S.sumTier = e.target.value; renderSummaryTab(); };
+    $('fltQ').oninput = function (e) { S.sumSearch = e.target.value; renderSummaryTab(); };
+
+    $('btnExpSum').onclick = async function () {
+      busyOn(t('busyExport'));
+      try {
+        var appList = S.items.filter(function (it) { return it.status === 'APPROVED' && (!S.sumPu || it.pu === S.sumPu) && (!S.sumMonth || (it.kaizenDate || '').slice(0, 7) === S.sumMonth); });
+        var rejList = S.items.filter(function (it) { return it.status === 'REJECTED' && (!S.sumPu || it.pu === S.sumPu); });
+        await EX.exportSummaryExcel(appList, rejList, S.cfg, {
+          title: 'Kaizen Summary ' + (S.sumPu || 'All PUs'),
+          puLabel: S.sumPu || 'All PUs',
+          filename: 'Kaizen_Summary_' + (S.sumPu || 'Master').replace(/\s+/g, '_') + '_' + C.todayIso()
+        });
+      } finally { busyOff(); }
+    };
+
+    $('btnExpPack').onclick = function () {
+      var list = S.items.filter(function (it) { return !S.sumPu || it.pu === S.sumPu; });
+      EX.exportPackJson(list, S.sumPu || 'ALL');
+    };
+    $('btnImpPack').onclick = function () { $('inPackFile').click(); };
+    $('inPackFile').onchange = async function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      try {
+        var pack = JSON.parse(await file.text());
+        var added = 0;
+        (pack.items || []).forEach(async function (it) {
+          if (!it || !it.id) return;
+          var idx = S.items.findIndex(function (x) { return x.id === it.id; });
+          if (idx < 0 || String(it.updatedAt || '') > String(S.items[idx].updatedAt || '')) {
+            await saveItem(it, 'MERGE_PACK');
+            added++;
+          }
+        });
+        toast('Merged ' + (pack.items || []).length + ' records from pack.');
+        renderSummaryTab();
+      } catch (err) { toast('Invalid JSON pack: ' + err.message); }
+      e.target.value = '';
+    };
+
+    [].forEach.call(document.querySelectorAll('[data-open]'), function (b) {
+      b.onclick = function () { openDrawer(b.getAttribute('data-open')); };
+    });
+    [].forEach.call(document.querySelectorAll('[data-pdn]'), function (b) {
+      b.onclick = async function () {
+        var it = S.items.find(function (x) { return x.id === b.getAttribute('data-pdn'); });
+        if (it) {
+          it.pdnCommunicated = !it.pdnCommunicated;
+          it.pdnCommunicatedAt = it.pdnCommunicated ? new Date().toISOString() : '';
+          await saveItem(it, 'TOGGLE_PDN');
+          renderSummaryTab();
+        }
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-sam]'), function (b) {
+      b.onclick = async function () {
+        var it = S.items.find(function (x) { return x.id === b.getAttribute('data-sam'); });
+        if (it) {
+          it.samConverted = !it.samConverted;
+          it.samConvertedAt = it.samConverted ? new Date().toISOString() : '';
+          await saveItem(it, 'TOGGLE_SAM');
+          renderSummaryTab();
+        }
+      };
+    });
+  }
+
+  /* ============================================================================
+   * TAB 4: DASHBOARD & QUARTERY AWARDEES
+   * ============================================================================ */
+  function renderDashTab() {
+    var scopeItems = S.sumPu ? S.items.filter(function (it) { return it.pu === S.sumPu; }) : S.items;
+    var a = C.buildAnalytics(scopeItems, S.cfg);
+    var maxPuSah = Math.max(1, (a.byPu[0] && a.byPu[0].sah) || 1);
+
+    var html = [];
+    html.push('<div class="kpis">'
+      + '<div class="kpi"><div class="lbl">' + esc(t('kpiApproved')) + '</div><div class="val">' + a.counts.approved + '</div><div class="sub">Rejected: ' + a.counts.rejected + ' · Drafts: ' + a.counts.drafts + '</div></div>'
+      + '<div class="kpi"><div class="lbl">' + esc(t('kpiSah')) + '</div><div class="val" style="color:var(--ok)">' + a.totalSah.toLocaleString() + '</div><div class="sub">6-Month SAH basis</div></div>'
+      + '<div class="kpi"><div class="lbl">' + esc(t('kpiCost')) + '</div><div class="val">$' + a.totalCostUsd.toLocaleString() + '</div><div class="sub">' + a.totalCostVnd.toLocaleString() + ' VND</div></div>'
+      + '<div class="kpi"><div class="lbl">' + esc(t('kpiPending')) + '</div><div class="val" style="color:var(--warn)">' + a.counts.pending + '</div><div class="sub">Token/Quarterly: ' + (a.byTier['Token/Quarterly'] || 0) + '</div></div>'
+      + '</div>');
+
+    html.push('<div class="grid2">');
+    // By PU card
+    html.push('<div class="card"><h2>' + esc(t('cardByPu')) + '</h2>');
+    if (!a.byPu.length) html.push('<div class="muted">' + esc(t('noRows')) + '</div>');
+    else {
+      a.byPu.forEach(function (p) {
+        var pct = Math.round((p.sah / maxPuSah) * 100);
+        html.push('<div style="margin-bottom:8px"><div class="row small"><b>' + esc(p.pu) + '</b><span class="grow"></span><span>' + p.count + ' KZ · <b>' + p.sah.toLocaleString() + ' SAH</b></span></div>'
+          + '<div class="pbar"><i style="width:' + pct + '%"></i></div></div>');
+      });
+    }
+    html.push('</div>');
+
+    // Reward Tiers + Milestones
+    html.push('<div class="card"><h2>' + esc(t('cardTier')) + '</h2><div class="grid2" style="margin-bottom:12px">'
+      + '<div class="mbox"><div class="ml">Token/Quarterly</div><div class="mv" style="color:var(--ok)">' + (a.byTier['Token/Quarterly'] || 0) + '</div></div>'
+      + '<div class="mbox"><div class="ml">Token</div><div class="mv" style="color:var(--info)">' + (a.byTier['Token'] || 0) + '</div></div>'
+      + '<div class="mbox"><div class="ml">Star</div><div class="mv">' + (a.byTier['Star'] || 0) + '</div></div>'
+      + '<div class="mbox"><div class="ml">6S</div><div class="mv" style="color:var(--warn)">' + (a.byTier['6S'] || 0) + '</div></div>'
+      + '</div>');
+    html.push('<h3>' + esc(t('cardMilestones')) + ' (' + a.milestones.length + ')</h3>');
+    if (!a.milestones.length) html.push('<div class="muted small">' + esc(t('noRows')) + '</div>');
+    else {
+      html.push('<div class="scroll" style="max-height:180px"><table><tbody>'
+        + a.milestones.slice(0, 20).map(function (ms) {
+          return '<tr><td><b>' + esc(ms.kpNo || ms.pu) + '</b></td><td class="small">' + esc(ms.projectName) + '</td>'
+            + '<td><span class="tag ' + (ms.overdue ? 't-bad' : 't-warn') + '">' + esc(ms.overdue ? t('overdue') : t('dueSoon')) + ' ' + esc(C.fmtMmmYy(ms.convertSamDate)) + '</span></td></tr>';
+        }).join('') + '</tbody></table></div>');
+    }
+    html.push('</div></div>');
+
+    // Quarterly Awardees & Leaderboard
+    html.push('<div class="grid2">');
+    html.push('<div class="card"><h2>' + esc(t('cardAwardees')) + ' (' + a.awardees.length + ')</h2><div class="scroll" style="max-height:300px"><table><thead><tr><th>KP</th><th>PU</th><th>Employee</th><th class="n">% Prod</th><th class="n">SAH 6M</th></tr></thead><tbody>'
+      + a.awardees.slice(0, 30).map(function (it) {
+        var emp = (it.employees || []).map(function (e) { return e.name; }).join(', ');
+        return '<tr><td><b>' + esc(it.kpNo) + '</b></td><td>' + esc(it.pu) + '</td><td class="small">' + esc(emp) + '</td><td class="n">' + (it._m.pctProd * 100).toFixed(0) + '%</td><td class="n"><b>' + it._m.sahSaving.toLocaleString() + '</b></td></tr>';
+      }).join('') + '</tbody></table></div></div>');
+
+    html.push('<div class="card"><h2>' + esc(t('cardLeader')) + '</h2><div class="scroll" style="max-height:300px"><table><thead><tr><th>#</th><th>Employee</th><th>PU</th><th class="n">KZ</th><th class="n">SAH 6M</th></tr></thead><tbody>'
+      + a.leaderboard.map(function (e, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(e.name) + ' <span class="muted small">' + esc(e.id) + '</span></td><td>' + esc(e.pu) + '</td><td class="n">' + e.count + '</td><td class="n"><b>' + e.sah.toLocaleString() + '</b></td></tr>';
+      }).join('') + '</tbody></table></div></div>');
+    html.push('</div>');
+
+    $('main').innerHTML = html.join('');
+  }
+
+  /* ============================================================================
+   * TAB 5: LEGACY IMPORT, POLICY CRITERIA & CHECK CODE SEARCH
+   * ============================================================================ */
+  function renderSetupTab() {
+    var html = [];
+    html.push('<div class="grid2">');
+
+    // Legacy Master Excel Importer
+    html.push('<div class="card"><h2>' + esc(t('impTitle')) + '</h2>'
+      + '<p class="muted small">' + esc(t('impDesc')) + '</p>'
+      + '<div class="chkrow"><label><input type="checkbox" id="impRowsChk" checked> ' + esc(t('impIncludeRows')) + '</label></div>'
+      + '<button class="primary" id="btnImpXl">' + esc(t('impBtn')) + '</button>'
+      + '<input type="file" id="inImpXl" accept=".xlsx,.xlsm" hidden>'
+      + '<div id="impOut" class="small" style="margin-top:8px"></div>'
+      + '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">'
+      + '<h3>' + esc(t('pbiTitle')) + '</h3>'
+      + '<button class="sm" id="btnPbi">' + esc(t('pbiBtn')) + '</button>'
+      + '</div>');
+
+    // Policy criteria editor
+    html.push('<div class="card"><h2>' + esc(t('cfgTitle')) + '</h2><div class="grid2">'
+      + '<div class="fld"><label>' + esc(t('cfgTokenSah')) + '</label><input type="number" id="cTSah" value="' + S.cfg.tokenMinSah + '"></div>'
+      + '<div class="fld"><label>' + esc(t('cfgTokenProd')) + '</label><input type="number" id="cTProd" value="' + Math.round(S.cfg.tokenMinProd * 100) + '"></div>'
+      + '<div class="fld"><label>' + esc(t('cfgQtrSah')) + '</label><input type="number" id="cQSah" value="' + S.cfg.quarterlyMinSah + '"></div>'
+      + '<div class="fld"><label>' + esc(t('cfgQtrProd')) + '</label><input type="number" id="cQProd" value="' + Math.round(S.cfg.quarterlyMinProd * 100) + '"></div>'
+      + '<div class="fld"><label>' + esc(t('cfgVnd')) + '</label><input type="number" id="cVnd" value="' + S.cfg.vndRate + '"></div>'
+      + '</div><div style="margin-top:10px"><button class="primary" id="btnSaveCfg">' + esc(t('cfgSave')) + '</button></div></div>');
+    html.push('</div>');
+
+    // Check code history search
+    html.push('<div class="card"><h2>' + esc(t('histTitle')) + ' <span class="tag t-info">' + esc(t('histCount', { n: S.historyCodes.length })) + '</span></h2>'
+      + '<input id="histQ" placeholder="' + esc(t('histSearchPh')) + '">'
+      + '<div id="histRes" style="margin-top:8px"></div></div>');
+
+    $('main').innerHTML = html.join('');
+
+    $('btnImpXl').onclick = function () { $('inImpXl').click(); };
+    $('inImpXl').onchange = async function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      busyOn(t('busyLoading'));
+      try {
+        var buf = await file.arrayBuffer();
+        var wb = XLSX.read(buf, { type: 'array', cellDates: true });
+        var aoaMap = {};
+        wb.SheetNames.forEach(function (sn) { aoaMap[sn] = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true }); });
+        var parsed = C.parseLegacyMaster(aoaMap);
+
+        // Merge history codes
+        var seenH = {};
+        S.historyCodes.forEach(function (h) { seenH[h.code + '|' + h.period] = true; });
+        parsed.historyCodes.forEach(function (h) {
+          var k = h.code + '|' + h.period;
+          if (!seenH[k]) { seenH[k] = true; S.historyCodes.push(h); }
+        });
+
+        // Update KP counter
+        var highestKp = '—';
+        Object.keys(parsed.maxKpByYear).forEach(function (y) {
+          var v = parsed.maxKpByYear[y];
+          if (!S.kpCounter[y] || v > S.kpCounter[y]) S.kpCounter[y] = v;
+          highestKp = 'KP-' + C.pad(S.kpCounter[y], 4) + '.' + y;
+        });
+
+        if (parsed.cfgPatch.tokenMinSah) S.cfg.tokenMinSah = parsed.cfgPatch.tokenMinSah;
+        if (parsed.cfgPatch.tokenMinProd) S.cfg.tokenMinProd = parsed.cfgPatch.tokenMinProd;
+        await saveMetaFiles(true, true, true);
+
+        var impCount = 0;
+        if ($('impRowsChk').checked && parsed.items.length) {
+          var existingKp = {};
+          S.items.forEach(function (x) { if (x.kpNo) existingKp[x.kpNo] = true; });
+          for (var i = 0; i < parsed.items.length; i++) {
+            var it = parsed.items[i];
+            if (it.kpNo && existingKp[it.kpNo]) continue;
+            S.items.push(it);
+            if (S.dataDir) {
+              var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+              var itemsDir = await getSubDir(kzDir, 'items', true);
+              await writeText(itemsDir, it.id + '.json', JSON.stringify(it));
+            }
+            impCount++;
+          }
+          if (!S.dataDir) saveLocalState();
+        }
+        var msg = t('impDone', { c: parsed.historyCodes.length, i: impCount, k: highestKp });
+        $('impOut').innerHTML = '<div class="alert ok">' + esc(msg) + '</div>';
+        toast(msg);
+        updateStatusBar();
+      } catch (err) {
+        $('impOut').innerHTML = '<div class="alert bad">' + esc(err.message) + '</div>';
+      } finally {
+        e.target.value = '';
+        busyOff();
+      }
+    };
+
+    $('btnSaveCfg').onclick = async function () {
+      S.cfg.tokenMinSah = C.num($('cTSah').value);
+      S.cfg.tokenMinProd = C.num($('cTProd').value) / 100;
+      S.cfg.quarterlyMinSah = C.num($('cQSah').value);
+      S.cfg.quarterlyMinProd = C.num($('cQProd').value) / 100;
+      S.cfg.vndRate = C.num($('cVnd').value) || 26000;
+      await saveMetaFiles(true, false, false);
+      toast(t('cfgSaved'));
+    };
+
+    $('btnPbi').onclick = async function () {
+      var csv = EX.buildPowerBiCsv(S.items, S.cfg);
+      if (S.dataDir) {
+        var pbiDir = await getSubDir(S.dataDir, 'powerbi', true);
+        await writeText(pbiDir, 'Kaizen.csv', csv);
+      } else {
+        EX.downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'Kaizen.csv');
+      }
+      toast(t('pbiDone', { n: S.items.length }));
+    };
+
+    $('histQ').oninput = function (e) {
+      var v = C.normOpCode(e.target.value);
+      if (v.length < 3) { $('histRes').innerHTML = ''; return; }
+      var hits = C.checkDuplicateCodes([v], '', S.items, S.historyCodes);
+      $('histRes').innerHTML = hits.length
+        ? '<table><tbody>' + hits.map(function (h) {
+          return '<tr><td><span class="tag ' + (h.matchType === 'EXACT' ? 't-bad' : 't-warn') + '">' + esc(h.matchType) + '</span></td>'
+            + '<td><b>' + esc(h.matchedCode) + '</b></td><td>' + esc(h.kpNo || h.source) + '</td><td>' + esc(h.period) + '</td><td>' + esc(h.projectName) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+        : '<div class="muted small">' + esc(t('dupNone')) + '</div>';
+    };
+  }
+
+  /* ============================================================================
+   * LOGIN & INIT
+   * ============================================================================ */
+  function saveUserProfile() {
+    try { localStorage.setItem('kz_user_v1', JSON.stringify(S.user)); } catch (e) {}
+  }
+
+  function fillPuDropdowns() {
+    var sel = $('lgPu');
+    sel.innerHTML = S.pus.map(function (p) { return '<option' + (p === S.user.pu ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
+  }
+
+  async function enterApp() {
+    $('loginModal').hidden = true;
+    $('userChip').hidden = false;
+    $('bRef').hidden = false;
+    $('bLogout').hidden = false;
+    if (S.user.role === 'master') S.sumPu = '';
+    else S.sumPu = S.user.pu;
+    S.tab = S.user.role === 'officer' ? 'form' : (S.user.role === 'sup' ? 'queue' : 'summary');
+    await loadAllData();
+    S.form = newBlankForm();
+    renderRoleBar();
+    renderTabs();
+    renderMain();
+  }
+
+  async function init() {
+    // Load remembered profile
+    try {
+      var u = JSON.parse(localStorage.getItem('kz_user_v1') || 'null');
+      if (u && u.name) S.user = Object.assign(S.user, u);
+    } catch (e) {}
+
+    // Language buttons
+    [].forEach.call(document.querySelectorAll('.lang button'), function (b) {
+      b.onclick = function () {
+        S.lang = b.getAttribute('data-lang');
+        try { localStorage.setItem('ie_site_lang', S.lang); localStorage.setItem('kz_lang', S.lang); } catch (e) {}
+        applyLang();
+      };
+    });
+
+    // Try reconnecting remembered data folder
+    var savedDir = await idb.get('dataDir');
+    if (savedDir && savedDir.queryPermission) {
+      try {
+        if ((await savedDir.queryPermission({ mode: 'readwrite' })) === 'granted') {
+          S.dataDir = savedDir;
+        }
+      } catch (e) {}
+    }
+
+    fillPuDropdowns();
+    $('lgId').value = S.user.id || '';
+    $('lgName').value = S.user.name || '';
+    $('lgRole').value = S.user.role || 'officer';
+    $('lgDept').value = S.user.dept || 'IED';
+    $('lgDirTxt').textContent = S.dataDir ? (t('dirPicked') + S.dataDir.name) : t('dirNone');
+
+    $('lgDirBtn').onclick = async function () {
+      if (!window.showDirectoryPicker) { toast('Chrome/Edge required for folder access.'); return; }
+      try {
+        var dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+        S.dataDir = dir;
+        await idb.set('dataDir', dir);
+        $('lgDirTxt').textContent = t('dirPicked') + dir.name;
+        await loadAllData();
+        fillPuDropdowns();
+      } catch (e) {}
+    };
+
+    $('lgStart').onclick = async function () {
+      var nm = $('lgName').value.trim();
+      if (!nm) { $('lgErr').textContent = t('needName'); $('lgErr').hidden = false; return; }
+      $('lgErr').hidden = true;
+      S.user = {
+        id: $('lgId').value.trim(),
+        name: nm,
+        role: $('lgRole').value,
+        pu: $('lgPu').value || S.pus[0],
+        dept: $('lgDept').value.trim() || 'IED'
+      };
+      saveUserProfile();
+      await enterApp();
+    };
+
+    $('bRef').onclick = async function () { await loadAllData(); renderTabs(); renderMain(); toast('Refreshed'); };
+    $('bLogout').onclick = function () { $('loginModal').hidden = false; renderTabs(); };
+    $('dClose').onclick = closeDrawer;
+    $('scrim').onclick = closeDrawer;
+
+    applyLang();
+
+    // Auto-enter if already logged in and folder permission granted (or local mode previously used)
+    if (S.user.name && S.dataDir) {
+      await enterApp();
+    }
+  }
+
+  init();
+})();

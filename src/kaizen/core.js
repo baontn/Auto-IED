@@ -1,0 +1,797 @@
+/* ============================================================================
+ * Kaizen Core Engine (pure JS — runs in both browser and Node.js tests)
+ * ============================================================================ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.KZCore = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var DEFAULT_CONFIG = {
+    version: 1,
+    tokenMinSah: 35,
+    tokenMinProd: 0.10,
+    quarterlyMinSah: 90,
+    quarterlyMinProd: 0.35,
+    vndRate: 26000,
+    qtyMonths: 6,
+    types: ['Technical', 'Non-technical'],
+    kaizenTypes: [
+      'Change method',
+      'Modify/change machine',
+      'Combine OPN',
+      'Reduce motion',
+      'Template',
+      'Change process',
+      'Others'
+    ],
+    departments: ['IED', 'PDN', 'CUT', 'TNC', 'PDC', 'MTN', 'MOULD', 'MEC', 'PRT', 'Tech', 'TSC', 'PRJ', 'GMT'],
+    nonProdDepts: ['MTN', 'PRJ', 'IED', 'TSC', 'MEC', 'GMT', 'Tech', 'PDN Tech'],
+    defaultPUs: ['PU0', 'PU1', 'PU2 Sport', 'PU2 Intimate', 'PU3', 'PU5', 'PT1']
+  };
+
+  var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function pad(n, len) {
+    var s = String(n);
+    len = len || 2;
+    while (s.length < len) s = '0' + s;
+    return s;
+  }
+
+  function cleanStr(v) {
+    return v === null || v === undefined ? '' : String(v).trim();
+  }
+
+  function num(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    var s = String(v).trim().replace(/,/g, '').replace(/\$/g, '').replace(/%/g, '');
+    if (!s) return 0;
+    var n = Number(s);
+    return isFinite(n) ? n : 0;
+  }
+
+  function roundN(v, d) {
+    var p = Math.pow(10, d || 2);
+    return Math.round((Number(v) || 0) * p) / p;
+  }
+
+  /* ---- Timezone-safe ISO date helpers (avoids UTC+7 Excel Date off-by-1) ---- */
+  function toIsoDate(v) {
+    if (!v) return '';
+    if (v instanceof Date && !isNaN(v.getTime())) {
+      var fixed = new Date(v.getTime() + 12 * 3600000);
+      return fixed.getUTCFullYear() + '-' + pad(fixed.getUTCMonth() + 1) + '-' + pad(fixed.getUTCDate());
+    }
+    if (typeof v === 'number' && isFinite(v) && v > 20000 && v < 80000) {
+      var dt = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
+      return dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth() + 1) + '-' + pad(dt.getUTCDate());
+    }
+    var s = cleanStr(v);
+    if (!s) return '';
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
+    m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) {
+      var a = Number(m[1]), b = Number(m[2]), y = Number(m[3]);
+      // Excel US M/D/YYYY vs D/M/YYYY heuristic
+      var mo = a <= 12 && b > 12 ? a : (b <= 12 && a > 12 ? b : a);
+      var dy = a <= 12 && b > 12 ? b : (b <= 12 && a > 12 ? a : b);
+      if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) return y + '-' + pad(mo) + '-' + pad(dy);
+    }
+    var p = Date.parse(s);
+    if (!isNaN(p)) {
+      var d2 = new Date(p + 12 * 3600000);
+      return d2.getUTCFullYear() + '-' + pad(d2.getUTCMonth() + 1) + '-' + pad(d2.getUTCDate());
+    }
+    return '';
+  }
+
+  function todayIso() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function addMonthsIso(iso, months) {
+    if (!iso) return '';
+    var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return '';
+    var y = Number(m[1]), mo = Number(m[2]) - 1, dy = Number(m[3]);
+    var targetMonth = mo + months;
+    var ny = y + Math.floor(targetMonth / 12);
+    var nmo = ((targetMonth % 12) + 12) % 12;
+    var maxDay = new Date(Date.UTC(ny, nmo + 1, 0)).getUTCDate();
+    var ndy = Math.min(dy, maxDay);
+    return ny + '-' + pad(nmo + 1) + '-' + pad(ndy);
+  }
+
+  function fmtMmmYy(iso) {
+    if (!iso) return '';
+    var m = String(iso).match(/^(\d{4})-(\d{2})/);
+    if (!m) return '';
+    var mo = Number(m[2]) - 1;
+    if (mo < 0 || mo > 11) return '';
+    return MONTHS_EN[mo] + '-' + m[1].slice(2);
+  }
+
+  function fmtDisplayDate(iso) {
+    if (!iso) return '';
+    var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? (m[3] + '/' + m[2] + '/' + m[1]) : iso;
+  }
+
+  function isoQuarter(iso) {
+    if (!iso) return '';
+    var m = String(iso).match(/^(\d{4})-(\d{2})/);
+    if (!m) return '';
+    var q = Math.floor((Number(m[2]) - 1) / 3) + 1;
+    return m[1] + '-Q' + q;
+  }
+
+  /* ---- Canonical PU & Type normalization ---- */
+  function normPU(raw, validList) {
+    var s = cleanStr(raw);
+    if (!s) return '';
+    var up = s.toUpperCase().replace(/\s+/g, ' ');
+    if (/^PU\s*2[\s_]*SP/i.test(up)) return 'PU2 Sport';
+    if (/^PU\s*2[\s_]*INT/i.test(up)) return 'PU2 Intimate';
+    var m = up.match(/^(PU|PT)\s*(\d+)$/);
+    if (m) return m[1] + m[2];
+    if (validList && validList.length) {
+      for (var i = 0; i < validList.length; i++) {
+        if (validList[i].toUpperCase() === up) return validList[i];
+      }
+    }
+    return s;
+  }
+
+  function normType(raw) {
+    var s = cleanStr(raw).toLowerCase();
+    if (!s) return 'Technical';
+    if (s.indexOf('non') >= 0) return 'Non-technical';
+    if (s.indexOf('tech') >= 0) return 'Technical';
+    return 'Technical';
+  }
+
+  function normKaizenType(raw) {
+    var s = cleanStr(raw);
+    if (!s) return 'Change method';
+    var low = s.toLowerCase();
+    for (var i = 0; i < DEFAULT_CONFIG.kaizenTypes.length; i++) {
+      if (DEFAULT_CONFIG.kaizenTypes[i].toLowerCase() === low) return DEFAULT_CONFIG.kaizenTypes[i];
+    }
+    if (low.indexOf('combine') >= 0) return 'Combine OPN';
+    if (low.indexOf('machine') >= 0 || low.indexOf('modify') >= 0) return 'Modify/change machine';
+    if (low.indexOf('method') >= 0) return 'Change method';
+    if (low.indexOf('process') >= 0) return 'Change process';
+    if (low.indexOf('motion') >= 0) return 'Reduce motion';
+    if (low.indexOf('template') >= 0 || low.indexOf('jig') >= 0) return 'Template';
+    return 'Others';
+  }
+
+  function normOpCode(code) {
+    return cleanStr(code).toUpperCase().replace(/\s+/g, '');
+  }
+
+  /* ---- Linemapping.xlsx parser (matches Layout Check / Supervisor Dashboard) ---- */
+  function parseLineMap(aoa) {
+    var pus = [];
+    var seen = {};
+    var lineToPu = {};
+    if (!aoa || !aoa.length) return { pus: DEFAULT_CONFIG.defaultPUs.slice(), lineToPu: lineToPu };
+    var hdrRow = -1, cLine = -1, cPu = -1;
+    for (var r = 0; r < Math.min(aoa.length, 10); r++) {
+      var row = aoa[r] || [];
+      for (var c = 0; c < row.length; c++) {
+        var h = cleanStr(row[c]).toLowerCase();
+        if (h === 'line' || h === 'chuyền') cLine = c;
+        if (h === 'pu' || h === 'production unit' || h === 'unit') cPu = c;
+      }
+      if (cPu >= 0) { hdrRow = r; break; }
+    }
+    if (hdrRow < 0) return { pus: DEFAULT_CONFIG.defaultPUs.slice(), lineToPu: lineToPu };
+    for (var r2 = hdrRow + 1; r2 < aoa.length; r2++) {
+      var row2 = aoa[r2] || [];
+      var pu = normPU(row2[cPu]);
+      var ln = cLine >= 0 ? cleanStr(row2[cLine]).toUpperCase() : '';
+      if (pu && !seen[pu]) { seen[pu] = true; pus.push(pu); }
+      if (ln && pu) lineToPu[ln] = pu;
+    }
+    if (!pus.length) pus = DEFAULT_CONFIG.defaultPUs.slice();
+    pus.sort();
+    return { pus: pus, lineToPu: lineToPu };
+  }
+
+  /* ---- GSD Motion Table Paste Parser ---- */
+  function parseGsdPaste(text) {
+    var lines = String(text || '').split(/\r?\n/);
+    var rows = [];
+    for (var i = 0; i < lines.length; i++) {
+      var raw = lines[i];
+      if (!raw || !raw.trim()) continue;
+      var cols = raw.split('\t');
+      if (cols.length < 2) {
+        rows.push({ code: '-', freq: 1, desc: raw.trim(), tmu: 0, sam: 0 });
+        continue;
+      }
+      var code = cleanStr(cols[0]) || '-';
+      var freq = num(cols[1]);
+      var desc = '';
+      var tmu = 0;
+      var sam = 0;
+      // Handle both 5-col (Code, Freq, Desc, TMU, SAM) and 7-col Excel sheet format
+      if (cols.length >= 5) {
+        // Find numeric TMU and SAM columns near the end
+        var nums = [];
+        for (var j = 2; j < cols.length; j++) {
+          var v = cleanStr(cols[j]);
+          if (v !== '' && !isNaN(Number(v.replace(/,/g, '')))) {
+            nums.push({ idx: j, val: Number(v.replace(/,/g, '')) });
+          } else if (v) {
+            desc = desc ? (desc + ' ' + v) : v;
+          }
+        }
+        if (nums.length >= 2) {
+          tmu = nums[0].val;
+          sam = nums[1].val;
+        } else if (nums.length === 1) {
+          if (nums[0].val > 5) { tmu = nums[0].val; sam = roundN(tmu * 0.0005, 4); }
+          else { sam = nums[0].val; tmu = roundN(sam / 0.0005, 2); }
+        }
+      } else {
+        desc = cleanStr(cols[2]);
+        sam = num(cols[3]);
+      }
+      rows.push({ code: code, freq: freq || 1, desc: desc, tmu: roundN(tmu, 3), sam: roundN(sam, 4) });
+    }
+    return rows;
+  }
+
+  function sumGsdSam(rows) {
+    var total = 0;
+    if (!rows || !rows.length) return 0;
+    for (var i = 0; i < rows.length; i++) total += num(rows[i].sam);
+    return roundN(total, 4);
+  }
+
+  /* ---- 6-Month Impact & Policy Criteria Calculation ---- */
+  function calcMetrics(item, cfg) {
+    var c = Object.assign({}, DEFAULT_CONFIG, cfg || {});
+    var ops = item.operations || [];
+    var opsSmvSum = 0;
+    for (var i = 0; i < ops.length; i++) opsSmvSum += num(ops[i].smv);
+
+    var gsdBeforeSum = sumGsdSam(item.gsdBefore);
+    var gsdAfterSum = sumGsdSam(item.gsdAfter);
+
+    var samBefore = item.samBefore !== null && item.samBefore !== undefined && item.samBefore !== ''
+      ? num(item.samBefore)
+      : (opsSmvSum > 0 ? roundN(opsSmvSum, 4) : gsdBeforeSum);
+
+    var samAfter = item.samAfter !== null && item.samAfter !== undefined && item.samAfter !== ''
+      ? num(item.samAfter)
+      : gsdAfterSum;
+
+    var samSaving = roundN(samBefore - samAfter, 4);
+    var outputBefore = samBefore > 0 ? roundN(60 / samBefore, 2) : 0;
+    var outputAfter = samAfter > 0 ? roundN(60 / samAfter, 2) : 0;
+    var pctProd = samBefore > 0 ? roundN(samSaving / samBefore, 4) : 0;
+    var qty6m = Math.max(0, Math.round(num(item.qty6m)));
+    var sahSaving = samSaving > 0 && qty6m > 0 ? roundN((samSaving * qty6m) / 60, 2) : (num(item.sahSavingOverride) || 0);
+    var costUsd = roundN(num(item.costUsd), 2);
+    var costVnd = Math.round(costUsd * num(c.vndRate));
+
+    // Counter check (matches Excel formula in Kaizen_List_2026)
+    var remarks = cleanStr(item.remarks);
+    var counterCheck = 'Star';
+    if (/6s/i.test(remarks)) {
+      counterCheck = '6S';
+    } else if (pctProd >= num(c.quarterlyMinProd) && sahSaving >= num(c.quarterlyMinSah)) {
+      counterCheck = 'Token/Quarterly';
+    } else if (pctProd >= num(c.tokenMinProd) && sahSaving >= num(c.tokenMinSah)) {
+      counterCheck = 'Token';
+    }
+
+    var kDate = toIsoDate(item.kaizenDate) || todayIso();
+    var commPdnDate = addMonthsIso(kDate, 5);
+    var convertSamDate = addMonthsIso(kDate, 6);
+    var actualApplyDate = addMonthsIso(kDate, 12);
+
+    return {
+      samBefore: roundN(samBefore, 4),
+      samAfter: roundN(samAfter, 4),
+      samSaving: samSaving,
+      outputBefore: outputBefore,
+      outputAfter: outputAfter,
+      pctProd: pctProd,
+      qty6m: qty6m,
+      sahSaving: sahSaving,
+      costUsd: costUsd,
+      costVnd: costVnd,
+      counterCheck: counterCheck,
+      kaizenDate: kDate,
+      commPdnDate: commPdnDate,
+      commPdnLabel: fmtMmmYy(commPdnDate),
+      convertSamDate: convertSamDate,
+      convertSamLabel: fmtMmmYy(convertSamDate),
+      actualApplyDate: actualApplyDate
+    };
+  }
+
+  /* ---- Levenshtein distance for fuzzy operation code matching ---- */
+  function levenshtein(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    var v0 = [], v1 = [];
+    for (var i = 0; i <= b.length; i++) v0[i] = i;
+    for (var i2 = 0; i2 < a.length; i2++) {
+      v1[0] = i2 + 1;
+      for (var j = 0; j < b.length; j++) {
+        var cost = a[i2] === b[j] ? 0 : 1;
+        v1[j + 1] = Math.min(v1[j] + 1, v0[j + 1] + 1, v0[j] + cost);
+      }
+      var tmp = v0; v0 = v1; v1 = tmp;
+    }
+    return v0[b.length];
+  }
+
+  /* ---- Duplicate Operation Code Checker (History + Current Items) ---- */
+  function checkDuplicateCodes(opCodes, currentId, allItems, historyCodes) {
+    var codes = [];
+    var seenIn = {};
+    (opCodes || []).forEach(function (c) {
+      var nc = normOpCode(c);
+      if (nc && nc.length >= 4 && !seenIn[nc]) { seenIn[nc] = true; codes.push(nc); }
+    });
+    if (!codes.length) return [];
+
+    var hits = [];
+    var seenHit = {};
+
+    function addHit(key, obj) {
+      if (seenHit[key]) return;
+      seenHit[key] = true;
+      hits.push(obj);
+    }
+
+    // 1. Check current system items (excluding self & rejected)
+    (allItems || []).forEach(function (it) {
+      if (!it || it.id === currentId || it.status === 'REJECTED') return;
+      var itCodes = (it.operations || []).map(function (o) { return normOpCode(o.code); }).filter(Boolean);
+      codes.forEach(function (c) {
+        itCodes.forEach(function (ic) {
+          if (ic === c) {
+            addHit('C|' + it.id + '|' + c, {
+              source: 'CURRENT',
+              matchType: 'EXACT',
+              queryCode: c,
+              matchedCode: ic,
+              kpNo: it.kpNo || '(Pending)',
+              period: fmtMmmYy(it.kaizenDate) || it.kaizenDate || '',
+              projectName: it.projectName || '',
+              pu: it.pu || '',
+              status: it.status
+            });
+          } else if (ic.length >= 6 && c.length >= 6 && (ic.indexOf(c) >= 0 || c.indexOf(ic) >= 0)) {
+            addHit('C|' + it.id + '|' + c, {
+              source: 'CURRENT',
+              matchType: 'PARTIAL',
+              queryCode: c,
+              matchedCode: ic,
+              kpNo: it.kpNo || '(Pending)',
+              period: fmtMmmYy(it.kaizenDate) || it.kaizenDate || '',
+              projectName: it.projectName || '',
+              pu: it.pu || '',
+              status: it.status
+            });
+          }
+        });
+      });
+    });
+
+    // 2. Check historical check-code registry (2022–2026)
+    (historyCodes || []).forEach(function (h) {
+      var hc = normOpCode(h.code);
+      if (!hc || hc.length < 4) return;
+      codes.forEach(function (c) {
+        if (hc === c) {
+          addHit('H|' + hc + '|' + (h.period || ''), {
+            source: 'HISTORY',
+            matchType: 'EXACT',
+            queryCode: c,
+            matchedCode: hc,
+            kpNo: h.kpNo || '',
+            period: h.period || '',
+            projectName: h.note || '',
+            pu: h.pu || ''
+          });
+        } else if (hc.length >= 6 && c.length >= 6 && (hc.indexOf(c) >= 0 || c.indexOf(hc) >= 0)) {
+          addHit('H|' + hc + '|' + (h.period || ''), {
+            source: 'HISTORY',
+            matchType: 'PARTIAL',
+            queryCode: c,
+            matchedCode: hc,
+            kpNo: h.kpNo || '',
+            period: h.period || '',
+            projectName: h.note || '',
+            pu: h.pu || ''
+          });
+        } else if (hc.length >= 8 && c.length >= 8 && Math.abs(hc.length - c.length) <= 1 && hc.slice(0, 4) === c.slice(0, 4)) {
+          var dist = levenshtein(hc, c);
+          if (dist === 1) {
+            addHit('H|' + hc + '|' + (h.period || ''), {
+              source: 'HISTORY',
+              matchType: 'SIMILAR',
+              queryCode: c,
+              matchedCode: hc,
+              kpNo: h.kpNo || '',
+              period: h.period || '',
+              projectName: h.note || '',
+              pu: h.pu || ''
+            });
+          }
+        }
+      });
+    });
+
+    return hits.slice(0, 30);
+  }
+
+  /* ---- Auto KP Project Number Generator (KP-XXXX.YYYY) ---- */
+  function parseKpSeq(kpNo) {
+    var m = cleanStr(kpNo).match(/^KP-(\d+)\.(\d{4})$/i);
+    if (!m) return null;
+    return { seq: Number(m[1]), year: Number(m[2]) };
+  }
+
+  function nextKpNumber(year, allItems, counterObj) {
+    var y = Number(year) || new Date().getFullYear();
+    var maxSeq = (counterObj && Number(counterObj[String(y)])) || 0;
+    (allItems || []).forEach(function (it) {
+      var p = parseKpSeq(it && it.kpNo);
+      if (p && p.year === y && p.seq > maxSeq) maxSeq = p.seq;
+    });
+    var next = maxSeq + 1;
+    return {
+      kpNo: 'KP-' + pad(next, 4) + '.' + y,
+      seq: next,
+      year: y
+    };
+  }
+
+  /* ---- SAM Saving Lookup Index Builder ---- */
+  function buildSamLookup(stylePlan, savedStyles, additions) {
+    var stylesMap = {};
+    var opsMap = {};
+
+    if (stylePlan && stylePlan.styles) {
+      Object.keys(stylePlan.styles).forEach(function (k) {
+        var st = stylePlan.styles[k];
+        if (!st || !st.style) return;
+        stylesMap[st.style.toUpperCase()] = {
+          style: st.style,
+          qty: Math.round(num(st.qty)),
+          customer: st.customer || '',
+          firstLines: st.firstLines || []
+        };
+      });
+    }
+
+    function addOp(code, desc, smv, style) {
+      var nc = normOpCode(code);
+      if (!nc) return;
+      if (!opsMap[nc] || (num(smv) > 0 && !opsMap[nc].smv)) {
+        opsMap[nc] = {
+          code: nc,
+          desc: cleanStr(desc),
+          smv: roundN(num(smv), 4),
+          style: cleanStr(style)
+        };
+      }
+    }
+
+    (savedStyles || []).forEach(function (rec) {
+      if (!rec) return;
+      var stName = rec.style || rec.styleKey || '';
+      if (stName && !stylesMap[stName.toUpperCase()]) {
+        stylesMap[stName.toUpperCase()] = { style: stName, qty: 0, customer: rec.customer || '', firstLines: [] };
+      }
+      var rows = rec.rows || rec.ops || rec.operations || [];
+      rows.forEach(function (r) {
+        addOp(r.gxCode || r.code || r.opCode, r.desc || r.description || r.opName, r.verA || r.samBefore || r.smv || r.sam, stName);
+      });
+    });
+
+    (additions || []).forEach(function (a) {
+      if (!a) return;
+      addOp(a.gxCode || a.code || a.opCode, a.desc || a.description, a.verA || a.sam || a.mk026, a.style || a.sourceStyle);
+    });
+
+    return {
+      styles: Object.keys(stylesMap).sort().map(function (k) { return stylesMap[k]; }),
+      stylesByKey: stylesMap,
+      ops: Object.keys(opsMap).sort().map(function (k) { return opsMap[k]; }),
+      opsByCode: opsMap
+    };
+  }
+
+  /* ---- Legacy Master Excel Importer (Kaizen_List_2026.xlsx) ---- */
+  function parseLegacyMaster(sheetsAoa) {
+    var items = [];
+    var historyCodes = [];
+    var maxKpByYear = {};
+    var cfgPatch = {};
+
+    // 1. Policy criteria
+    var pol = sheetsAoa['Policy criteria'];
+    if (pol && pol.length >= 2) {
+      for (var r = 1; r < pol.length; r++) {
+        var row = pol[r] || [];
+        if (cleanStr(row[0]).toLowerCase() === 'token') {
+          if (num(row[1]) > 0) cfgPatch.tokenMinSah = num(row[1]);
+          if (num(row[2]) > 0) cfgPatch.tokenMinProd = num(row[2]) > 1 ? num(row[2]) / 100 : num(row[2]);
+        }
+      }
+    }
+
+    // 2. check code sheet
+    var cc = sheetsAoa['check code'];
+    if (cc && cc.length >= 2) {
+      for (var r2 = 1; r2 < cc.length; r2++) {
+        var row2 = cc[r2] || [];
+        var rawCode = cleanStr(row2[0]);
+        var period = cleanStr(row2[1]);
+        if (rawCode) {
+          rawCode.split(/[\r\n,;]+/).forEach(function (part) {
+            var nc = normOpCode(part);
+            if (nc && nc.length >= 4) {
+              historyCodes.push({ code: nc, period: period });
+            }
+          });
+        }
+        // Scan columns for KP-XXXX.YYYY log to seed counter
+        for (var c2 = 2; c2 < Math.min(row2.length, 15); c2++) {
+          var p = parseKpSeq(row2[c2]);
+          if (p) {
+            var yk = String(p.year);
+            if (!maxKpByYear[yk] || p.seq > maxKpByYear[yk]) maxKpByYear[yk] = p.seq;
+          }
+        }
+      }
+    }
+
+    // 3. Kaizen Summary sheet
+    var ks = sheetsAoa['Kaizen Summary'];
+    if (ks && ks.length >= 5) {
+      var hdrRow = 3; // Row 4 (0-indexed 3)
+      for (var r0 = 0; r0 < Math.min(ks.length, 8); r0++) {
+        var rr = ks[r0] || [];
+        if (rr.some(function (v) { return /kaizen project name/i.test(cleanStr(v)); })) {
+          hdrRow = r0; break;
+        }
+      }
+      for (var r3 = hdrRow + 1; r3 < ks.length; r3++) {
+        var row3 = ks[r3] || [];
+        var projName = cleanStr(row3[9]);
+        var empName = cleanStr(row3[4]);
+        var kpNo = cleanStr(row3[5]);
+        if (!projName && !empName && !kpNo) continue;
+
+        var pKp = parseKpSeq(kpNo);
+        if (pKp) {
+          var yk2 = String(pKp.year);
+          if (!maxKpByYear[yk2] || pKp.seq > maxKpByYear[yk2]) maxKpByYear[yk2] = pKp.seq;
+        }
+
+        // Parse multi-employee cells
+        var empIds = cleanStr(row3[3]).split(/[\r\n&]+/).map(cleanStr).filter(Boolean);
+        var empNames = empName.split(/[\r\n&]+/).map(cleanStr).filter(Boolean);
+        var employees = [];
+        var maxE = Math.max(empIds.length, empNames.length, 1);
+        for (var e = 0; e < maxE; e++) {
+          employees.push({ id: empIds[e] || '', name: empNames[e] || empNames[0] || '' });
+        }
+
+        // Parse multi-op codes & styles
+        var opList = cleanStr(row3[6]).split(/[\r\n]+/).map(normOpCode).filter(Boolean);
+        var styleList = cleanStr(row3[7]).split(/[\r\n]+/).map(cleanStr).filter(Boolean);
+        var operations = opList.length
+          ? opList.map(function (code, idx) {
+              return { opnNo: '', code: code, desc: '', smv: idx === 0 ? num(row3[14]) : 0, styles: idx === 0 ? styleList : [] };
+            })
+          : [{ opnNo: '', code: '', desc: '', smv: num(row3[14]), styles: styleList }];
+
+        var kDate = toIsoDate(row3[11]) || todayIso();
+        var item = {
+          id: 'KZ_IMP_' + r3 + '_' + (kpNo ? kpNo.replace(/[^A-Za-z0-9]/g, '') : r3),
+          kpNo: kpNo && kpNo.indexOf('#') < 0 ? kpNo : '',
+          status: 'APPROVED',
+          type: normType(row3[1]),
+          pu: normPU(row3[2]),
+          department: cleanStr(row3[10]) || 'IED',
+          employees: employees,
+          kaizenType: normKaizenType(row3[8]),
+          projectName: projName,
+          kaizenDate: kDate,
+          operations: operations,
+          styles: styleList,
+          samBefore: num(row3[14]),
+          samAfter: num(row3[15]),
+          qty6m: Math.round(num(row3[16])),
+          sahSavingOverride: num(row3[21]),
+          costUsd: num(row3[22]),
+          benefits: {
+            productivity: !!cleanStr(row3[17]),
+            costSaving: !!cleanStr(row3[18]),
+            others: !!cleanStr(row3[19])
+          },
+          remarks: cleanStr(row3[23]),
+          dupCheckResult: cleanStr(row3[27]),
+          pdnCommNote: cleanStr(row3[28]),
+          problemStatement: '',
+          beforeDesc: '',
+          afterDesc: '',
+          videoBefore: '',
+          videoAfter: '',
+          gsdBefore: [],
+          gsdAfter: [],
+          imagesBefore: [],
+          imagesAfter: [],
+          imported: true,
+          createdAt: kDate + 'T00:00:00Z',
+          updatedAt: new Date().toISOString()
+        };
+        items.push(item);
+      }
+    }
+
+    return {
+      items: items,
+      historyCodes: historyCodes,
+      maxKpByYear: maxKpByYear,
+      cfgPatch: cfgPatch
+    };
+  }
+
+  /* ---- Analytics & Dashboard Aggregator ---- */
+  function buildAnalytics(items, cfg, opts) {
+    opts = opts || {};
+    var today = opts.today || todayIso();
+    var approved = [];
+    var pending = [];
+    var rejected = [];
+    var drafts = [];
+    var byPu = {};
+    var byDept = {};
+    var byType = {};
+    var byTier = { 'Token/Quarterly': 0, 'Token': 0, 'Star': 0, '6S': 0 };
+    var byEmp = {};
+    var totalSah = 0;
+    var totalCostUsd = 0;
+    var milestones = [];
+
+    (items || []).forEach(function (it) {
+      if (!it) return;
+      if (it.status === 'DRAFT' || it.status === 'REVISION') { drafts.push(it); return; }
+      if (it.status === 'SUBMITTED') { pending.push(it); return; }
+      if (it.status === 'REJECTED') { rejected.push(it); return; }
+      if (it.status !== 'APPROVED') return;
+
+      var m = calcMetrics(it, cfg);
+      var enriched = Object.assign({}, it, { _m: m });
+      approved.push(enriched);
+      totalSah += m.sahSaving;
+      totalCostUsd += m.costUsd;
+
+      var pu = it.pu || 'Other';
+      if (!byPu[pu]) byPu[pu] = { pu: pu, count: 0, sah: 0, costUsd: 0, quarterly: 0, token: 0, star: 0 };
+      byPu[pu].count++;
+      byPu[pu].sah = roundN(byPu[pu].sah + m.sahSaving, 2);
+      byPu[pu].costUsd = roundN(byPu[pu].costUsd + m.costUsd, 2);
+      if (m.counterCheck === 'Token/Quarterly') byPu[pu].quarterly++;
+      else if (m.counterCheck === 'Token') byPu[pu].token++;
+      else byPu[pu].star++;
+
+      var dept = it.department || 'IED';
+      if (!byDept[dept]) byDept[dept] = { dept: dept, count: 0, sah: 0 };
+      byDept[dept].count++;
+      byDept[dept].sah = roundN(byDept[dept].sah + m.sahSaving, 2);
+
+      var kt = it.kaizenType || 'Others';
+      if (!byType[kt]) byType[kt] = { type: kt, count: 0, sah: 0 };
+      byType[kt].count++;
+      byType[kt].sah = roundN(byType[kt].sah + m.sahSaving, 2);
+
+      byTier[m.counterCheck] = (byTier[m.counterCheck] || 0) + 1;
+
+      var emps = (it.employees && it.employees.length) ? it.employees : [{ id: '', name: it.createdBy || 'Unknown' }];
+      var share = 1 / emps.length;
+      emps.forEach(function (e) {
+        var ek = (e.id || e.name || 'Unknown').toUpperCase();
+        if (!byEmp[ek]) byEmp[ek] = { id: e.id || '', name: e.name || ek, pu: pu, count: 0, sah: 0, quarterly: 0 };
+        byEmp[ek].count = roundN(byEmp[ek].count + share, 2);
+        byEmp[ek].sah = roundN(byEmp[ek].sah + m.sahSaving * share, 2);
+        if (m.counterCheck === 'Token/Quarterly') byEmp[ek].quarterly++;
+      });
+
+      // Milestone tracking: 5-month PDN comm & 6-month SAM conversion
+      if (m.convertSamDate && !it.samConverted) {
+        var daysToSam = Math.round((Date.parse(m.convertSamDate) - Date.parse(today)) / 86400000);
+        if (daysToSam <= 45) {
+          milestones.push({
+            id: it.id,
+            kpNo: it.kpNo,
+            pu: pu,
+            projectName: it.projectName,
+            commPdnDate: m.commPdnDate,
+            convertSamDate: m.convertSamDate,
+            daysToSam: daysToSam,
+            overdue: daysToSam < 0,
+            pdnCommunicated: !!it.pdnCommunicated
+          });
+        }
+      }
+    });
+
+    var puList = Object.keys(byPu).map(function (k) { return byPu[k]; }).sort(function (a, b) { return b.sah - a.sah; });
+    var deptList = Object.keys(byDept).map(function (k) { return byDept[k]; }).sort(function (a, b) { return b.sah - a.sah; });
+    var typeList = Object.keys(byType).map(function (k) { return byType[k]; }).sort(function (a, b) { return b.count - a.count; });
+    var leaderboard = Object.keys(byEmp).map(function (k) { return byEmp[k]; }).sort(function (a, b) { return b.sah - a.sah; }).slice(0, 20);
+    var awardees = approved
+      .filter(function (it) { return it._m.counterCheck === 'Token/Quarterly'; })
+      .sort(function (a, b) { return b._m.sahSaving - a._m.sahSaving; });
+    milestones.sort(function (a, b) { return a.daysToSam - b.daysToSam; });
+
+    return {
+      counts: {
+        approved: approved.length,
+        pending: pending.length,
+        rejected: rejected.length,
+        drafts: drafts.length
+      },
+      totalSah: roundN(totalSah, 2),
+      totalCostUsd: roundN(totalCostUsd, 2),
+      totalCostVnd: Math.round(totalCostUsd * num((cfg && cfg.vndRate) || DEFAULT_CONFIG.vndRate)),
+      byPu: puList,
+      byDept: deptList,
+      byType: typeList,
+      byTier: byTier,
+      leaderboard: leaderboard,
+      awardees: awardees,
+      milestones: milestones
+    };
+  }
+
+  return {
+    DEFAULT_CONFIG: DEFAULT_CONFIG,
+    pad: pad,
+    cleanStr: cleanStr,
+    num: num,
+    roundN: roundN,
+    toIsoDate: toIsoDate,
+    todayIso: todayIso,
+    addMonthsIso: addMonthsIso,
+    fmtMmmYy: fmtMmmYy,
+    fmtDisplayDate: fmtDisplayDate,
+    isoQuarter: isoQuarter,
+    normPU: normPU,
+    normType: normType,
+    normKaizenType: normKaizenType,
+    normOpCode: normOpCode,
+    parseLineMap: parseLineMap,
+    parseGsdPaste: parseGsdPaste,
+    sumGsdSam: sumGsdSam,
+    calcMetrics: calcMetrics,
+    checkDuplicateCodes: checkDuplicateCodes,
+    parseKpSeq: parseKpSeq,
+    nextKpNumber: nextKpNumber,
+    buildSamLookup: buildSamLookup,
+    parseLegacyMaster: parseLegacyMaster,
+    buildAnalytics: buildAnalytics
+  };
+});

@@ -1,0 +1,63 @@
+'use strict';
+const assert = require('assert');
+const C = require('../../src/kaizen/core.js');
+
+// 1. 6-month SAH & Counter check tiers
+const mQtr = C.calcMetrics({
+  samBefore: 0.98, samAfter: 0.58, qty6m: 665281, kaizenDate: '2026-01-01'
+});
+assert.strictEqual(mQtr.samSaving, 0.4);
+assert.ok(mQtr.pctProd > 0.40 && mQtr.pctProd < 0.41);
+assert.ok(mQtr.sahSaving > 4400);
+assert.strictEqual(mQtr.counterCheck, 'Token/Quarterly');
+assert.strictEqual(mQtr.commPdnDate, '2026-06-01');
+assert.strictEqual(mQtr.convertSamDate, '2026-07-01');
+assert.strictEqual(mQtr.actualApplyDate, '2027-01-01');
+assert.strictEqual(mQtr.commPdnLabel, 'Jun-26');
+assert.strictEqual(mQtr.convertSamLabel, 'Jul-26');
+
+const mTok = C.calcMetrics({ samBefore: 0.60, samAfter: 0.50, qty6m: 25000, kaizenDate: '2026-03-15' });
+assert.strictEqual(mTok.counterCheck, 'Token');
+
+const mStar = C.calcMetrics({ samBefore: 0.50, samAfter: 0.48, qty6m: 10000, kaizenDate: '2026-03-15' });
+assert.strictEqual(mStar.counterCheck, 'Star');
+
+const m6s = C.calcMetrics({ samBefore: 0, samAfter: 0, qty6m: 0, remarks: '6S workspace improvement', kaizenDate: '2026-03-15' });
+assert.strictEqual(m6s.counterCheck, '6S');
+
+// 2. PU normalization
+assert.strictEqual(C.normPU('PU2 _Spt'), 'PU2 Sport');
+assert.strictEqual(C.normPU('PU2_Spt'), 'PU2 Sport');
+assert.strictEqual(C.normPU('Pu3'), 'PU3');
+
+// 3. Auto KP numbering
+const kp = C.nextKpNumber(2026, [{ kpNo: 'KP-2059.2026' }, { kpNo: 'KP-1999.2026' }], { '2026': 2050 });
+assert.strictEqual(kp.kpNo, 'KP-2060.2026');
+assert.strictEqual(kp.seq, 2060);
+
+// 4. Duplicate Operation Code checker (exact + fuzzy)
+const dups = C.checkDuplicateCodes(
+  ['NBPFSNAT0141', 'NBBW1ZAT4046'],
+  'KZ_NEW',
+  [{ id: 'KZ_OLD', kpNo: 'KP-1706.2026', status: 'APPROVED', pu: 'PU1', projectName: 'Combine 34/35', operations: [{ code: 'NBPFSNAT0141' }] }],
+  [{ code: 'NBBW1ZAT4045', period: 'Jan-June 2026' }]
+);
+assert.strictEqual(dups.length, 2);
+assert.strictEqual(dups[0].matchType, 'EXACT');
+assert.strictEqual(dups[1].matchType, 'SIMILAR');
+
+// 5. GSD paste parser
+const gsd = C.parseGsdPaste('OM2T\t2\tTake two panels\t154\t0.077\nOMOT\t2\tMove panel\t78\t0.039');
+assert.strictEqual(gsd.length, 2);
+assert.strictEqual(C.sumGsdSam(gsd), 0.116);
+
+// 6. SAM Saving lookup builder
+const sam = C.buildSamLookup(
+  { styles: { K1: { style: 'HMM26-00149-3906(XX)', qty: 45000, customer: 'HM' } } },
+  [{ style: 'HMM26-00149-3906(XX)', rows: [{ gxCode: 'NKLGOLAT2106', desc: '3OL join', verA: 1.3223 }] }],
+  []
+);
+assert.strictEqual(sam.styles.length, 1);
+assert.strictEqual(sam.opsByCode['NKLGOLAT2106'].smv, 1.3223);
+
+console.log('ALL KZCore unit tests passed!');
