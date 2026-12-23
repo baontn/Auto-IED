@@ -23,6 +23,8 @@
     samFileHandle: null,
     prevKzDir: null,
     prevKzStats: null,
+    prevFiles: {},
+    prevDetailCache: {},
     samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {}, opsByStyle: {}, machines: C.DEFAULT_CONFIG.defaultMachines.slice() },
     pickStyleVal: '',
     gsdTab: 'all',
@@ -473,7 +475,109 @@
     return '';
   }
 
-  /* ---- Load Previous Kaizen Folder (scans .xlsx / .xlsm for history & records) ---- */
+  /* ---- Extract Embedded Before/After Photos from an .xlsx/.xlsm Sheet via CFB/ZIP ---- */
+  function extractXlsmSheetImages(arrayBuf, sheetName) {
+    var out = { before: [], after: [] };
+    try {
+      if (!window.XLSX || !XLSX.CFB) return out;
+      var cfb = XLSX.CFB.read(new Uint8Array(arrayBuf), { type: 'array' });
+      var dec = new TextDecoder('utf-8');
+      function findEntry(pathSuffix) {
+        var low = pathSuffix.replace(/^\/+/, '').toLowerCase();
+        for (var i = 0; i < cfb.FullPaths.length; i++) {
+          var fp = cfb.FullPaths[i].replace(/^\/+/, '').toLowerCase();
+          if (fp === low || fp.endsWith('/' + low)) return cfb.FileIndex[i];
+        }
+        return null;
+      }
+      function readXml(p) {
+        var e = findEntry(p);
+        return e && e.content ? dec.decode(new Uint8Array(e.content)) : '';
+      }
+      function parseRels(xml) {
+        var map = {};
+        var re = /Relationship\b[^>]*>/gi, m;
+        while ((m = re.exec(xml))) {
+          var tag = m[0];
+          var idM = tag.match(/Id="([^"]+)"/i);
+          var tgM = tag.match(/Target="([^"]+)"/i);
+          if (idM && tgM) map[idM[1]] = tgM[1];
+        }
+        return map;
+      }
+      // 1. Map sheetName -> worksheet path
+      var wbXml = readXml('xl/workbook.xml');
+      var wbRels = parseRels(readXml('xl/_rels/workbook.xml.rels'));
+      var sheetRid = '';
+      var sRe = /<sheet\b[^>]*>/gi, sm;
+      while ((sm = sRe.exec(wbXml))) {
+        var st = sm[0];
+        var nmM = st.match(/name="([^"]+)"/i);
+        var idM = st.match(/r:id="([^"]+)"/i);
+        if (nmM && idM && nmM[1].replace(/&amp;/g, '&') === sheetName) { sheetRid = idM[1]; break; }
+      }
+      if (!sheetRid || !wbRels[sheetRid]) return out;
+      var sheetTarget = wbRels[sheetRid].replace(/^\/+/, '');
+      if (sheetTarget.indexOf('xl/') !== 0) sheetTarget = 'xl/' + sheetTarget;
+      var sheetBase = sheetTarget.split('/').pop();
+      var sRels = parseRels(readXml('xl/worksheets/_rels/' + sheetBase + '.rels'));
+
+      // 2. Find drawing XML referenced by this sheet
+      var drawPath = '';
+      Object.keys(sRels).forEach(function (k) {
+        if (/drawing/i.test(sRels[k])) drawPath = sRels[k];
+      });
+      if (!drawPath) return out;
+      drawPath = drawPath.replace(/^\.\.\//, 'xl/').replace(/^\/+/, '');
+      if (drawPath.indexOf('xl/') !== 0) drawPath = 'xl/' + drawPath;
+      var drawBase = drawPath.split('/').pop();
+      var drawXml = readXml(drawPath);
+      var drawRels = parseRels(readXml('xl/drawings/_rels/' + drawBase + '.rels'));
+
+      // 3. Parse anchors: column < 7 => Before, column >= 7 => After
+      var ancRe = /<xdr:(?:twoCellAnchor|oneCellAnchor)[\s\S]*?<\/xdr:(?:twoCellAnchor|oneCellAnchor)>/gi, am;
+      while ((am = ancRe.exec(drawXml))) {
+        var blk = am[0];
+        var colM = blk.match(/<xdr:from>[\s\S]*?<xdr:col>(\d+)<\/xdr:col>/i);
+        var embM = blk.match(/r:embed="([^"]+)"/i);
+        if (!embM || !drawRels[embM[1]]) continue;
+        var mediaPath = drawRels[embM[1]].replace(/^\.\.\//, 'xl/').replace(/^\/+/, '');
+        if (mediaPath.indexOf('xl/') !== 0) mediaPath = 'xl/' + mediaPath;
+        var ent = findEntry(mediaPath);
+        if (!ent || !ent.content) continue;
+        var ext = (mediaPath.split('.').pop() || 'png').toLowerCase();
+        var mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : (ext === 'gif' ? 'image/gif' : (ext === 'webp' ? 'image/webp' : 'image/png'));
+        var url = URL.createObjectURL(new Blob([new Uint8Array(ent.content)], { type: mime }));
+        var colIdx = colM ? Number(colM[1]) : 0;
+        if (colIdx < 7) out.before.push(url);
+        else out.after.push(url);
+      }
+    } catch (e) {
+      console.warn('Image extract skipped:', e);
+    }
+    return out;
+  }
+
+  /* ---- Lazy-load a Detail Sheet + Embedded Photos from an old .xlsm/.xlsx ---- */
+  async function loadArchiveDetail(fileName, sheetName) {
+    var pf = S.prevFiles[fileName];
+    if (!pf || !pf.handle) return null;
+    var cacheKey = fileName + '||' + sheetName;
+    if (S.prevDetailCache[cacheKey]) return S.prevDetailCache[cacheKey];
+    var f = await pf.handle.getFile();
+    var buf = await f.arrayBuffer();
+    var wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    var ws = wb.Sheets[sheetName];
+    if (!ws) return null;
+    var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true });
+    var parsed = C.parseDetailSheetAoa(aoa, sheetName);
+    var imgs = extractXlsmSheetImages(buf, sheetName);
+    var res = { parsed: parsed, imagesBefore: imgs.before, imagesAfter: imgs.after };
+    S.prevDetailCache[cacheKey] = res;
+    return res;
+  }
+
+  /* ---- Load Previous Kaizen Folder (scans .xlsx / .xlsm for history, summaries & detail sheets) ---- */
   async function loadPrevKaizenFolder(dir) {
     if (!dir) return;
     busyOn(t('busyLoading'));
@@ -505,6 +609,13 @@
           var f = await files[i].handle.getFile();
           var buf = await f.arrayBuffer();
           var wb = XLSX.read(buf, { type: 'array', cellDates: true });
+          var visMeta = (wb.Workbook && wb.Workbook.Sheets) || [];
+          var detailSheets = wb.SheetNames.filter(function (sn, si) {
+            var hidden = visMeta[si] && visMeta[si].Hidden;
+            return !hidden && C.isDetailSheetName(sn);
+          });
+          S.prevFiles[files[i].name] = { name: files[i].name, handle: files[i].handle, detailSheets: detailSheets };
+
           var aoaMap = {};
           wb.SheetNames.forEach(function (sn) {
             if (/^(kaizen summary|check code|policy criteria)$/i.test(sn.trim())) {
@@ -520,14 +631,42 @@
             var v = parsed.maxKpByYear[y];
             if (!S.kpCounter[y] || v > S.kpCounter[y]) S.kpCounter[y] = v;
           });
+          var matchedSheets = {};
           parsed.items.forEach(function (it) {
             it.id = 'KZ_PREV_' + files[i].name.replace(/[^A-Za-z0-9]/g, '').slice(0, 14) + '_' + it.id;
             it.sourceFile = files[i].name;
+            if (detailSheets.length) {
+              var ms = C.matchDetailSheetName(it, detailSheets);
+              it.detailSheet = ms;
+              if (ms) matchedSheets[ms] = true;
+            }
             if (it.kpNo && seenKp[it.kpNo.toUpperCase()]) return;
             if (seenId[it.id]) return;
             if (it.kpNo) seenKp[it.kpNo.toUpperCase()] = true;
             seenId[it.id] = true;
             S.items.push(it);
+            addedItems++;
+          });
+
+          // Also index any Officer Detail Sheets that weren't in Kaizen Summary (e.g. monthly PU .xlsm work-in-progress)
+          detailSheets.forEach(function (sn) {
+            if (matchedSheets[sn]) return;
+            var det = C.parseDetailSheetAoa(XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true }), sn);
+            if (!det) return;
+            var did = 'KZ_DET_' + files[i].name.replace(/[^A-Za-z0-9]/g, '').slice(0, 12) + '_' + sn.replace(/[^A-Za-z0-9]/g, '').slice(0, 18);
+            if (seenId[did]) return;
+            seenId[did] = true;
+            S.items.push(Object.assign(det, {
+              id: did,
+              status: 'APPROVED',
+              kaizenDate: C.todayIso(),
+              benefits: { productivity: true, costSaving: true, others: false },
+              sourceFile: files[i].name,
+              detailSheet: sn,
+              imported: true,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }));
             addedItems++;
           });
         } catch (err) {
@@ -1362,10 +1501,39 @@
   /* ============================================================================
    * REVIEW & APPROVAL DRAWER
    * ============================================================================ */
-  async function openDrawer(id) {
-    var it = S.items.find(function (x) { return x.id === id; });
-    if (!it) return;
+  async function openDrawer(id, overrideSheetName) {
+    var baseIt = S.items.find(function (x) { return x.id === id; });
+    if (!baseIt) return;
     S.drawerId = id;
+    var it = baseIt;
+    var archImagesB = [], archImagesA = [];
+    var pf = baseIt.sourceFile ? S.prevFiles[baseIt.sourceFile] : null;
+    var activeSheet = overrideSheetName || baseIt.detailSheet || (pf && pf.detailSheets[0]) || '';
+
+    // Lazy-load full Officer Detail Sheet + embedded photos from old .xlsm if available
+    if (pf && activeSheet) {
+      busyOn(t('archLoading'));
+      try {
+        var arch = await loadArchiveDetail(baseIt.sourceFile, activeSheet);
+        if (arch) {
+          archImagesB = arch.imagesBefore || [];
+          archImagesA = arch.imagesAfter || [];
+          if (arch.parsed) {
+            var p = arch.parsed;
+            it = Object.assign({}, baseIt, {
+              problemStatement: baseIt.problemStatement || p.problemStatement,
+              beforeDesc: baseIt.beforeDesc || p.beforeDesc,
+              afterDesc: baseIt.afterDesc || p.afterDesc,
+              videosBefore: C.getVideos(baseIt, 'Before').length ? C.getVideos(baseIt, 'Before') : p.videosBefore,
+              videosAfter: C.getVideos(baseIt, 'After').length ? C.getVideos(baseIt, 'After') : p.videosAfter,
+              gsdBlocks: (baseIt.gsdBlocks && baseIt.gsdBlocks.some(function (b) { return b.before.length || b.after.length; })) ? baseIt.gsdBlocks : p.gsdBlocks,
+              operations: (overrideSheetName && p.operations.length) ? p.operations : (baseIt.operations && baseIt.operations.length && baseIt.operations[0].desc ? baseIt.operations : (p.operations.length ? p.operations : baseIt.operations))
+            });
+          }
+        }
+      } finally { busyOff(); }
+    }
+
     var m = C.calcMetrics(it, S.cfg);
     var opCodes = (it.operations || []).map(function (o) { return o.code; }).filter(Boolean);
     var dups = C.checkDuplicateCodes(opCodes, it.id, S.items, S.historyCodes);
@@ -1379,9 +1547,22 @@
       + '<span class="tag t-mute">' + esc(it.type + ' · ' + it.kaizenType) + '</span>'
       + '<span class="tag t-ok">' + esc(m.counterCheck) + '</span>'
       + '<span class="grow"></span>'
+      + '<button class="sm" id="dClone">' + esc(t('btnCloneNew')) + '</button>'
       + '<button class="sm" id="dExpXl">' + esc(t('btnExportDetail')) + '</button>'
       + '<button class="sm" id="dPrint">' + esc(t('btnPrintDetail')) + '</button>'
       + '</div>');
+
+    if (baseIt.sourceFile) {
+      parts.push('<div class="alert" style="background:var(--sel);border-color:var(--accent);display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+        + '<span>📁 <b>' + esc(t('archSource')) + '</b> ' + esc(baseIt.sourceFile) + '</span>'
+        + (pf && pf.detailSheets.length
+          ? ('<span class="grow"></span><label class="small muted">' + esc(t('archSheetPick')) + '</label>'
+            + '<select id="dArchSheet" style="width:auto;max-width:240px">'
+            + pf.detailSheets.map(function (sn) { return '<option' + (sn === activeSheet ? ' selected' : '') + '>' + esc(sn) + '</option>'; }).join('')
+            + '</select>')
+          : '')
+        + '</div>');
+    }
 
     parts.push('<div class="metrics-strip">' + renderMetricsStripHtml(m) + '</div>');
 
@@ -1420,7 +1601,7 @@
           + ' <span class="small muted">' + esc((v.ref || '').replace(/^media:/, '')) + '</span></div>';
       }).join('');
     }
-    if (it.problemStatement || it.beforeDesc || it.afterDesc || vidsB.length || vidsA.length || (it.imagesBefore && it.imagesBefore.length) || (it.imagesAfter && it.imagesAfter.length)) {
+    if (it.problemStatement || it.beforeDesc || it.afterDesc || vidsB.length || vidsA.length || (it.imagesBefore && it.imagesBefore.length) || (it.imagesAfter && it.imagesAfter.length) || archImagesB.length || archImagesA.length) {
       parts.push('<h3>' + esc(t('secEvidence')) + '</h3>');
       if (it.problemStatement) parts.push('<div class="small"><b>' + esc(t('fProblem')) + ':</b> ' + esc(it.problemStatement) + '</div>');
       parts.push('<div class="grid2" style="margin-top:6px"><div class="mbox"><div class="ml">BEFORE</div><div>' + esc(it.beforeDesc || '—') + '</div>' + vidListHtml(vidsB, 'Before') + '<div class="thumbs" id="dImgB"></div></div>'
@@ -1454,21 +1635,50 @@
     $('scrim').classList.add('on');
     $('drawer').classList.add('on');
 
-    // Load images async + bind lightbox zoom
+    // Load images async (both system media & extracted .xlsm embedded photos) + bind lightbox zoom
     ['Before', 'After'].forEach(async function (side) {
       var box = $('dImg' + side[0]);
       if (!box) return;
       var imgs = it['images' + side] || [];
+      var extra = side === 'Before' ? archImagesB : archImagesA;
       var out = [];
       for (var i = 0; i < imgs.length; i++) {
         var src = await resolveMediaSrc(imgs[i]);
         if (src) out.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"></div>');
       }
+      extra.forEach(function (u) {
+        out.push('<div class="thumb"><img src="' + esc(u) + '" data-zoom="' + esc(u) + '"></div>');
+      });
       box.innerHTML = out.join('');
       [].forEach.call(box.querySelectorAll('img[data-zoom]'), function (im) {
         im.onclick = function () { openLightbox(im.getAttribute('data-zoom')); };
       });
     });
+
+    if ($('dArchSheet')) {
+      $('dArchSheet').onchange = function (e) { openDrawer(id, e.target.value); };
+    }
+    $('dClone').onclick = function () {
+      var blank = newBlankForm();
+      var cloned = JSON.parse(JSON.stringify(it));
+      S.form = Object.assign(blank, {
+        projectName: cloned.projectName || '',
+        type: cloned.type || 'Technical',
+        kaizenType: cloned.kaizenType || 'Change method',
+        operations: (cloned.operations && cloned.operations.length) ? cloned.operations : blank.operations,
+        problemStatement: cloned.problemStatement || '',
+        beforeDesc: cloned.beforeDesc || '',
+        afterDesc: cloned.afterDesc || '',
+        gsdBlocks: C.getGsdBlocks(cloned),
+        samBefore: cloned.samBefore || '',
+        samAfter: cloned.samAfter || ''
+      });
+      closeDrawer();
+      S.tab = 'form';
+      renderTabs();
+      renderMain();
+      toast(t('clonedMsg'));
+    };
 
     if ($('dBtnReopen')) {
       $('dBtnReopen').onclick = async function () {

@@ -177,6 +177,11 @@ window.KZ_I18N = {
     rejectedMsg: 'Đã chuyển phiếu sang danh sách Kaizen Rejects.',
     btnExportDetail: '📄 Xuất Excel phiếu chi tiết',
     btnPrintDetail: '🖨️ In / Lưu PDF',
+    btnCloneNew: '📋 Nhân bản làm Kaizen mới',
+    clonedMsg: 'Đã sao chép sang phiếu Kaizen mới để chỉnh sửa.',
+    archSource: 'Nguồn lưu trữ cũ:',
+    archSheetPick: 'Xem sheet chi tiết:',
+    archLoading: 'Đang đọc sheet chi tiết & hình ảnh từ file .xlsm...',
 
     sumFilterPu: 'Lọc PU',
     sumAllPu: 'Tất cả PU (Master)',
@@ -422,6 +427,11 @@ window.KZ_I18N = {
     rejectedMsg: 'Moved to Kaizen Rejects.',
     btnExportDetail: '📄 Export Detail Excel',
     btnPrintDetail: '🖨️ Print / Save PDF',
+    btnCloneNew: '📋 Clone to New Kaizen',
+    clonedMsg: 'Cloned into a new Kaizen draft for editing.',
+    archSource: 'Archive source:',
+    archSheetPick: 'View detail sheet:',
+    archLoading: 'Reading detail sheet & embedded photos from .xlsm...',
 
     sumFilterPu: 'PU Filter',
     sumAllPu: 'All PUs (Master)',

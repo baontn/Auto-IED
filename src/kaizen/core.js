@@ -760,6 +760,224 @@
     return legacy ? [{ label: side + ' Video', opn: '', ref: legacy }] : [];
   }
 
+  /* ---- Old PU .xlsm Officer Detail Sheet Detector & Parser ---- */
+  function isDetailSheetName(name) {
+    var s = cleanStr(name);
+    if (!s) return false;
+    var low = s.toLowerCase();
+    if (/^(kaizen summary|kaizen rejects?|datavalid|temaplate|template|mẫu|mau|check code|policy criteria|summary by pu|sheet\d+)$/i.test(low)) {
+      return false;
+    }
+    return true;
+  }
+
+  function parseDetailSheetAoa(aoa, sheetName) {
+    if (!aoa || !aoa.length) return null;
+
+    function findRightOf(regex, maxRow) {
+      var lim = Math.min(aoa.length, maxRow || 26);
+      for (var r = 0; r < lim; r++) {
+        var row = aoa[r] || [];
+        for (var c = 0; c < Math.min(row.length, 32); c++) {
+          var v = cleanStr(row[c]);
+          if (v && regex.test(v)) {
+            for (var c2 = c + 1; c2 < Math.min(row.length, c + 5); c2++) {
+              var val = cleanStr(row[c2]);
+              if (val) return val;
+            }
+          }
+        }
+      }
+      return '';
+    }
+
+    var projName = findRightOf(/^kaizen project name/i, 8);
+    var kpNo = findRightOf(/^kaizen project number/i, 8);
+    var empId = findRightOf(/^employee number/i, 8);
+    var empName = findRightOf(/^employee name/i, 8);
+    var pu = normPU(findRightOf(/^production unit/i, 8));
+    var dept = findRightOf(/^department/i, 8);
+    var kType = normKaizenType(findRightOf(/^kaizen type/i, 8));
+    var type = normType(findRightOf(/^type$/i, 8));
+    var vidB = findRightOf(/video.*before/i, 10);
+    var vidA = findRightOf(/video.*after/i, 10);
+
+    // Fallback employee from sheetName like "226387- Tạ Thị Thu Trang"
+    if (!empId || !empName) {
+      var sm = cleanStr(sheetName).match(/^(\d{4,8})\s*[-–_]\s*(.+)$/);
+      if (sm) {
+        if (!empId) empId = sm[1];
+        if (!empName) empName = sm[2].trim();
+      }
+    }
+
+    // Parse Operations rows (around rows 4-8)
+    var operations = [];
+    for (var r = 2; r < Math.min(aoa.length, 10); r++) {
+      var row = aoa[r] || [];
+      var opNo = '', opCode = '', opDesc = '', smv = 0, stStr = '';
+      for (var c = 0; c < Math.min(row.length, 16); c++) {
+        var lbl = cleanStr(row[c]).toLowerCase();
+        if (lbl === 'operation number') opNo = cleanStr(row[c + 2] || row[c + 1]);
+        else if (lbl === 'operation code') opCode = normOpCode(row[c + 1]);
+        else if (lbl === 'operation description') opDesc = cleanStr(row[c + 1]);
+        else if (lbl === 'operation smv') smv = roundN(num(row[c + 1]), 4);
+        else if (lbl === 'style applies') stStr = cleanStr(row[c + 1]);
+      }
+      // Also handle stacked rows directly under row 4 without repeated labels
+      if (!opCode && r > 3 && r < 8) {
+        var candCode = normOpCode(row[5]);
+        var candSmv = num(row[9]);
+        if (candCode && candCode.length >= 6) {
+          opNo = cleanStr(row[3]);
+          opCode = candCode;
+          opDesc = cleanStr(row[7]);
+          smv = roundN(candSmv, 4);
+          stStr = cleanStr(row[11]);
+        }
+      }
+      if (opCode || opDesc || smv > 0) {
+        operations.push({
+          opnNo: opNo,
+          code: opCode,
+          desc: opDesc,
+          machineBefore: '',
+          machineAfter: '',
+          machineAfterOther: '',
+          smv: smv,
+          styles: stStr ? stStr.split(/[\r\n,;]+/).map(cleanStr).filter(Boolean) : []
+        });
+      }
+    }
+
+    // Problem statement & Before/After text (rows 8-20)
+    var problem = '', beforeDesc = '', afterDesc = '';
+    for (var r2 = 7; r2 < Math.min(aoa.length, 22); r2++) {
+      var row2 = aoa[r2] || [];
+      var bTxt = cleanStr(row2[1]);
+      if (/^problem statement/i.test(bTxt)) {
+        problem = cleanStr(row2[2] || row2[3] || (aoa[r2 + 1] && aoa[r2 + 1][1]) || '');
+      } else if (/^before kaizen/i.test(bTxt)) {
+        var bLines = [], aLines = [];
+        for (var r3 = r2 + 1; r3 < Math.min(aoa.length, r2 + 10); r3++) {
+          var rr = aoa[r3] || [];
+          if (/^sam before/i.test(cleanStr(rr[1]))) break;
+          for (var cb = 1; cb <= 6; cb++) { var vb = cleanStr(rr[cb]); if (vb) bLines.push(vb); }
+          for (var ca = 7; ca <= 14; ca++) { var va = cleanStr(rr[ca]); if (va) aLines.push(va); }
+        }
+        beforeDesc = bLines.join('\n');
+        afterDesc = aLines.join('\n');
+      }
+    }
+
+    // SAM Before / After & Qty
+    var samBefore = 0, samAfter = 0, qty6m = 0;
+    for (var r4 = 18; r4 < Math.min(aoa.length, 28); r4++) {
+      var row4 = aoa[r4] || [];
+      for (var c4 = 0; c4 < Math.min(row4.length, 16); c4++) {
+        var lb4 = cleanStr(row4[c4]).toLowerCase();
+        if (lb4 === 'sam before' && num(row4[c4 + 1]) > 0) samBefore = roundN(num(row4[c4 + 1]), 4);
+        if (lb4 === 'sam after' && num(row4[c4 + 1]) > 0) samAfter = roundN(num(row4[c4 + 1]), 4);
+        if (/qty 6|6 months/i.test(lb4) && num(row4[c4 + 1]) > 0) qty6m = Math.round(num(row4[c4 + 1]));
+        else if (/qty 3/i.test(lb4) && !qty6m && num(row4[c4 + 1]) > 0) qty6m = Math.round(num(row4[c4 + 1]) * 2);
+      }
+    }
+
+    // Side-by-side GSD Before (cols 1..7) & After (cols 9..16) starting after "Before" / "After" header row
+    var gsdStart = -1, colB = 1, colA = 9;
+    for (var r5 = 24; r5 < Math.min(aoa.length, 36); r5++) {
+      var row5 = aoa[r5] || [];
+      var fB = -1, fA = -1;
+      for (var c5 = 0; c5 < Math.min(row5.length, 18); c5++) {
+        var v5 = cleanStr(row5[c5]).toLowerCase();
+        if (v5 === 'before' && fB < 0) fB = c5;
+        else if (v5 === 'after' && fB >= 0 && fA < 0) fA = c5;
+      }
+      if (fB >= 0 && fA > fB) { gsdStart = r5 + 1; colB = fB; colA = fA; break; }
+    }
+
+    var gsdBefore = [], gsdAfter = [];
+    if (gsdStart > 0) {
+      function parseHalf(row, startCol) {
+        var code = cleanStr(row[startCol]);
+        var freq = num(row[startCol + 1]);
+        var desc = cleanStr(row[startCol + 3]) || cleanStr(row[startCol + 6]) || cleanStr(row[startCol + 2]);
+        var tmu = num(row[startCol + 4]);
+        var sam = num(row[startCol + 5]);
+        if (!code && !desc && !sam) return null;
+        if (/^(opn\s*\d+|before|after|total)$/i.test(code)) return null;
+        if (code === '-' && (!desc || (!sam && !tmu))) return null;
+        if (!desc && sam > 5) return null;
+        return { code: code || '-', freq: freq || 1, desc: desc, tmu: roundN(tmu, 3), sam: roundN(sam, 4) };
+      }
+      for (var r6 = gsdStart; r6 < aoa.length; r6++) {
+        var row6 = aoa[r6] || [];
+        var lb = parseHalf(row6, colB);
+        var la = parseHalf(row6, colA);
+        if (lb) gsdBefore.push(lb);
+        if (la) gsdAfter.push(la);
+      }
+    }
+
+    if (!samBefore && gsdBefore.length) samBefore = sumGsdSam(gsdBefore);
+    if (!samAfter && gsdAfter.length) samAfter = sumGsdSam(gsdAfter);
+    if (!projName && !operations.length && !gsdBefore.length) return null;
+
+    var allStyles = [];
+    operations.forEach(function (o) { (o.styles || []).forEach(function (s) { if (allStyles.indexOf(s) < 0) allStyles.push(s); }); });
+
+    return {
+      sheetName: sheetName,
+      projectName: projName || sheetName,
+      kpNo: kpNo && kpNo.indexOf('#') < 0 ? kpNo : '',
+      pu: pu,
+      department: dept || 'IED',
+      type: type,
+      kaizenType: kType,
+      employees: [{ id: empId, name: empName || sheetName }],
+      operations: operations,
+      styles: allStyles,
+      problemStatement: problem,
+      beforeDesc: beforeDesc,
+      afterDesc: afterDesc,
+      videosBefore: vidB ? [{ label: 'Before Video', opn: '', ref: vidB }] : [],
+      videosAfter: vidA ? [{ label: 'After Video', opn: '', ref: vidA }] : [],
+      gsdBlocks: [{
+        id: 'blk_0',
+        label: (operations[0] && operations[0].opnNo) ? ('OPN ' + operations[0].opnNo) : 'OPN 1',
+        before: gsdBefore,
+        after: gsdAfter
+      }],
+      gsdBefore: gsdBefore,
+      gsdAfter: gsdAfter,
+      samBefore: samBefore,
+      samAfter: samAfter,
+      qty6m: qty6m
+    };
+  }
+
+  function matchDetailSheetName(item, detailSheetNames) {
+    if (!detailSheetNames || !detailSheetNames.length) return '';
+    var empIds = (item.employees || []).map(function (e) { return cleanStr(e.id); }).filter(Boolean);
+    var empNames = (item.employees || []).map(function (e) { return cleanStr(e.name).toLowerCase(); }).filter(Boolean);
+    var kp = cleanStr(item.kpNo).toLowerCase();
+    var best = '', bestScore = 0;
+    detailSheetNames.forEach(function (sn) {
+      var low = sn.toLowerCase();
+      var score = 0;
+      if (kp && low.indexOf(kp) >= 0) score += 100;
+      empIds.forEach(function (id) { if (id.length >= 4 && low.indexOf(id.toLowerCase()) >= 0) score += 60; });
+      empNames.forEach(function (nm) {
+        var parts = nm.split(/\s+/).filter(function (w) { return w.length >= 2; });
+        var last = parts[parts.length - 1];
+        if (nm && low.indexOf(nm) >= 0) score += 50;
+        else if (last && low.indexOf(last) >= 0) score += 20;
+      });
+      if (score > bestScore) { bestScore = score; best = sn; }
+    });
+    return bestScore > 0 ? best : detailSheetNames[0];
+  }
+
   /* ---- Legacy Master Excel Importer (Kaizen_List_2026.xlsx) ---- */
   function parseLegacyMaster(sheetsAoa) {
     var items = [];
@@ -1036,6 +1254,9 @@
     collectStyleBreakdown: collectStyleBreakdown,
     getGsdBlocks: getGsdBlocks,
     getVideos: getVideos,
+    isDetailSheetName: isDetailSheetName,
+    parseDetailSheetAoa: parseDetailSheetAoa,
+    matchDetailSheetName: matchDetailSheetName,
     parseLegacyMaster: parseLegacyMaster,
     buildAnalytics: buildAnalytics
   };
