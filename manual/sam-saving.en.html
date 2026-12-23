@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SAM Saving: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.1: User guide</b><a href="sam-saving.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../sam-saving/SamSaving.html">Open SAM Saving ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.2: User guide</b><a href="sam-saving.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../sam-saving/SamSaving.html">Open SAM Saving ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -92,6 +92,16 @@
 <li>Immediately refreshes <b>Code Library</b>, <b>Dashboard</b>, <b>Style Detail</b> and logs the action in <b>Activity</b>.</li>
 <li>Click <span class="btn">⬇ Export Style (.xlsx)</span> to download the style's saving sheet as Excel.</li>
 </ul>
+
+<h3 id="saving-review">4.3 Main PU Cross-Check &amp; Approval (Main PU Review)</h3>
+<p>Customer ownership across Main PUs:</p>
+<ul>
+<li><b>PU1</b> is Main PU for: <code>VSS</code>, <code>PNK</code>, <code>AEO</code>.</li>
+<li><b>PU3</b> is Main PU for: <code>UQO</code> (Uniqlo).</li>
+<li><b>PU2 Sport &amp; Intimate</b> is Main PU for: <b>all remaining customers</b>.</li>
+</ul>
+<p>Whenever a PU runs a style belonging to another Main PU, the tool automatically selects the target Main PU (adjustable via dropdown for new customers) and <b>locks Excel Export &amp; Save to Database</b>. Click <span class="btn">📤 Send to Main PU</span>; the Main PU opens the <b>Main PU Review</b> tab to inspect every operation and click <span class="btn">✅ Approve Saving</span> (or reject with a remark). Only after Main PU approval are Export Excel and Save to Database unlocked.</p>
+<figure><a href="img/ss-09-reviews.png"><img src="img/ss-09-reviews.png" alt="Main PU Review tab" loading="lazy"></a><figcaption>Main PU Review tab: Main PU inspects the proposed operations and approves or rejects the cross-PU saving.</figcaption></figure>
 </section>
 
 <section id="library"><h2>5. Code Library Tab</h2>
