@@ -104,7 +104,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 
 <header>
   <h1 data-t="title">Quản lý Kaizen</h1>
-  <span class="tag t-info" id="verTag">v1.0.1</span>
+  <span class="tag t-info" id="verTag">v1.0.2</span>
   <div class="rolebar" id="roleBar" hidden></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span>
@@ -142,6 +142,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
     <div class="setup">
       <b data-t="filesOnce"></b>
       <div><span id="lgDirTxt" class="small muted"></span><button id="lgDirBtn" type="button" data-t="pickDir"></button></div>
+      <div><span id="lgSamTxt" class="small muted"></span><button id="lgSamBtn" type="button" data-t="pickSamFile"></button><input type="file" id="lgSamIn" accept=".xlsx,.xlsm,.xlsb" hidden></div>
     </div>
     <div class="tag t-bad" id="lgErr" hidden></div>
     <button class="primary" id="lgStart" data-t="start"></button>
@@ -1118,8 +1119,12 @@ window.KZ_I18N = {
     yourRole: 'Vai trò',
     yourPu: 'Đơn vị sản xuất (PU)',
     yourDept: 'Bộ phận',
-    filesOnce: 'Thư mục dữ liệu chung (chọn 1 lần)',
+    filesOnce: 'Kết nối dữ liệu (chọn 1 lần, tự nhớ trên máy này)',
     pickDir: 'Chọn thư mục data',
+    pickSamFile: 'Chọn file Data Conso / SAM Saving',
+    samFileNone: 'File Data Conso: chưa chọn (tùy chọn)',
+    samFilePicked: 'Data Conso: ',
+    samFileReconnect: 'Data Conso (nhấn Bắt đầu để kết nối lại): ',
     dirPicked: 'Đã chọn: ',
     dirNone: 'Chưa chọn (chế độ cục bộ)',
     start: 'Bắt đầu làm việc',
@@ -1323,8 +1328,12 @@ window.KZ_I18N = {
     yourRole: 'Role',
     yourPu: 'Production Unit (PU)',
     yourDept: 'Department',
-    filesOnce: 'Shared data folder (pick once)',
+    filesOnce: 'Data connections (pick once, remembered on this PC)',
     pickDir: 'Choose data folder',
+    pickSamFile: 'Choose Data Conso / SAM Saving file',
+    samFileNone: 'Data Conso file: not selected (optional)',
+    samFilePicked: 'Data Conso: ',
+    samFileReconnect: 'Data Conso (click Start to reconnect): ',
     dirPicked: 'Selected: ',
     dirNone: 'Not selected (local browser mode)',
     start: 'Start',
@@ -1910,6 +1919,7 @@ window.KZExport = (function () {
     kpCounter: {},
     samWbRecords: [],
     samWbName: '',
+    samFileHandle: null,
     samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {}, opsByStyle: {} },
     pickStyleVal: '',
     tab: 'form',
@@ -2452,10 +2462,7 @@ window.KZExport = (function () {
 
     // Section 2: Operations & Styles + Duplicate Check
     html.push('<div class="card"><h2>' + esc(t('secOps'))
-      + ' <span class="grow"></span>'
-      + '<button type="button" class="sm" id="btnSamWb">' + esc(t('btnLoadSamWb')) + '</button>'
-      + '<input type="file" id="inSamWb" accept=".xlsx,.xlsm,.xlsb" hidden>'
-      + ' <button type="button" class="sm" id="addOpBtn">' + esc(t('addOp')) + '</button></h2>');
+      + ' <button type="button" class="sm" id="addOpBtn" style="margin-left:auto">' + esc(t('addOp')) + '</button></h2>');
     html.push('<div class="muted small" style="margin-bottom:8px">' + esc(t('samLookupHint'))
       + (S.samWbName ? ' <span class="tag t-ok">' + esc(S.samWbName) + '</span>' : '') + '</div>');
 
@@ -2646,23 +2653,6 @@ window.KZExport = (function () {
       b.onclick = function () { f.employees.splice(Number(b.getAttribute('data-rm-emp')), 1); renderFormTab(); };
     });
 
-    $('btnSamWb').onclick = async function () {
-      if (window.showOpenFilePicker) {
-        try {
-          var handles = await window.showOpenFilePicker({ types: [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }] });
-          if (handles && handles[0]) {
-            await idb.set('samFile', handles[0]);
-            await loadSamWorkbookFile(await handles[0].getFile());
-            return;
-          }
-        } catch (e) { if (e && e.name === 'AbortError') return; }
-      }
-      $('inSamWb').click();
-    };
-    $('inSamWb').onchange = async function (e) {
-      if (e.target.files[0]) await loadSamWorkbookFile(e.target.files[0]);
-      e.target.value = '';
-    };
     if ($('pickStyleIn')) {
       $('pickStyleIn').onchange = function (e) { S.pickStyleVal = e.target.value.trim(); renderFormTab(); };
       $('btnAddStyleOp').onclick = function () {
@@ -3433,14 +3423,17 @@ window.KZExport = (function () {
       };
     });
 
-    // Try reconnecting remembered SAM Saving workbook handle
+    // Try reconnecting remembered SAM Saving / Data Conso file handle
     var savedSamFh = await idb.get('samFile');
-    if (savedSamFh && savedSamFh.queryPermission) {
-      try {
-        if ((await savedSamFh.queryPermission({ mode: 'read' })) === 'granted') {
-          await loadSamWorkbookFile(await savedSamFh.getFile());
-        }
-      } catch (e) {}
+    if (savedSamFh) {
+      S.samFileHandle = savedSamFh;
+      if (savedSamFh.queryPermission) {
+        try {
+          if ((await savedSamFh.queryPermission({ mode: 'read' })) === 'granted') {
+            await loadSamWorkbookFile(await savedSamFh.getFile());
+          }
+        } catch (e) {}
+      }
     }
 
     // Try reconnecting remembered data folder
@@ -3453,12 +3446,21 @@ window.KZExport = (function () {
       } catch (e) {}
     }
 
+    function updateSamLoginLabel() {
+      var el = $('lgSamTxt');
+      if (!el) return;
+      if (S.samWbName) el.textContent = t('samFilePicked') + S.samWbName;
+      else if (S.samFileHandle) el.textContent = t('samFileReconnect') + S.samFileHandle.name;
+      else el.textContent = t('samFileNone');
+    }
+
     fillPuDropdowns();
     $('lgId').value = S.user.id || '';
     $('lgName').value = S.user.name || '';
     $('lgRole').value = S.user.role || 'officer';
     $('lgDept').value = S.user.dept || 'IED';
     $('lgDirTxt').textContent = S.dataDir ? (t('dirPicked') + S.dataDir.name) : t('dirNone');
+    updateSamLoginLabel();
 
     $('lgDirBtn').onclick = async function () {
       if (!window.showDirectoryPicker) { toast('Chrome/Edge required for folder access.'); return; }
@@ -3472,10 +3474,42 @@ window.KZExport = (function () {
       } catch (e) {}
     };
 
+    $('lgSamBtn').onclick = async function () {
+      if (window.showOpenFilePicker) {
+        try {
+          var handles = await window.showOpenFilePicker({ types: [{ description: 'Excel', accept: { 'application/vnd.ms-excel': ['.xlsx', '.xlsm', '.xlsb'] } }] });
+          if (handles && handles[0]) {
+            S.samFileHandle = handles[0];
+            await idb.set('samFile', handles[0]);
+            await loadSamWorkbookFile(await handles[0].getFile());
+            updateSamLoginLabel();
+            return;
+          }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      $('lgSamIn').click();
+    };
+    $('lgSamIn').onchange = async function (e) {
+      if (e.target.files[0]) {
+        await loadSamWorkbookFile(e.target.files[0]);
+        updateSamLoginLabel();
+      }
+      e.target.value = '';
+    };
+
     $('lgStart').onclick = async function () {
       var nm = $('lgName').value.trim();
       if (!nm) { $('lgErr').textContent = t('needName'); $('lgErr').hidden = false; return; }
       $('lgErr').hidden = true;
+      // Re-grant remembered Data Conso file on this click if browser reset permission
+      if (S.samFileHandle && !S.samWbName && S.samFileHandle.requestPermission) {
+        try {
+          if ((await S.samFileHandle.requestPermission({ mode: 'read' })) === 'granted') {
+            await loadSamWorkbookFile(await S.samFileHandle.getFile());
+            updateSamLoginLabel();
+          }
+        } catch (e) {}
+      }
       S.user = {
         id: $('lgId').value.trim(),
         name: nm,
