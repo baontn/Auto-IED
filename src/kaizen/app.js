@@ -1593,56 +1593,22 @@
   }
 
   async function init() {
-    // Load remembered profile
+    // 1. Load remembered profile & render UI IMMEDIATELY (never block Login UI on async IDB/file loads)
     try {
       var u = JSON.parse(localStorage.getItem('kz_user_v1') || 'null');
       if (u && u.name) S.user = Object.assign(S.user, u);
     } catch (e) {}
 
-    // Language buttons
     [].forEach.call(document.querySelectorAll('.lang button'), function (b) {
       b.onclick = function () {
         S.lang = b.getAttribute('data-lang');
         try { localStorage.setItem('ie_site_lang', S.lang); localStorage.setItem('kz_lang', S.lang); } catch (e) {}
         applyLang();
+        updateSamLoginLabel();
+        updatePrevLoginLabel();
+        $('lgDirTxt').textContent = S.dataDir ? (t('dirPicked') + S.dataDir.name) : t('dirNone');
       };
     });
-
-    // Try reconnecting remembered SAM Saving / Data Conso file handle
-    var savedSamFh = await idb.get('samFile');
-    if (savedSamFh) {
-      S.samFileHandle = savedSamFh;
-      if (savedSamFh.queryPermission) {
-        try {
-          if ((await savedSamFh.queryPermission({ mode: 'read' })) === 'granted') {
-            await loadSamWorkbookFile(await savedSamFh.getFile());
-          }
-        } catch (e) {}
-      }
-    }
-
-    // Try reconnecting remembered data folder
-    var savedDir = await idb.get('dataDir');
-    if (savedDir && savedDir.queryPermission) {
-      try {
-        if ((await savedDir.queryPermission({ mode: 'readwrite' })) === 'granted') {
-          S.dataDir = savedDir;
-        }
-      } catch (e) {}
-    }
-
-    // Try reconnecting remembered Previous Kaizen folder
-    var savedPrevDir = await idb.get('prevKzDir');
-    if (savedPrevDir) {
-      S.prevKzDir = savedPrevDir;
-      if (savedPrevDir.queryPermission) {
-        try {
-          if ((await savedPrevDir.queryPermission({ mode: 'read' })) === 'granted') {
-            await loadPrevKaizenFolder(savedPrevDir);
-          }
-        } catch (e) {}
-      }
-    }
 
     function updateSamLoginLabel() {
       var el = $('lgSamTxt');
@@ -1665,20 +1631,10 @@
     $('lgName').value = S.user.name || '';
     $('lgRole').value = S.user.role || 'officer';
     $('lgDept').value = S.user.dept || 'IED';
-    $('lgDirTxt').textContent = S.dataDir ? (t('dirPicked') + S.dataDir.name) : t('dirNone');
+    $('lgDirTxt').textContent = t('dirNone');
     updateSamLoginLabel();
     updatePrevLoginLabel();
-
-    $('lgPrevBtn').onclick = async function () {
-      if (!window.showDirectoryPicker) { toast('Chrome/Edge required for folder access.'); return; }
-      try {
-        var dir = await window.showDirectoryPicker({ mode: 'read' });
-        S.prevKzDir = dir;
-        await idb.set('prevKzDir', dir);
-        await loadPrevKaizenFolder(dir);
-        updatePrevLoginLabel();
-      } catch (e) {}
-    };
+    applyLang();
 
     $('lgDirBtn').onclick = async function () {
       if (!window.showDirectoryPicker) { toast('Chrome/Edge required for folder access.'); return; }
@@ -1715,28 +1671,38 @@
       e.target.value = '';
     };
 
+    $('lgPrevBtn').onclick = async function () {
+      if (!window.showDirectoryPicker) { toast('Chrome/Edge required for folder access.'); return; }
+      try {
+        var dir = await window.showDirectoryPicker({ mode: 'read' });
+        S.prevKzDir = dir;
+        await idb.set('prevKzDir', dir);
+        await loadPrevKaizenFolder(dir);
+        updatePrevLoginLabel();
+      } catch (e) {}
+    };
+
     $('lgStart').onclick = async function () {
       var nm = $('lgName').value.trim();
       if (!nm) { $('lgErr').textContent = t('needName'); $('lgErr').hidden = false; return; }
       $('lgErr').hidden = true;
-      // Re-grant remembered Data Conso file on this click if browser reset permission
-      if (S.samFileHandle && !S.samWbName && S.samFileHandle.requestPermission) {
-        try {
+      try {
+        if (S.dataDir && S.dataDir.queryPermission && (await S.dataDir.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+          if ((await S.dataDir.requestPermission({ mode: 'readwrite' })) !== 'granted') S.dataDir = null;
+        }
+        if (S.samFileHandle && !S.samWbName && S.samFileHandle.requestPermission) {
           if ((await S.samFileHandle.requestPermission({ mode: 'read' })) === 'granted') {
             await loadSamWorkbookFile(await S.samFileHandle.getFile());
             updateSamLoginLabel();
           }
-        } catch (e) {}
-      }
-      // Re-grant remembered Previous Kaizen folder on this click if browser reset permission
-      if (S.prevKzDir && !S.prevKzStats && S.prevKzDir.requestPermission) {
-        try {
+        }
+        if (S.prevKzDir && !S.prevKzStats && S.prevKzDir.requestPermission) {
           if ((await S.prevKzDir.requestPermission({ mode: 'read' })) === 'granted') {
             await loadPrevKaizenFolder(S.prevKzDir);
             updatePrevLoginLabel();
           }
-        } catch (e) {}
-      }
+        }
+      } catch (e) {}
       S.user = {
         id: $('lgId').value.trim(),
         name: nm,
@@ -1753,11 +1719,32 @@
     $('dClose').onclick = closeDrawer;
     $('scrim').onclick = closeDrawer;
 
-    applyLang();
+    // 2. Now asynchronously check remembered handles in IndexedDB (never blocks Login render)
+    try {
+      var savedDir = await idb.get('dataDir');
+      if (savedDir) {
+        S.dataDir = savedDir;
+        var dirGranted = savedDir.queryPermission ? ((await savedDir.queryPermission({ mode: 'readwrite' })) === 'granted') : false;
+        $('lgDirTxt').textContent = t('dirPicked') + savedDir.name;
+        var savedSamFh = await idb.get('samFile');
+        if (savedSamFh) { S.samFileHandle = savedSamFh; updateSamLoginLabel(); }
+        var savedPrevDir = await idb.get('prevKzDir');
+        if (savedPrevDir) { S.prevKzDir = savedPrevDir; updatePrevLoginLabel(); }
 
-    // Auto-enter if already logged in and folder permission granted (or local mode previously used)
-    if (S.user.name && S.dataDir) {
-      await enterApp();
+        if (S.user.name && dirGranted) {
+          if (savedSamFh && savedSamFh.queryPermission && (await savedSamFh.queryPermission({ mode: 'read' })) === 'granted') {
+            await loadSamWorkbookFile(await savedSamFh.getFile());
+          }
+          await enterApp();
+        }
+      } else {
+        var savedSamFh2 = await idb.get('samFile');
+        if (savedSamFh2) { S.samFileHandle = savedSamFh2; updateSamLoginLabel(); }
+        var savedPrevDir2 = await idb.get('prevKzDir');
+        if (savedPrevDir2) { S.prevKzDir = savedPrevDir2; updatePrevLoginLabel(); }
+      }
+    } catch (err) {
+      console.warn('IDB reconnect skipped:', err);
     }
   }
 
