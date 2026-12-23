@@ -279,6 +279,26 @@
     }
   }
 
+  async function deleteDraftItem(id) {
+    S.items = S.items.filter(function (x) { return x.id !== id; });
+    if (S.dataDir) {
+      try {
+        var kzDir = await getSubDir(S.dataDir, 'kaizen', false);
+        var itemsDir = kzDir ? await getSubDir(kzDir, 'items', false) : null;
+        if (itemsDir && itemsDir.removeEntry) await itemsDir.removeEntry(id + '.json');
+      } catch (e) {}
+    } else {
+      saveLocalState();
+    }
+    updateStatusBar();
+  }
+
+  function openLightbox(src) {
+    if (!src) return;
+    $('lbImg').src = src;
+    $('lightbox').hidden = false;
+  }
+
   /* ---- Image compression & storage ---- */
   function compressImageFile(file) {
     return new Promise(function (resolve, reject) {
@@ -538,6 +558,7 @@
         saveUserProfile();
         if (S.user.role === 'master') S.sumPu = '';
         else if (S.user.role === 'pucoord' || S.user.role === 'sup') S.sumPu = S.user.pu;
+        S.qFilter = S.user.role === 'officer' ? 'mine' : 'pending';
         if (S.user.role === 'sup' && S.tab === 'form') S.tab = 'queue';
         if ((S.user.role === 'pucoord' || S.user.role === 'master') && S.tab === 'form') S.tab = 'summary';
         renderRoleBar();
@@ -779,6 +800,9 @@
         renderThumbs(p[0], S.form['images' + p[0]]);
       };
     });
+    [].forEach.call(box.querySelectorAll('img[data-zoom]'), function (im) {
+      im.onclick = function () { openLightbox(im.getAttribute('data-zoom')); };
+    });
   }
 
   function refreshFormLiveCalcs() {
@@ -1008,7 +1032,7 @@
       $('main').innerHTML = html.join('');
     } else {
       html.push('<div class="scroll"><table><thead><tr>'
-        + '<th>' + esc(t('colKp')) + '</th><th>Status</th><th>' + esc(t('colPu')) + '</th><th>' + esc(t('colEmp')) + '</th>'
+        + '<th>' + esc(t('colKp')) + '</th><th>' + esc(t('colStatus')) + '</th><th>' + esc(t('colPu')) + '</th><th>' + esc(t('colEmp')) + '</th>'
         + '<th>' + esc(t('colOp')) + '</th><th>' + esc(t('colProj')) + '</th><th class="n">' + esc(t('colProd')) + '</th>'
         + '<th class="n">' + esc(t('colSah')) + '</th><th>' + esc(t('colTier')) + '</th><th>' + esc(t('colAction')) + '</th></tr></thead><tbody>');
       list.forEach(function (it) {
@@ -1017,7 +1041,7 @@
         var empStr = (it.employees || []).map(function (e) { return e.name || e.id; }).join(', ');
         var opStr = (it.operations || []).map(function (o) { return o.code; }).filter(Boolean).join(', ');
         html.push('<tr>'
-          + '<td><b>' + esc(it.kpNo || '—') + '</b></td>'
+          + '<td style="white-space:nowrap"><b>' + esc(it.kpNo || '—') + '</b></td>'
           + '<td><span class="tag ' + stCls + '">' + esc(t('st' + it.status)) + '</span></td>'
           + '<td>' + esc(it.pu) + '</td>'
           + '<td>' + esc(empStr) + '</td>'
@@ -1028,7 +1052,8 @@
           + '<td><span class="tag t-info">' + esc(m.counterCheck) + '</span></td>'
           + '<td style="white-space:nowrap">'
           + '<button class="sm primary" data-rev="' + esc(it.id) + '">' + esc(t('btnReview')) + '</button> '
-          + (it.status !== 'APPROVED' ? '<button class="sm" data-edit="' + esc(it.id) + '">' + esc(t('btnEdit')) + '</button>' : '')
+          + (it.status !== 'APPROVED' ? '<button class="sm" data-edit="' + esc(it.id) + '">' + esc(t('btnEdit')) + '</button> ' : '')
+          + (it.status === 'DRAFT' ? '<button class="sm bad" data-del="' + esc(it.id) + '">' + esc(t('btnDelDraft')) + '</button>' : '')
           + '</td></tr>');
       });
       html.push('</tbody></table></div></div>');
@@ -1045,6 +1070,14 @@
       b.onclick = function () {
         var it = S.items.find(function (x) { return x.id === b.getAttribute('data-edit'); });
         if (it) { S.form = JSON.parse(JSON.stringify(it)); S.tab = 'form'; renderTabs(); renderMain(); }
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-del]'), function (b) {
+      b.onclick = async function () {
+        await deleteDraftItem(b.getAttribute('data-del'));
+        toast(t('deletedMsg'));
+        renderTabs();
+        renderQueueTab();
       };
     });
   }
@@ -1076,48 +1109,76 @@
     parts.push('<div class="metrics-strip">' + renderMetricsStripHtml(m) + '</div>');
 
     if (dups.length) {
+      var dupRows = dups.slice(0, 6).map(function (d) {
+        return '<tr><td><span class="tag ' + (d.matchType === 'EXACT' ? 't-bad' : 't-warn') + '">' + esc(d.matchType) + '</span></td>'
+          + '<td><b>' + esc(d.matchedCode) + '</b></td><td>' + esc(d.kpNo || d.source) + '</td><td>' + esc(d.period) + '</td>'
+          + '<td>' + esc(d.pu + (d.projectName ? ' · ' + d.projectName : '')) + '</td></tr>';
+      }).join('');
       parts.push('<div class="alert warn" style="margin-top:10px"><b>⚠ ' + esc(t('dupFound', { n: dups.length })) + '</b>'
-        + (it.dupOverrideReason ? '<div style="margin-top:4px"><b>Officer Override:</b> ' + esc(it.dupOverrideReason) + '</div>' : '')
+        + '<table style="margin-top:6px;background:var(--panel)"><tbody>' + dupRows + '</tbody></table>'
+        + (it.dupOverrideReason ? '<div style="margin-top:6px"><b>' + esc(t('dupOverrideLabel')) + ':</b> ' + esc(it.dupOverrideReason) + '</div>' : '')
         + '</div>');
     }
 
     parts.push('<h3>' + esc(t('secHeader')) + '</h3>');
     parts.push('<div class="small"><b>' + esc(t('fEmployees')) + ':</b> ' + esc((it.employees || []).map(function (e) { return (e.id ? e.id + ' - ' : '') + e.name; }).join(' | ')) + '</div>');
-    parts.push('<div class="small"><b>' + esc(t('fDate')) + ':</b> ' + esc(C.fmtDisplayDate(m.kaizenDate)) + (it.reviewedBy ? ' · <b>Reviewed by:</b> ' + esc(it.reviewedBy) : '') + '</div>');
+    parts.push('<div class="small"><b>' + esc(t('fDate')) + ':</b> ' + esc(C.fmtDisplayDate(m.kaizenDate)) + (it.reviewedBy ? ' · <b>Reviewed:</b> ' + esc(it.reviewedBy) : '') + '</div>');
+    if (it.reviewComment) {
+      parts.push('<div class="alert ' + (it.status === 'REJECTED' ? 'bad' : 'warn') + '" style="margin-top:6px"><b>💬 ' + esc(t('reviewNoteLabel')) + ':</b> ' + esc(it.reviewComment) + '</div>');
+    }
 
-    parts.push('<h3>' + esc(t('secOps')) + '</h3><table><thead><tr><th>Opn</th><th>Code</th><th>Description</th><th class="n">SMV</th><th>Styles</th></tr></thead><tbody>'
+    parts.push('<h3>' + esc(t('secOps')) + '</h3><table><thead><tr><th>' + esc(t('colOpnNo')) + '</th><th>' + esc(t('colOp')) + '</th><th>' + esc(t('colOpDesc')) + '</th><th class="n">SMV</th><th>' + esc(t('colStyle')) + '</th></tr></thead><tbody>'
       + (it.operations || []).map(function (o) {
         return '<tr><td>' + esc(o.opnNo) + '</td><td><b>' + esc(o.code) + '</b></td><td>' + esc(o.desc) + '</td><td class="n">' + esc(o.smv) + '</td><td>' + esc((o.styles || []).join(', ')) + '</td></tr>';
       }).join('') + '</tbody></table>');
 
-    if (it.problemStatement || it.beforeDesc || it.afterDesc) {
+    function vidHtml(v) {
+      if (!v) return '';
+      var isUrl = /^https?:\/\//i.test(v);
+      return '<div class="small" style="margin-top:4px">🎬 ' + (isUrl ? ('<a href="' + esc(v) + '" target="_blank" rel="noopener">' + esc(v) + '</a>') : esc(v)) + '</div>';
+    }
+    if (it.problemStatement || it.beforeDesc || it.afterDesc || it.videoBefore || it.videoAfter || (it.imagesBefore && it.imagesBefore.length) || (it.imagesAfter && it.imagesAfter.length)) {
       parts.push('<h3>' + esc(t('secEvidence')) + '</h3>');
-      if (it.problemStatement) parts.push('<div class="small"><b>Problem:</b> ' + esc(it.problemStatement) + '</div>');
-      parts.push('<div class="grid2" style="margin-top:6px"><div class="mbox"><div class="ml">BEFORE</div><div>' + esc(it.beforeDesc || '—') + '</div><div class="thumbs" id="dImgB"></div></div>'
-        + '<div class="mbox"><div class="ml">AFTER</div><div>' + esc(it.afterDesc || '—') + '</div><div class="thumbs" id="dImgA"></div></div></div>');
+      if (it.problemStatement) parts.push('<div class="small"><b>' + esc(t('fProblem')) + ':</b> ' + esc(it.problemStatement) + '</div>');
+      parts.push('<div class="grid2" style="margin-top:6px"><div class="mbox"><div class="ml">BEFORE</div><div>' + esc(it.beforeDesc || '—') + '</div>' + vidHtml(it.videoBefore) + '<div class="thumbs" id="dImgB"></div></div>'
+        + '<div class="mbox"><div class="ml">AFTER</div><div>' + esc(it.afterDesc || '—') + '</div>' + vidHtml(it.videoAfter) + '<div class="thumbs" id="dImgA"></div></div></div>');
     }
 
     if ((it.gsdBefore && it.gsdBefore.length) || (it.gsdAfter && it.gsdAfter.length)) {
+      function gsdTbl(rows) {
+        if (!rows || !rows.length) return '<div class="small muted">—</div>';
+        return '<div class="scroll" style="max-height:220px"><table><thead><tr><th>Code</th><th class="n">F</th><th>Desc</th><th class="n">SAM</th></tr></thead><tbody>'
+          + rows.map(function (r) {
+            return '<tr><td>' + esc(r.code) + '</td><td class="n">' + r.freq + '</td><td class="small">' + esc(r.desc) + '</td><td class="n">' + r.sam + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
       parts.push('<h3>' + esc(t('secGsd')) + '</h3><div class="grid2">'
-        + '<div><b>Before (' + C.sumGsdSam(it.gsdBefore).toFixed(4) + ')</b><div class="small muted">' + (it.gsdBefore || []).length + ' motions</div></div>'
-        + '<div><b>After (' + C.sumGsdSam(it.gsdAfter).toFixed(4) + ')</b><div class="small muted">' + (it.gsdAfter || []).length + ' motions</div></div></div>');
-    }
-
-    if (canApprove) {
-      parts.push('<div class="card no-print" style="margin-top:14px;border-color:var(--accent)">'
-        + '<div class="fld"><label>' + esc(t('reviewNoteLabel')) + '</label><textarea id="dRevNote" placeholder="' + esc(t('reviewNotePh')) + '">' + esc(it.reviewComment || '') + '</textarea></div>'
-        + '<div class="row" style="margin-top:10px">'
-        + '<button class="ok" id="dBtnApp">' + esc(t('btnApprove')) + '</button>'
-        + '<button class="warn" id="dBtnRev">' + esc(t('btnRevision')) + '</button>'
-        + '<button class="bad" id="dBtnRej">' + esc(t('btnReject')) + '</button>'
-        + '</div></div>');
+        + '<div><b>Before (' + C.sumGsdSam(it.gsdBefore).toFixed(4) + ')</b>' + gsdTbl(it.gsdBefore) + '</div>'
+        + '<div><b>After (' + C.sumGsdSam(it.gsdAfter).toFixed(4) + ')</b>' + gsdTbl(it.gsdAfter) + '</div></div>');
     }
 
     $('dBody').innerHTML = parts.join('');
+    var foot = $('dFoot');
+    if (canApprove) {
+      foot.hidden = false;
+      foot.innerHTML = '<div class="fld" style="margin-bottom:8px"><label>' + esc(t('reviewNoteLabel')) + '</label>'
+        + '<textarea id="dRevNote" rows="2" style="min-height:46px" placeholder="' + esc(t('reviewNotePh')) + '">' + esc(it.reviewComment || '') + '</textarea></div>'
+        + '<div class="row">'
+        + '<button class="ok" id="dBtnApp">' + esc(t('btnApprove')) + '</button>'
+        + '<button class="warn" id="dBtnRev">' + esc(t('btnRevision')) + '</button>'
+        + '<button class="bad" id="dBtnRej">' + esc(t('btnReject')) + '</button>'
+        + '</div>';
+    } else if ((S.user.role === 'sup' || S.user.role === 'pucoord' || S.user.role === 'master') && it.status === 'REJECTED') {
+      foot.hidden = false;
+      foot.innerHTML = '<div class="row"><button class="warn" id="dBtnReopen">' + esc(t('btnReopen')) + '</button></div>';
+    } else {
+      foot.hidden = true;
+      foot.innerHTML = '';
+    }
     $('scrim').classList.add('on');
     $('drawer').classList.add('on');
 
-    // Load images async
+    // Load images async + bind lightbox zoom
     ['Before', 'After'].forEach(async function (side) {
       var box = $('dImg' + side[0]);
       if (!box) return;
@@ -1125,10 +1186,24 @@
       var out = [];
       for (var i = 0; i < imgs.length; i++) {
         var src = await resolveMediaSrc(imgs[i]);
-        if (src) out.push('<div class="thumb"><img src="' + esc(src) + '"></div>');
+        if (src) out.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"></div>');
       }
       box.innerHTML = out.join('');
+      [].forEach.call(box.querySelectorAll('img[data-zoom]'), function (im) {
+        im.onclick = function () { openLightbox(im.getAttribute('data-zoom')); };
+      });
     });
+
+    if ($('dBtnReopen')) {
+      $('dBtnReopen').onclick = async function () {
+        it.status = 'REVISION';
+        await saveItem(it, 'REOPEN');
+        toast(t('reopenedMsg'));
+        closeDrawer();
+        renderTabs();
+        renderMain();
+      };
+    }
 
     $('dExpXl').onclick = async function () {
       busyOn(t('busyExport'));
@@ -1242,9 +1317,9 @@
       + '</div>');
 
     html.push('<div class="row small muted" style="margin-bottom:8px">'
-      + '<span><b>' + filtered.length + '</b> records</span>'
+      + '<span><b>' + filtered.length + '</b> ' + esc(t('lblRecords')) + '</span>'
       + '<span>· SAH (6M): <b style="color:var(--ok)">' + C.roundN(totSah, 2).toLocaleString() + '</b></span>'
-      + '<span>· Cost (USD): <b>' + C.roundN(totUsd, 2).toLocaleString() + '</b></span>'
+      + '<span>· USD: <b>' + C.roundN(totUsd, 2).toLocaleString() + '</b></span>'
       + '</div>');
 
     if (!filtered.length) {
@@ -1255,7 +1330,7 @@
         + '<th>' + esc(t('colEmp')) + '</th><th>' + esc(t('colOp')) + '</th><th>' + esc(t('colProj')) + '</th>'
         + '<th>' + esc(t('colDate')) + '</th><th class="n">' + esc(t('colSamBA')) + '</th><th class="n">' + esc(t('colQty')) + '</th>'
         + '<th class="n">' + esc(t('colProd')) + '</th><th class="n">' + esc(t('colSah')) + '</th><th>' + esc(t('colTier')) + '</th>'
-        + '<th>' + esc(t('colMilestone')) + '</th><th>' + esc(t('colAction')) + '</th></tr></thead><tbody>');
+        + '<th>' + esc(S.sumSub === 'approved' ? t('colMilestone') : t('colRejReason')) + '</th><th>' + esc(t('colAction')) + '</th></tr></thead><tbody>');
 
       filtered.slice(0, 300).forEach(function (it, idx) {
         var m = C.calcMetrics(it, S.cfg);
@@ -1264,7 +1339,7 @@
         var tierCls = m.counterCheck === 'Token/Quarterly' ? 't-ok' : (m.counterCheck === 'Token' ? 't-info' : (m.counterCheck === '6S' ? 't-warn' : 't-mute'));
         html.push('<tr>'
           + '<td>' + (idx + 1) + '</td>'
-          + '<td><b>' + esc(it.kpNo || '—') + '</b></td>'
+          + '<td style="white-space:nowrap"><b>' + esc(it.kpNo || '—') + '</b></td>'
           + '<td>' + esc(it.pu) + '</td>'
           + '<td class="small">' + esc(empStr) + '</td>'
           + '<td class="small" style="white-space:pre-line">' + esc(opStr) + '</td>'
@@ -1370,8 +1445,8 @@
 
     var html = [];
     html.push('<div class="kpis">'
-      + '<div class="kpi"><div class="lbl">' + esc(t('kpiApproved')) + '</div><div class="val">' + a.counts.approved + '</div><div class="sub">Rejected: ' + a.counts.rejected + ' · Drafts: ' + a.counts.drafts + '</div></div>'
-      + '<div class="kpi"><div class="lbl">' + esc(t('kpiSah')) + '</div><div class="val" style="color:var(--ok)">' + a.totalSah.toLocaleString() + '</div><div class="sub">6-Month SAH basis</div></div>'
+      + '<div class="kpi"><div class="lbl">' + esc(t('kpiApproved')) + '</div><div class="val">' + a.counts.approved + '</div><div class="sub">' + esc(t('lblRejDraft', { r: a.counts.rejected, d: a.counts.drafts })) + '</div></div>'
+      + '<div class="kpi"><div class="lbl">' + esc(t('kpiSah')) + '</div><div class="val" style="color:var(--ok)">' + a.totalSah.toLocaleString() + '</div><div class="sub">' + esc(t('lblSahBasis')) + '</div></div>'
       + '<div class="kpi"><div class="lbl">' + esc(t('kpiCost')) + '</div><div class="val">$' + a.totalCostUsd.toLocaleString() + '</div><div class="sub">' + a.totalCostVnd.toLocaleString() + ' VND</div></div>'
       + '<div class="kpi"><div class="lbl">' + esc(t('kpiPending')) + '</div><div class="val" style="color:var(--warn)">' + a.counts.pending + '</div><div class="sub">Token/Quarterly: ' + (a.byTier['Token/Quarterly'] || 0) + '</div></div>'
       + '</div>');
@@ -1409,13 +1484,13 @@
 
     // Quarterly Awardees & Leaderboard
     html.push('<div class="grid2">');
-    html.push('<div class="card"><h2>' + esc(t('cardAwardees')) + ' (' + a.awardees.length + ')</h2><div class="scroll" style="max-height:300px"><table><thead><tr><th>KP</th><th>PU</th><th>Employee</th><th class="n">% Prod</th><th class="n">SAH 6M</th></tr></thead><tbody>'
+    html.push('<div class="card"><h2>' + esc(t('cardAwardees')) + ' (' + a.awardees.length + ')</h2><div class="scroll" style="max-height:300px"><table><thead><tr><th>' + esc(t('colKp')) + '</th><th>' + esc(t('colPu')) + '</th><th>' + esc(t('colEmp')) + '</th><th class="n">' + esc(t('colProd')) + '</th><th class="n">' + esc(t('colSah')) + '</th></tr></thead><tbody>'
       + a.awardees.slice(0, 30).map(function (it) {
         var emp = (it.employees || []).map(function (e) { return e.name; }).join(', ');
-        return '<tr><td><b>' + esc(it.kpNo) + '</b></td><td>' + esc(it.pu) + '</td><td class="small">' + esc(emp) + '</td><td class="n">' + (it._m.pctProd * 100).toFixed(0) + '%</td><td class="n"><b>' + it._m.sahSaving.toLocaleString() + '</b></td></tr>';
+        return '<tr><td style="white-space:nowrap"><b>' + esc(it.kpNo) + '</b></td><td>' + esc(it.pu) + '</td><td class="small">' + esc(emp) + '</td><td class="n">' + (it._m.pctProd * 100).toFixed(0) + '%</td><td class="n"><b>' + it._m.sahSaving.toLocaleString() + '</b></td></tr>';
       }).join('') + '</tbody></table></div></div>');
 
-    html.push('<div class="card"><h2>' + esc(t('cardLeader')) + '</h2><div class="scroll" style="max-height:300px"><table><thead><tr><th>#</th><th>Employee</th><th>PU</th><th class="n">KZ</th><th class="n">SAH 6M</th></tr></thead><tbody>'
+    html.push('<div class="card"><h2>' + esc(t('cardLeader')) + '</h2><div class="scroll" style="max-height:300px"><table><thead><tr><th>#</th><th>' + esc(t('colEmp')) + '</th><th>' + esc(t('colPu')) + '</th><th class="n">KZ</th><th class="n">' + esc(t('colSah')) + '</th></tr></thead><tbody>'
       + a.leaderboard.map(function (e, i) {
         return '<tr><td>' + (i + 1) + '</td><td>' + esc(e.name) + ' <span class="muted small">' + esc(e.id) + '</span></td><td>' + esc(e.pu) + '</td><td class="n">' + e.count + '</td><td class="n"><b>' + e.sah.toLocaleString() + '</b></td></tr>';
       }).join('') + '</tbody></table></div></div>');
@@ -1574,6 +1649,7 @@
     $('bLogout').hidden = false;
     if (S.user.role === 'master') S.sumPu = '';
     else S.sumPu = S.user.pu;
+    S.qFilter = S.user.role === 'officer' ? 'mine' : 'pending';
     S.tab = S.user.role === 'officer' ? 'form' : (S.user.role === 'sup' ? 'queue' : 'summary');
     await loadAllData();
     if (S.prevKzDir && !S.prevKzStats && S.prevKzDir.queryPermission) {
@@ -1718,6 +1794,7 @@
     $('bLogout').onclick = function () { $('loginModal').hidden = false; renderTabs(); };
     $('dClose').onclick = closeDrawer;
     $('scrim').onclick = closeDrawer;
+    $('lightbox').onclick = function () { $('lightbox').hidden = true; };
 
     // 2. Now asynchronously check remembered handles in IndexedDB (never blocks Login render)
     try {

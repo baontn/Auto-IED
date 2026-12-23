@@ -89,6 +89,8 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .drawer.on{transform:none;visibility:visible}
 .drawer header{position:static;border-bottom:1px solid var(--line);box-shadow:none;padding:12px 16px}.drawer header h2{margin:0;font-size:16px;flex:1}
 .drawer .body{padding:14px 16px;overflow:auto;flex:1}
+.drawer .foot{border-top:1px solid var(--line);padding:10px 16px;background:var(--panel);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:80;padding:24px;cursor:zoom-out}.lightbox[hidden]{display:none!important}.lightbox img{max-width:95vw;max-height:92vh;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
 /* Busy indicator */
 #busyBar{position:fixed;top:0;left:0;right:0;height:3px;background:var(--accent);z-index:99;display:none}
 #busyPill{position:fixed;bottom:16px;right:16px;background:var(--panel);border:1px solid var(--accent);border-radius:999px;padding:6px 14px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;align-items:center;gap:8px;z-index:99;font-size:13px;font-weight:600}
@@ -157,7 +159,9 @@ td.n,th.n{text-align:right;white-space:nowrap}
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true">
   <header><h2 id="dTitle"></h2><button id="dClose" class="sm">✕</button></header>
   <div class="body" id="dBody"></div>
+  <div class="foot no-print" id="dFoot" hidden></div>
 </aside>
+<div class="lightbox" id="lightbox" hidden><img id="lbImg" alt="Preview"></div>
 
 <datalist id="dlStyles"></datalist>
 <datalist id="dlOps"></datalist>

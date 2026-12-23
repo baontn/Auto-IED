@@ -359,9 +359,9 @@
       hits.push(obj);
     }
 
-    // 1. Check current system items (excluding self & rejected)
+    // 1. Check current system items (excluding self, drafts & rejected)
     (allItems || []).forEach(function (it) {
-      if (!it || it.id === currentId || it.status === 'REJECTED') return;
+      if (!it || it.id === currentId || it.status === 'REJECTED' || it.status === 'DRAFT') return;
       var itCodes = (it.operations || []).map(function (o) { return normOpCode(o.code); }).filter(Boolean);
       codes.forEach(function (c) {
         itCodes.forEach(function (ic) {
