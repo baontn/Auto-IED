@@ -1368,32 +1368,50 @@
     return rows;
   }
 
+  // Normalize PU names so aliases like "PU2 INT" and "PU2 Intimate" merge cleanly
+  function normalizePU(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const u = s.toUpperCase().replace(/[\s_-]+/g, ' ').trim();
+    if (/^PU\s*2\s*(INT|INTIMATE)$/.test(u)) return 'PU2 Intimate';
+    if (/^PU\s*2\s*(SPT|SPORT|SPORTS)$/.test(u)) return 'PU2 Sport';
+    if (/^PU\s*1$/.test(u)) return 'PU1';
+    if (/^PU\s*3$/.test(u)) return 'PU3';
+    return s;
+  }
+
   // Build progress summary by PU across planned styles:
   //   - complete: styles already in MK026 (not pending DB1/DB2) OR saved by IE in the app
+  //   - waiting:  styles sent to Main PU and currently PENDING approval
   //   - mk023:    pending styles in DB1 (MK023)
   //   - costing:  pending styles in DB2 (Costing)
   //   - other:    planned styles not yet classified in DB1/DB2/MK026
-  // opts: { wkEnd: null (all plan) | serialNumber, inclBase: false }
+  // opts: { wkStart: null | serialNumber, wkEnd: null | serialNumber, inclBase: false, reviews: {} }
   function computeStatusByPU(spStyles, consoByStyle, newStylesMeta, savedStyles, pusOfStyleFn, opts) {
     const o = opts || {};
+    const wkStart = (o.wkStart !== null && o.wkStart !== undefined) ? o.wkStart : null;
     const wkEnd = (o.wkEnd !== null && o.wkEnd !== undefined) ? o.wkEnd : null;
     const inclBase = !!o.inclBase;
+    const reviews = o.reviews || {};
 
     const byPu = {};
     const ensure = pu => {
-      if (!byPu[pu]) byPu[pu] = { pu, total: 0, complete: 0, mk026: 0, ieSaved: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
-      return byPu[pu];
+      const k = normalizePU(pu) || 'ALL';
+      if (!byPu[k]) byPu[k] = { pu: k, total: 0, complete: 0, mk026: 0, ieSaved: 0, waiting: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
+      return byPu[k];
     };
 
-    const totals = { pu: 'ALL', total: 0, complete: 0, mk026: 0, ieSaved: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
+    const totals = { pu: 'ALL', total: 0, complete: 0, mk026: 0, ieSaved: 0, waiting: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
 
     for (const [sk, rec] of Object.entries(spStyles || {})) {
-      if (wkEnd !== null && rec.firstDate !== null && rec.firstDate !== undefined && rec.firstDate > wkEnd) continue;
+      if (wkStart !== null && (rec.firstDate === null || rec.firstDate === undefined || rec.firstDate < wkStart)) continue;
+      if (wkEnd !== null && (rec.firstDate === null || rec.firstDate === undefined || rec.firstDate > wkEnd)) continue;
       if (rec.baseline && !inclBase) continue;
 
       const ns = newStylesMeta ? newStylesMeta[sk] : null;
       const ds = ns ? String(ns.dataSource || '') : '';
       const isSaved = !!(savedStyles && savedStyles[sk] && savedStyles[sk].savedAt);
+      const isWaiting = !!(reviews[sk] && reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);
       const consoEntry = consoByStyle ? consoByStyle[sk] : null;
@@ -1401,17 +1419,19 @@
 
       let stage = 'other';
       if (isSaved) stage = 'ieSaved';
+      else if (isWaiting) stage = 'waiting';
       else if (isCosting) stage = 'costing';
       else if (isMk023) stage = 'mk023';
       else if (hasMk026Ops || /DB3|MK026/i.test(ds)) stage = 'mk026';
 
       const pus = (pusOfStyleFn ? pusOfStyleFn(rec) : ['ALL']);
-      const puList = (pus && pus.length) ? pus : ['ALL'];
+      const puList = [...new Set(((pus && pus.length) ? pus : ['ALL']).map(p => normalizePU(p) || 'ALL'))];
 
       const addTo = bucket => {
         bucket.total++;
         if (stage === 'mk026') { bucket.complete++; bucket.mk026++; }
         else if (stage === 'ieSaved') { bucket.complete++; bucket.ieSaved++; }
+        else if (stage === 'waiting') bucket.waiting++;
         else if (stage === 'mk023') bucket.mk023++;
         else if (stage === 'costing') bucket.costing++;
         else bucket.other++;
@@ -1512,7 +1532,7 @@
     STANDARD_SAVING_RULES,
     pad, K, cleanGxCode, num, round4,
     toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
-    mapDepartment, findHeader,
+    mapDepartment, normalizePU, findHeader,
     parseDataConso, buildCoreLibrary,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,

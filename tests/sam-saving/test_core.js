@@ -384,4 +384,29 @@ test('checkCrossPuRule enforces PU1 (VSS/PNK/AEO), PU3 (UQO), and PU2 (remaining
   assert.strictEqual(r6.defaultTarget, 'PU1');
 });
 
+test('normalizePU unifies PU2 INT / PU2 Intimate and computeStatusByPU tracks Waiting Approval + current week only', () => {
+  assert.strictEqual(C.normalizePU('PU2 INT'), 'PU2 Intimate');
+  assert.strictEqual(C.normalizePU('pu2 intimate'), 'PU2 Intimate');
+  assert.strictEqual(C.normalizePU('PU2 SPORT'), 'PU2 Sport');
+  assert.strictEqual(C.normalizePU('PU2 SPT'), 'PU2 Sport');
+
+  const spStyles = {
+    S_WK_OK:   { style: 'S_WK_OK',   firstDate: 46010, firstLines: ['G01'] },
+    S_WK_WAIT: { style: 'S_WK_WAIT', firstDate: 46012, firstLines: ['G02'] },
+    S_OLD:     { style: 'S_OLD',     firstDate: 46000, firstLines: ['G03'] }
+  };
+  const consoByStyle = { S_WK_OK: { ops: [{ code: 'OP1', verA: 1.0, mk: 0.8 }] } };
+  const nsMeta = { S_WK_WAIT: { dataSource: 'DB2 (Costing)' }, S_OLD: { dataSource: 'DB2 (Costing)' } };
+  const reviews = { S_WK_WAIT: { status: 'PENDING', targetPu: 'PU1' } };
+  const pusOf = r => r.firstLines[0] === 'G01' ? ['PU2 INT'] : ['PU2 Intimate'];
+
+  const res = C.computeStatusByPU(spStyles, consoByStyle, nsMeta, {}, pusOf, { wkStart: 46009, wkEnd: 46015, reviews });
+  assert.strictEqual(res.byPu.length, 1); // PU2 INT and PU2 Intimate merged!
+  assert.strictEqual(res.byPu[0].pu, 'PU2 Intimate');
+  assert.strictEqual(res.byPu[0].total, 2); // S_OLD outside current week excluded!
+  assert.strictEqual(res.byPu[0].complete, 1);
+  assert.strictEqual(res.byPu[0].waiting, 1);
+  assert.strictEqual(res.byPu[0].pct, 50);
+});
+
 console.log(`All ${passed} tests passed!`);

@@ -61,7 +61,7 @@ def main():
             # 1. Login / Setup screen
             page.fill("#lgName", "Demo IE")
             if page.locator("#lgPu").count() > 0:
-                page.select_option("#lgPu", "PU2 INT")
+                page.select_option("#lgPu", "PU2 Intimate")
             clear_toasts(page)
             page.locator("#login .modal").screenshot(path=str(OUT_DIR / "ss-01-login.png"))
             print("Captured ss-01-login.png")

@@ -96,7 +96,9 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 .kpi.pu-card.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0;display:flex}
 .bar i{display:block;height:100%}
-.bar i.b-ok{background:var(--ok)}.bar i.b-mk{background:var(--info)}.bar i.b-cs{background:var(--warn)}
+.bar i.b-ok{background:var(--ok)}.bar i.b-wait{background:#7c3aed}.bar i.b-mk{background:var(--info)}.bar i.b-cs{background:var(--warn)}
+.t-wait{background:#f3e8ff;color:#7c3aed}
+@media (prefers-color-scheme:dark){.t-wait{background:#2e1a4a;color:#c4b5fd}.bar i.b-wait{background:#a78bfa}}
 .pu-counts{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:4px;font-size:12px}
 .tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:66vh}
 .dash-gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
@@ -147,8 +149,8 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <label><span data-i18n="puLabel"></span>
       <select id="lgPu">
         <option value="PU1">PU1</option>
-        <option value="PU2 INT">PU2 INT</option>
-        <option value="PU2 SPORT">PU2 SPORT</option>
+        <option value="PU2 Intimate">PU2 Intimate</option>
+        <option value="PU2 Sport">PU2 Sport</option>
         <option value="PU3">PU3</option>
         <option value="ALL">All PUs</option>
       </select>
@@ -172,8 +174,8 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <label><span data-i18n="puLabel"></span>
       <select id="stPu">
         <option value="PU1">PU1</option>
-        <option value="PU2 INT">PU2 INT</option>
-        <option value="PU2 SPORT">PU2 SPORT</option>
+        <option value="PU2 Intimate">PU2 Intimate</option>
+        <option value="PU2 Sport">PU2 Sport</option>
         <option value="PU3">PU3</option>
         <option value="ALL">All PUs</option>
       </select>
@@ -373,13 +375,14 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   <div class="row">
     <b data-i18n="styles"></b>
     <select id="fScope">
-      <option value="ALL" data-i18n="dashScopeAll"></option>
       <option value="WEEK" data-i18n="dashScopeWeek"></option>
+      <option value="ALL" data-i18n="dashScopeAll"></option>
     </select>
     <select id="fPU"></select>
     <select id="fSt">
       <option value="" data-i18n="allStatus"></option>
       <option value="COMPLETE" data-i18n="stComplete"></option>
+      <option value="WAITING" data-i18n="stWaiting"></option>
       <option value="MK023" data-i18n="stMk023"></option>
       <option value="COSTING" data-i18n="stCosting"></option>
     </select>
@@ -1781,32 +1784,50 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     return rows;
   }
 
+  // Normalize PU names so aliases like "PU2 INT" and "PU2 Intimate" merge cleanly
+  function normalizePU(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const u = s.toUpperCase().replace(/[\s_-]+/g, ' ').trim();
+    if (/^PU\s*2\s*(INT|INTIMATE)$/.test(u)) return 'PU2 Intimate';
+    if (/^PU\s*2\s*(SPT|SPORT|SPORTS)$/.test(u)) return 'PU2 Sport';
+    if (/^PU\s*1$/.test(u)) return 'PU1';
+    if (/^PU\s*3$/.test(u)) return 'PU3';
+    return s;
+  }
+
   // Build progress summary by PU across planned styles:
   //   - complete: styles already in MK026 (not pending DB1/DB2) OR saved by IE in the app
+  //   - waiting:  styles sent to Main PU and currently PENDING approval
   //   - mk023:    pending styles in DB1 (MK023)
   //   - costing:  pending styles in DB2 (Costing)
   //   - other:    planned styles not yet classified in DB1/DB2/MK026
-  // opts: { wkEnd: null (all plan) | serialNumber, inclBase: false }
+  // opts: { wkStart: null | serialNumber, wkEnd: null | serialNumber, inclBase: false, reviews: {} }
   function computeStatusByPU(spStyles, consoByStyle, newStylesMeta, savedStyles, pusOfStyleFn, opts) {
     const o = opts || {};
+    const wkStart = (o.wkStart !== null && o.wkStart !== undefined) ? o.wkStart : null;
     const wkEnd = (o.wkEnd !== null && o.wkEnd !== undefined) ? o.wkEnd : null;
     const inclBase = !!o.inclBase;
+    const reviews = o.reviews || {};
 
     const byPu = {};
     const ensure = pu => {
-      if (!byPu[pu]) byPu[pu] = { pu, total: 0, complete: 0, mk026: 0, ieSaved: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
-      return byPu[pu];
+      const k = normalizePU(pu) || 'ALL';
+      if (!byPu[k]) byPu[k] = { pu: k, total: 0, complete: 0, mk026: 0, ieSaved: 0, waiting: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
+      return byPu[k];
     };
 
-    const totals = { pu: 'ALL', total: 0, complete: 0, mk026: 0, ieSaved: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
+    const totals = { pu: 'ALL', total: 0, complete: 0, mk026: 0, ieSaved: 0, waiting: 0, mk023: 0, costing: 0, other: 0, pct: 0 };
 
     for (const [sk, rec] of Object.entries(spStyles || {})) {
-      if (wkEnd !== null && rec.firstDate !== null && rec.firstDate !== undefined && rec.firstDate > wkEnd) continue;
+      if (wkStart !== null && (rec.firstDate === null || rec.firstDate === undefined || rec.firstDate < wkStart)) continue;
+      if (wkEnd !== null && (rec.firstDate === null || rec.firstDate === undefined || rec.firstDate > wkEnd)) continue;
       if (rec.baseline && !inclBase) continue;
 
       const ns = newStylesMeta ? newStylesMeta[sk] : null;
       const ds = ns ? String(ns.dataSource || '') : '';
       const isSaved = !!(savedStyles && savedStyles[sk] && savedStyles[sk].savedAt);
+      const isWaiting = !!(reviews[sk] && reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);
       const consoEntry = consoByStyle ? consoByStyle[sk] : null;
@@ -1814,17 +1835,19 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 
       let stage = 'other';
       if (isSaved) stage = 'ieSaved';
+      else if (isWaiting) stage = 'waiting';
       else if (isCosting) stage = 'costing';
       else if (isMk023) stage = 'mk023';
       else if (hasMk026Ops || /DB3|MK026/i.test(ds)) stage = 'mk026';
 
       const pus = (pusOfStyleFn ? pusOfStyleFn(rec) : ['ALL']);
-      const puList = (pus && pus.length) ? pus : ['ALL'];
+      const puList = [...new Set(((pus && pus.length) ? pus : ['ALL']).map(p => normalizePU(p) || 'ALL'))];
 
       const addTo = bucket => {
         bucket.total++;
         if (stage === 'mk026') { bucket.complete++; bucket.mk026++; }
         else if (stage === 'ieSaved') { bucket.complete++; bucket.ieSaved++; }
+        else if (stage === 'waiting') bucket.waiting++;
         else if (stage === 'mk023') bucket.mk023++;
         else if (stage === 'costing') bucket.costing++;
         else bucket.other++;
@@ -1925,7 +1948,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     STANDARD_SAVING_RULES,
     pad, K, cleanGxCode, num, round4,
     toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
-    mapDepartment, findHeader,
+    mapDepartment, normalizePU, findHeader,
     parseDataConso, buildCoreLibrary,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,
@@ -2084,6 +2107,7 @@ const I18N = {
     loadMore: 'Show more…',
     stPctDone: '{0}% done',
     stComplete: 'Complete Saving',
+    stWaiting: 'Waiting Approval',
     stMk023: 'MK023 (DB1)',
     stCosting: 'Costing (DB2)',
     stOther: 'Other',
@@ -2246,6 +2270,7 @@ const I18N = {
     loadMore: 'Xem thêm…',
     stPctDone: 'Xong {0}%',
     stComplete: 'Hoàn tất Saving',
+    stWaiting: 'Chờ duyệt',
     stMk023: 'MK023 (DB1)',
     stCosting: 'Costing (DB2)',
     stOther: 'Khác',
@@ -2774,7 +2799,8 @@ const I18N = {
   /* ================= HELPERS FOR PU, LINES, STYLE LIST ================= */
   function puOfLine(ln) {
     const k = C.K(ln);
-    return S.lineMap[k] || (S.sp.lineUnit && S.sp.lineUnit[k]) || 'ALL';
+    const raw = S.lineMap[k] || (S.sp.lineUnit && S.sp.lineUnit[k]) || 'ALL';
+    return C.normalizePU(raw) || 'ALL';
   }
 
   function pusOfStyle(rec) {
@@ -2916,8 +2942,8 @@ const I18N = {
     fill($('detPU'), $('detPU').value, true);
 
     // Also sync Login & Settings PU selectors with real PUs from Plan/Linemapping
-    const userPuList = [...new Set([...(pus || []), 'PU1', 'PU2 INT', 'PU2 SPORT', 'PU3'])].filter(Boolean);
-    const curUserPu = (S.user && S.user.pu) || localStorage.getItem('ssUserPu') || userPuList[0] || 'PU1';
+    const userPuList = [...new Set([...(pus || []), 'PU1', 'PU2 Intimate', 'PU2 Sport', 'PU3'].map(p => C.normalizePU(p)).filter(Boolean))];
+    const curUserPu = C.normalizePU((S.user && S.user.pu) || localStorage.getItem('ssUserPu') || '') || userPuList[0] || 'PU1';
     [$('lgPu'), $('stPu')].forEach(sel => {
       if (!sel) return;
       sel.innerHTML = userPuList.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('') +
@@ -3119,8 +3145,8 @@ const I18N = {
     // Main PU cross-check review banner & action bar
     const lockInfo = isStyleLockedByReview(S.sel);
     const { locked, isMainPuUser, rule, rev, stylePu } = lockInfo;
-    const puPool = [...new Set([...(allPUs() || []), 'PU1', 'PU2 INT', 'PU2 SPORT', 'PU3'])].filter(p => p && p !== stylePu);
-    const curTarget = (rev && rev.targetPu) || rule.defaultTarget || puPool[0] || 'PU2 SPORT';
+    const puPool = [...new Set([...(allPUs() || []), 'PU1', 'PU2 Intimate', 'PU2 Sport', 'PU3'].map(p => C.normalizePU(p)))].filter(p => p && p !== stylePu);
+    const curTarget = C.normalizePU((rev && rev.targetPu) || rule.defaultTarget || '') || puPool[0] || 'PU2 Sport';
 
     let revBanner = '';
     if (rev && rev.status === 'APPROVED') {
@@ -4286,10 +4312,12 @@ const I18N = {
 
   /* ================= TAB 6: STATUS ================= */
   function getStatusRows(puFilter, scope) {
+    const wkStart = scope === 'WEEK' ? S.wkS : null;
     const wkEnd = scope === 'WEEK' ? (S.wkS + 6) : null;
     const out = [];
     for (const [sk, r] of Object.entries(S.sp.styles || {})) {
-      if (wkEnd !== null && r.firstDate !== null && r.firstDate !== undefined && r.firstDate > wkEnd) continue;
+      if (wkStart !== null && (r.firstDate === null || r.firstDate === undefined || r.firstDate < wkStart)) continue;
+      if (wkEnd !== null && (r.firstDate === null || r.firstDate === undefined || r.firstDate > wkEnd)) continue;
       if (r.baseline && !S.inclBase) continue;
       const pus = pusOfStyle(r);
       if (puFilter && !pus.includes(puFilter)) continue;
@@ -4297,6 +4325,7 @@ const I18N = {
       const ns = S.newStylesMeta[sk] || null;
       const ds = ns ? String(ns.dataSource || '') : '';
       const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt);
+      const isWaiting = !!(S.reviews[sk] && S.reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);
       const consoEntry = S.conso.byStyle[sk] || null;
@@ -4305,6 +4334,7 @@ const I18N = {
       let stage = 'OTHER';
       let stageLabel = t('stOther');
       if (isSaved) { stage = 'COMPLETE'; stageLabel = 'IE Saved'; }
+      else if (isWaiting) { stage = 'WAITING'; stageLabel = t('stWaiting') + (S.reviews[sk].targetPu ? ` (${S.reviews[sk].targetPu})` : ''); }
       else if (isCosting) { stage = 'COSTING'; stageLabel = t('stCosting'); }
       else if (isMk023) { stage = 'MK023'; stageLabel = t('stMk023'); }
       else if (hasMk026Ops || /DB3|MK026/i.test(ds)) { stage = 'COMPLETE'; stageLabel = 'MK026'; }
@@ -4352,14 +4382,15 @@ const I18N = {
         totalFinal,
         totalSaving,
         savingPct,
-        savedBy: isSaved ? (S.savedStyles[sk].savedBy || '') : (stageLabel === 'MK026' ? 'MK026 DB' : '')
+        savedBy: isSaved ? (S.savedStyles[sk].savedBy || '') : (isWaiting ? (S.reviews[sk].sentBy || '') : (stageLabel === 'MK026' ? 'MK026 DB' : ''))
       });
     }
     return out.sort((a, b) => (a.firstDate || 0) - (b.firstDate || 0) || a.style.localeCompare(b.style));
   }
 
   function renderStatus() {
-    const scope = ($('fScope') && $('fScope').value) || 'ALL';
+    const scope = ($('fScope') && $('fScope').value) || 'WEEK';
+    const wkStart = scope === 'WEEK' ? S.wkS : null;
     const wkEnd = scope === 'WEEK' ? (S.wkS + 6) : null;
     const puF = $('fPU').value;
     const stF = $('fSt').value;
@@ -4367,13 +4398,14 @@ const I18N = {
 
     const puProg = C.computeStatusByPU(
       S.sp.styles, S.conso.byStyle, S.newStylesMeta, S.savedStyles, pusOfStyle,
-      { wkEnd, inclBase: S.inclBase }
+      { wkStart, wkEnd, inclBase: S.inclBase, reviews: S.reviews }
     );
     S._lastStatusProg = puProg;
 
     const renderPuCard = (s, isTotal) => {
       const tagCls = s.pct >= 100 ? 't-ok' : s.pct >= 50 ? 't-warn' : 't-bad';
       const wOk = s.total > 0 ? (s.complete / s.total * 100).toFixed(1) : '0';
+      const wWt = s.total > 0 ? (s.waiting / s.total * 100).toFixed(1) : '0';
       const wMk = s.total > 0 ? (s.mk023 / s.total * 100).toFixed(1) : '0';
       const wCs = s.total > 0 ? (s.costing / s.total * 100).toFixed(1) : '0';
       const isSelected = isTotal ? !puF : (puF === s.pu);
@@ -4384,11 +4416,13 @@ const I18N = {
         <div class="muted small">${esc(t('stComplete'))}</div>
         <div class="bar">
           <i class="b-ok" style="width:${wOk}%" title="${esc(t('stComplete'))}: ${s.complete} (MK026: ${s.mk026}, IE: ${s.ieSaved})"></i>
+          <i class="b-wait" style="width:${wWt}%" title="${esc(t('stWaiting'))}: ${s.waiting}"></i>
           <i class="b-mk" style="width:${wMk}%" title="${esc(t('stMk023'))}: ${s.mk023}"></i>
           <i class="b-cs" style="width:${wCs}%" title="${esc(t('stCosting'))}: ${s.costing}"></i>
         </div>
         <div class="pu-counts">
           <span style="color:var(--ok)">● ${esc(t('stComplete'))}: <b>${s.complete}</b></span>
+          <span style="color:#7c3aed">● ${esc(t('stWaiting'))}: <b>${s.waiting}</b></span>
           <span style="color:var(--info)">● MK023: <b>${s.mk023}</b></span>
           <span style="color:var(--warn)">● Costing: <b>${s.costing}</b></span>
           ${s.other ? `<span class="muted">● ${esc(t('stOther'))}: <b>${s.other}</b></span>` : ''}
@@ -4424,6 +4458,7 @@ const I18N = {
       <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('kpiFinal'))}</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th><th>${esc(t('savedBy'))}</th>
     </tr></thead><tbody>` + rows.map(r => {
       const tag = r.stage === 'COMPLETE' ? `<span class="tag t-ok">${esc(r.stageLabel)}</span>`
+        : r.stage === 'WAITING' ? `<span class="tag t-wait">⏳ ${esc(r.stageLabel)}</span>`
         : r.stage === 'MK023' ? `<span class="tag t-info">${esc(r.stageLabel)}</span>`
         : r.stage === 'COSTING' ? `<span class="tag t-warn">${esc(r.stageLabel)}</span>`
         : `<span class="tag">${esc(r.stageLabel)}</span>`;
@@ -4528,13 +4563,13 @@ const I18N = {
     const wb = XLSX.utils.book_new();
     const prog = S._lastStatusProg;
     if (prog && prog.byPu.length) {
-      const s1 = [['PU', 'Total Styles', 'Complete Saving', 'MK026', 'IE Saved', 'MK023 (DB1)', 'Costing (DB2)', 'Other', '% Done']];
-      prog.byPu.forEach(p => s1.push([p.pu, p.total, p.complete, p.mk026, p.ieSaved, p.mk023, p.costing, p.other, p.pct]));
+      const s1 = [['PU', 'Total Styles', 'Complete Saving', 'MK026', 'IE Saved', 'Waiting Approval', 'MK023 (DB1)', 'Costing (DB2)', 'Other', '% Done']];
+      prog.byPu.forEach(p => s1.push([p.pu, p.total, p.complete, p.mk026, p.ieSaved, p.waiting || 0, p.mk023, p.costing, p.other, p.pct]));
       const t0 = prog.totals;
-      s1.push(['TOTAL', t0.total, t0.complete, t0.mk026, t0.ieSaved, t0.mk023, t0.costing, t0.other, t0.pct]);
+      s1.push(['TOTAL', t0.total, t0.complete, t0.mk026, t0.ieSaved, t0.waiting || 0, t0.mk023, t0.costing, t0.other, t0.pct]);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'Progress by PU');
     }
-    const rows = S._lastStatusRows || getStatusRows($('fPU').value, ($('fScope') && $('fScope').value) || 'ALL');
+    const rows = S._lastStatusRows || getStatusRows($('fPU').value, ($('fScope') && $('fScope').value) || 'WEEK');
     const aoa = [['PU', 'StyleNo', 'First Date', 'Lines', 'Stage', 'Total Ops', 'In Library', 'Need Saving', 'Version A SAM', 'Final SAM', 'Total Saving', 'Saving %', 'Saved By']];
     rows.forEach(r => {
       aoa.push([r.pu, r.style, C.fmtDate(r.firstDate), r.firstLines.join(', '), r.stageLabel, r.opsCount, r.inLibCount, r.needSavingCount, r.totalVerA ?? '', r.totalFinal ?? '', r.totalSaving, r.savingPct, r.savedBy]);

@@ -96,7 +96,9 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 .kpi.pu-card.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0;display:flex}
 .bar i{display:block;height:100%}
-.bar i.b-ok{background:var(--ok)}.bar i.b-mk{background:var(--info)}.bar i.b-cs{background:var(--warn)}
+.bar i.b-ok{background:var(--ok)}.bar i.b-wait{background:#7c3aed}.bar i.b-mk{background:var(--info)}.bar i.b-cs{background:var(--warn)}
+.t-wait{background:#f3e8ff;color:#7c3aed}
+@media (prefers-color-scheme:dark){.t-wait{background:#2e1a4a;color:#c4b5fd}.bar i.b-wait{background:#a78bfa}}
 .pu-counts{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:4px;font-size:12px}
 .tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:66vh}
 .dash-gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
@@ -147,8 +149,8 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <label><span data-i18n="puLabel"></span>
       <select id="lgPu">
         <option value="PU1">PU1</option>
-        <option value="PU2 INT">PU2 INT</option>
-        <option value="PU2 SPORT">PU2 SPORT</option>
+        <option value="PU2 Intimate">PU2 Intimate</option>
+        <option value="PU2 Sport">PU2 Sport</option>
         <option value="PU3">PU3</option>
         <option value="ALL">All PUs</option>
       </select>
@@ -172,8 +174,8 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <label><span data-i18n="puLabel"></span>
       <select id="stPu">
         <option value="PU1">PU1</option>
-        <option value="PU2 INT">PU2 INT</option>
-        <option value="PU2 SPORT">PU2 SPORT</option>
+        <option value="PU2 Intimate">PU2 Intimate</option>
+        <option value="PU2 Sport">PU2 Sport</option>
         <option value="PU3">PU3</option>
         <option value="ALL">All PUs</option>
       </select>
@@ -373,13 +375,14 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   <div class="row">
     <b data-i18n="styles"></b>
     <select id="fScope">
-      <option value="ALL" data-i18n="dashScopeAll"></option>
       <option value="WEEK" data-i18n="dashScopeWeek"></option>
+      <option value="ALL" data-i18n="dashScopeAll"></option>
     </select>
     <select id="fPU"></select>
     <select id="fSt">
       <option value="" data-i18n="allStatus"></option>
       <option value="COMPLETE" data-i18n="stComplete"></option>
+      <option value="WAITING" data-i18n="stWaiting"></option>
       <option value="MK023" data-i18n="stMk023"></option>
       <option value="COSTING" data-i18n="stCosting"></option>
     </select>
