@@ -1238,10 +1238,52 @@
 
     $('addOpBtn').onclick = function () {
       var n = f.operations.length + 1;
-      f.operations.push({ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [] });
+      var prevStyles = (f.operations[f.operations.length - 1] && f.operations[f.operations.length - 1].styles) || [];
+      f.operations.push({ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: prevStyles.slice() });
       f.gsdBlocks.push({ id: 'blk_' + Date.now(), label: 'OPN ' + n, before: [], after: [] });
       renderFormTab();
     };
+
+    function autoFillOpByNumber(idx) {
+      var opRow = f.operations[idx];
+      if (!opRow) return false;
+      var opn = C.cleanStr(opRow.opnNo);
+      if (!opn) return false;
+      // Find active style: this row's style -> picker style -> first row's style
+      var candStyles = [];
+      if (opRow.styles && opRow.styles.length) candStyles = candStyles.concat(opRow.styles);
+      if (S.pickStyleVal) candStyles.push(S.pickStyleVal);
+      if (f.operations[0] && f.operations[0].styles && f.operations[0].styles.length) candStyles = candStyles.concat(f.operations[0].styles);
+      var hit = null, matchedStyle = '';
+      for (var si = 0; si < candStyles.length; si++) {
+        var sk = C.cleanStr(candStyles[si]).toUpperCase();
+        var ops = S.samLookup.opsByStyle[sk];
+        if (!ops || !ops.length) continue;
+        var found = ops.find(function (x) { return C.cleanStr(x.opNo).toUpperCase() === opn.toUpperCase(); });
+        if (found) { hit = found; matchedStyle = candStyles[si]; break; }
+      }
+      if (!hit) return false;
+      opRow.code = hit.code || opRow.code;
+      opRow.desc = hit.desc || opRow.desc;
+      opRow.machineBefore = hit.machine || opRow.machineBefore;
+      if (!opRow.machineAfter && hit.machine) opRow.machineAfter = hit.machine;
+      opRow.smv = hit.smv || opRow.smv;
+      if (!(opRow.styles || []).length && matchedStyle) opRow.styles = [matchedStyle];
+
+      // Sync DOM inputs without losing focus on opnNo
+      var setVal = function (k, v) {
+        var el = document.querySelector('[data-oi="' + idx + '"][data-ok="' + k + '"]');
+        if (el) el.value = v;
+      };
+      setVal('code', opRow.code);
+      setVal('desc', opRow.desc);
+      setVal('machineBefore', opRow.machineBefore);
+      setVal('machineAfter', opRow.machineAfter);
+      setVal('smv', opRow.smv);
+      setVal('styles', (opRow.styles || []).join(', '));
+      return true;
+    }
+
     [].forEach.call(document.querySelectorAll('[data-oi]'), function (inp) {
       var idx = Number(inp.getAttribute('data-oi'));
       var key = inp.getAttribute('data-ok');
@@ -1249,6 +1291,7 @@
       inp[evName] = function () {
         if (key === 'styles') {
           f.operations[idx].styles = inp.value.split(/[,;\n]+/).map(C.cleanStr).filter(Boolean);
+          if (f.operations[idx].opnNo && !f.operations[idx].code) autoFillOpByNumber(idx);
           f.qtyManualOverride = false;
           var sbNow = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey);
           if (sbNow.totalQty > 0) { f.qty6m = sbNow.totalQty; $('fQty').value = sbNow.totalQty; }
@@ -1259,8 +1302,9 @@
           return;
         } else {
           f.operations[idx][key] = inp.value;
-          if (key === 'opnNo' && f.gsdBlocks[idx]) {
-            f.gsdBlocks[idx].label = inp.value ? ('OPN ' + inp.value) : ('OPN ' + (idx + 1));
+          if (key === 'opnNo') {
+            if (f.gsdBlocks[idx]) f.gsdBlocks[idx].label = inp.value ? ('OPN ' + inp.value) : ('OPN ' + (idx + 1));
+            autoFillOpByNumber(idx);
           }
           // Auto-fill Opn No, description, Machine Before, SMV & style from SAM Saving library
           if (key === 'code') {
