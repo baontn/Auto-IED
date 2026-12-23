@@ -21,6 +21,8 @@
     samWbRecords: [],
     samWbName: '',
     samFileHandle: null,
+    prevKzDir: null,
+    prevKzStats: null,
     samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {}, opsByStyle: {} },
     pickStyleVal: '',
     tab: 'form',
@@ -341,6 +343,75 @@
     return '';
   }
 
+  /* ---- Load Previous Kaizen Folder (scans .xlsx / .xlsm for history & records) ---- */
+  async function loadPrevKaizenFolder(dir) {
+    if (!dir) return;
+    busyOn(t('busyLoading'));
+    try {
+      var files = [];
+      async function scan(d, depth) {
+        for await (var [fn, h] of d.entries()) {
+          if (h.kind === 'file' && /\.(xlsx|xlsm)$/i.test(fn) && fn.indexOf('~$') !== 0) {
+            files.push({ name: fn, handle: h });
+          } else if (h.kind === 'directory' && depth < 1) {
+            await scan(h, depth + 1);
+          }
+        }
+      }
+      await scan(dir, 0);
+
+      var seenH = {};
+      S.historyCodes.forEach(function (h) { seenH[h.code + '|' + h.period] = true; });
+      var seenKp = {};
+      var seenId = {};
+      S.items.forEach(function (x) {
+        if (x.kpNo) seenKp[x.kpNo.toUpperCase()] = true;
+        if (x.id) seenId[x.id] = true;
+      });
+
+      var addedItems = 0, addedCodes = 0;
+      for (var i = 0; i < files.length; i++) {
+        try {
+          var f = await files[i].handle.getFile();
+          var buf = await f.arrayBuffer();
+          var wb = XLSX.read(buf, { type: 'array', cellDates: true });
+          var aoaMap = {};
+          wb.SheetNames.forEach(function (sn) {
+            if (/^(kaizen summary|check code|policy criteria)$/i.test(sn.trim())) {
+              aoaMap[sn] = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true });
+            }
+          });
+          var parsed = C.parseLegacyMaster(aoaMap);
+          parsed.historyCodes.forEach(function (h) {
+            var k = h.code + '|' + h.period;
+            if (!seenH[k]) { seenH[k] = true; S.historyCodes.push(h); addedCodes++; }
+          });
+          Object.keys(parsed.maxKpByYear).forEach(function (y) {
+            var v = parsed.maxKpByYear[y];
+            if (!S.kpCounter[y] || v > S.kpCounter[y]) S.kpCounter[y] = v;
+          });
+          parsed.items.forEach(function (it) {
+            it.id = 'KZ_PREV_' + files[i].name.replace(/[^A-Za-z0-9]/g, '').slice(0, 14) + '_' + it.id;
+            it.sourceFile = files[i].name;
+            if (it.kpNo && seenKp[it.kpNo.toUpperCase()]) return;
+            if (seenId[it.id]) return;
+            if (it.kpNo) seenKp[it.kpNo.toUpperCase()] = true;
+            seenId[it.id] = true;
+            S.items.push(it);
+            addedItems++;
+          });
+        } catch (err) {
+          console.warn('Skip prev kaizen file:', files[i].name, err);
+        }
+      }
+      S.prevKzStats = { files: files.length, items: addedItems, codes: addedCodes };
+      updateStatusBar();
+      toast(t('prevDirLoaded', { f: files.length, i: addedItems, c: addedCodes }));
+    } finally {
+      busyOff();
+    }
+  }
+
   /* ---- Load SAM Saving Workbook (.xlsm / Data Conso / New Style Ops) ---- */
   async function loadSamWorkbookFile(file) {
     busyOn(t('busyLoading'));
@@ -442,7 +513,10 @@
     var samBadge = (S.samLookup.styles.length || S.samLookup.ops.length)
       ? ' <span class="tag t-info">' + esc(t('samLoaded', { s: S.samLookup.styles.length, o: S.samLookup.ops.length })) + '</span>'
       : '';
-    $('statusBar').innerHTML = '<span class="' + dotCls + '"></span><span>' + esc(txt) + '</span>' + samBadge;
+    var prevBadge = S.prevKzStats
+      ? ' <span class="tag t-ok">' + esc(t('prevDirLoaded', { f: S.prevKzStats.files, i: S.prevKzStats.items, c: S.prevKzStats.codes })) + '</span>'
+      : '';
+    $('statusBar').innerHTML = '<span class="' + dotCls + '"></span><span>' + esc(txt) + '</span>' + samBadge + prevBadge;
   }
 
   function renderRoleBar() {
@@ -1502,6 +1576,16 @@
     else S.sumPu = S.user.pu;
     S.tab = S.user.role === 'officer' ? 'form' : (S.user.role === 'sup' ? 'queue' : 'summary');
     await loadAllData();
+    if (S.prevKzDir && !S.prevKzStats && S.prevKzDir.queryPermission) {
+      try {
+        if ((await S.prevKzDir.queryPermission({ mode: 'read' })) === 'granted') {
+          await loadPrevKaizenFolder(S.prevKzDir);
+        }
+      } catch (e) {}
+    } else if (S.prevKzDir && S.prevKzStats) {
+      // Reload prev folder after loadAllData refreshed S.items
+      await loadPrevKaizenFolder(S.prevKzDir);
+    }
     S.form = newBlankForm();
     renderRoleBar();
     renderTabs();
@@ -1547,12 +1631,33 @@
       } catch (e) {}
     }
 
+    // Try reconnecting remembered Previous Kaizen folder
+    var savedPrevDir = await idb.get('prevKzDir');
+    if (savedPrevDir) {
+      S.prevKzDir = savedPrevDir;
+      if (savedPrevDir.queryPermission) {
+        try {
+          if ((await savedPrevDir.queryPermission({ mode: 'read' })) === 'granted') {
+            await loadPrevKaizenFolder(savedPrevDir);
+          }
+        } catch (e) {}
+      }
+    }
+
     function updateSamLoginLabel() {
       var el = $('lgSamTxt');
       if (!el) return;
       if (S.samWbName) el.textContent = t('samFilePicked') + S.samWbName;
       else if (S.samFileHandle) el.textContent = t('samFileReconnect') + S.samFileHandle.name;
       else el.textContent = t('samFileNone');
+    }
+
+    function updatePrevLoginLabel() {
+      var el = $('lgPrevTxt');
+      if (!el) return;
+      if (S.prevKzStats && S.prevKzDir) el.textContent = t('prevDirPicked') + S.prevKzDir.name + ' (' + S.prevKzStats.files + ' files)';
+      else if (S.prevKzDir) el.textContent = t('prevDirReconnect') + S.prevKzDir.name;
+      else el.textContent = t('prevDirNone');
     }
 
     fillPuDropdowns();
@@ -1562,6 +1667,18 @@
     $('lgDept').value = S.user.dept || 'IED';
     $('lgDirTxt').textContent = S.dataDir ? (t('dirPicked') + S.dataDir.name) : t('dirNone');
     updateSamLoginLabel();
+    updatePrevLoginLabel();
+
+    $('lgPrevBtn').onclick = async function () {
+      if (!window.showDirectoryPicker) { toast('Chrome/Edge required for folder access.'); return; }
+      try {
+        var dir = await window.showDirectoryPicker({ mode: 'read' });
+        S.prevKzDir = dir;
+        await idb.set('prevKzDir', dir);
+        await loadPrevKaizenFolder(dir);
+        updatePrevLoginLabel();
+      } catch (e) {}
+    };
 
     $('lgDirBtn').onclick = async function () {
       if (!window.showDirectoryPicker) { toast('Chrome/Edge required for folder access.'); return; }
@@ -1608,6 +1725,15 @@
           if ((await S.samFileHandle.requestPermission({ mode: 'read' })) === 'granted') {
             await loadSamWorkbookFile(await S.samFileHandle.getFile());
             updateSamLoginLabel();
+          }
+        } catch (e) {}
+      }
+      // Re-grant remembered Previous Kaizen folder on this click if browser reset permission
+      if (S.prevKzDir && !S.prevKzStats && S.prevKzDir.requestPermission) {
+        try {
+          if ((await S.prevKzDir.requestPermission({ mode: 'read' })) === 'granted') {
+            await loadPrevKaizenFolder(S.prevKzDir);
+            updatePrevLoginLabel();
           }
         } catch (e) {}
       }
