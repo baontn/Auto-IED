@@ -134,6 +134,7 @@
     dailyHistory: { days: {}, frozenDays: 0, totalDays: 0 },
     lineMap: {},           // line -> PU (from Linemapping.xlsx or Master Plan Unit)
     savedStyles: {},       // styleKey -> saved style record
+    kaizenMap: {},         // cleanGxCode -> latest approved Kaizen { kpNo, pu, projectName, kaizenDate, convertSamDate, dueForSam, samBefore, samAfter, isCombined, opCodes }
     reviews: {},           // styleKey -> Main PU cross-check review request
     acts: [],              // activity log entries
     wkS: C.weekStart(C.todaySerial()),
@@ -319,6 +320,60 @@
     } catch (e) { console.warn('plan_daily_history write failed', e); }
   }
 
+  function indexKaizenItems(items) {
+    const map = {};
+    const todayIso = C.fmtIsoDate(C.todaySerial());
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function add6MonthsIso(iso) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return '';
+      const y = Number(m[1]), mo = Number(m[2]) - 1 + 6, dy = Number(m[3]);
+      const ny = y + Math.floor(mo / 12), nmo = mo % 12;
+      const maxD = new Date(Date.UTC(ny, nmo + 1, 0)).getUTCDate();
+      return ny + '-' + String(nmo + 1).padStart(2, '0') + '-' + String(Math.min(dy, maxD)).padStart(2, '0');
+    }
+    function fmtMmmYy(iso) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})/);
+      return m ? (MONTHS[Number(m[2]) - 1] + '-' + m[1].slice(2)) : '';
+    }
+    (items || []).forEach(it => {
+      if (!it || it.status !== 'APPROVED') return;
+      let samA = C.num(it.samAfter);
+      if ((samA === null || samA <= 0) && Array.isArray(it.gsdBlocks)) {
+        let sumA = 0;
+        it.gsdBlocks.forEach(b => (b.after || []).forEach(r => { sumA += C.num(r.sam) || 0; }));
+        if (sumA > 0) samA = C.round4(sumA);
+      }
+      if (samA === null || samA <= 0) return;
+      const rawCodes = (it.operations || []).map(o => C.cleanGxCode(o.code)).filter(Boolean);
+      const opCodes = [...new Set(rawCodes)];
+      if (!opCodes.length) return;
+      const kDate = String(it.kaizenDate || '').slice(0, 10);
+      const convDate = add6MonthsIso(kDate);
+      const entry = {
+        id: it.id,
+        kpNo: it.kpNo || it.id,
+        pu: it.pu || '',
+        projectName: it.projectName || '',
+        kaizenDate: kDate,
+        convertSamDate: convDate,
+        convertSamLabel: fmtMmmYy(convDate),
+        dueForSam: !!(convDate && convDate <= todayIso),
+        samBefore: C.round4(C.num(it.samBefore)),
+        samAfter: C.round4(samA),
+        isCombined: opCodes.length > 1 || /combine/i.test(it.kaizenType || '') || /combine/i.test(it.projectName || ''),
+        opCodes
+      };
+      opCodes.forEach(ck => {
+        const prev = map[ck];
+        if (!prev || entry.kaizenDate > prev.kaizenDate || (entry.kaizenDate === prev.kaizenDate && entry.samAfter < prev.samAfter)) {
+          map[ck] = entry;
+        }
+      });
+    });
+    S.kaizenMap = map;
+  }
+
   async function loadSharedData() {
     if (S.localMode || !S.dataDir) {
       try {
@@ -327,6 +382,7 @@
         S.reviews = JSON.parse(localStorage.getItem('ss_local_reviews') || '{}');
         S.acts = JSON.parse(localStorage.getItem('ss_local_acts') || '[]');
         S.dailyHistory = JSON.parse(localStorage.getItem('ss_local_daily_hist') || '{"days":{},"frozenDays":0,"totalDays":0}');
+        indexKaizenItems(JSON.parse(localStorage.getItem('kz_items_v1') || '[]'));
       } catch (e) {}
       rebuildLibrary();
       return;
@@ -441,6 +497,19 @@
       }
     }
     S.acts.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+
+    // 7. Approved Kaizens from shared data/kaizen/items/*.json (read-only lookup)
+    try {
+      const kzDir = await S.dataDir.getDirectoryHandle('kaizen');
+      const kzItemsDir = await kzDir.getDirectoryHandle('items');
+      const kzItems = [];
+      for await (const [fn, h] of kzItemsDir.entries()) {
+        if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
+          try { kzItems.push(JSON.parse(await (await h.getFile()).text())); } catch (e) {}
+        }
+      }
+      indexKaizenItems(kzItems);
+    } catch (e) { S.kaizenMap = {}; }
 
     rebuildLibrary();
   }
@@ -685,6 +754,9 @@
     }
 
     $('list').innerHTML = filtered.map(it => {
+      const srcOps = getStyleOps(it.key).ops || [];
+      const kzCount = srcOps.filter(o => S.kaizenMap[C.cleanGxCode(o.code || o.gxCode)]).length;
+      const kzPill = kzCount ? ` <span class="tag t-ok">🌱 ${kzCount} KZ</span>` : '';
       const badge = it.status === 'SAVED'
         ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
         : it.status === 'READY'
@@ -695,7 +767,7 @@
         ? `<span class="tag t-ok">-${fmtN(it.totalSaving, 3)}</span>`
         : (it.potentialSaving > 0 ? `<span class="muted small">pot. -${fmtN(it.potentialSaving, 3)}</span>` : '');
       return `<div class="item${S.sel === it.key ? ' on' : ''}" data-sk="${esc(it.key)}">
-        <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span>${badge}</div>
+        <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span><span>${badge}${kzPill}</span></div>
         <div class="row small muted" style="justify-content:space-between;margin-top:3px">
           <span>${esc(C.fmtDate(it.firstDate))} · ${esc(it.firstLines.join(', '))}${srcTag}</span>
           ${savTxt}
@@ -731,8 +803,9 @@
   }
 
   function computeDraftSummary(rows) {
-    let totalVerA = 0, totalFinal = 0, inLib = 0, stdRule = 0, need = 0, applied = 0, manual = 0;
+    let totalVerA = 0, totalFinal = 0, inLib = 0, stdRule = 0, kaizen = 0, need = 0, applied = 0, manual = 0;
     for (const r of rows) {
+      if (S.kaizenMap[C.cleanGxCode(r.code)]) kaizen++;
       if (r.hasLibProposal) inLib++;
       else {
         need++;
@@ -742,13 +815,13 @@
       const eff = r.newSam !== null ? r.newSam : r.verA;
       if (eff !== null) totalFinal += eff;
       if (r.action === 'APPLY_LIB') applied++;
-      if ((r.action === 'MANUAL_SAVING' || r.action === 'STD_RULE' || r.action === 'PCT_DEDUCT') && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
+      if ((r.action === 'MANUAL_SAVING' || r.action === 'STD_RULE' || r.action === 'PCT_DEDUCT' || r.action === 'KAIZEN') && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
     }
     totalVerA = C.round4(totalVerA);
     totalFinal = C.round4(totalFinal);
     const totalSaving = C.round4(totalVerA - totalFinal);
     const savingPct = totalVerA > 0 ? C.round4((totalSaving / totalVerA) * 100) : 0;
-    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, stdRule, need, applied, manual };
+    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, stdRule, kaizen, need, applied, manual };
   }
 
   function renderWork() {
@@ -808,6 +881,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="primary sm" id="btnApplyAll">${esc(t('applyAll'))} (${sum.inLib})</button>
         <button class="sm" id="btnApplyStd" style="border-color:var(--warn);color:var(--warn)">${esc(t('applyStdRules'))} (${sum.stdRule})</button>
+        ${sum.kaizen ? `<button class="sm" id="btnApplyKz" style="border-color:var(--ok);color:var(--ok);font-weight:600">${esc(t('applyKaizen'))} (${sum.kaizen})</button>` : ''}
         <span class="row" style="gap:4px">
           <select id="bulkPctSel" class="sm" style="padding:4px 6px">
             <option value="5"${S.bulkPct === 5 ? ' selected' : ''}>-5%</option>
@@ -824,6 +898,7 @@
         <div class="pills">
           <button class="${S.opsFilter === 'ALL' ? 'on' : ''}" data-of="ALL">${esc(t('fOpsAll'))} (${sum.totalOps})</button>
           <button class="${S.opsFilter === 'LIB' ? 'on' : ''}" data-of="LIB">${esc(t('fOpsLib'))} (${sum.inLib})</button>
+          ${sum.kaizen ? `<button class="${S.opsFilter === 'KZ' ? 'on' : ''}" data-of="KZ">${esc(t('fOpsKaizen'))} (${sum.kaizen})</button>` : ''}
           <button class="${S.opsFilter === 'NEED' ? 'on' : ''}" data-of="NEED">${esc(t('fOpsNeed'))} (${sum.need})</button>
           <button class="${S.opsFilter === 'SAVED' ? 'on' : ''}" data-of="SAVED">${esc(t('fOpsSaved'))}</button>
         </div>
@@ -921,6 +996,7 @@
     const q = C.K(S.opsSearch);
     const vis = rows.filter(r => {
       if (S.opsFilter === 'LIB' && !r.hasLibProposal) return false;
+      if (S.opsFilter === 'KZ' && !S.kaizenMap[C.cleanGxCode(r.code)]) return false;
       if (S.opsFilter === 'NEED' && r.hasLibProposal) return false;
       if (S.opsFilter === 'SAVED' && !(r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9)) return false;
       if (S.opsDept && r.dept !== S.opsDept) return false;
@@ -940,6 +1016,7 @@
       const savPct = (savBal !== null && r.verA !== null && r.verA > 0) ? (savBal / r.verA) * 100 : null;
       const rowCls = hasSav ? 'row-saved' : (r.hasLibProposal ? 'row-prop' : (r.stdRule ? 'row-rule' : ''));
 
+      const kz = S.kaizenMap[C.cleanGxCode(r.code)] || null;
       let propHtml = '';
       if (r.hasLibProposal && r.lib) {
         propHtml = `<div class="row" style="gap:4px">
@@ -955,8 +1032,33 @@
         <div class="small muted">${esc(r.stdRule.label)}</div>`;
       } else if (r.inLibrary && r.lib) {
         propHtml = `<span class="tag">${esc(t('lowerTag'))} (${fmtN(r.lib.mk, 4)})</span>`;
-      } else {
+      } else if (!kz) {
         propHtml = `<span class="tag t-warn">${esc(t('needTag'))}</span>`;
+      }
+
+      if (kz) {
+        const kzHigher = r.verA !== null && kz.samAfter >= r.verA - 1e-9;
+        const dueTag = kz.dueForSam
+          ? `<span class="tag t-ok" style="font-size:10px">${esc(t('kaizenDue'))}</span>`
+          : (kz.convertSamLabel ? `<span class="tag" style="font-size:10px">${esc(t('kaizenBefore6m', kz.convertSamLabel))}</span>` : '');
+        const stylePartners = kz.isCombined
+          ? rows.filter(x => x.idx !== r.idx && kz.opCodes.includes(C.cleanGxCode(x.code)))
+          : [];
+        const combTag = kz.isCombined
+          ? `<div class="small" style="color:var(--warn);font-weight:600">⚠ ${esc(t('kaizenCombinedWarn', kz.opCodes.length))}</div>`
+            + (stylePartners.length ? `<button class="sm btn-apply-kz-comb" data-idx="${r.idx}" style="margin-top:3px;border-color:var(--ok);color:var(--ok)">✓ Apply Combined (${fmtN(kz.samAfter, 2)} + 0)</button>` : '')
+          : '';
+        const sepStyle = propHtml ? 'margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)' : '';
+        propHtml += `<div style="${sepStyle}" title="${esc(kz.projectName)} (${esc(kz.pu)} · ${esc(kz.kaizenDate)})">
+          <div class="row" style="gap:4px">
+            <span class="tag t-ok">🌱 <b>${fmtN(kz.samAfter, 4)}</b></span>
+            <button class="sm btn-apply-kz" data-idx="${r.idx}" title="Pull Kaizen ${esc(kz.kpNo)} SAM After for review">✓</button>
+            ${dueTag}
+            ${kzHigher && !kz.isCombined ? '<span class="tag t-bad" style="font-size:10px">≥ Ver A</span>' : ''}
+          </div>
+          <div class="small muted">${esc(kz.kpNo)} · ${esc(kz.projectName.slice(0, 34))}</div>
+          ${combTag}
+        </div>`;
       }
 
       const ph = r.proposedSam !== null ? r.proposedSam : (r.stdRule ? r.stdRule.proposedSam : '');
@@ -1039,6 +1141,27 @@
       toast(t('stdApplied', n), 'ok');
       renderWork();
     };
+    if ($('btnApplyKz')) {
+      $('btnApplyKz').onclick = () => {
+        let applied = 0, skipped = 0;
+        S.draft.rows.forEach(r => {
+          const kz = S.kaizenMap[C.cleanGxCode(r.code)];
+          if (!kz) return;
+          if (kz.isCombined || (r.verA !== null && kz.samAfter >= r.verA - 1e-9)) {
+            skipped++;
+            return;
+          }
+          r.newSam = kz.samAfter;
+          r.presetPct = null;
+          r.action = 'KAIZEN';
+          r.remark = `Kaizen ${kz.kpNo}` + (kz.projectName ? ` (${kz.projectName.slice(0, 30)})` : '');
+          applied++;
+        });
+        S.draft.dirty = true;
+        toast(skipped ? t('kaizenAppliedSkip', applied, skipped) : t('kaizenApplied', applied), applied ? 'ok' : 'warn');
+        renderWork();
+      };
+    }
     $('bulkPctSel').onchange = e => { S.bulkPct = Number(e.target.value) || 5; };
     $('btnApplyPct').onclick = () => {
       const pct = Number($('bulkPctSel').value) || 5;
@@ -1085,6 +1208,47 @@
           r.presetPct = null;
           r.action = 'APPLY_LIB';
           S.draft.dirty = true;
+          $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+          bindTbodyInputs();
+          updateStyleKpisLive();
+        }
+      };
+    });
+    $('opsTbody').querySelectorAll('.btn-apply-kz-comb').forEach(b => {
+      b.onclick = () => {
+        const r = S.draft.rows[Number(b.dataset.idx)];
+        const kz = r && S.kaizenMap[C.cleanGxCode(r.code)];
+        if (!r || !kz) return;
+        r.newSam = kz.samAfter;
+        r.presetPct = null;
+        r.action = 'KAIZEN';
+        r.remark = `Kaizen ${kz.kpNo} [Combined OPN]`;
+        S.draft.rows.forEach(p => {
+          if (p.idx !== r.idx && kz.opCodes.includes(C.cleanGxCode(p.code))) {
+            p.newSam = 0;
+            p.presetPct = null;
+            p.action = 'KAIZEN';
+            p.remark = `Merged into OPN ${r.opNo || r.code} (${kz.kpNo})`;
+          }
+        });
+        S.draft.dirty = true;
+        toast(`Applied combined Kaizen ${kz.kpNo}: OPN ${r.opNo} = ${fmtN(kz.samAfter, 4)}, merged op(s) = 0.`, 'ok');
+        $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+        bindTbodyInputs();
+        updateStyleKpisLive();
+      };
+    });
+    $('opsTbody').querySelectorAll('.btn-apply-kz').forEach(b => {
+      b.onclick = () => {
+        const r = S.draft.rows[Number(b.dataset.idx)];
+        const kz = r && S.kaizenMap[C.cleanGxCode(r.code)];
+        if (r && kz) {
+          r.newSam = kz.samAfter;
+          r.presetPct = null;
+          r.action = 'KAIZEN';
+          r.remark = `Kaizen ${kz.kpNo}` + (kz.isCombined ? ' [Combined OPN - check merged row]' : '');
+          S.draft.dirty = true;
+          if (kz.isCombined) toast(t('kaizenCombinedWarn', kz.opCodes.length), 'warn');
           $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
           bindTbodyInputs();
           updateStyleKpisLive();
