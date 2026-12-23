@@ -30,7 +30,8 @@
     ],
     departments: ['IED', 'PDN', 'CUT', 'TNC', 'PDC', 'MTN', 'MOULD', 'MEC', 'PRT', 'Tech', 'TSC', 'PRJ', 'GMT'],
     nonProdDepts: ['MTN', 'PRJ', 'IED', 'TSC', 'MEC', 'GMT', 'Tech', 'PDN Tech'],
-    defaultPUs: ['PU0', 'PU1', 'PU2 Sport', 'PU2 Intimate', 'PU3', 'PU5', 'PT1']
+    defaultPUs: ['PU0', 'PU1', 'PU2 Sport', 'PU2 Intimate', 'PU3', 'PU5', 'PT1'],
+    defaultMachines: ['1SLM', '1SLC', '1ZZM', 'TZZM', '3OL', '4OL', '5OL', 'BT1M', 'BSTM', 'FLM', 'USFM', 'AMS', 'Heat Press', 'Iron', 'MAN']
   };
 
   var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -364,8 +365,19 @@
     var opsSmvSum = 0;
     for (var i = 0; i < ops.length; i++) opsSmvSum += num(ops[i].smv);
 
-    var gsdBeforeSum = sumGsdSam(item.gsdBefore);
-    var gsdAfterSum = sumGsdSam(item.gsdAfter);
+    var gsdBeforeSum = 0;
+    var gsdAfterSum = 0;
+    if (item.gsdBlocks && item.gsdBlocks.length) {
+      item.gsdBlocks.forEach(function (blk) {
+        gsdBeforeSum += sumGsdSam(blk.before);
+        gsdAfterSum += sumGsdSam(blk.after);
+      });
+      gsdBeforeSum = roundN(gsdBeforeSum, 4);
+      gsdAfterSum = roundN(gsdAfterSum, 4);
+    } else {
+      gsdBeforeSum = sumGsdSam(item.gsdBefore);
+      gsdAfterSum = sumGsdSam(item.gsdAfter);
+    }
 
     var samBefore = item.samBefore !== null && item.samBefore !== undefined && item.samBefore !== ''
       ? num(item.samBefore)
@@ -594,6 +606,7 @@
       var cOpNo = col['OPERATIONNO'] !== undefined ? col['OPERATIONNO'] : (col['OPERATION NO'] !== undefined ? col['OPERATION NO'] : (col['GXNO'] !== undefined ? col['GXNO'] : (col['OPNO'] !== undefined ? col['OPNO'] : col['OP#'])));
       var cCode = col['GXCODE'] !== undefined ? col['GXCODE'] : (col['CODE'] !== undefined ? col['CODE'] : col['OPN CODE']);
       var cName = col['OPN NAME'] !== undefined ? col['OPN NAME'] : (col['OPERATIONNAME'] !== undefined ? col['OPERATIONNAME'] : (col['OPERATION NAME'] !== undefined ? col['OPERATION NAME'] : col['GXNAME']));
+      var cMach = col['MACHINE'] !== undefined ? col['MACHINE'] : (col['VIEKIND'] !== undefined ? col['VIEKIND'] : col['M/C']);
       var cSam = col['VERSION A SAM'] !== undefined ? col['VERSION A SAM']
         : (col['VERSION A'] !== undefined ? col['VERSION A']
         : (col['ORIGINAL SAM'] !== undefined ? col['ORIGINAL SAM']
@@ -611,6 +624,7 @@
           opNo: cOpNo !== undefined ? cleanStr(row[cOpNo]) : '',
           code: code,
           desc: cName !== undefined ? cleanStr(row[cName]) : '',
+          machine: cMach !== undefined ? cleanStr(row[cMach]) : '',
           smv: cSam !== undefined ? roundN(num(row[cSam]), 4) : 0
         });
       }
@@ -623,6 +637,8 @@
     var stylesMap = {};
     var opsMap = {};
     var opsByStyle = {};
+    var machinesSet = {};
+    DEFAULT_CONFIG.defaultMachines.forEach(function (m) { machinesSet[m] = true; });
 
     if (stylePlan && stylePlan.styles) {
       Object.keys(stylePlan.styles).forEach(function (k) {
@@ -637,21 +653,24 @@
       });
     }
 
-    function addOp(opNo, code, desc, smv, style) {
+    function addOp(opNo, code, desc, smv, style, machine) {
       var nc = normOpCode(code);
       if (!nc) return;
       var stClean = cleanStr(style);
       var dClean = cleanStr(desc);
       var smvN = roundN(num(smv), 4);
       var opNoClean = cleanStr(opNo);
+      var mClean = cleanStr(machine);
+      if (mClean) machinesSet[mClean] = true;
 
       if (!opsMap[nc]) {
-        opsMap[nc] = { opNo: opNoClean, code: nc, desc: dClean, smv: smvN, style: stClean };
+        opsMap[nc] = { opNo: opNoClean, code: nc, desc: dClean, smv: smvN, style: stClean, machine: mClean };
       } else {
         if (!opsMap[nc].desc && dClean) opsMap[nc].desc = dClean;
         if (!opsMap[nc].smv && smvN > 0) opsMap[nc].smv = smvN;
         if (!opsMap[nc].opNo && opNoClean) opsMap[nc].opNo = opNoClean;
         if (!opsMap[nc].style && stClean) opsMap[nc].style = stClean;
+        if (!opsMap[nc].machine && mClean) opsMap[nc].machine = mClean;
       }
 
       if (stClean) {
@@ -659,7 +678,7 @@
         if (!stylesMap[sk]) stylesMap[sk] = { style: stClean, qty: 0, customer: '', firstLines: [] };
         if (!opsByStyle[sk]) opsByStyle[sk] = [];
         var exists = opsByStyle[sk].some(function (x) { return x.code === nc && x.opNo === opNoClean; });
-        if (!exists) opsByStyle[sk].push({ opNo: opNoClean, code: nc, desc: dClean, smv: smvN, style: stClean });
+        if (!exists) opsByStyle[sk].push({ opNo: opNoClean, code: nc, desc: dClean, smv: smvN, style: stClean, machine: mClean });
       }
     }
 
@@ -668,18 +687,18 @@
       var stName = rec.style || rec.styleKey || '';
       var rows = rec.ops || rec.rows || rec.operations || [];
       rows.forEach(function (r) {
-        addOp(r.opNo || r.opnNo, r.code || r.gxCode || r.opCode, r.opName || r.desc || r.description, r.verA || r.newSam || r.samBefore || r.smv || r.sam, stName);
+        addOp(r.opNo || r.opnNo, r.code || r.gxCode || r.opCode, r.opName || r.desc || r.description, r.verA || r.newSam || r.samBefore || r.smv || r.sam, stName, r.machine || '');
       });
     });
 
     (additions || []).forEach(function (a) {
       if (!a) return;
-      addOp(a.opNo || '', a.code || a.gxCode || a.opCode, a.opName || a.desc || a.description, a.verA || a.sam || a.mk || a.mk026, a.sourceStyle || a.style);
+      addOp(a.opNo || '', a.code || a.gxCode || a.opCode, a.opName || a.desc || a.description, a.verA || a.sam || a.mk || a.mk026, a.sourceStyle || a.style, a.machine || '');
     });
 
     (wbRecords || []).forEach(function (w) {
       if (!w) return;
-      addOp(w.opNo, w.code, w.desc, w.smv, w.style);
+      addOp(w.opNo, w.code, w.desc, w.smv, w.style, w.machine || '');
     });
 
     return {
@@ -687,8 +706,58 @@
       stylesByKey: stylesMap,
       ops: Object.keys(opsMap).sort().map(function (k) { return opsMap[k]; }),
       opsByCode: opsMap,
-      opsByStyle: opsByStyle
+      opsByStyle: opsByStyle,
+      machines: Object.keys(machinesSet).sort()
     };
+  }
+
+  /* ---- Multi-Style Qty Breakdown & Auto-Sum ---- */
+  function collectStyleBreakdown(operations, savedStyleQtys, stylesByKey) {
+    var seen = {};
+    var list = [];
+    (operations || []).forEach(function (o) {
+      (o.styles || []).forEach(function (raw) {
+        var st = cleanStr(raw);
+        if (!st) return;
+        var k = st.toUpperCase();
+        if (seen[k]) return;
+        seen[k] = true;
+        var hit = stylesByKey && stylesByKey[k];
+        var hasManual = savedStyleQtys && savedStyleQtys[k] !== undefined && savedStyleQtys[k] !== '';
+        var qty = hasManual ? Math.max(0, Math.round(num(savedStyleQtys[k]))) : (hit && hit.qty > 0 ? Math.round(hit.qty) : 0);
+        list.push({
+          key: k,
+          style: st,
+          qty: qty,
+          fromPlan: !!(hit && hit.qty > 0),
+          planQty: hit && hit.qty > 0 ? Math.round(hit.qty) : 0
+        });
+      });
+    });
+    var totalQty = 0;
+    list.forEach(function (x) { totalQty += x.qty; });
+    return { styles: list, totalQty: totalQty };
+  }
+
+  /* ---- Normalize Multi-Operation GSD Blocks (backward compatible) ---- */
+  function getGsdBlocks(item) {
+    if (item && item.gsdBlocks && item.gsdBlocks.length) return item.gsdBlocks;
+    var ops = (item && item.operations) || [];
+    var lbl = ops[0] && ops[0].opnNo ? ('OPN ' + ops[0].opnNo) : 'OPN 1';
+    return [{
+      id: 'blk_0',
+      label: lbl,
+      before: (item && item.gsdBefore) || [],
+      after: (item && item.gsdAfter) || []
+    }];
+  }
+
+  /* ---- Normalize Multi-Video Lists (backward compatible) ---- */
+  function getVideos(item, side) {
+    var arrKey = 'videos' + side;
+    if (item && Array.isArray(item[arrKey])) return item[arrKey];
+    var legacy = item && item['video' + side];
+    return legacy ? [{ label: side + ' Video', opn: '', ref: legacy }] : [];
   }
 
   /* ---- Legacy Master Excel Importer (Kaizen_List_2026.xlsx) ---- */
@@ -964,6 +1033,9 @@
     nextKpNumber: nextKpNumber,
     parseSamWorkbook: parseSamWorkbook,
     buildSamLookup: buildSamLookup,
+    collectStyleBreakdown: collectStyleBreakdown,
+    getGsdBlocks: getGsdBlocks,
+    getVideos: getVideos,
     parseLegacyMaster: parseLegacyMaster,
     buildAnalytics: buildAnalytics
   };

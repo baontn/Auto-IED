@@ -266,13 +266,16 @@ window.KZExport = (function () {
     ws.addRow(['Kaizen Project Name', it.projectName || '', 'KP Number', it.kpNo || '(Pending)', 'Production Unit', it.pu || '']);
     ws.addRow(['Employee ID', empIdsStr(it), 'Employee Name', empNamesStr(it), 'Department', it.department || '']);
     ws.addRow(['Type', it.type || '', 'Kaizen Type', it.kaizenType || '', 'Kaizen Date', m.kaizenDate]);
-    ws.addRow(['Video Before', it.videoBefore || '', 'Video After', it.videoAfter || '', 'Status', it.status || '']);
+    var vidsB = C.getVideos(it, 'Before').map(function (v) { return v.ref; }).filter(Boolean).join('; ');
+    var vidsA = C.getVideos(it, 'After').map(function (v) { return v.ref; }).filter(Boolean).join('; ');
+    ws.addRow(['Video Before', vidsB, 'Video After', vidsA, 'Status', it.status || '']);
     ws.addRow([]);
 
-    ws.addRow(['Opn No', 'Operation Code', 'Operation Description', 'SMV', 'Style Applies']);
+    ws.addRow(['Opn No', 'Operation Code', 'Operation Description', 'Machine Before', 'Machine After', 'SMV', 'Style Applies']);
     ws.lastRow.eachCell(function (c) { c.fill = HEADER_FILL; c.font = HEADER_FONT; });
     (it.operations || []).forEach(function (o) {
-      ws.addRow([o.opnNo || '', o.code || '', o.desc || '', C.num(o.smv), (o.styles || []).join(', ')]);
+      var ma = o.machineAfter === '__OTHER__' ? (o.machineAfterOther || 'Other') : (o.machineAfter || '');
+      ws.addRow([o.opnNo || '', o.code || '', o.desc || '', o.machineBefore || '', ma, C.num(o.smv), (o.styles || []).join(', ')]);
     });
     ws.addRow([]);
 

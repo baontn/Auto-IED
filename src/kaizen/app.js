@@ -23,8 +23,9 @@
     samFileHandle: null,
     prevKzDir: null,
     prevKzStats: null,
-    samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {}, opsByStyle: {} },
+    samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {}, opsByStyle: {}, machines: C.DEFAULT_CONFIG.defaultMachines.slice() },
     pickStyleVal: '',
+    gsdTab: 'all',
     tab: 'form',
     qFilter: 'pending',
     sumSub: 'approved',
@@ -347,45 +348,65 @@
     win.document.close();
   }
 
-  function renderGsdDiffHtml(beforeRows, afterRows) {
-    if ((!beforeRows || !beforeRows.length) && (!afterRows || !afterRows.length)) return '';
-    var d = C.diffGsdRows(beforeRows, afterRows);
-    var st = d.stats;
-    var deltaStr = (st.samDelta > 0 ? '+' : '') + st.samDelta.toFixed(4) + ' min';
+  function renderGsdBlocksDiffHtml(blocks) {
+    var list = (blocks || []).filter(function (b) { return (b.before && b.before.length) || (b.after && b.after.length); });
+    if (!list.length) return '';
+    var totB = 0, totA = 0, totRem = 0, totAdd = 0, totMod = 0;
+    var bodyParts = [];
+
+    list.forEach(function (blk) {
+      var bRows = blk.before || [];
+      var aRows = blk.after || [];
+      var sb = C.sumGsdSam(bRows), sa = C.sumGsdSam(aRows);
+      totB += sb; totA += sa;
+      var d = C.diffGsdRows(bRows, aRows);
+      totRem += d.stats.removed; totAdd += d.stats.added; totMod += d.stats.modified;
+      var isRemovedOp = bRows.length > 0 && aRows.length === 0;
+      if (list.length > 1) {
+        var deltaB = C.roundN(sa - sb, 4);
+        bodyParts.push('<tr class="diff-grp' + (isRemovedOp ? ' rem' : '') + '">'
+          + '<td colspan="5">' + esc(blk.label || 'OPN') + ' — ' + sb.toFixed(4) + '</td>'
+          + '<td colspan="5" style="border-left:2px solid var(--line)">' + esc(blk.label || 'OPN')
+          + (isRemovedOp ? (' · ' + esc(t('gsdRemovedOp'))) : '')
+          + ' — ' + sa.toFixed(4) + ' (Δ ' + (deltaB > 0 ? '+' : '') + deltaB.toFixed(4) + ')</td></tr>');
+      }
+      d.rows.forEach(function (row) {
+        var L = row.left, R = row.right;
+        var lCls = row.kind === 'DEL' || row.kind === 'DEL_ADD' ? 'diff-del' : (row.kind === 'MOD' ? 'diff-mod' : (L ? '' : 'diff-empty'));
+        var rCls = row.kind === 'ADD' || row.kind === 'DEL_ADD' ? 'diff-add' : (row.kind === 'MOD' ? 'diff-mod' : (R ? '' : 'diff-empty'));
+        var lSign = row.kind === 'DEL' || row.kind === 'DEL_ADD' ? '-' : (row.kind === 'MOD' ? '~' : '');
+        var rSign = row.kind === 'ADD' || row.kind === 'DEL_ADD' ? '+' : (row.kind === 'MOD' ? '~' : '');
+        bodyParts.push('<tr>'
+          + '<td class="diff-sign ' + lCls + '">' + lSign + '</td>'
+          + '<td class="' + lCls + '">' + (L ? ('<b>' + esc(L.code) + '</b>') : '') + '</td>'
+          + '<td class="n ' + lCls + '">' + (L ? L.freq : '') + '</td>'
+          + '<td class="' + lCls + '">' + (L ? esc(L.desc) : '') + '</td>'
+          + '<td class="n ' + lCls + '">' + (L ? L.sam : '') + '</td>'
+          + '<td class="diff-sign ' + rCls + '" style="border-left:2px solid var(--line)">' + rSign + '</td>'
+          + '<td class="' + rCls + '">' + (R ? ('<b>' + esc(R.code) + '</b>') : '') + '</td>'
+          + '<td class="n ' + rCls + '">' + (R ? R.freq : '') + '</td>'
+          + '<td class="' + rCls + '">' + (R ? esc(R.desc) : '') + '</td>'
+          + '<td class="n ' + rCls + '">' + (R ? R.sam : '') + '</td>'
+          + '</tr>');
+      });
+    });
+
+    var grandDelta = C.roundN(totA - totB, 4);
+    var deltaStr = (grandDelta > 0 ? '+' : '') + grandDelta.toFixed(4) + ' min';
     var badge = '<div class="row small" style="margin:8px 0 6px;gap:6px">'
       + '<b>' + esc(t('gsdDiffTitle')) + '</b>'
-      + '<span class="tag t-bad">-' + st.removed + ' ' + esc(t('gsdRemoved')) + '</span>'
-      + '<span class="tag t-ok">+' + st.added + ' ' + esc(t('gsdAdded')) + '</span>'
-      + (st.modified ? '<span class="tag t-warn">~' + st.modified + ' ' + esc(t('gsdModified')) + '</span>' : '')
-      + '<span class="tag ' + (st.samDelta <= 0 ? 't-ok' : 't-bad') + '">Δ ' + esc(deltaStr) + '</span>'
+      + '<span class="tag t-bad">-' + totRem + ' ' + esc(t('gsdRemoved')) + '</span>'
+      + '<span class="tag t-ok">+' + totAdd + ' ' + esc(t('gsdAdded')) + '</span>'
+      + (totMod ? '<span class="tag t-warn">~' + totMod + ' ' + esc(t('gsdModified')) + '</span>' : '')
+      + '<span class="tag ' + (grandDelta <= 0 ? 't-ok' : 't-bad') + '">Δ ' + esc(deltaStr) + '</span>'
       + '</div>';
 
-    var body = d.rows.map(function (row) {
-      var L = row.left, R = row.right;
-      var lCls = row.kind === 'DEL' || row.kind === 'DEL_ADD' ? 'diff-del' : (row.kind === 'MOD' ? 'diff-mod' : (L ? '' : 'diff-empty'));
-      var rCls = row.kind === 'ADD' || row.kind === 'DEL_ADD' ? 'diff-add' : (row.kind === 'MOD' ? 'diff-mod' : (R ? '' : 'diff-empty'));
-      var lSign = row.kind === 'DEL' || row.kind === 'DEL_ADD' ? '-' : (row.kind === 'MOD' ? '~' : '');
-      var rSign = row.kind === 'ADD' || row.kind === 'DEL_ADD' ? '+' : (row.kind === 'MOD' ? '~' : '');
-      return '<tr>'
-        + '<td class="diff-sign ' + lCls + '">' + lSign + '</td>'
-        + '<td class="' + lCls + '">' + (L ? ('<b>' + esc(L.code) + '</b>') : '') + '</td>'
-        + '<td class="n ' + lCls + '">' + (L ? L.freq : '') + '</td>'
-        + '<td class="' + lCls + '">' + (L ? esc(L.desc) : '') + '</td>'
-        + '<td class="n ' + lCls + '">' + (L ? L.sam : '') + '</td>'
-        + '<td class="diff-sign ' + rCls + '" style="border-left:2px solid var(--line)">' + rSign + '</td>'
-        + '<td class="' + rCls + '">' + (R ? ('<b>' + esc(R.code) + '</b>') : '') + '</td>'
-        + '<td class="n ' + rCls + '">' + (R ? R.freq : '') + '</td>'
-        + '<td class="' + rCls + '">' + (R ? esc(R.desc) : '') + '</td>'
-        + '<td class="n ' + rCls + '">' + (R ? R.sam : '') + '</td>'
-        + '</tr>';
-    }).join('');
-
-    return badge + '<div class="scroll" style="max-height:280px"><table class="diff-tbl"><thead><tr>'
-      + '<th colspan="5">BEFORE (' + C.sumGsdSam(beforeRows).toFixed(4) + ')</th>'
-      + '<th colspan="5" style="border-left:2px solid var(--line)">AFTER (' + C.sumGsdSam(afterRows).toFixed(4) + ')</th>'
+    return badge + '<div class="scroll" style="max-height:320px"><table class="diff-tbl"><thead><tr>'
+      + '<th colspan="5">BEFORE (' + C.roundN(totB, 4).toFixed(4) + ')</th>'
+      + '<th colspan="5" style="border-left:2px solid var(--line)">AFTER (' + C.roundN(totA, 4).toFixed(4) + ')</th>'
       + '</tr><tr><th></th><th>Code</th><th class="n">F</th><th>Desc</th><th class="n">SAM</th>'
       + '<th style="border-left:2px solid var(--line)"></th><th>Code</th><th class="n">F</th><th>Desc</th><th class="n">SAM</th></tr></thead>'
-      + '<tbody>' + body + '</tbody></table></div>';
+      + '<tbody>' + bodyParts.join('') + '</tbody></table></div>';
   }
 
   /* ---- Image compression & storage ---- */
@@ -577,15 +598,17 @@
       kaizenDate: C.todayIso(),
       employees: [{ id: S.user.id || '', name: S.user.name || '' }],
       benefits: { productivity: true, costSaving: true, others: false },
-      operations: [{ opnNo: '', code: '', desc: '', smv: '', styles: [] }],
+      operations: [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [] }],
       styles: [],
+      styleQtys: {},
       problemStatement: '',
       beforeDesc: '',
       afterDesc: '',
-      videoBefore: '',
-      videoAfter: '',
+      videosBefore: [],
+      videosAfter: [],
       imagesBefore: [],
       imagesAfter: [],
+      gsdBlocks: [{ id: 'blk_0', label: 'OPN 1', before: [], after: [] }],
       gsdBefore: [],
       gsdAfter: [],
       samBefore: '',
@@ -699,6 +722,14 @@
   function renderFormTab() {
     if (!S.form) S.form = newBlankForm();
     var f = S.form;
+    // Normalize v1.3 fields on legacy drafts
+    if (!Array.isArray(f.videosBefore)) f.videosBefore = C.getVideos(f, 'Before');
+    if (!Array.isArray(f.videosAfter)) f.videosAfter = C.getVideos(f, 'After');
+    if (!Array.isArray(f.gsdBlocks) || !f.gsdBlocks.length) f.gsdBlocks = C.getGsdBlocks(f);
+    if (!f.styleQtys) f.styleQtys = {};
+    var machList = (S.samLookup.machines && S.samLookup.machines.length) ? S.samLookup.machines : C.DEFAULT_CONFIG.defaultMachines;
+    var sb = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey);
+    if (sb.styles.length && sb.totalQty > 0 && !f.qtyManualOverride) f.qty6m = sb.totalQty;
     var m = C.calcMetrics(f, S.cfg);
     var opCodes = (f.operations || []).map(function (o) { return o.code; }).filter(Boolean);
     var dups = C.checkDuplicateCodes(opCodes, f.id, S.items, S.historyCodes);
@@ -765,17 +796,27 @@
         + '</div>');
     }
     html.push('<div class="scroll"><table><thead><tr>'
-      + '<th style="width:76px">' + esc(t('colOpnNo')) + '</th>'
-      + '<th style="width:180px">' + esc(t('colOpCode')) + '</th>'
+      + '<th style="width:68px">' + esc(t('colOpnNo')) + '</th>'
+      + '<th style="width:155px">' + esc(t('colOpCode')) + '</th>'
       + '<th>' + esc(t('colOpDesc')) + '</th>'
-      + '<th style="width:95px">' + esc(t('colSmv')) + '</th>'
-      + '<th style="width:240px">' + esc(t('colStyles')) + '</th>'
-      + '<th style="width:40px"></th></tr></thead><tbody>');
+      + '<th style="width:105px">' + esc(t('colMachBefore')) + '</th>'
+      + '<th style="width:135px">' + esc(t('colMachAfter')) + '</th>'
+      + '<th style="width:82px">' + esc(t('colSmv')) + '</th>'
+      + '<th style="width:210px">' + esc(t('colStyles')) + '</th>'
+      + '<th style="width:36px"></th></tr></thead><tbody>');
     (f.operations || []).forEach(function (o, idx) {
+      var mAfter = o.machineAfter || '';
+      var isOther = mAfter === '__OTHER__';
+      var machOpts = '<option value="">—</option>'
+        + machList.map(function (mc) { return '<option value="' + esc(mc) + '"' + (mAfter === mc ? ' selected' : '') + '>' + esc(mc) + '</option>'; }).join('')
+        + '<option value="__OTHER__"' + (isOther ? ' selected' : '') + '>' + esc(t('machOther')) + '</option>';
       html.push('<tr>'
         + '<td><input data-oi="' + idx + '" data-ok="opnNo" value="' + esc(o.opnNo) + '" placeholder="34"></td>'
         + '<td><input data-oi="' + idx + '" data-ok="code" list="dlOps" value="' + esc(o.code) + '" placeholder="NBPFSNAT0141"></td>'
         + '<td><input data-oi="' + idx + '" data-ok="desc" value="' + esc(o.desc) + '"></td>'
+        + '<td><input data-oi="' + idx + '" data-ok="machineBefore" value="' + esc(o.machineBefore || '') + '" placeholder="1SLM"></td>'
+        + '<td><select data-oi="' + idx + '" data-ok="machineAfter">' + machOpts + '</select>'
+        + (isOther ? '<input data-oi="' + idx + '" data-ok="machineAfterOther" value="' + esc(o.machineAfterOther || '') + '" placeholder="' + esc(t('machOtherPh')) + '" style="margin-top:4px">' : '') + '</td>'
         + '<td><input type="number" step="0.0001" data-oi="' + idx + '" data-ok="smv" value="' + esc(o.smv) + '"></td>'
         + '<td><input data-oi="' + idx + '" data-ok="styles" list="dlStyles" value="' + esc((o.styles || []).join(', ')) + '" placeholder="HMM26-00149-3906(XX)"></td>'
         + '<td>' + (f.operations.length > 1 ? '<button type="button" class="sm bad" data-rm-op="' + idx + '">✕</button>' : '') + '</td>'
@@ -787,34 +828,75 @@
     html.push('<div id="dupBox" style="margin-top:10px">' + renderDupBoxHtml(dups, f.dupOverrideReason) + '</div>');
     html.push('</div>');
 
-    // Section 3: Problem, Photos & Video
+    // Section 3: Problem, Photos & Multi-Video
+    function videoListEditorHtml(side, vids) {
+      var k = side[0];
+      var rows = (vids || []).map(function (v, vi) {
+        return '<div class="vid-item">'
+          + '<button type="button" class="sm primary" data-vplay="' + side + ':' + vi + '">' + esc(t('viewVideo')) + '</button>'
+          + '<input data-vi="' + side + ':' + vi + ':label" value="' + esc(v.label || '') + '" placeholder="' + esc(t('vidLabelPh')) + '" style="width:135px">'
+          + '<input data-vi="' + side + ':' + vi + ':ref" value="' + esc(v.ref || '') + '" placeholder="' + esc(t('vidUrlPh')) + '" style="flex:1;min-width:140px">'
+          + '<button type="button" class="sm bad" data-vrm="' + side + ':' + vi + '">✕</button>'
+          + '</div>';
+      }).join('');
+      return '<div style="margin-top:8px"><div class="row">'
+        + '<label class="small muted" style="font-weight:600">' + esc(t('fVideo' + side)) + ' (' + (vids || []).length + ')</label>'
+        + '<span class="grow"></span>'
+        + '<button type="button" class="sm" id="btnVid' + k + '">' + esc(t('pickVideo')) + '</button>'
+        + '<button type="button" class="sm" id="btnVidUrl' + k + '">' + esc(t('addVideoUrl')) + '</button>'
+        + '<input type="file" id="inVid' + k + '" accept="video/*" multiple hidden>'
+        + '</div>' + rows + '</div>';
+    }
+
     html.push('<div class="card"><h2>' + esc(t('secEvidence')) + '</h2>');
     html.push('<div class="fld"><label>' + esc(t('fProblem')) + '</label><textarea id="fProb">' + esc(f.problemStatement) + '</textarea></div>');
     html.push('<div class="grid2" style="margin-top:10px">');
     html.push('<div class="fld"><label>' + esc(t('fBeforeDesc')) + '</label><textarea id="fBefDesc">' + esc(f.beforeDesc) + '</textarea>'
-      + '<label style="margin-top:6px">' + esc(t('fVideoBefore')) + '</label>'
-      + '<div class="row" style="gap:6px"><input id="fVidB" value="' + esc(f.videoBefore) + '" placeholder="https://... or choose video file" style="flex:1">'
-      + '<button type="button" class="sm" id="btnVidB">' + esc(t('pickVideo')) + '</button>'
-      + (f.videoBefore ? '<button type="button" class="sm primary" id="btnPlayB">▶</button>' : '')
-      + '<input type="file" id="inVidB" accept="video/*" hidden></div>'
+      + videoListEditorHtml('Before', f.videosBefore)
       + '<div class="dropzone" id="dzBefore" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgB">' + esc(t('addImgBefore')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgB" accept="image/*" multiple hidden></div><div class="thumbs" id="thBefore"></div></div></div>');
     html.push('<div class="fld"><label>' + esc(t('fAfterDesc')) + '</label><textarea id="fAftDesc">' + esc(f.afterDesc) + '</textarea>'
-      + '<label style="margin-top:6px">' + esc(t('fVideoAfter')) + '</label>'
-      + '<div class="row" style="gap:6px"><input id="fVidA" value="' + esc(f.videoAfter) + '" placeholder="https://... or choose video file" style="flex:1">'
-      + '<button type="button" class="sm" id="btnVidA">' + esc(t('pickVideo')) + '</button>'
-      + (f.videoAfter ? '<button type="button" class="sm primary" id="btnPlayA">▶</button>' : '')
-      + '<input type="file" id="inVidA" accept="video/*" hidden></div>'
+      + videoListEditorHtml('After', f.videosAfter)
       + '<div class="dropzone" id="dzAfter" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgA">' + esc(t('addImgAfter')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgA" accept="image/*" multiple hidden></div><div class="thumbs" id="thAfter"></div></div></div>');
     html.push('</div></div>');
 
-    // Section 4: GSD Motion Breakdown + Live Code-Review Diff
-    html.push('<div class="card"><h2>' + esc(t('secGsd')) + '</h2><div class="grid2">');
-    html.push(renderGsdEditorHtml('Before', f.gsdBefore));
-    html.push(renderGsdEditorHtml('After', f.gsdAfter));
-    html.push('</div>' + renderGsdDiffHtml(f.gsdBefore, f.gsdAfter) + '</div>');
+    // Section 4: Multi-Operation GSD Blocks + Combined Git-Style Diff
+    var activeBlkIdx = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, f.gsdBlocks.length - 1);
+    var activeBlk = f.gsdBlocks[activeBlkIdx] || f.gsdBlocks[0];
+    html.push('<div class="card"><h2>' + esc(t('secGsd')) + '</h2>');
+    html.push('<div class="pill-tabs">'
+      + (f.gsdBlocks.length > 1 ? ('<button type="button" class="pill-tab' + (S.gsdTab === 'all' ? ' on' : '') + '" data-gtab="all">' + esc(t('gsdAllTab')) + ' (' + f.gsdBlocks.length + ')</button>') : '')
+      + f.gsdBlocks.map(function (blk, bi) {
+        var sbG = C.sumGsdSam(blk.before), saG = C.sumGsdSam(blk.after);
+        var rem = blk.before && blk.before.length && (!blk.after || !blk.after.length);
+        var isOn = (f.gsdBlocks.length === 1 && bi === 0) || (S.gsdTab === String(bi));
+        return '<button type="button" class="pill-tab' + (isOn ? ' on' : '') + (rem && !isOn ? ' rem' : '') + '" data-gtab="' + bi + '">'
+          + esc(blk.label || ('OPN ' + (bi + 1))) + ' · ' + sbG.toFixed(2) + ' → ' + saG.toFixed(2)
+          + (rem ? (' (' + esc(t('gsdRemovedOp')) + ')') : '') + '</button>';
+      }).join('')
+      + '<button type="button" class="pill-tab" id="btnAddGsdBlk">' + esc(t('gsdAddBlock')) + '</button>'
+      + '</div>');
 
-    // Section 5: 6-Month Impact & Actions
+    if (S.gsdTab !== 'all' || f.gsdBlocks.length === 1) {
+      html.push('<div class="row" style="margin-bottom:8px"><input id="gsdBlkLbl" value="' + esc(activeBlk.label || '') + '" placeholder="OPN 34" style="width:180px">'
+        + (f.gsdBlocks.length > 1 ? '<button type="button" class="sm bad" id="btnRmGsdBlk">✕</button>' : '') + '</div>');
+      html.push('<div class="grid2">'
+        + renderGsdEditorHtml('Before', activeBlk.before)
+        + renderGsdEditorHtml('After', activeBlk.after)
+        + '</div>');
+    }
+    html.push(renderGsdBlocksDiffHtml(f.gsdBlocks) + '</div>');
+
+    // Section 5: Multi-Style Qty Breakdown + 6-Month Impact & Actions
     html.push('<div class="card"><h2>' + esc(t('secImpact')) + '</h2>');
+    if (sb.styles.length > 1) {
+      html.push('<div style="margin-bottom:12px"><div class="small muted" style="font-weight:600;margin-bottom:4px">' + esc(t('styleQtyTitle')) + '</div>'
+        + '<table><thead><tr><th>' + esc(t('colStyle')) + '</th><th>Source</th><th class="n" style="width:150px">' + esc(t('fQty6m')) + '</th></tr></thead><tbody>'
+        + sb.styles.map(function (st) {
+          return '<tr><td><b>' + esc(st.style) + '</b></td><td><span class="tag ' + (st.fromPlan ? 't-ok' : 't-warn') + '">' + esc(st.fromPlan ? t('styleQtyFromPlan') : t('styleQtyManual')) + '</span></td>'
+            + '<td class="n"><input type="number" step="1" data-sq="' + esc(st.key) + '" value="' + st.qty + '" style="width:130px;text-align:right"></td></tr>';
+        }).join('') + '</tbody></table>'
+        + '<div class="sum-bar"><span><b>' + sb.styles.length + '</b> styles</span><span class="grow"></span><span>' + esc(t('styleQtyTotal')) + ' <b style="font-size:16px;color:var(--accent)">' + sb.totalQty.toLocaleString() + '</b></span></div></div>');
+    }
     html.push('<div class="grid4">');
     html.push('<div class="fld"><label>' + esc(t('fSamBefore')) + '</label><input type="number" step="0.0001" id="fSamB" value="' + esc(f.samBefore) + '" placeholder="' + m.samBefore + '"></div>');
     html.push('<div class="fld"><label>' + esc(t('fSamAfter')) + '</label><input type="number" step="0.0001" id="fSamA" value="' + esc(f.samAfter) + '" placeholder="' + m.samAfter + '"></div>');
@@ -932,28 +1014,61 @@
     $('fProb').oninput = function (e) { f.problemStatement = e.target.value; };
     $('fBefDesc').oninput = function (e) { f.beforeDesc = e.target.value; };
     $('fAftDesc').oninput = function (e) { f.afterDesc = e.target.value; };
-    $('fVidB').oninput = function (e) { f.videoBefore = e.target.value; };
-    $('fVidA').oninput = function (e) { f.videoAfter = e.target.value; };
     ['Before', 'After'].forEach(function (side) {
       var k = side[0];
       $('btnVid' + k).onclick = function () { $('inVid' + k).click(); };
       $('inVid' + k).onchange = async function (e) {
-        var file = e.target.files[0];
-        if (!file) return;
+        if (!e.target.files.length) return;
         busyOn(t('busySaving'));
         try {
-          f['video' + side] = await storeMediaVideo(file, f.id, side.toLowerCase());
+          for (var vi = 0; vi < e.target.files.length; vi++) {
+            var file = e.target.files[vi];
+            var ref = await storeMediaVideo(file, f.id, side.toLowerCase());
+            f['videos' + side].push({ label: file.name.replace(/\.[^.]+$/, ''), opn: '', ref: ref });
+          }
           renderFormTab();
         } finally { busyOff(); }
         e.target.value = '';
       };
-      if ($('btnPlay' + k)) {
-        $('btnPlay' + k).onclick = function () { openVideoWindow(f['video' + side], t('viewVideo' + side)); };
-      }
+      $('btnVidUrl' + k).onclick = function () {
+        f['videos' + side].push({ label: side + ' #' + (f['videos' + side].length + 1), opn: '', ref: '' });
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-vi]'), function (inp) {
+      inp.oninput = function () {
+        var p = inp.getAttribute('data-vi').split(':');
+        f['videos' + p[0]][Number(p[1])][p[2]] = inp.value;
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-vrm]'), function (b) {
+      b.onclick = function () {
+        var p = b.getAttribute('data-vrm').split(':');
+        f['videos' + p[0]].splice(Number(p[1]), 1);
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-vplay]'), function (b) {
+      b.onclick = function () {
+        var p = b.getAttribute('data-vplay').split(':');
+        var v = f['videos' + p[0]][Number(p[1])];
+        if (v && v.ref) openVideoWindow(v.ref, v.label || t('viewVideo' + p[0]));
+      };
     });
     $('fSamB').oninput = function (e) { f.samBefore = e.target.value; refreshFormLiveCalcs(); };
     $('fSamA').oninput = function (e) { f.samAfter = e.target.value; refreshFormLiveCalcs(); };
-    $('fQty').oninput = function (e) { f.qty6m = e.target.value; refreshFormLiveCalcs(); };
+    $('fQty').oninput = function (e) { f.qty6m = e.target.value; f.qtyManualOverride = true; refreshFormLiveCalcs(); };
+    [].forEach.call(document.querySelectorAll('[data-sq]'), function (inp) {
+      inp.oninput = function () {
+        var k = inp.getAttribute('data-sq');
+        f.styleQtys[k] = C.num(inp.value);
+        f.qtyManualOverride = false;
+        var sb2 = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey);
+        f.qty6m = sb2.totalQty;
+        $('fQty').value = sb2.totalQty;
+        refreshFormLiveCalcs();
+      };
+    });
     $('fUsd').oninput = function (e) { f.costUsd = e.target.value; refreshFormLiveCalcs(); };
     $('fRem').oninput = function (e) { f.remarks = e.target.value; refreshFormLiveCalcs(); };
     if ($('fDupReason')) $('fDupReason').oninput = function (e) { f.dupOverrideReason = e.target.value; };
@@ -974,32 +1089,41 @@
         if (idxSel === '' || !list[Number(idxSel)]) return;
         var o = list[Number(idxSel)];
         var target = (f.operations.length === 1 && !f.operations[0].code) ? f.operations[0] : null;
-        var newRow = { opnNo: o.opNo || '', code: o.code, desc: o.desc || '', smv: o.smv || '', styles: [o.style || S.pickStyleVal] };
+        var newRow = { opnNo: o.opNo || '', code: o.code, desc: o.desc || '', machineBefore: o.machine || '', machineAfter: o.machine || '', machineAfterOther: '', smv: o.smv || '', styles: [o.style || S.pickStyleVal] };
         if (target) f.operations[0] = newRow; else f.operations.push(newRow);
         var stHit = S.samLookup.stylesByKey[(o.style || S.pickStyleVal).toUpperCase()];
-        if (!f.qty6m && stHit && stHit.qty > 0) f.qty6m = stHit.qty;
+        if (stHit && stHit.qty > 0) f.qtyManualOverride = false;
         renderFormTab();
       };
     }
 
-    $('addOpBtn').onclick = function () { f.operations.push({ opnNo: '', code: '', desc: '', smv: '', styles: [] }); renderFormTab(); };
+    $('addOpBtn').onclick = function () {
+      var n = f.operations.length + 1;
+      f.operations.push({ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [] });
+      f.gsdBlocks.push({ id: 'blk_' + Date.now(), label: 'OPN ' + n, before: [], after: [] });
+      renderFormTab();
+    };
     [].forEach.call(document.querySelectorAll('[data-oi]'), function (inp) {
       var idx = Number(inp.getAttribute('data-oi'));
       var key = inp.getAttribute('data-ok');
-      inp.oninput = function () {
+      var evName = inp.tagName === 'SELECT' ? 'onchange' : 'oninput';
+      inp[evName] = function () {
         if (key === 'styles') {
           f.operations[idx].styles = inp.value.split(/[,;\n]+/).map(C.cleanStr).filter(Boolean);
-          // Auto-fill 6m qty from SAM Saving style plan if empty
-          if (!f.qty6m && f.operations[idx].styles.length) {
-            var stHit = S.samLookup.stylesByKey[f.operations[idx].styles[0].toUpperCase()];
-            if (stHit && stHit.qty > 0) {
-              f.qty6m = stHit.qty;
-              $('fQty').value = stHit.qty;
-            }
-          }
+          f.qtyManualOverride = false;
+          var sbNow = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey);
+          if (sbNow.totalQty > 0) { f.qty6m = sbNow.totalQty; $('fQty').value = sbNow.totalQty; }
+          if (sbNow.styles.length > 1) { renderFormTab(); return; }
+        } else if (key === 'machineAfter') {
+          f.operations[idx].machineAfter = inp.value;
+          renderFormTab();
+          return;
         } else {
           f.operations[idx][key] = inp.value;
-          // Auto-fill Opn No, description, SMV & style from SAM Saving library when operation code matches
+          if (key === 'opnNo' && f.gsdBlocks[idx]) {
+            f.gsdBlocks[idx].label = inp.value ? ('OPN ' + inp.value) : ('OPN ' + (idx + 1));
+          }
+          // Auto-fill Opn No, description, Machine Before, SMV & style from SAM Saving library
           if (key === 'code') {
             var hit = S.samLookup.opsByCode[C.normOpCode(inp.value)];
             if (hit) {
@@ -1012,6 +1136,11 @@
                 f.operations[idx].desc = hit.desc;
                 var dEl = document.querySelector('[data-oi="' + idx + '"][data-ok="desc"]');
                 if (dEl) dEl.value = hit.desc;
+              }
+              if (!f.operations[idx].machineBefore && hit.machine) {
+                f.operations[idx].machineBefore = hit.machine;
+                var mEl = document.querySelector('[data-oi="' + idx + '"][data-ok="machineBefore"]');
+                if (mEl) mEl.value = hit.machine;
               }
               if (!f.operations[idx].smv && hit.smv) {
                 f.operations[idx].smv = hit.smv;
@@ -1062,22 +1191,56 @@
       };
     });
 
-    // GSD paste apply/clear
-    ['Before', 'After'].forEach(function (side) {
-      $('gsdApply' + side).onclick = function () {
-        var txt = $('gsdPaste' + side).value;
-        var parsed = C.parseGsdPaste(txt);
-        if (parsed.length) {
-          f['gsd' + side] = parsed;
-          var sum = C.sumGsdSam(parsed);
-          if (sum > 0) f['sam' + side] = sum;
-          renderFormTab();
-        }
-      };
-      $('gsdClear' + side).onclick = function () {
-        f['gsd' + side] = [];
+    // Multi-OPN GSD tabs & paste apply/clear
+    [].forEach.call(document.querySelectorAll('[data-gtab]'), function (b) {
+      b.onclick = function () { S.gsdTab = b.getAttribute('data-gtab'); renderFormTab(); };
+    });
+    if ($('btnAddGsdBlk')) {
+      $('btnAddGsdBlk').onclick = function () {
+        var ni = f.gsdBlocks.length;
+        f.gsdBlocks.push({ id: 'blk_' + Date.now(), label: 'OPN ' + (ni + 1), before: [], after: [] });
+        S.gsdTab = String(ni);
         renderFormTab();
       };
+    }
+    var activeBlkIdx = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, f.gsdBlocks.length - 1);
+    var activeBlk = f.gsdBlocks[activeBlkIdx] || f.gsdBlocks[0];
+    if ($('gsdBlkLbl')) {
+      $('gsdBlkLbl').oninput = function (e) { activeBlk.label = e.target.value; };
+    }
+    if ($('btnRmGsdBlk')) {
+      $('btnRmGsdBlk').onclick = function () {
+        f.gsdBlocks.splice(activeBlkIdx, 1);
+        S.gsdTab = '0';
+        renderFormTab();
+      };
+    }
+    function syncGsdTotalsToSam() {
+      var tb = 0, ta = 0;
+      f.gsdBlocks.forEach(function (b) { tb += C.sumGsdSam(b.before); ta += C.sumGsdSam(b.after); });
+      if (tb > 0) f.samBefore = C.roundN(tb, 4);
+      if (ta > 0 || f.gsdBlocks.some(function (b) { return b.after && b.after.length; })) f.samAfter = C.roundN(ta, 4);
+    }
+    ['Before', 'After'].forEach(function (side) {
+      var keyLow = side.toLowerCase();
+      if ($('gsdApply' + side)) {
+        $('gsdApply' + side).onclick = function () {
+          var txt = $('gsdPaste' + side).value;
+          var parsed = C.parseGsdPaste(txt);
+          if (parsed.length) {
+            activeBlk[keyLow] = parsed;
+            syncGsdTotalsToSam();
+            renderFormTab();
+          }
+        };
+      }
+      if ($('gsdClear' + side)) {
+        $('gsdClear' + side).onclick = function () {
+          activeBlk[keyLow] = [];
+          syncGsdTotalsToSam();
+          renderFormTab();
+        };
+      }
     });
 
     $('btnDraft').onclick = async function () {
@@ -1241,26 +1404,33 @@
       parts.push('<div class="alert ' + (it.status === 'REJECTED' ? 'bad' : 'warn') + '" style="margin-top:6px"><b>💬 ' + esc(t('reviewNoteLabel')) + ':</b> ' + esc(it.reviewComment) + '</div>');
     }
 
-    parts.push('<h3>' + esc(t('secOps')) + '</h3><table><thead><tr><th>' + esc(t('colOpnNo')) + '</th><th>' + esc(t('colOp')) + '</th><th>' + esc(t('colOpDesc')) + '</th><th class="n">SMV</th><th>' + esc(t('colStyle')) + '</th></tr></thead><tbody>'
+    parts.push('<h3>' + esc(t('secOps')) + '</h3><table><thead><tr><th>' + esc(t('colOpnNo')) + '</th><th>' + esc(t('colOp')) + '</th><th>' + esc(t('colOpDesc')) + '</th><th>' + esc(t('colMachBefore')) + ' → ' + esc(t('colMachAfter')) + '</th><th class="n">SMV</th><th>' + esc(t('colStyle')) + '</th></tr></thead><tbody>'
       + (it.operations || []).map(function (o) {
-        return '<tr><td>' + esc(o.opnNo) + '</td><td><b>' + esc(o.code) + '</b></td><td>' + esc(o.desc) + '</td><td class="n">' + esc(o.smv) + '</td><td>' + esc((o.styles || []).join(', ')) + '</td></tr>';
+        var ma = o.machineAfter === '__OTHER__' ? (o.machineAfterOther || 'Other') : (o.machineAfter || '');
+        var machStr = (o.machineBefore || ma) ? ((o.machineBefore || '—') + ' → ' + (ma || '—')) : '—';
+        return '<tr><td>' + esc(o.opnNo) + '</td><td><b>' + esc(o.code) + '</b></td><td>' + esc(o.desc) + '</td><td class="small">' + esc(machStr) + '</td><td class="n">' + esc(o.smv) + '</td><td>' + esc((o.styles || []).join(', ')) + '</td></tr>';
       }).join('') + '</tbody></table>');
 
-    function vidBtnHtml(v, side) {
-      if (!v) return '';
-      var label = t('viewVideo' + side);
-      return '<div style="margin-top:6px"><button type="button" class="sm primary" data-vid-side="' + side + '">' + esc(label) + '</button>'
-        + ' <span class="small muted">' + esc(v.replace(/^media:/, '')) + '</span></div>';
+    var vidsB = C.getVideos(it, 'Before');
+    var vidsA = C.getVideos(it, 'After');
+    function vidListHtml(vids, side) {
+      if (!vids.length) return '';
+      return vids.map(function (v, vi) {
+        return '<div style="margin-top:6px"><button type="button" class="sm primary" data-vid-open="' + side + ':' + vi + '">🎬 ' + esc(v.label || t('viewVideo' + side)) + '</button>'
+          + ' <span class="small muted">' + esc((v.ref || '').replace(/^media:/, '')) + '</span></div>';
+      }).join('');
     }
-    if (it.problemStatement || it.beforeDesc || it.afterDesc || it.videoBefore || it.videoAfter || (it.imagesBefore && it.imagesBefore.length) || (it.imagesAfter && it.imagesAfter.length)) {
+    if (it.problemStatement || it.beforeDesc || it.afterDesc || vidsB.length || vidsA.length || (it.imagesBefore && it.imagesBefore.length) || (it.imagesAfter && it.imagesAfter.length)) {
       parts.push('<h3>' + esc(t('secEvidence')) + '</h3>');
       if (it.problemStatement) parts.push('<div class="small"><b>' + esc(t('fProblem')) + ':</b> ' + esc(it.problemStatement) + '</div>');
-      parts.push('<div class="grid2" style="margin-top:6px"><div class="mbox"><div class="ml">BEFORE</div><div>' + esc(it.beforeDesc || '—') + '</div>' + vidBtnHtml(it.videoBefore, 'Before') + '<div class="thumbs" id="dImgB"></div></div>'
-        + '<div class="mbox"><div class="ml">AFTER</div><div>' + esc(it.afterDesc || '—') + '</div>' + vidBtnHtml(it.videoAfter, 'After') + '<div class="thumbs" id="dImgA"></div></div></div>');
+      parts.push('<div class="grid2" style="margin-top:6px"><div class="mbox"><div class="ml">BEFORE</div><div>' + esc(it.beforeDesc || '—') + '</div>' + vidListHtml(vidsB, 'Before') + '<div class="thumbs" id="dImgB"></div></div>'
+        + '<div class="mbox"><div class="ml">AFTER</div><div>' + esc(it.afterDesc || '—') + '</div>' + vidListHtml(vidsA, 'After') + '<div class="thumbs" id="dImgA"></div></div></div>');
     }
 
-    if ((it.gsdBefore && it.gsdBefore.length) || (it.gsdAfter && it.gsdAfter.length)) {
-      parts.push('<h3>' + esc(t('secGsd')) + '</h3>' + renderGsdDiffHtml(it.gsdBefore, it.gsdAfter));
+    var blocksD = C.getGsdBlocks(it);
+    var hasGsd = blocksD.some(function (b) { return (b.before && b.before.length) || (b.after && b.after.length); });
+    if (hasGsd) {
+      parts.push('<h3>' + esc(t('secGsd')) + '</h3>' + renderGsdBlocksDiffHtml(blocksD));
     }
 
     $('dBody').innerHTML = parts.join('');
@@ -1316,10 +1486,12 @@
       try { await EX.exportDetailExcel(it, S.cfg); } finally { busyOff(); }
     };
     $('dPrint').onclick = function () { window.print(); };
-    [].forEach.call($('dBody').querySelectorAll('[data-vid-side]'), function (b) {
+    [].forEach.call($('dBody').querySelectorAll('[data-vid-open]'), function (b) {
       b.onclick = function () {
-        var side = b.getAttribute('data-vid-side');
-        openVideoWindow(it['video' + side], (it.kpNo || it.projectName) + ' — ' + t('viewVideo' + side));
+        var p = b.getAttribute('data-vid-open').split(':');
+        var vids = C.getVideos(it, p[0]);
+        var v = vids[Number(p[1])];
+        if (v && v.ref) openVideoWindow(v.ref, (it.kpNo || it.projectName) + ' — ' + (v.label || t('viewVideo' + p[0])));
       };
     });
 

@@ -79,6 +79,30 @@ assert.strictEqual(sam.styles.length, 2);
 assert.strictEqual(sam.opsByCode['NKLGOLAT2106'].smv, 1.3223);
 assert.strictEqual(sam.opsByCode['NKLGOLAT2106'].opNo, '34');
 assert.strictEqual(sam.opsByCode['NSMNPUPU0074'].desc, 'manualRemove basting threads*10');
+assert.strictEqual(sam.opsByCode['NSMNPUPU0074'].machine, 'MAN');
 assert.strictEqual(sam.opsByStyle['HMM26-00059-3302(XX)'].length, 1);
+
+// 7. Multi-style qty breakdown & auto-sum + multi-OPN GSD + multi-video helpers
+const sb = C.collectStyleBreakdown(
+  [{ styles: ['HMM26-00149-3906(XX)', 'PKS25-00320-1104(M5)'] }],
+  { 'PKS25-00320-1104(M5)': 25000 },
+  sam.stylesByKey
+);
+assert.strictEqual(sb.styles.length, 2);
+assert.strictEqual(sb.totalQty, 70000);
+
+const mMulti = C.calcMetrics({
+  gsdBlocks: [
+    { label: 'OPN 34', before: [{ sam: 0.62 }], after: [{ sam: 0.58 }] },
+    { label: 'OPN 35', before: [{ sam: 0.36 }], after: [] }
+  ],
+  qty6m: 120000,
+  kaizenDate: '2026-01-01'
+});
+assert.strictEqual(mMulti.samBefore, 0.98);
+assert.strictEqual(mMulti.samAfter, 0.58);
+assert.strictEqual(mMulti.sahSaving, 800);
+
+assert.strictEqual(C.getVideos({ videoBefore: 'https://a.mp4' }, 'Before').length, 1);
 
 console.log('ALL KZCore unit tests passed!');
