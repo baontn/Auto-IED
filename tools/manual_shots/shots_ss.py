@@ -60,6 +60,8 @@ def main():
 
             # 1. Login / Setup screen
             page.fill("#lgName", "Demo IE")
+            if page.locator("#lgPu").count() > 0:
+                page.select_option("#lgPu", "PU2 INT")
             clear_toasts(page)
             page.locator("#login .modal").screenshot(path=str(OUT_DIR / "ss-01-login.png"))
             print("Captured ss-01-login.png")
@@ -91,11 +93,16 @@ def main():
             page.screenshot(path=str(OUT_DIR / "ss-02-saving.png"))
             print("Captured ss-02-saving.png")
 
-            # Send to Main PU for Review and capture Main PU Review tab
+            # Send to Main PU (PU1) for Review, then switch to PU1 in Settings to show Main PU Review approval buttons
             btn_send = page.locator("#btnSendReview")
             if btn_send.count() > 0:
                 btn_send.click()
                 time.sleep(0.4)
+            page.click("#btnSettings")
+            time.sleep(0.2)
+            page.select_option("#stPu", "PU1")
+            page.click("#stClose")
+            time.sleep(0.2)
             page.click('button[data-tab="reviews"]')
             time.sleep(0.4)
             clear_toasts(page)

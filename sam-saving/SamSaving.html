@@ -144,6 +144,15 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
         <button data-role="Supervisor" data-i18n="roleSup"></button>
       </div>
     </div>
+    <label><span data-i18n="puLabel"></span>
+      <select id="lgPu">
+        <option value="PU1">PU1</option>
+        <option value="PU2 INT">PU2 INT</option>
+        <option value="PU2 SPORT">PU2 SPORT</option>
+        <option value="PU3">PU3</option>
+        <option value="ALL">All PUs</option>
+      </select>
+    </label>
     <div class="setup">
       <b data-i18n="filesOnce"></b>
       <div><span id="lgDir" class="small"></span><button id="lgDirBtn" class="sm"></button></div>
@@ -160,6 +169,15 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 <div class="overlay" id="settings" hidden>
   <div class="modal">
     <h2 data-i18n="settings"></h2>
+    <label><span data-i18n="puLabel"></span>
+      <select id="stPu">
+        <option value="PU1">PU1</option>
+        <option value="PU2 INT">PU2 INT</option>
+        <option value="PU2 SPORT">PU2 SPORT</option>
+        <option value="PU3">PU3</option>
+        <option value="ALL">All PUs</option>
+      </select>
+    </label>
     <div class="setup">
       <div><span id="stDir" class="small"></span><button id="stDirBtn" class="sm" data-i18n="change"></button></div>
       <div><span id="stDb" class="small"></span><button id="stDbBtn" class="sm" data-i18n="change"></button></div>
@@ -2703,17 +2721,35 @@ const I18N = {
     await writeText(revDir, safeFn, JSON.stringify(revObj, null, 2));
   }
 
+  function isUserMainPuFor(targetPu, ownerGroup) {
+    if (!S.user) return false;
+    if (S.user.role === 'Supervisor') return true;
+    const uPu = String(S.user.pu || '').trim().toUpperCase();
+    if (!uPu || uPu === 'ALL') return true;
+    const tPu = String(targetPu || '').trim().toUpperCase();
+    if (tPu && uPu === tPu) return true;
+    // Group match: PU1 / PU2 (Sport & Intimate) / PU3
+    const grp = String(ownerGroup || '').trim().toUpperCase() ||
+      (/\bPU\s*1\b|^PU1/.test(tPu) ? 'PU1' : /\bPU\s*2\b|^PU2/.test(tPu) ? 'PU2' : /\bPU\s*3\b|^PU3/.test(tPu) ? 'PU3' : '');
+    if (grp === 'PU1' && /\bPU\s*1\b|^PU1/.test(uPu)) return true;
+    if (grp === 'PU2' && /\bPU\s*2\b|^PU2/.test(uPu)) return true;
+    if (grp === 'PU3' && /\bPU\s*3\b|^PU3/.test(uPu)) return true;
+    return false;
+  }
+
   function isStyleLockedByReview(sk) {
     const rec = S.sp.styles[sk];
-    if (!rec) return { locked: false, rule: { required: false, suggestedTargets: [], defaultTarget: '' }, rev: null, stylePu: '' };
+    if (!rec) return { locked: false, isMainPuUser: false, rule: { required: false, suggestedTargets: [], defaultTarget: '' }, rev: null, stylePu: '' };
     const pus = pusOfStyle(rec);
     const stylePu = pus[0] || '';
     const rule = C.checkCrossPuRule(stylePu, rec.customer || '', allPUs());
     const rev = S.reviews[sk] || null;
     const isApproved = !!(rev && rev.status === 'APPROVED');
     const isPending = !!(rev && rev.status === 'PENDING');
-    const locked = (rule.required && !isApproved) || isPending;
-    return { locked, rule, rev, stylePu };
+    const targetForCheck = (rev && rev.targetPu) || rule.defaultTarget || '';
+    const isMainPuUser = (rule.required || isPending) ? isUserMainPuFor(targetForCheck, rule.ownerGroup) : false;
+    const locked = !isMainPuUser && ((rule.required && !isApproved) || isPending);
+    return { locked, isMainPuUser, rule, rev, stylePu };
   }
 
   async function logActivity(action, style, detail) {
@@ -2844,7 +2880,8 @@ const I18N = {
 
   function renderAll() {
     $('wkText').textContent = C.weekText(S.wkS);
-    $('userChip').textContent = S.user ? (S.user.name + ' · ' + (S.user.role === 'Supervisor' ? t('roleSup') : t('roleIE'))) : '';
+    const puBadge = S.user && S.user.pu && S.user.pu !== 'ALL' ? (' · ' + S.user.pu) : '';
+    $('userChip').textContent = S.user ? (S.user.name + ' · ' + (S.user.role === 'Supervisor' ? t('roleSup') : t('roleIE')) + puBadge) : '';
     $('libBadge').textContent = S.coreLib.stats.totalCoreCount;
     updateCostingBadge();
     updateReviewBadge();
@@ -2877,6 +2914,16 @@ const I18N = {
     fill($('cPU'), $('cPU').value, true);
     fill($('rTargetPu'), $('rTargetPu') ? $('rTargetPu').value : '', true);
     fill($('detPU'), $('detPU').value, true);
+
+    // Also sync Login & Settings PU selectors with real PUs from Plan/Linemapping
+    const userPuList = [...new Set([...(pus || []), 'PU1', 'PU2 INT', 'PU2 SPORT', 'PU3'])].filter(Boolean);
+    const curUserPu = (S.user && S.user.pu) || localStorage.getItem('ssUserPu') || userPuList[0] || 'PU1';
+    [$('lgPu'), $('stPu')].forEach(sel => {
+      if (!sel) return;
+      sel.innerHTML = userPuList.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('') +
+        `<option value="ALL">${esc(t('allPU'))}</option>`;
+      sel.value = (curUserPu === 'ALL' || userPuList.includes(curUserPu)) ? curUserPu : userPuList[0];
+    });
   }
 
   function renderSidebar() {
@@ -3071,14 +3118,18 @@ const I18N = {
 
     // Main PU cross-check review banner & action bar
     const lockInfo = isStyleLockedByReview(S.sel);
-    const { locked, rule, rev, stylePu } = lockInfo;
-    const puPool = [...new Set([...(allPUs() || []), 'PU1', 'PU2 Intimate', 'PU2 Sport', 'PU3'])].filter(p => p && p !== stylePu);
-    const curTarget = (rev && rev.targetPu) || rule.defaultTarget || puPool[0] || 'PU2 Sport';
+    const { locked, isMainPuUser, rule, rev, stylePu } = lockInfo;
+    const puPool = [...new Set([...(allPUs() || []), 'PU1', 'PU2 INT', 'PU2 SPORT', 'PU3'])].filter(p => p && p !== stylePu);
+    const curTarget = (rev && rev.targetPu) || rule.defaultTarget || puPool[0] || 'PU2 SPORT';
 
     let revBanner = '';
     if (rev && rev.status === 'APPROVED') {
       revBanner = `<div class="banner ok" style="margin-top:10px;margin-bottom:0">
         <b>✅ Approved by ${esc(rev.reviewedBy)} (${esc(rev.targetPu)})</b> on ${esc(dtFmt(rev.reviewedAt))}${rev.reviewNote ? ' — ' + esc(rev.reviewNote) : ''}. You can now export Excel and save to database.
+      </div>`;
+    } else if (rev && rev.status === 'PENDING' && isMainPuUser) {
+      revBanner = `<div class="banner info" style="margin-top:10px;margin-bottom:0">
+        <b>📋 Pending Your Main PU Approval (${esc(rev.targetPu)})</b> — Sent by <b>${esc(rev.sentBy)}</b> (${esc(rev.fromPu || stylePu)}) on ${esc(dtFmt(rev.sentAt))}. Review or adjust SAM above, then click <b>Approve Saving</b> directly here.
       </div>`;
     } else if (rev && rev.status === 'PENDING') {
       revBanner = `<div class="banner warn" style="margin-top:10px;margin-bottom:0">
@@ -3087,6 +3138,10 @@ const I18N = {
     } else if (rev && rev.status === 'REJECTED') {
       revBanner = `<div class="banner bad" style="margin-top:10px;margin-bottom:0">
         <b>❌ Rejected by ${esc(rev.reviewedBy)} (${esc(rev.targetPu)})</b> on ${esc(dtFmt(rev.reviewedAt))}${rev.reviewNote ? ': "' + esc(rev.reviewNote) + '"' : ''}. Please revise and resend.
+      </div>`;
+    } else if (rule.required && isMainPuUser) {
+      revBanner = `<div class="banner ok" style="margin-top:10px;margin-bottom:0">
+        <b>✅ Main PU (${esc(S.user.pu || curTarget)}):</b> You belong to the Main PU for ${esc(rec.customer || 'this customer')} — you can approve, export Excel, and save directly without sending back.
       </div>`;
     } else if (rule.required) {
       revBanner = `<div class="banner warn" style="margin-top:10px;margin-bottom:0">
@@ -3098,13 +3153,24 @@ const I18N = {
     const lockAttr = locked ? ` disabled title="${esc(t('revLockedMsg'))}"` : '';
     const lockIcon = locked ? '🔒 ' : '';
 
-    html += `${revBanner}
-      <div class="row" style="margin-top:12px;align-items:center">
+    let leftActionHtml = '';
+    if (isMainPuUser && ((rev && rev.status === 'PENDING') || (rule.required && (!rev || rev.status !== 'APPROVED')))) {
+      leftActionHtml = `
+        <input id="inDirectRevNote" value="${esc(rev ? rev.reviewNote : '')}" placeholder="Main PU remark (optional for approve, required for reject)…" style="flex:1;min-width:180px">
+        <button id="btnDirectApprove" class="okbtn">${esc(t('btnApproveRev'))}</button>
+        ${(rev && rev.status === 'PENDING') ? `<button id="btnDirectReject" style="color:var(--bad);border-color:var(--bad)">${esc(t('btnRejectRev'))}</button>` : ''}`;
+    } else {
+      leftActionHtml = `
         <span class="small muted">${esc(t('targetMainPu'))}</span>
         <select id="selTargetPu">
           ${puPool.map(p => `<option value="${esc(p)}"${p === curTarget ? ' selected' : ''}>${esc(p)}</option>`).join('')}
         </select>
-        <button id="btnSendReview" class="${locked ? 'primary' : ''}">${esc(sendLabel)}</button>
+        <button id="btnSendReview" class="${locked ? 'primary' : ''}">${esc(sendLabel)}</button>`;
+    }
+
+    html += `${revBanner}
+      <div class="row" style="margin-top:12px;align-items:center">
+        ${leftActionHtml}
         <button id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
         <button class="okbtn" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
       </div>
@@ -3266,6 +3332,8 @@ const I18N = {
       bindTbodyInputs();
     };
     if ($('btnSendReview')) $('btnSendReview').onclick = sendStyleForReview;
+    if ($('btnDirectApprove')) $('btnDirectApprove').onclick = () => decideCurrentStyleDirect('APPROVED');
+    if ($('btnDirectReject')) $('btnDirectReject').onclick = () => decideCurrentStyleDirect('REJECTED');
     $('btnSaveStyle').onclick = saveCurrentStyle;
     $('btnExpStyle').onclick = exportCurrentStyle;
     bindTbodyInputs();
@@ -3413,6 +3481,57 @@ const I18N = {
     }
   }
 
+  async function decideCurrentStyleDirect(decision) {
+    if (!S.sel || !S.draft) return;
+    const note = ($('inDirectRevNote') && $('inDirectRevNote').value) || '';
+    if (decision === 'REJECTED' && !String(note).trim()) {
+      toast('Please enter a reason before rejecting.', 'warn');
+      return;
+    }
+    const rec = S.sp.styles[S.sel];
+    const existing = S.reviews[S.sel];
+    const sum = computeDraftSummary(S.draft.rows);
+    const stylePu = (pusOfStyle(rec) || [])[0] || '';
+    const targetPu = (existing && existing.targetPu) || (S.user && S.user.pu) || 'Main PU';
+    setBusy(true);
+    try {
+      const updated = {
+        styleKey: S.sel,
+        style: rec.style,
+        customer: rec.customer || '',
+        fromPu: (existing && existing.fromPu) || stylePu,
+        targetPu,
+        lines: (rec.firstLines || []).join(', '),
+        firstDate: rec.firstDate,
+        qty: rec.qty || 0,
+        sentBy: (existing && existing.sentBy) || (S.user ? S.user.name : ''),
+        sentAt: (existing && existing.sentAt) || new Date().toISOString(),
+        status: decision,
+        reviewedBy: S.user ? S.user.name : '',
+        reviewedAt: new Date().toISOString(),
+        reviewNote: String(note).trim(),
+        summary: sum,
+        rows: S.draft.rows.map(r => ({
+          opNo: r.opNo, code: r.code, codeKey: r.codeKey, opName: r.opName,
+          machine: r.machine, type: r.type, dept: r.dept,
+          verA: r.verA, proposedSam: r.proposedSam ?? (r.stdRule ? r.stdRule.proposedSam : null),
+          newSam: r.newSam, presetPct: r.presetPct || null, action: r.action, remark: r.remark
+        }))
+      };
+      await writeReview(S.sel, updated);
+      await logActivity(decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', rec.style,
+        `${updated.fromPu} → ${updated.targetPu} (direct)${updated.reviewNote ? ' · ' + updated.reviewNote : ''}`);
+      S.draft.dirty = false;
+      toast(decision === 'APPROVED' ? t('revApprovedOk', rec.style) : t('revRejectedOk', rec.style), decision === 'APPROVED' ? 'ok' : 'warn');
+      updateReviewBadge();
+      renderWork();
+    } catch (e) {
+      toast('Review update failed: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function decideReview(sk, decision, note) {
     const rev = S.reviews[sk];
     if (!rev) return;
@@ -3520,9 +3639,11 @@ const I18N = {
           </div>
         </details>
         <div class="row" style="margin-top:10px">
-          <input class="rev-note-in" data-sk="${esc(r.styleKey)}" value="${esc(r.reviewNote || '')}" placeholder="Main PU review remark (required when rejecting)…" style="flex:1;min-width:220px">
-          <button class="okbtn btn-rev-approve" data-sk="${esc(r.styleKey)}">${esc(t('btnApproveRev'))}</button>
-          <button class="btn-rev-reject" data-sk="${esc(r.styleKey)}" style="color:var(--bad);border-color:var(--bad)">${esc(t('btnRejectRev'))}</button>
+          ${isUserMainPuFor(r.targetPu, '') ? `
+            <input class="rev-note-in" data-sk="${esc(r.styleKey)}" value="${esc(r.reviewNote || '')}" placeholder="Main PU review remark (required when rejecting)…" style="flex:1;min-width:220px">
+            <button class="okbtn btn-rev-approve" data-sk="${esc(r.styleKey)}">${esc(t('btnApproveRev'))}</button>
+            <button class="btn-rev-reject" data-sk="${esc(r.styleKey)}" style="color:var(--bad);border-color:var(--bad)">${esc(t('btnRejectRev'))}</button>
+          ` : `<span class="small muted">🔒 Only Main PU (<b>${esc(r.targetPu)}</b>) or Supervisor can approve/reject this request.</span>`}
         </div>
       </div>`;
     }).join('');
@@ -4535,9 +4656,11 @@ const I18N = {
       if (S.dbHandle && !(await ensurePerm(S.dbHandle, 'read'))) { toast('Permission denied for SAM Saving Template.', 'err'); return; }
     }
 
+    const userPu = ($('lgPu') && $('lgPu').value) || 'PU1';
     localStorage.setItem('ssName', name);
     localStorage.setItem('ssRole', S.role);
-    S.user = { name, role: S.role };
+    localStorage.setItem('ssUserPu', userPu);
+    S.user = { name, role: S.role, pu: userPu };
     $('login').hidden = true;
 
     setBusy(true);
@@ -4582,6 +4705,15 @@ const I18N = {
   /* ================= BOOTSTRAP ================= */
   async function init() {
     $('lgName').value = localStorage.getItem('ssName') || '';
+    const savedUserPu = localStorage.getItem('ssUserPu');
+    if (savedUserPu && $('lgPu')) {
+      if (![...$('lgPu').options].some(o => o.value === savedUserPu)) {
+        const opt = document.createElement('option');
+        opt.value = savedUserPu; opt.textContent = savedUserPu;
+        $('lgPu').insertBefore(opt, $('lgPu').firstChild);
+      }
+      $('lgPu').value = savedUserPu;
+    }
     document.querySelectorAll('[data-role]').forEach(b => {
       b.classList.toggle('on', b.dataset.role === S.role);
       b.onclick = () => {
@@ -4607,7 +4739,15 @@ const I18N = {
     $('lgStart').onclick = () => startSession(false);
     $('lgQuick').onclick = () => startSession(true);
 
-    $('btnSettings').onclick = () => { $('stBase').checked = S.inclBase; $('stOnlyNew').checked = S.onlyNewStyles; updateSetupLabels(); $('settings').hidden = false; };
+    $('btnSettings').onclick = () => {
+      if ($('stPu') && S.user && S.user.pu) $('stPu').value = S.user.pu;
+      $('stBase').checked = S.inclBase; $('stOnlyNew').checked = S.onlyNewStyles; updateSetupLabels(); $('settings').hidden = false;
+    };
+    if ($('stPu')) $('stPu').onchange = e => {
+      if (S.user) S.user.pu = e.target.value;
+      localStorage.setItem('ssUserPu', e.target.value);
+      renderAll();
+    };
     $('stClose').onclick = () => { $('settings').hidden = true; };
     $('stBase').onchange = e => { S.inclBase = e.target.checked; localStorage.setItem('ssBase', S.inclBase ? 'Y' : 'N'); renderAll(); };
     $('stOnlyNew').onchange = e => { S.onlyNewStyles = e.target.checked; localStorage.setItem('ssOnlyNew', S.onlyNewStyles ? 'Y' : 'N'); renderAll(); };
