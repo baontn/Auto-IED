@@ -735,9 +735,24 @@
     return { styles: list, totalQty: totalQty };
   }
 
-  /* ---- Normalize Multi-Operation GSD Blocks (synced 1:1 with operations, backward compatible) ---- */
+  /* ---- Normalize Multi-Operation GSD Blocks (supports Combine-into-1-After & Separate modes) ---- */
   function getGsdBlocks(item) {
     var ops = (item && item.operations) || [];
+    if (item && item.gsdMode === 'combine' && ops.length > 1) {
+      var allBefore = [];
+      var opLabels = [];
+      ops.forEach(function (o, i) {
+        var lbl = o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1));
+        opLabels.push(lbl);
+        (o.gsdBefore || []).forEach(function (r) { allBefore.push(r); });
+      });
+      return [{
+        id: 'combined',
+        label: 'Combined ' + opLabels.join(' + '),
+        before: allBefore,
+        after: item.gsdAfterCombined || []
+      }];
+    }
     var hasOpGsd = ops.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length); });
     if (hasOpGsd) {
       return ops.map(function (o, i) {

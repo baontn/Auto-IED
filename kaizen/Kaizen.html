@@ -125,7 +125,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 
 <header>
   <h1 data-t="title">Quản lý Kaizen</h1>
-  <span class="tag t-info" id="verTag">v1.4.2</span>
+  <span class="tag t-info" id="verTag">v1.5.0</span>
   <div class="rolebar" id="roleBar" hidden></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span>
@@ -994,9 +994,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return { styles: list, totalQty: totalQty };
   }
 
-  /* ---- Normalize Multi-Operation GSD Blocks (synced 1:1 with operations, backward compatible) ---- */
+  /* ---- Normalize Multi-Operation GSD Blocks (supports Combine-into-1-After & Separate modes) ---- */
   function getGsdBlocks(item) {
     var ops = (item && item.operations) || [];
+    if (item && item.gsdMode === 'combine' && ops.length > 1) {
+      var allBefore = [];
+      var opLabels = [];
+      ops.forEach(function (o, i) {
+        var lbl = o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1));
+        opLabels.push(lbl);
+        (o.gsdBefore || []).forEach(function (r) { allBefore.push(r); });
+      });
+      return [{
+        id: 'combined',
+        label: 'Combined ' + opLabels.join(' + '),
+        before: allBefore,
+        after: item.gsdAfterCombined || []
+      }];
+    }
     var hasOpGsd = ops.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length); });
     if (hasOpGsd) {
       return ops.map(function (o, i) {
@@ -1638,6 +1653,10 @@ window.KZ_I18N = {
     viewVideoAfter: '🎬 Xem video Sau',
     viewVideo: '🎬 Xem video',
     gsdAllTab: '📊 Tất cả & So sánh Diff',
+    gsdModeCombine: '🔗 Gộp thành 1 CĐ sau Kaizen',
+    gsdModeSeparate: '📑 Giữ riêng từng CĐ',
+    gsdCombinedAfterTitle: 'GSD Sau Kaizen (Đã gộp {ops})',
+    gsdCombinedHint: 'Bên trái: dán GSD Trước của từng CĐ · Bên phải: dán 1 bảng GSD Sau đã gộp.',
     gsdAddBlock: '+ Thêm khối CĐ',
     gsdRemovedOp: 'ĐÃ BỎ CĐ',
     styleQtyTitle: 'Tổng hợp Sản lượng 6 tháng theo Mã hàng áp dụng',
@@ -1888,6 +1907,10 @@ window.KZ_I18N = {
     viewVideoAfter: '🎬 View After Video',
     viewVideo: '🎬 View video',
     gsdAllTab: '📊 All & Diff View',
+    gsdModeCombine: '🔗 Combine into 1 After OPN',
+    gsdModeSeparate: '📑 Keep separate per OPN',
+    gsdCombinedAfterTitle: 'GSD After Kaizen (Combined {ops})',
+    gsdCombinedHint: 'Left: paste Before GSD for each OPN · Right: paste 1 Combined After GSD.',
     gsdAddBlock: '+ Add OPN Block',
     gsdRemovedOp: 'REMOVED',
     styleQtyTitle: '6-Month Quantity Breakdown by Applicable Styles',
@@ -3162,6 +3185,8 @@ window.KZExport = (function () {
       videosAfter: [],
       imagesBefore: [],
       imagesAfter: [],
+      gsdMode: 'separate',
+      gsdAfterCombined: [],
       gsdBefore: [],
       gsdAfter: [],
       samBefore: '',
@@ -3416,41 +3441,73 @@ window.KZExport = (function () {
       + '<div class="dropzone" id="dzAfter" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgA">' + esc(t('addImgAfter')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgA" accept="image/*" multiple hidden></div><div class="thumbs" id="thAfter"></div></div></div>');
     html.push('</div></div>');
 
-    // Section 4: Operation-Synced GSD Paste + Combined Git-Style Diff
+    // Section 4: Clear Visual GSD Analysis (Combine-into-1-After OR Separate per OPN — no hidden tabs)
     var opsLen = f.operations.length;
-    if (S.gsdTab !== 'all' && Number(S.gsdTab) >= opsLen) S.gsdTab = '0';
-    var activeOpIdx = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, opsLen - 1);
-    var activeOp = f.operations[activeOpIdx] || f.operations[0];
-    html.push('<div class="card"><h2>' + esc(t('secGsd')) + '</h2>');
-    if (opsLen > 1) {
-      html.push('<div class="pill-tabs">'
-        + '<button type="button" class="pill-tab' + (S.gsdTab === 'all' ? ' on' : '') + '" data-gtab="all">' + esc(t('gsdAllTab')) + ' (' + opsLen + ')</button>'
-        + f.operations.map(function (o, bi) {
-          var sbG = C.sumGsdSam(o.gsdBefore), saG = C.sumGsdSam(o.gsdAfter);
-          var rem = o.gsdBefore && o.gsdBefore.length && (!o.gsdAfter || !o.gsdAfter.length);
-          var isOn = S.gsdTab === String(bi);
-          var tagLbl = (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (bi + 1))) + (o.code ? (' · ' + o.code) : '');
-          return '<button type="button" class="pill-tab' + (isOn ? ' on' : '') + (rem && !isOn ? ' rem' : '') + '" data-gtab="' + bi + '">'
-            + esc(tagLbl) + ' (' + (sbG || C.num(o.smv)).toFixed(2) + ' → ' + saG.toFixed(2) + ')'
-            + (rem ? (' · ' + esc(t('gsdRemovedOp'))) : '') + '</button>';
-        }).join('')
-        + '</div>');
+    if (!f.gsdMode) f.gsdMode = (opsLen > 1 && f.kaizenType === 'Combine OPN') ? 'combine' : 'separate';
+    if (!Array.isArray(f.gsdAfterCombined)) f.gsdAfterCombined = [];
+    var isComb = opsLen > 1 && f.gsdMode === 'combine';
+
+    function opBannerHtml(o, i) {
+      var maLbl = o.machineAfter === '__OTHER__' ? (o.machineAfterOther || 'Other') : (o.machineAfter || '');
+      var mcBadge = (o.machineBefore || maLbl) ? ('<span class="tag t-mute">' + esc((o.machineBefore || '—') + ' → ' + (maLbl || '—')) + '</span>') : '';
+      return '<div class="row" style="margin-bottom:6px;padding:6px 10px;border-radius:8px;background:var(--sel);border:1px solid var(--line)">'
+        + '<span class="tag t-info"><b>' + esc(o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1))) + '</b></span>'
+        + (o.code ? ('<b>' + esc(o.code) + '</b>') : '<span class="muted small">(no code)</span>')
+        + '<span class="small" style="flex:1">' + esc(o.desc || '') + '</span>'
+        + mcBadge
+        + '<span class="tag t-ok">SMV: <b>' + C.num(o.smv).toFixed(4) + '</b></span>'
+        + '</div>';
     }
 
-    if (S.gsdTab !== 'all' || opsLen === 1) {
-      var maLbl = activeOp.machineAfter === '__OTHER__' ? (activeOp.machineAfterOther || 'Other') : (activeOp.machineAfter || '');
-      var mcBadge = (activeOp.machineBefore || maLbl) ? ('<span class="tag t-mute">' + esc((activeOp.machineBefore || '—') + ' → ' + (maLbl || '—')) + '</span>') : '';
-      html.push('<div id="gsdOpBanner" class="row" style="margin-bottom:10px;padding:8px 12px;border-radius:9px;background:var(--sel);border:1px solid var(--line)">'
-        + '<span class="tag t-info"><b>' + esc(activeOp.opnNo ? ('OPN ' + activeOp.opnNo) : ('OPN ' + (activeOpIdx + 1))) + '</b></span>'
-        + (activeOp.code ? ('<b>' + esc(activeOp.code) + '</b>') : '<span class="muted small">(no code)</span>')
-        + '<span class="small" style="flex:1">' + esc(activeOp.desc || '') + '</span>'
-        + mcBadge
-        + '<span class="tag t-ok">SMV: <b>' + C.num(activeOp.smv).toFixed(4) + '</b></span>'
+    function gsdBoxHtml(boxId, title, rows) {
+      var total = C.sumGsdSam(rows);
+      var tbl = rows && rows.length
+        ? '<div class="scroll" style="max-height:170px;margin-top:6px"><table><thead><tr><th>Code</th><th class="n">Freq</th><th>Description</th><th class="n">TMU</th><th class="n">SAM</th></tr></thead><tbody>'
+          + rows.map(function (r) {
+            return '<tr><td>' + esc(r.code) + '</td><td class="n">' + r.freq + '</td><td>' + esc(r.desc) + '</td><td class="n">' + r.tmu + '</td><td class="n">' + r.sam + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '';
+      return '<div style="margin-bottom:10px"><div class="row" style="margin-bottom:4px"><b class="small" style="color:var(--accent)">' + esc(title) + '</b> <span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + total.toFixed(4) + '</span></div>'
+        + '<textarea data-gp="' + boxId + '" rows="2" placeholder="' + esc(t('gsdPastePh')) + '"></textarea>'
+        + '<div class="row" style="margin-top:4px"><button type="button" class="sm" data-gapp="' + boxId + '">' + esc(t('gsdApply')) + '</button>'
+        + '<button type="button" class="sm" data-gclr="' + boxId + '">' + esc(t('gsdClear')) + '</button></div>'
+        + tbl + '</div>';
+    }
+
+    html.push('<div class="card"><h2>' + esc(t('secGsd'))
+      + (opsLen > 1
+        ? ('<span class="grow"></span><div class="pill-tabs" style="margin:0">'
+          + '<button type="button" class="pill-tab' + (isComb ? ' on' : '') + '" data-gmode="combine">' + esc(t('gsdModeCombine')) + '</button>'
+          + '<button type="button" class="pill-tab' + (!isComb ? ' on' : '') + '" data-gmode="separate">' + esc(t('gsdModeSeparate')) + '</button>'
+          + '</div>')
+        : '')
+      + '</h2>');
+
+    if (isComb) {
+      var opNames = f.operations.map(function (o, i) { return o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1)); }).join(' + ');
+      var sumBeforeAll = 0;
+      f.operations.forEach(function (o) { sumBeforeAll += C.sumGsdSam(o.gsdBefore); });
+      html.push('<div class="muted small" style="margin-bottom:8px">' + esc(t('gsdCombinedHint')) + '</div>');
+      html.push('<div class="grid2">');
+      // Left column: ALL Before operations stacked visibly
+      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>BEFORE (' + esc(opNames) + ')</b><span class="grow"></span><span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + C.roundN(sumBeforeAll, 4).toFixed(4) + '</span></div>'
+        + f.operations.map(function (o, i) {
+          return opBannerHtml(o, i) + gsdBoxHtml('B:' + i, t('gsdBefore') + ' (' + (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1))) + ')', o.gsdBefore);
+        }).join('') + '</div>');
+      // Right column: ONE single Combined After box
+      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>AFTER (' + esc(opNames) + ')</b><span class="grow"></span><span class="tag t-ok">' + esc(t('gsdTotal')) + ' ' + C.sumGsdSam(f.gsdAfterCombined).toFixed(4) + '</span></div>'
+        + gsdBoxHtml('COMB_A', t('gsdCombinedAfterTitle', { ops: opNames }), f.gsdAfterCombined)
         + '</div>');
-      html.push('<div class="grid2">'
-        + renderGsdEditorHtml('Before', activeOp.gsdBefore)
-        + renderGsdEditorHtml('After', activeOp.gsdAfter)
-        + '</div>');
+      html.push('</div>');
+    } else {
+      // Separate mode: show every operation cleanly stacked (Before | After side-by-side)
+      f.operations.forEach(function (o, i) {
+        html.push('<div class="mbox" style="margin-bottom:10px">' + opBannerHtml(o, i)
+          + '<div class="grid2">'
+          + gsdBoxHtml('B:' + i, t('gsdBefore'), o.gsdBefore)
+          + gsdBoxHtml('A:' + i, t('gsdAfter'), o.gsdAfter)
+          + '</div></div>');
+      });
     }
     html.push(renderGsdBlocksDiffHtml(C.getGsdBlocks(f)) + '</div>');
 
@@ -3586,7 +3643,10 @@ window.KZExport = (function () {
     $('fPu').onchange = function (e) { f.pu = e.target.value; };
     $('fDept').oninput = function (e) { f.department = e.target.value; };
     $('fType').onchange = function (e) { f.type = e.target.value; };
-    $('fKType').onchange = function (e) { f.kaizenType = e.target.value; };
+    $('fKType').onchange = function (e) {
+      f.kaizenType = e.target.value;
+      if (f.kaizenType === 'Combine OPN' && f.operations.length > 1) { f.gsdMode = 'combine'; renderFormTab(); }
+    };
     $('fDate').onchange = function (e) { f.kaizenDate = e.target.value; refreshFormLiveCalcs(); };
     $('bProd').onchange = function (e) { f.benefits.productivity = e.target.checked; };
     $('bCost').onchange = function (e) { f.benefits.costSaving = e.target.checked; };
@@ -3822,38 +3882,55 @@ window.KZExport = (function () {
       };
     });
 
-    // Operation-Synced GSD tabs & paste apply/clear
-    [].forEach.call(document.querySelectorAll('[data-gtab]'), function (b) {
-      b.onclick = function () { S.gsdTab = b.getAttribute('data-gtab'); renderFormTab(); };
+    // GSD mode switch (Combine into 1 After vs Separate) & paste apply/clear
+    [].forEach.call(document.querySelectorAll('[data-gmode]'), function (b) {
+      b.onclick = function () {
+        f.gsdMode = b.getAttribute('data-gmode');
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
     });
-    var activeOpIdx = S.gsdTab === 'all' ? 0 : Math.min(Number(S.gsdTab) || 0, f.operations.length - 1);
-    var activeOp = f.operations[activeOpIdx] || f.operations[0];
     function syncGsdTotalsToSam() {
       var tb = 0, ta = 0;
-      f.operations.forEach(function (o) { tb += C.sumGsdSam(o.gsdBefore); ta += C.sumGsdSam(o.gsdAfter); });
+      if (f.gsdMode === 'combine' && f.operations.length > 1) {
+        f.operations.forEach(function (o) { tb += C.sumGsdSam(o.gsdBefore); });
+        ta = C.sumGsdSam(f.gsdAfterCombined);
+      } else {
+        f.operations.forEach(function (o) { tb += C.sumGsdSam(o.gsdBefore); ta += C.sumGsdSam(o.gsdAfter); });
+      }
       if (tb > 0) f.samBefore = C.roundN(tb, 4);
-      if (ta > 0 || f.operations.some(function (o) { return o.gsdAfter && o.gsdAfter.length; })) f.samAfter = C.roundN(ta, 4);
+      if (ta > 0 || (f.gsdAfterCombined && f.gsdAfterCombined.length) || f.operations.some(function (o) { return o.gsdAfter && o.gsdAfter.length; })) {
+        f.samAfter = C.roundN(ta, 4);
+      }
     }
-    ['Before', 'After'].forEach(function (side) {
-      var propKey = 'gsd' + side;
-      if ($('gsdApply' + side)) {
-        $('gsdApply' + side).onclick = function () {
-          var txt = $('gsdPaste' + side).value;
-          var parsed = C.parseGsdPaste(txt);
-          if (parsed.length) {
-            activeOp[propKey] = parsed;
-            syncGsdTotalsToSam();
-            renderFormTab();
-          }
-        };
-      }
-      if ($('gsdClear' + side)) {
-        $('gsdClear' + side).onclick = function () {
-          activeOp[propKey] = [];
-          syncGsdTotalsToSam();
-          renderFormTab();
-        };
-      }
+    [].forEach.call(document.querySelectorAll('[data-gapp]'), function (b) {
+      b.onclick = function () {
+        var boxId = b.getAttribute('data-gapp');
+        var taEl = document.querySelector('[data-gp="' + boxId + '"]');
+        var parsed = C.parseGsdPaste(taEl ? taEl.value : '');
+        if (!parsed.length) return;
+        if (boxId === 'COMB_A') f.gsdAfterCombined = parsed;
+        else {
+          var p = boxId.split(':');
+          var op = f.operations[Number(p[1])];
+          if (op) op[p[0] === 'B' ? 'gsdBefore' : 'gsdAfter'] = parsed;
+        }
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gclr]'), function (b) {
+      b.onclick = function () {
+        var boxId = b.getAttribute('data-gclr');
+        if (boxId === 'COMB_A') f.gsdAfterCombined = [];
+        else {
+          var p = boxId.split(':');
+          var op = f.operations[Number(p[1])];
+          if (op) op[p[0] === 'B' ? 'gsdBefore' : 'gsdAfter'] = [];
+        }
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
     });
 
     $('btnDraft').onclick = async function () {
