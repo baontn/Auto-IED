@@ -1,5 +1,9 @@
 # Changelog
 
+## Security hardening (unreleased)
+- Layout Check: `valId` read from the shared `validations/*.json` is now HTML-escaped where it is put in `data-*` attributes (a crafted record could break out of the attribute).
+- Supervisor Dashboard: Content-Security-Policy meta (`connect-src 'none'` etc.) so the browser itself enforces "no network calls".
+
 Dates are the build dates in the working sessions (Nov 2026). "LC" = Layout Check, "IBM" = IE Báo cáo máy (IE_BaoCaoMay.html).
 
 ## Supervisor Dashboard (folder dashboard, new)
