@@ -258,6 +258,105 @@
     return roundN(total, 4);
   }
 
+  /* ---- Git-style LCS Diff for GSD Before vs After ---- */
+  function diffGsdRows(beforeRows, afterRows) {
+    var a = beforeRows || [];
+    var b = afterRows || [];
+    var m = a.length, n = b.length;
+
+    function exactKey(r) {
+      return cleanStr(r.code).toUpperCase() + '|' + num(r.freq) + '|' + cleanStr(r.desc).toLowerCase() + '|' + roundN(num(r.sam), 4);
+    }
+    function codeKey(r) {
+      var c = cleanStr(r.code).toUpperCase();
+      return (c && c !== '-') ? c : ('D:' + cleanStr(r.desc).toLowerCase().slice(0, 28));
+    }
+
+    // Build LCS DP table on exactKey
+    var dp = [];
+    for (var i = 0; i <= m; i++) {
+      dp[i] = new Array(n + 1).fill(0);
+    }
+    for (var i2 = m - 1; i2 >= 0; i2--) {
+      for (var j2 = n - 1; j2 >= 0; j2--) {
+        if (exactKey(a[i2]) === exactKey(b[j2])) dp[i2][j2] = dp[i2 + 1][j2 + 1] + 1;
+        else dp[i2][j2] = Math.max(dp[i2 + 1][j2], dp[i2][j2 + 1]);
+      }
+    }
+
+    // Walk LCS to get raw ops
+    var raw = [];
+    var x = 0, y = 0;
+    while (x < m && y < n) {
+      if (exactKey(a[x]) === exactKey(b[y])) {
+        raw.push({ kind: 'SAME', left: a[x], right: b[y] });
+        x++; y++;
+      } else if (dp[x + 1][y] >= dp[x][y + 1]) {
+        raw.push({ kind: 'DEL', left: a[x], right: null });
+        x++;
+      } else {
+        raw.push({ kind: 'ADD', left: null, right: b[y] });
+        y++;
+      }
+    }
+    while (x < m) { raw.push({ kind: 'DEL', left: a[x++], right: null }); }
+    while (y < n) { raw.push({ kind: 'ADD', left: null, right: b[y++] }); }
+
+    // Pair adjacent DEL + ADD blocks into side-by-side rows (marking same-code edits as MOD)
+    var aligned = [];
+    var stats = { same: 0, removed: 0, added: 0, modified: 0, samDelta: roundN(sumGsdSam(b) - sumGsdSam(a), 4) };
+    var idx = 0;
+    while (idx < raw.length) {
+      if (raw[idx].kind === 'SAME') {
+        aligned.push(raw[idx]);
+        stats.same++;
+        idx++;
+        continue;
+      }
+      var dels = [], adds = [];
+      while (idx < raw.length && raw[idx].kind !== 'SAME') {
+        if (raw[idx].kind === 'DEL') dels.push(raw[idx].left);
+        else adds.push(raw[idx].right);
+        idx++;
+      }
+      var usedAdd = {};
+      var pairedDels = {};
+      // First pass: match DEL & ADD with identical GSD code -> MODIFIED
+      for (var di = 0; di < dels.length; di++) {
+        var dk = codeKey(dels[di]);
+        for (var ai = 0; ai < adds.length; ai++) {
+          if (usedAdd[ai]) continue;
+          if (codeKey(adds[ai]) === dk) {
+            usedAdd[ai] = true;
+            pairedDels[di] = true;
+            aligned.push({ kind: 'MOD', left: dels[di], right: adds[ai] });
+            stats.modified++;
+            break;
+          }
+        }
+      }
+      // Remaining pure removals & additions side-by-side
+      var remDels = dels.filter(function (_, i) { return !pairedDels[i]; });
+      var remAdds = adds.filter(function (_, i) { return !usedAdd[i]; });
+      var maxRem = Math.max(remDels.length, remAdds.length);
+      for (var k = 0; k < maxRem; k++) {
+        var L = remDels[k] || null;
+        var R = remAdds[k] || null;
+        if (L && R) {
+          aligned.push({ kind: 'DEL_ADD', left: L, right: R });
+          stats.removed++; stats.added++;
+        } else if (L) {
+          aligned.push({ kind: 'DEL', left: L, right: null });
+          stats.removed++;
+        } else {
+          aligned.push({ kind: 'ADD', left: null, right: R });
+          stats.added++;
+        }
+      }
+    }
+    return { rows: aligned, stats: stats };
+  }
+
   /* ---- 6-Month Impact & Policy Criteria Calculation ---- */
   function calcMetrics(item, cfg) {
     var c = Object.assign({}, DEFAULT_CONFIG, cfg || {});
@@ -858,6 +957,7 @@
     parseLineMap: parseLineMap,
     parseGsdPaste: parseGsdPaste,
     sumGsdSam: sumGsdSam,
+    diffGsdRows: diffGsdRows,
     calcMetrics: calcMetrics,
     checkDuplicateCodes: checkDuplicateCodes,
     parseKpSeq: parseKpSeq,

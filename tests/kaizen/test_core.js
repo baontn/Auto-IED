@@ -46,10 +46,17 @@ assert.strictEqual(dups.length, 2);
 assert.strictEqual(dups[0].matchType, 'EXACT');
 assert.strictEqual(dups[1].matchType, 'SIMILAR');
 
-// 5. GSD paste parser
-const gsd = C.parseGsdPaste('OM2T\t2\tTake two panels\t154\t0.077\nOMOT\t2\tMove panel\t78\t0.039');
-assert.strictEqual(gsd.length, 2);
-assert.strictEqual(C.sumGsdSam(gsd), 0.116);
+// 5. GSD paste parser & Git-style LCS diff
+const gsd = C.parseGsdPaste('OM2T\t2\tTake two panels\t154\t0.077\nOMOT\t2\tMove panel\t78\t0.039\nTTUT\t1\tManual scissor trim\t40\t0.020');
+assert.strictEqual(gsd.length, 3);
+assert.strictEqual(C.sumGsdSam(gsd), 0.136);
+const gsdAfter = C.parseGsdPaste('OM2T\t2\tTake two panels\t154\t0.077\nOMOT\t1\tMove panel\t39\t0.020\nAUTO1\t1\tAuto thread cut\t10\t0.005');
+const diff = C.diffGsdRows(gsd, gsdAfter);
+assert.strictEqual(diff.stats.same, 1);
+assert.strictEqual(diff.stats.modified, 1);
+assert.strictEqual(diff.stats.removed, 1);
+assert.strictEqual(diff.stats.added, 1);
+assert.strictEqual(diff.stats.samDelta, -0.034);
 
 // 6. SAM Saving lookup builder + SAM Saving workbook parser (Data Conso / New Style Ops)
 const wbRecs = C.parseSamWorkbook({

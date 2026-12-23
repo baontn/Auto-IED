@@ -91,6 +91,16 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .drawer .body{padding:14px 16px;overflow:auto;flex:1}
 .drawer .foot{border-top:1px solid var(--line);padding:10px 16px;background:var(--panel);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:80;padding:24px;cursor:zoom-out}.lightbox[hidden]{display:none!important}.lightbox img{max-width:95vw;max-height:92vh;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+/* Git-style GSD Diff */
+.diff-tbl{font-size:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.diff-tbl th{font-size:11px;padding:5px 6px}
+.diff-tbl td{padding:4px 6px;font-family:"Cascadia Mono","Consolas",monospace,"Segoe UI";border-bottom:1px solid var(--line)}
+.diff-del{background:#ffebe9;color:#82071e}
+.diff-add{background:#e6ffec;color:#116329}
+.diff-mod{background:#fff8c5;color:#7a4f01}
+.diff-empty{background:var(--bg);color:var(--muted)}
+.diff-sign{font-weight:700;width:18px;text-align:center;user-select:none}
+@media (prefers-color-scheme:dark){.diff-del{background:#3d1418;color:#ffb4b0}.diff-add{background:#12341d;color:#7ee787}.diff-mod{background:#382a0a;color:#f2cc60}}
 /* Busy indicator */
 #busyBar{position:fixed;top:0;left:0;right:0;height:3px;background:var(--accent);z-index:99;display:none}
 #busyPill{position:fixed;bottom:16px;right:16px;background:var(--panel);border:1px solid var(--accent);border-radius:999px;padding:6px 14px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;align-items:center;gap:8px;z-index:99;font-size:13px;font-weight:600}
@@ -107,7 +117,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 
 <header>
   <h1 data-t="title">Quản lý Kaizen</h1>
-  <span class="tag t-info" id="verTag">v1.1.0</span>
+  <span class="tag t-info" id="verTag">v1.2.0</span>
   <div class="rolebar" id="roleBar" hidden></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span>
@@ -497,6 +507,105 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (!rows || !rows.length) return 0;
     for (var i = 0; i < rows.length; i++) total += num(rows[i].sam);
     return roundN(total, 4);
+  }
+
+  /* ---- Git-style LCS Diff for GSD Before vs After ---- */
+  function diffGsdRows(beforeRows, afterRows) {
+    var a = beforeRows || [];
+    var b = afterRows || [];
+    var m = a.length, n = b.length;
+
+    function exactKey(r) {
+      return cleanStr(r.code).toUpperCase() + '|' + num(r.freq) + '|' + cleanStr(r.desc).toLowerCase() + '|' + roundN(num(r.sam), 4);
+    }
+    function codeKey(r) {
+      var c = cleanStr(r.code).toUpperCase();
+      return (c && c !== '-') ? c : ('D:' + cleanStr(r.desc).toLowerCase().slice(0, 28));
+    }
+
+    // Build LCS DP table on exactKey
+    var dp = [];
+    for (var i = 0; i <= m; i++) {
+      dp[i] = new Array(n + 1).fill(0);
+    }
+    for (var i2 = m - 1; i2 >= 0; i2--) {
+      for (var j2 = n - 1; j2 >= 0; j2--) {
+        if (exactKey(a[i2]) === exactKey(b[j2])) dp[i2][j2] = dp[i2 + 1][j2 + 1] + 1;
+        else dp[i2][j2] = Math.max(dp[i2 + 1][j2], dp[i2][j2 + 1]);
+      }
+    }
+
+    // Walk LCS to get raw ops
+    var raw = [];
+    var x = 0, y = 0;
+    while (x < m && y < n) {
+      if (exactKey(a[x]) === exactKey(b[y])) {
+        raw.push({ kind: 'SAME', left: a[x], right: b[y] });
+        x++; y++;
+      } else if (dp[x + 1][y] >= dp[x][y + 1]) {
+        raw.push({ kind: 'DEL', left: a[x], right: null });
+        x++;
+      } else {
+        raw.push({ kind: 'ADD', left: null, right: b[y] });
+        y++;
+      }
+    }
+    while (x < m) { raw.push({ kind: 'DEL', left: a[x++], right: null }); }
+    while (y < n) { raw.push({ kind: 'ADD', left: null, right: b[y++] }); }
+
+    // Pair adjacent DEL + ADD blocks into side-by-side rows (marking same-code edits as MOD)
+    var aligned = [];
+    var stats = { same: 0, removed: 0, added: 0, modified: 0, samDelta: roundN(sumGsdSam(b) - sumGsdSam(a), 4) };
+    var idx = 0;
+    while (idx < raw.length) {
+      if (raw[idx].kind === 'SAME') {
+        aligned.push(raw[idx]);
+        stats.same++;
+        idx++;
+        continue;
+      }
+      var dels = [], adds = [];
+      while (idx < raw.length && raw[idx].kind !== 'SAME') {
+        if (raw[idx].kind === 'DEL') dels.push(raw[idx].left);
+        else adds.push(raw[idx].right);
+        idx++;
+      }
+      var usedAdd = {};
+      var pairedDels = {};
+      // First pass: match DEL & ADD with identical GSD code -> MODIFIED
+      for (var di = 0; di < dels.length; di++) {
+        var dk = codeKey(dels[di]);
+        for (var ai = 0; ai < adds.length; ai++) {
+          if (usedAdd[ai]) continue;
+          if (codeKey(adds[ai]) === dk) {
+            usedAdd[ai] = true;
+            pairedDels[di] = true;
+            aligned.push({ kind: 'MOD', left: dels[di], right: adds[ai] });
+            stats.modified++;
+            break;
+          }
+        }
+      }
+      // Remaining pure removals & additions side-by-side
+      var remDels = dels.filter(function (_, i) { return !pairedDels[i]; });
+      var remAdds = adds.filter(function (_, i) { return !usedAdd[i]; });
+      var maxRem = Math.max(remDels.length, remAdds.length);
+      for (var k = 0; k < maxRem; k++) {
+        var L = remDels[k] || null;
+        var R = remAdds[k] || null;
+        if (L && R) {
+          aligned.push({ kind: 'DEL_ADD', left: L, right: R });
+          stats.removed++; stats.added++;
+        } else if (L) {
+          aligned.push({ kind: 'DEL', left: L, right: null });
+          stats.removed++;
+        } else {
+          aligned.push({ kind: 'ADD', left: null, right: R });
+          stats.added++;
+        }
+      }
+    }
+    return { rows: aligned, stats: stats };
   }
 
   /* ---- 6-Month Impact & Policy Criteria Calculation ---- */
@@ -1099,6 +1208,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     parseLineMap: parseLineMap,
     parseGsdPaste: parseGsdPaste,
     sumGsdSam: sumGsdSam,
+    diffGsdRows: diffGsdRows,
     calcMetrics: calcMetrics,
     checkDuplicateCodes: checkDuplicateCodes,
     parseKpSeq: parseKpSeq,
@@ -1199,8 +1309,15 @@ window.KZ_I18N = {
     fProblem: 'Mô tả vấn đề (Problem Statement)',
     fBeforeDesc: 'Trước Kaizen (quy trình / mô tả)',
     fAfterDesc: 'Sau Kaizen (quy trình / mô tả)',
-    fVideoBefore: 'Link / mã Video Trước',
-    fVideoAfter: 'Link / mã Video Sau',
+    fVideoBefore: 'Link / file Video Trước',
+    fVideoAfter: 'Link / file Video Sau',
+    pickVideo: '🎬 Chọn file video',
+    viewVideoBefore: '🎬 Xem video Trước',
+    viewVideoAfter: '🎬 Xem video Sau',
+    gsdDiffTitle: 'So sánh mã GSD (Đỏ = Bỏ đi · Xanh = Thêm mới · Vàng = Thay đổi)',
+    gsdRemoved: 'Bỏ',
+    gsdAdded: 'Thêm',
+    gsdModified: 'Sửa',
     pasteImgHint: 'Nhấn chọn ảnh hoặc dán ảnh (Ctrl+V) trực tiếp vào ô Trước / Sau.',
     addImgBefore: '📷 Thêm ảnh Trước',
     addImgAfter: '📷 Thêm ảnh Sau',
@@ -1422,8 +1539,15 @@ window.KZ_I18N = {
     fProblem: 'Problem Statement',
     fBeforeDesc: 'Before Kaizen (process / notes)',
     fAfterDesc: 'After Kaizen (process / notes)',
-    fVideoBefore: 'Video link/code Before',
-    fVideoAfter: 'Video link/code After',
+    fVideoBefore: 'Video link / file Before',
+    fVideoAfter: 'Video link / file After',
+    pickVideo: '🎬 Choose video file',
+    viewVideoBefore: '🎬 View Before Video',
+    viewVideoAfter: '🎬 View After Video',
+    gsdDiffTitle: 'GSD Code Diff (Red = Removed · Green = Added · Yellow = Modified)',
+    gsdRemoved: 'Removed',
+    gsdAdded: 'Added',
+    gsdModified: 'Modified',
     pasteImgHint: 'Upload photos or paste directly (Ctrl+V) into Before / After boxes.',
     addImgBefore: '📷 Add Before Photo',
     addImgAfter: '📷 Add After Photo',
@@ -2232,6 +2356,95 @@ window.KZExport = (function () {
     $('lightbox').hidden = false;
   }
 
+  async function storeMediaVideo(file, itemId, side) {
+    var blobUrl = URL.createObjectURL(file);
+    var safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    if (!S.dataDir) {
+      var key = 'local_' + itemId + '_' + side + '_' + safeName;
+      S.mediaUrls[key] = blobUrl;
+      return 'media:' + key;
+    }
+    try {
+      var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+      var mDir = await getSubDir(kzDir, 'media', true);
+      var fname = itemId + '_' + side + '_' + safeName;
+      var fh = await mDir.getFileHandle(fname, { create: true });
+      var w = await fh.createWritable();
+      await w.write(file);
+      await w.close();
+      S.mediaUrls[fname] = blobUrl;
+      return 'media:' + fname;
+    } catch (e) {
+      var fallbackKey = 'local_' + itemId + '_' + side + '_' + safeName;
+      S.mediaUrls[fallbackKey] = blobUrl;
+      return 'media:' + fallbackKey;
+    }
+  }
+
+  async function openVideoWindow(ref, title) {
+    var v = C.cleanStr(ref);
+    if (!v) return;
+    if (/^https?:\/\//i.test(v)) {
+      window.open(v, '_blank', 'noopener');
+      return;
+    }
+    var src = await resolveMediaSrc(v);
+    if (!src) {
+      // Fallback: treat as relative/network URL or show code
+      if (/^file:|^\\\\|^\//i.test(v)) { window.open(v, '_blank', 'noopener'); return; }
+      toast('Video file not found in connected data/kaizen/media folder: ' + v);
+      return;
+    }
+    var win = window.open('', '_blank', 'width=980,height=640');
+    if (!win) { toast('Popup blocked — please allow popups to open video.'); return; }
+    win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title || 'Kaizen Video')
+      + '</title><style>body{margin:0;background:#09111e;color:#fff;font:14px Segoe UI,Arial;display:flex;flex-direction:column;height:100vh}'
+      + 'header{padding:10px 16px;background:#0d2140;border-bottom:2px solid #0058a0;font-weight:600}video{flex:1;width:100%;max-height:calc(100vh - 46px);background:#000}</style></head>'
+      + '<body><header>' + esc(title || 'Kaizen Video') + '</header><video controls autoplay src="' + esc(src) + '"></video></body></html>');
+    win.document.close();
+  }
+
+  function renderGsdDiffHtml(beforeRows, afterRows) {
+    if ((!beforeRows || !beforeRows.length) && (!afterRows || !afterRows.length)) return '';
+    var d = C.diffGsdRows(beforeRows, afterRows);
+    var st = d.stats;
+    var deltaStr = (st.samDelta > 0 ? '+' : '') + st.samDelta.toFixed(4) + ' min';
+    var badge = '<div class="row small" style="margin:8px 0 6px;gap:6px">'
+      + '<b>' + esc(t('gsdDiffTitle')) + '</b>'
+      + '<span class="tag t-bad">-' + st.removed + ' ' + esc(t('gsdRemoved')) + '</span>'
+      + '<span class="tag t-ok">+' + st.added + ' ' + esc(t('gsdAdded')) + '</span>'
+      + (st.modified ? '<span class="tag t-warn">~' + st.modified + ' ' + esc(t('gsdModified')) + '</span>' : '')
+      + '<span class="tag ' + (st.samDelta <= 0 ? 't-ok' : 't-bad') + '">Δ ' + esc(deltaStr) + '</span>'
+      + '</div>';
+
+    var body = d.rows.map(function (row) {
+      var L = row.left, R = row.right;
+      var lCls = row.kind === 'DEL' || row.kind === 'DEL_ADD' ? 'diff-del' : (row.kind === 'MOD' ? 'diff-mod' : (L ? '' : 'diff-empty'));
+      var rCls = row.kind === 'ADD' || row.kind === 'DEL_ADD' ? 'diff-add' : (row.kind === 'MOD' ? 'diff-mod' : (R ? '' : 'diff-empty'));
+      var lSign = row.kind === 'DEL' || row.kind === 'DEL_ADD' ? '-' : (row.kind === 'MOD' ? '~' : '');
+      var rSign = row.kind === 'ADD' || row.kind === 'DEL_ADD' ? '+' : (row.kind === 'MOD' ? '~' : '');
+      return '<tr>'
+        + '<td class="diff-sign ' + lCls + '">' + lSign + '</td>'
+        + '<td class="' + lCls + '">' + (L ? ('<b>' + esc(L.code) + '</b>') : '') + '</td>'
+        + '<td class="n ' + lCls + '">' + (L ? L.freq : '') + '</td>'
+        + '<td class="' + lCls + '">' + (L ? esc(L.desc) : '') + '</td>'
+        + '<td class="n ' + lCls + '">' + (L ? L.sam : '') + '</td>'
+        + '<td class="diff-sign ' + rCls + '" style="border-left:2px solid var(--line)">' + rSign + '</td>'
+        + '<td class="' + rCls + '">' + (R ? ('<b>' + esc(R.code) + '</b>') : '') + '</td>'
+        + '<td class="n ' + rCls + '">' + (R ? R.freq : '') + '</td>'
+        + '<td class="' + rCls + '">' + (R ? esc(R.desc) : '') + '</td>'
+        + '<td class="n ' + rCls + '">' + (R ? R.sam : '') + '</td>'
+        + '</tr>';
+    }).join('');
+
+    return badge + '<div class="scroll" style="max-height:280px"><table class="diff-tbl"><thead><tr>'
+      + '<th colspan="5">BEFORE (' + C.sumGsdSam(beforeRows).toFixed(4) + ')</th>'
+      + '<th colspan="5" style="border-left:2px solid var(--line)">AFTER (' + C.sumGsdSam(afterRows).toFixed(4) + ')</th>'
+      + '</tr><tr><th></th><th>Code</th><th class="n">F</th><th>Desc</th><th class="n">SAM</th>'
+      + '<th style="border-left:2px solid var(--line)"></th><th>Code</th><th class="n">F</th><th>Desc</th><th class="n">SAM</th></tr></thead>'
+      + '<tbody>' + body + '</tbody></table></div>';
+  }
+
   /* ---- Image compression & storage ---- */
   function compressImageFile(file) {
     return new Promise(function (resolve, reject) {
@@ -2636,18 +2849,26 @@ window.KZExport = (function () {
     html.push('<div class="fld"><label>' + esc(t('fProblem')) + '</label><textarea id="fProb">' + esc(f.problemStatement) + '</textarea></div>');
     html.push('<div class="grid2" style="margin-top:10px">');
     html.push('<div class="fld"><label>' + esc(t('fBeforeDesc')) + '</label><textarea id="fBefDesc">' + esc(f.beforeDesc) + '</textarea>'
-      + '<label style="margin-top:6px">' + esc(t('fVideoBefore')) + '</label><input id="fVidB" value="' + esc(f.videoBefore) + '" placeholder="Video code / link">'
+      + '<label style="margin-top:6px">' + esc(t('fVideoBefore')) + '</label>'
+      + '<div class="row" style="gap:6px"><input id="fVidB" value="' + esc(f.videoBefore) + '" placeholder="https://... or choose video file" style="flex:1">'
+      + '<button type="button" class="sm" id="btnVidB">' + esc(t('pickVideo')) + '</button>'
+      + (f.videoBefore ? '<button type="button" class="sm primary" id="btnPlayB">▶</button>' : '')
+      + '<input type="file" id="inVidB" accept="video/*" hidden></div>'
       + '<div class="dropzone" id="dzBefore" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgB">' + esc(t('addImgBefore')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgB" accept="image/*" multiple hidden></div><div class="thumbs" id="thBefore"></div></div></div>');
     html.push('<div class="fld"><label>' + esc(t('fAfterDesc')) + '</label><textarea id="fAftDesc">' + esc(f.afterDesc) + '</textarea>'
-      + '<label style="margin-top:6px">' + esc(t('fVideoAfter')) + '</label><input id="fVidA" value="' + esc(f.videoAfter) + '" placeholder="Video code / link">'
+      + '<label style="margin-top:6px">' + esc(t('fVideoAfter')) + '</label>'
+      + '<div class="row" style="gap:6px"><input id="fVidA" value="' + esc(f.videoAfter) + '" placeholder="https://... or choose video file" style="flex:1">'
+      + '<button type="button" class="sm" id="btnVidA">' + esc(t('pickVideo')) + '</button>'
+      + (f.videoAfter ? '<button type="button" class="sm primary" id="btnPlayA">▶</button>' : '')
+      + '<input type="file" id="inVidA" accept="video/*" hidden></div>'
       + '<div class="dropzone" id="dzAfter" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgA">' + esc(t('addImgAfter')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgA" accept="image/*" multiple hidden></div><div class="thumbs" id="thAfter"></div></div></div>');
     html.push('</div></div>');
 
-    // Section 4: GSD Motion Breakdown
+    // Section 4: GSD Motion Breakdown + Live Code-Review Diff
     html.push('<div class="card"><h2>' + esc(t('secGsd')) + '</h2><div class="grid2">');
     html.push(renderGsdEditorHtml('Before', f.gsdBefore));
     html.push(renderGsdEditorHtml('After', f.gsdAfter));
-    html.push('</div></div>');
+    html.push('</div>' + renderGsdDiffHtml(f.gsdBefore, f.gsdAfter) + '</div>');
 
     // Section 5: 6-Month Impact & Actions
     html.push('<div class="card"><h2>' + esc(t('secImpact')) + '</h2>');
@@ -2770,6 +2991,23 @@ window.KZExport = (function () {
     $('fAftDesc').oninput = function (e) { f.afterDesc = e.target.value; };
     $('fVidB').oninput = function (e) { f.videoBefore = e.target.value; };
     $('fVidA').oninput = function (e) { f.videoAfter = e.target.value; };
+    ['Before', 'After'].forEach(function (side) {
+      var k = side[0];
+      $('btnVid' + k).onclick = function () { $('inVid' + k).click(); };
+      $('inVid' + k).onchange = async function (e) {
+        var file = e.target.files[0];
+        if (!file) return;
+        busyOn(t('busySaving'));
+        try {
+          f['video' + side] = await storeMediaVideo(file, f.id, side.toLowerCase());
+          renderFormTab();
+        } finally { busyOff(); }
+        e.target.value = '';
+      };
+      if ($('btnPlay' + k)) {
+        $('btnPlay' + k).onclick = function () { openVideoWindow(f['video' + side], t('viewVideo' + side)); };
+      }
+    });
     $('fSamB').oninput = function (e) { f.samBefore = e.target.value; refreshFormLiveCalcs(); };
     $('fSamA').oninput = function (e) { f.samAfter = e.target.value; refreshFormLiveCalcs(); };
     $('fQty').oninput = function (e) { f.qty6m = e.target.value; refreshFormLiveCalcs(); };
@@ -3065,29 +3303,21 @@ window.KZExport = (function () {
         return '<tr><td>' + esc(o.opnNo) + '</td><td><b>' + esc(o.code) + '</b></td><td>' + esc(o.desc) + '</td><td class="n">' + esc(o.smv) + '</td><td>' + esc((o.styles || []).join(', ')) + '</td></tr>';
       }).join('') + '</tbody></table>');
 
-    function vidHtml(v) {
+    function vidBtnHtml(v, side) {
       if (!v) return '';
-      var isUrl = /^https?:\/\//i.test(v);
-      return '<div class="small" style="margin-top:4px">🎬 ' + (isUrl ? ('<a href="' + esc(v) + '" target="_blank" rel="noopener">' + esc(v) + '</a>') : esc(v)) + '</div>';
+      var label = t('viewVideo' + side);
+      return '<div style="margin-top:6px"><button type="button" class="sm primary" data-vid-side="' + side + '">' + esc(label) + '</button>'
+        + ' <span class="small muted">' + esc(v.replace(/^media:/, '')) + '</span></div>';
     }
     if (it.problemStatement || it.beforeDesc || it.afterDesc || it.videoBefore || it.videoAfter || (it.imagesBefore && it.imagesBefore.length) || (it.imagesAfter && it.imagesAfter.length)) {
       parts.push('<h3>' + esc(t('secEvidence')) + '</h3>');
       if (it.problemStatement) parts.push('<div class="small"><b>' + esc(t('fProblem')) + ':</b> ' + esc(it.problemStatement) + '</div>');
-      parts.push('<div class="grid2" style="margin-top:6px"><div class="mbox"><div class="ml">BEFORE</div><div>' + esc(it.beforeDesc || '—') + '</div>' + vidHtml(it.videoBefore) + '<div class="thumbs" id="dImgB"></div></div>'
-        + '<div class="mbox"><div class="ml">AFTER</div><div>' + esc(it.afterDesc || '—') + '</div>' + vidHtml(it.videoAfter) + '<div class="thumbs" id="dImgA"></div></div></div>');
+      parts.push('<div class="grid2" style="margin-top:6px"><div class="mbox"><div class="ml">BEFORE</div><div>' + esc(it.beforeDesc || '—') + '</div>' + vidBtnHtml(it.videoBefore, 'Before') + '<div class="thumbs" id="dImgB"></div></div>'
+        + '<div class="mbox"><div class="ml">AFTER</div><div>' + esc(it.afterDesc || '—') + '</div>' + vidBtnHtml(it.videoAfter, 'After') + '<div class="thumbs" id="dImgA"></div></div></div>');
     }
 
     if ((it.gsdBefore && it.gsdBefore.length) || (it.gsdAfter && it.gsdAfter.length)) {
-      function gsdTbl(rows) {
-        if (!rows || !rows.length) return '<div class="small muted">—</div>';
-        return '<div class="scroll" style="max-height:220px"><table><thead><tr><th>Code</th><th class="n">F</th><th>Desc</th><th class="n">SAM</th></tr></thead><tbody>'
-          + rows.map(function (r) {
-            return '<tr><td>' + esc(r.code) + '</td><td class="n">' + r.freq + '</td><td class="small">' + esc(r.desc) + '</td><td class="n">' + r.sam + '</td></tr>';
-          }).join('') + '</tbody></table></div>';
-      }
-      parts.push('<h3>' + esc(t('secGsd')) + '</h3><div class="grid2">'
-        + '<div><b>Before (' + C.sumGsdSam(it.gsdBefore).toFixed(4) + ')</b>' + gsdTbl(it.gsdBefore) + '</div>'
-        + '<div><b>After (' + C.sumGsdSam(it.gsdAfter).toFixed(4) + ')</b>' + gsdTbl(it.gsdAfter) + '</div></div>');
+      parts.push('<h3>' + esc(t('secGsd')) + '</h3>' + renderGsdDiffHtml(it.gsdBefore, it.gsdAfter));
     }
 
     $('dBody').innerHTML = parts.join('');
@@ -3143,6 +3373,12 @@ window.KZExport = (function () {
       try { await EX.exportDetailExcel(it, S.cfg); } finally { busyOff(); }
     };
     $('dPrint').onclick = function () { window.print(); };
+    [].forEach.call($('dBody').querySelectorAll('[data-vid-side]'), function (b) {
+      b.onclick = function () {
+        var side = b.getAttribute('data-vid-side');
+        openVideoWindow(it['video' + side], (it.kpNo || it.projectName) + ' — ' + t('viewVideo' + side));
+      };
+    });
 
     if (canApprove) {
       $('dBtnApp').onclick = async function () {
