@@ -531,7 +531,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.49</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.50</span><span class="sub" data-t="subtitle"></span>
   <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -810,6 +810,8 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <script>// ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    bShow: 'Xem {0} dòng',
+    bTitle: 'Gom theo tình huống', bHint: 'Các dòng chờ duyệt giống nhau: kiểm tra một lần, bấm một nút.', bSame: 'Cùng file layout: không cần máy chuẩn bị', bPair: '{0} → {1} trên {2} dòng', bDoSame: 'Xác nhận cùng layout cho {0} dòng', bDoKeep: 'Giữ cả {0} dòng', bDoRemove: 'Bỏ cả {0} dòng', bOpenHint: 'Bấm ✎ để mở và sửa riêng từng dòng.', bThPair: 'Từ → Đến', bThQty: 'Máy chuẩn bị', bThLoad: 'Ngày lên chuyền', bQSame: 'Xác nhận {0} dòng là cùng layout (bỏ chuẩn bị máy, nhớ cặp mã hàng)?', bQKeep: 'Giữ nguyên đề xuất của {0} dòng?', bQRemove: 'Bỏ chuẩn bị máy của {0} dòng?', busyBatch: 'Đang ghi quyết định…',
     connTitle: 'Tệp dữ liệu (chọn một lần trên máy này)', connShared: 'Dùng chung mọi vai trò — chuyển vai trò không cần kết nối lại',
     btnChange: 'Đổi…', btnChoose: 'Chọn…', dirRefreshBtn: '🔄 Đọc lại layout',
     dirRefreshHint: 'không bắt buộc — chỉ đọc lại khi bấm Đọc lại layout',
@@ -1042,6 +1044,8 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    bShow: 'Show {0} rows',
+    bTitle: 'Grouped by situation', bHint: 'Pending rows that are the same: check once, press one button.', bSame: 'Same layout file: no prep machines needed', bPair: '{0} → {1} on {2} rows', bDoSame: 'Confirm same layout for {0} rows', bDoKeep: 'Keep all {0} rows', bDoRemove: 'Remove all {0} rows', bOpenHint: 'Press ✎ to open and edit one row on its own.', bThPair: 'From → To', bThQty: 'Prep machines', bThLoad: 'Loading date', bQSame: 'Confirm {0} rows as the same layout (no prep, remember the style pairs)?', bQKeep: 'Keep the proposal of {0} rows?', bQRemove: 'Remove the prep of {0} rows?', busyBatch: 'Saving decisions…',
     connTitle: 'Files (set once on this computer)', connShared: 'Shared across all roles — switch roles without reconnecting',
     btnChange: 'Change…', btnChoose: 'Choose…', dirRefreshBtn: '🔄 Refresh layouts',
     dirRefreshHint: 'optional — only refreshed when you click Refresh layouts',
@@ -2512,6 +2516,26 @@ function withFill(mbl, info) {
   Object.keys(lines).forEach(function (l) { Object.keys(lines[l]).forEach(function (d) { var D = lines[l][d]; Object.keys(D).forEach(function (st) { Object.keys(D[st]).forEach(function (g) { var B = byGroup[g] = byGroup[g] || {}; B[d] = (B[d] || 0) + D[st][g]; }); }); }); });
   return Object.assign({}, mbl, { lines: lines, byGroup: byGroup, est: est, idleBy: info.by, idle: info });
 }
+
+// ---------- v7.50: IE Tech batch blocks ----------
+// PENDING prep rows that are really the same situation are shown as one block, so IE Tech checks the block once:
+//   'same' = the pair sits in one Match group made by the SAME layout file (simFn(x) is truthy) -> no changeover machines needed
+//   'pair' = the same running style -> next style on two or more lines / loading dates (decision keys differ by line, the answer is usually the same)
+// rows already decided (KEPT / ADJUSTED / REMOVED / AUTO_SKIP) never appear. Pure function: node tests/ie-bao-cao-may/tbatch.js
+function prepBatchBlocks(rows, simFn) {
+  var same = [], pairs = {}, byLine = function (a, b) { return String(a.line).localeCompare(String(b.line)) || String(a.load).localeCompare(String(b.load)); };
+  (rows || []).forEach(function (x) {
+    if (!x || x.status !== 'PENDING') return;
+    var sm = simFn ? simFn(x) : null;
+    if (sm) { same.push({ row: x, files: sm.files || [] }); return; }
+    if (!x.from || !x.to) return;
+    var k = x.from + ' \u2192 ' + x.to; (pairs[k] = pairs[k] || []).push(x);
+  });
+  var out = [];
+  if (same.length) out.push({ id: 'same', rows: same.map(function (a) { return a.row; }).sort(byLine), files: same.reduce(function (a, c) { c.files.forEach(function (f) { if (a.indexOf(f) < 0) a.push(f); }); return a; }, []).slice(0, 4) });
+  Object.keys(pairs).sort().forEach(function (k) { var r = pairs[k]; if (r.length >= 2) out.push({ id: 'pair', key: k, from: r[0].from, to: r[0].to, rows: r.slice().sort(byLine) }); });
+  return out;
+}
 </script>
 <script>// ===================== APP =====================
 var $ = function (id) { return document.getElementById(id); };
@@ -3914,7 +3938,7 @@ function techRender() {
   var basisNote = G0.basis && G0.basis.overlay ? '<div class="muted small" style="margin:0 0 6px;padding:6px 10px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:6px">' + esc(t('tBasis', [G0.basis.overlay, String(G0.basis.at || '').slice(0, 16).replace('T', ' '), G0.basis.by || '-'])) + '</div>' : '';
   var fillNote = G0.fill && G0.fill.on ? '<div class="muted small" style="margin:0 0 6px">' + esc(t('tFillNote', [G0.fill.cap])) + '</div>' : '';
   var availNote = G0.avail == null ? '<div class="st-bad small" style="margin:0 0 6px">⚠ ' + esc(t('noAvailNote', [g])) + '</div>' : '';
-  $('tGrid').innerHTML = availNote + basisNote + fillNote + h; TS.gridKey = gk;
+  $('tGrid').innerHTML = availNote + basisNote + fillNote + tBatchHtml(mine) + h; TS.gridKey = gk; tBatchBind();
   var tw1 = $('tGrid').querySelector('.tw'); if (tw1) { tw1.scrollTop = sT; tw1.scrollLeft = sL; }
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
@@ -3930,6 +3954,47 @@ function techRender() {
     b.onclick = function (e) { e.stopPropagation(); var x = one(b.dataset.qk || b.dataset.qr); writeReview(x, b.dataset.qk ? { decision: x.review && x.review.decision === 'ADJUST' ? 'ADJUST' : 'KEEP' } : { decision: 'REMOVE', reason: '' }).then(techRender).catch(function (er) { alert(er.message); }); };
   });
   renderMyNotices(); renderComplete();
+}
+
+// ---------- v7.50: batch blocks (same layout / same changeover on several lines): one check, one click ----------
+function tBatchHtml(mine) {
+  TS.blocks = prepBatchBlocks(mine, tSimMatch); TS.batchOpen = TS.batchOpen || {};
+  if (!TS.blocks.length) return '';
+  var h = '<div class="card" id="tBatch" style="margin:0 0 8px"><div class="row"><b>' + esc(t('bTitle')) + '</b><span class="muted small">' + esc(t('bHint')) + '</span></div>';
+  TS.blocks.forEach(function (b, i) {
+    var id = b.id === 'same' ? 'same' : 'pair:' + b.key, n = b.rows.length, head = b.id === 'same' ? t('bSame', [n]) : t('bPair', [b.from, b.to, n]);
+    h += '<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row"><b>' + esc(head) + '</b>' + (b.id === 'same' ? '<button class="primary" data-ba="same" data-bi="' + i + '">' + esc(t('bDoSame', [n])) + '</button>' : '<button class="primary" data-ba="keep" data-bi="' + i + '">' + esc(t('bDoKeep', [n])) + '</button><button data-ba="remove" data-bi="' + i + '">' + esc(t('bDoRemove', [n])) + '</button>') + '</div>' +
+      '<details data-bo="' + esc(id) + '"' + (TS.batchOpen[id] ? ' open' : '') + '><summary class="muted small">' + esc(t('bShow', [n])) + (b.id === 'same' && b.files.length ? ' · ' + esc(b.files.join(' · ')) : '') + '</summary><div class="muted small" style="margin:4px 0">' + esc(t('bOpenHint')) + '</div>' +
+      '<table class="pg"><tr><th class="l">' + esc(t('pgLine')) + '</th><th class="l">' + esc(t('bThPair')) + '</th><th>' + esc(t('bThQty')) + '</th><th>' + esc(t('bThLoad')) + '</th><th></th></tr>' +
+      b.rows.map(function (x) { return '<tr><td class="l">' + esc(x.line) + '</td><td class="l">' + esc(x.from + ' \u2192 ' + x.to) + '</td><td>' + x.prep + '</td><td>' + esc(d2(x.loadActual || x.load)) + '</td><td><button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">\u270e</button></td></tr>'; }).join('') + '</table></details></div>';
+  });
+  return h + '</div>';
+}
+function tBatchBind() {
+  [].forEach.call($('tGrid').querySelectorAll('#tBatch details'), function (d) { d.ontoggle = function () { TS.batchOpen[d.dataset.bo] = d.open; }; });
+  [].forEach.call($('tGrid').querySelectorAll('#tBatch [data-ba]'), function (b) { b.onclick = function () { techBatch(TS.blocks[+b.dataset.bi], b.dataset.ba); }; });
+}
+async function techBatch(blk, act) {
+  var me = $('tName').value.trim(); if (!blk || !TS.dir || !me) { alert(t('prNeedConn')); return; }
+  var rows = blk.rows.filter(function (x) { return x.status === 'PENDING'; }); if (!rows.length) return;
+  if (!window.confirm(t(act === 'same' ? 'bQSame' : act === 'keep' ? 'bQKeep' : 'bQRemove', [rows.length]))) return;
+  busyOn('tBatch', t('busyBatch'));
+  try {
+    for (var i = 0; i < rows.length; i++) {                                    // one record after the other (same files as a single click)
+      var x = rows[i];
+      if (act === 'same') await writeReview(x, { decision: 'REMOVE', reason: t('prR1'), sameLayout: true });
+      else if (act === 'keep') await writeReview(x, { decision: x.review && x.review.decision === 'ADJUST' ? 'ADJUST' : 'KEEP' });
+      else await writeReview(x, { decision: 'REMOVE', reason: '' });
+    }
+    if (act === 'same') {                                                      // remember each style pair once (all machine groups and lines skip it from now on)
+      var seen = {};
+      for (var j = 0; j < rows.length; j++) {
+        var from = rows[j].from ? rows[j].from.split(' + ') : [];
+        for (var k = 0; k < from.length; k++) { var pk = baseKey(from[k]) + '|' + baseKey(rows[j].to); if (seen[pk] || tIsShared(from[k], rows[j].to)) continue; seen[pk] = 1; var rec = { styles: [from[k], rows[j].to], by: me, at: new Date().toISOString() }; await tWrite(TS.dir, 'prep/shared', tStamp() + '_' + (Object.keys(seen).length) + '.json', rec); (TS.shared = TS.shared || []).push(rec); }
+      }
+    }
+  } catch (e) { alert(e.message); } finally { busyOff('tBatch'); }
+  techRender();
 }
 // ---------- IE Tech: complete the review for the current scope ----------
 function scopeRows() { var pu = $('tPU').value; return TS.rows.filter(function (x) { return (!pu || x.pu === pu) && lineOk(x.line); }); }

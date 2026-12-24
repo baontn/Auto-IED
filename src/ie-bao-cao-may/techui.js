@@ -309,7 +309,7 @@ function techRender() {
   var basisNote = G0.basis && G0.basis.overlay ? '<div class="muted small" style="margin:0 0 6px;padding:6px 10px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:6px">' + esc(t('tBasis', [G0.basis.overlay, String(G0.basis.at || '').slice(0, 16).replace('T', ' '), G0.basis.by || '-'])) + '</div>' : '';
   var fillNote = G0.fill && G0.fill.on ? '<div class="muted small" style="margin:0 0 6px">' + esc(t('tFillNote', [G0.fill.cap])) + '</div>' : '';
   var availNote = G0.avail == null ? '<div class="st-bad small" style="margin:0 0 6px">⚠ ' + esc(t('noAvailNote', [g])) + '</div>' : '';
-  $('tGrid').innerHTML = availNote + basisNote + fillNote + h; TS.gridKey = gk;
+  $('tGrid').innerHTML = availNote + basisNote + fillNote + tBatchHtml(mine) + h; TS.gridKey = gk; tBatchBind();
   var tw1 = $('tGrid').querySelector('.tw'); if (tw1) { tw1.scrollTop = sT; tw1.scrollLeft = sL; }
   poolMount($('tPool'), poolCtxTech());
   if (keep) window.scrollTo(pX, pY);
@@ -325,6 +325,47 @@ function techRender() {
     b.onclick = function (e) { e.stopPropagation(); var x = one(b.dataset.qk || b.dataset.qr); writeReview(x, b.dataset.qk ? { decision: x.review && x.review.decision === 'ADJUST' ? 'ADJUST' : 'KEEP' } : { decision: 'REMOVE', reason: '' }).then(techRender).catch(function (er) { alert(er.message); }); };
   });
   renderMyNotices(); renderComplete();
+}
+
+// ---------- v7.50: batch blocks (same layout / same changeover on several lines): one check, one click ----------
+function tBatchHtml(mine) {
+  TS.blocks = prepBatchBlocks(mine, tSimMatch); TS.batchOpen = TS.batchOpen || {};
+  if (!TS.blocks.length) return '';
+  var h = '<div class="card" id="tBatch" style="margin:0 0 8px"><div class="row"><b>' + esc(t('bTitle')) + '</b><span class="muted small">' + esc(t('bHint')) + '</span></div>';
+  TS.blocks.forEach(function (b, i) {
+    var id = b.id === 'same' ? 'same' : 'pair:' + b.key, n = b.rows.length, head = b.id === 'same' ? t('bSame', [n]) : t('bPair', [b.from, b.to, n]);
+    h += '<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row"><b>' + esc(head) + '</b>' + (b.id === 'same' ? '<button class="primary" data-ba="same" data-bi="' + i + '">' + esc(t('bDoSame', [n])) + '</button>' : '<button class="primary" data-ba="keep" data-bi="' + i + '">' + esc(t('bDoKeep', [n])) + '</button><button data-ba="remove" data-bi="' + i + '">' + esc(t('bDoRemove', [n])) + '</button>') + '</div>' +
+      '<details data-bo="' + esc(id) + '"' + (TS.batchOpen[id] ? ' open' : '') + '><summary class="muted small">' + esc(t('bShow', [n])) + (b.id === 'same' && b.files.length ? ' · ' + esc(b.files.join(' · ')) : '') + '</summary><div class="muted small" style="margin:4px 0">' + esc(t('bOpenHint')) + '</div>' +
+      '<table class="pg"><tr><th class="l">' + esc(t('pgLine')) + '</th><th class="l">' + esc(t('bThPair')) + '</th><th>' + esc(t('bThQty')) + '</th><th>' + esc(t('bThLoad')) + '</th><th></th></tr>' +
+      b.rows.map(function (x) { return '<tr><td class="l">' + esc(x.line) + '</td><td class="l">' + esc(x.from + ' \u2192 ' + x.to) + '</td><td>' + x.prep + '</td><td>' + esc(d2(x.loadActual || x.load)) + '</td><td><button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">\u270e</button></td></tr>'; }).join('') + '</table></details></div>';
+  });
+  return h + '</div>';
+}
+function tBatchBind() {
+  [].forEach.call($('tGrid').querySelectorAll('#tBatch details'), function (d) { d.ontoggle = function () { TS.batchOpen[d.dataset.bo] = d.open; }; });
+  [].forEach.call($('tGrid').querySelectorAll('#tBatch [data-ba]'), function (b) { b.onclick = function () { techBatch(TS.blocks[+b.dataset.bi], b.dataset.ba); }; });
+}
+async function techBatch(blk, act) {
+  var me = $('tName').value.trim(); if (!blk || !TS.dir || !me) { alert(t('prNeedConn')); return; }
+  var rows = blk.rows.filter(function (x) { return x.status === 'PENDING'; }); if (!rows.length) return;
+  if (!window.confirm(t(act === 'same' ? 'bQSame' : act === 'keep' ? 'bQKeep' : 'bQRemove', [rows.length]))) return;
+  busyOn('tBatch', t('busyBatch'));
+  try {
+    for (var i = 0; i < rows.length; i++) {                                    // one record after the other (same files as a single click)
+      var x = rows[i];
+      if (act === 'same') await writeReview(x, { decision: 'REMOVE', reason: t('prR1'), sameLayout: true });
+      else if (act === 'keep') await writeReview(x, { decision: x.review && x.review.decision === 'ADJUST' ? 'ADJUST' : 'KEEP' });
+      else await writeReview(x, { decision: 'REMOVE', reason: '' });
+    }
+    if (act === 'same') {                                                      // remember each style pair once (all machine groups and lines skip it from now on)
+      var seen = {};
+      for (var j = 0; j < rows.length; j++) {
+        var from = rows[j].from ? rows[j].from.split(' + ') : [];
+        for (var k = 0; k < from.length; k++) { var pk = baseKey(from[k]) + '|' + baseKey(rows[j].to); if (seen[pk] || tIsShared(from[k], rows[j].to)) continue; seen[pk] = 1; var rec = { styles: [from[k], rows[j].to], by: me, at: new Date().toISOString() }; await tWrite(TS.dir, 'prep/shared', tStamp() + '_' + (Object.keys(seen).length) + '.json', rec); (TS.shared = TS.shared || []).push(rec); }
+      }
+    }
+  } catch (e) { alert(e.message); } finally { busyOff('tBatch'); }
+  techRender();
 }
 // ---------- IE Tech: complete the review for the current scope ----------
 function scopeRows() { var pu = $('tPU').value; return TS.rows.filter(function (x) { return (!pu || x.pu === pu) && lineOk(x.line); }); }

@@ -1,5 +1,8 @@
 # Changelog
 
+## v7.50 (IBM): IE Tech batch blocks
+- IE Tech: pending prep rows that are the same situation are grouped in a card above the grid (`prepBatchBlocks` in prep.js, `tBatchHtml` / `techBatch` in techui.js): **same layout file** (pair in one Match group made by the same layout file: one button "Xác nhận cùng layout" writes REMOVE + `sameLayout` for every row and remembers each style pair once in `prep/shared`), and **same changeover on several lines** (same running style -> next style: Keep all / Remove all). The list of rows can be opened and each row edited with ✎. A confirm box shows the row count; records are written one after the other, exactly like single clicks (nothing new in the data protocol). Tests `tbatch.js` (4) and `batch_ui.py` (synthetic data; the scan result of the same-layout block is simulated, not read from real layouts).
+
 ## Style suffix INT replaces LN (unreleased, IBM)
 - The MACHINE DATABASE style suffix `LN` (styles running on PU1 lines) is now `INT`: `CFG.allowedVariants` in core.js is `['', '48HC', '16HC', 'INT']`. A database row that still ends in `LN` is reported as "wrong style suffix" (Cập nhật CSDL cleanup list) until it is renamed. The hint text and the manuals say INT. Nothing else in the repo had `ln` hard-coded (Layout Check, Plan Compare, SAM Saving, Non C&M, PQ / SQL files take the style name as written). No version bump yet.
 
