@@ -7,7 +7,7 @@ const m = src.match(/function loadDb\(aoa\) \{[\s\S]*?\n\}\n/); assert(m, 'loadD
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS', name); };
 const D = (y, mo, d) => vm.runInContext(`new Date(${y},${mo - 1},${d})`, ctx);
 const H = ['STYLE', 'MACHINE', 'QUANTITY', 'REMARK', 'MACHINE GROUP', 'DATE'];
-const S = 'VSS26-00380-3301(XX)ln';
+const S = 'VSS26-00380-3301(XX)INT';
 ok('older full set + newer partial entry: machines are merged', () => {
   const db = ctx.loadDb([H, [S, 'BT1M', 6, 'IETL', 'BT1M', D(2026, 10, 29)], [S, 'BT2M', 1, 'IETL', 'BT1M', D(2026, 10, 29)], [S, '1SLA', 1, 'IETL', '1SLM', D(2026, 10, 29)], [S, '1SLM', 9, 'IETL', '1SLM', D(2026, 11, 5)]]);
   const e = db.byKey[ctx.skey(S)]; assert.deepEqual(Object.assign({}, e.set), { BT1M: 6, BT2M: 1, '1SLA': 1, '1SLM': 9 }); assert.strictEqual(e.old.length, 0); assert.strictEqual(e.cur.length, 4);
@@ -22,3 +22,6 @@ ok('single date: unchanged', () => {
   const e = db.byKey[ctx.skey(S)]; assert.deepEqual(Object.assign({}, e.set), { BT1M: 6, OLM: 3 }); assert.strictEqual(e.old.length, 0);
 });
 console.log(n + ' passed');
+// allowed style suffixes: INT replaced the old LN
+{ const core = fs.readFileSync(path.join(__dirname, '../../src/ie-bao-cao-may/core.js'), 'utf8'); const mm = core.match(/allowedVariants: (\[[^\]]*\])/); const av = eval(mm[1]);
+  assert.ok(av.includes('INT') && !av.includes('LN') && av.includes('48HC') && av.includes('16HC') && av.includes('')); console.log('PASS allowed variants: INT replaces LN'); }

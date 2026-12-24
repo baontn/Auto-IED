@@ -1392,7 +1392,7 @@ function workNotes(r) {
     if (l && l.action === 'TECH_LAYOUT_FIXED' && l.result) h += '<div class="note">' + esc(t('techPrev', l.result.diffCount)) + '</div>';
     const ds = (g.check.details || []).filter(d => d.result !== 'MATCH');
     if (ds.length) h += '<div class="small" style="margin-top:6px"><b>' + t('techDisputed') + '</b><table style="margin-top:4px"><thead><tr><th>' + t('thMachine') + '</th><th class="n">' + t('thLayout') + '</th><th class="n">' + t('thDbCheck') + '</th><th class="n">' + t('thDiff') + '</th></tr></thead><tbody>' +
-      ds.map(d => '<tr><td><b>' + esc(d.machine) + '</b></td><td class="n">' + d.lay + '</td><td class="n">' + d.db + '</td><td class="n">' + (d.diff > 0 ? '+' : '') + d.diff + '</td></tr>').join('') + '</tbody></table></div>';
+      ds.map(d => '<tr><td><b>' + esc(d.machine) + '</b></td><td class="n">' + esc(d.lay) + '</td><td class="n">' + esc(d.db) + '</td><td class="n">' + (d.diff > 0 ? '+' : '') + esc(d.diff) + '</td></tr>').join('') + '</tbody></table></div>';
   }
   if (g.escalate) h += '<div class="note" style="background:var(--badbg);color:var(--bad)">' + esc(t('tagRounds', g.rounds)) + '</div>';
   return h;
@@ -1695,7 +1695,7 @@ function renderVariations() {
       '</th><th class="n">' + t('thDbCheck') + '</th><th class="n">' + t('thLayout') + '</th><th class="n">' + t('thDbNow') + '</th><th class="n">' + t('thToFix') + '</th><th>' + t('thStatus') +
       '</th><th>' + t('thFoundBy') + '</th><th>' + t('thClosedBy') + '</th></tr></thead><tbody>' +
       list.map(v => '<tr><td>' + dt(v.foundAt) + '</td><td>' + esc(varPUs(v).join(' / ')) + '</td><td><b>' + esc(v.style) + '</b></td><td>' + esc(v.machine) + '</td><td>' + RES_TXT(v.type) + '</td><td class="n">' + v.dbAtCheck +
-        '</td><td class="n">' + v.layout + '</td><td class="n">' + (v.dbNow ?? '') + '</td><td class="n"><b>' + (v.status === 'CLOSED' ? 0 : v.remaining) + '</b></td><td><span class="tag ' + VST_CLS[v.status] + '">' + VST_TXT(v.status) +
+        '</td><td class="n">' + esc(v.layout) + '</td><td class="n">' + esc(v.dbNow ?? '') + '</td><td class="n"><b>' + esc(v.status === 'CLOSED' ? 0 : v.remaining) + '</b></td><td><span class="tag ' + VST_CLS[v.status] + '">' + VST_TXT(v.status) +
         (v.closeReason ? ' · ' + t('cr' + v.closeReason) : '') + '</span></td><td>' + esc(v.foundBy) + '</td><td>' + esc(v.closedBy) + (v.closedAt ? ' · ' + dt(v.closedAt) : '') + '</td></tr>').join('') + '</tbody></table></div>';
     return;
   }
@@ -1715,16 +1715,16 @@ function renderVariations() {
     if (active.length || sg.stage === 'RECHECK') h += '<div class="small" style="margin-top:4px"><span class="tag ' + (sg.stage === 'CONS' ? 't-bad' : 't-warn') + '">' + esc(t('withWho', t(OWN[sg.stage] || 'ownIE'))) + '</span>' +
       (sg.escalate ? ' <span class="tag t-bad">' + esc(t('tagRounds', sg.rounds)) + '</span>' : '') + '</div>';
     if (la && /^TECH_/.test(la.action) && la.valId === v0.valId) h += '<div class="note">🔧 ' + esc(la.by) + ' · ' + dt(la.at) + ': ' + esc(la.note || '') + '</div>';
-    h += '<div style="margin-top:6px"><button data-recheck="' + v0.valId + '" title="' + esc(t('reTip')) + '">' + t('reBtn') + '</button></div>';
+    h += '<div style="margin-top:6px"><button data-recheck="' + esc(v0.valId) + '" title="' + esc(t('reTip')) + '">' + t('reBtn') + '</button></div>';
     h += '<table style="margin-top:6px"><thead><tr><th>' + t('thMachine') + '</th><th>' + t('thGroup') + '</th><th>' + t('thType') + '</th><th class="n">' + t('thDbCheck') + '</th><th class="n">' + t('thLayout') +
       '</th><th class="n">' + t('thDbNow') + '</th><th class="n">' + t('thToFix') + '</th><th>' + t('thStatus') + '</th></tr></thead><tbody>' +
-      g.map(v => '<tr><td><b>' + esc(v.machine) + '</b></td><td>' + esc(v.group) + '</td><td>' + RES_TXT(v.type) + '</td><td class="n">' + v.dbAtCheck + '</td><td class="n">' + v.layout + '</td><td class="n">' + (v.dbNow ?? '') +
+      g.map(v => '<tr><td><b>' + esc(v.machine) + '</b></td><td>' + esc(v.group) + '</td><td>' + RES_TXT(v.type) + '</td><td class="n">' + esc(v.dbAtCheck) + '</td><td class="n">' + esc(v.layout) + '</td><td class="n">' + esc(v.dbNow ?? '') +
         '</td><td class="n"><b>' + (v.status === 'CLOSED' ? 0 : (v.remaining > 0 ? '+' : '') + v.remaining) + '</b></td><td><span class="tag ' + VST_CLS[v.status] + '">' + VST_TXT(v.status) +
         (v.closeReason ? ' · ' + t('cr' + v.closeReason) : '') + '</span>' + (v.closedBy ? ' <span class="muted small">' + esc(v.closedBy) + '</span>' : '') + '</td></tr>').join('') + '</tbody></table>';
     if (active.length && canCons()) h += '<div class="muted small" style="margin-top:6px">' + esc(t('consHint')) + '</div><div class="vact">' +
-      '<button data-copy="' + v0.valId + '" title="' + esc(t('copyTip')) + '">' + t('copyList') + '</button>' +
-      '<button class="primary" data-verify="' + v0.valId + '">' + t('verify') + '</button>' +
-      (waiting ? '<button data-reopen="' + v0.valId + '">' + t('reopen') + '</button>' : '<button data-fixlayout="' + v0.valId + '">' + t('layoutFix') + '</button>') + '</div>';
+      '<button data-copy="' + esc(v0.valId) + '" title="' + esc(t('copyTip')) + '">' + t('copyList') + '</button>' +
+      '<button class="primary" data-verify="' + esc(v0.valId) + '">' + t('verify') + '</button>' +
+      (waiting ? '<button data-reopen="' + esc(v0.valId) + '">' + t('reopen') + '</button>' : '<button data-fixlayout="' + esc(v0.valId) + '">' + t('layoutFix') + '</button>') + '</div>';
     return h + '</div>';
   }).join('');
   $('vBody').querySelectorAll('[data-recheck]').forEach(b => b.onclick = () => guard(() => openForRecheck(b.dataset.recheck)));

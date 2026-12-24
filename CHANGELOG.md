@@ -1,5 +1,12 @@
 # Changelog
 
+## Style suffix INT replaces LN (unreleased, IBM)
+- The MACHINE DATABASE style suffix `LN` (styles running on PU1 lines) is now `INT`: `CFG.allowedVariants` in core.js is `['', '48HC', '16HC', 'INT']`. A database row that still ends in `LN` is reported as "wrong style suffix" (Cập nhật CSDL cleanup list) until it is renamed. The hint text and the manuals say INT. Nothing else in the repo had `ln` hard-coded (Layout Check, Plan Compare, SAM Saving, Non C&M, PQ / SQL files take the style name as written). No version bump yet.
+
+## Security hardening (unreleased)
+- Layout Check: `valId` read from the shared `validations/*.json` is now HTML-escaped where it is put in `data-*` attributes (a crafted record could break out of the attribute).
+- Layout Check: the other record fields printed into tables (`lay`, `db`, `diff`, `layout`, `dbNow`, `dbAtCheck`, `remaining`) are escaped too.
+
 Dates are the build dates in the working sessions (Nov 2026). "LC" = Layout Check, "IBM" = IE Báo cáo máy (IE_BaoCaoMay.html).
 
 ## Supervisor Dashboard (folder dashboard, new)
