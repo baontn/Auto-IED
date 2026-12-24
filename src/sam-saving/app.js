@@ -566,7 +566,7 @@
       const nsMeta = S.newStylesMeta[sk] || null;
       let cmp = null;
       if (src.ops.length) {
-        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
+        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk] || { style: r.style });
       }
       out.push({
         key: sk,
@@ -713,7 +713,8 @@
     const src = getStyleOps(sk);
     if (src.ops.length) {
       const rev = S.reviews[sk];
-      const seedSaved = S.savedStyles[sk] || (rev && rev.rows ? { rows: rev.rows } : null);
+      const recObj = S.sp.styles[sk];
+      const seedSaved = S.savedStyles[sk] || (rev && rev.rows ? { style: recObj ? recObj.style : '', ops: rev.rows } : (recObj ? { style: recObj.style } : null));
       const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, seedSaved);
       if (rev && rev.rows && !S.savedStyles[sk]) {
         const revByKey = new Map(rev.rows.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
@@ -810,9 +811,11 @@
         <button class="sm" id="btnApplyStd" style="border-color:var(--warn);color:var(--warn)">${esc(t('applyStdRules'))} (${sum.stdRule})</button>
         <span class="row" style="gap:4px">
           <select id="bulkPctSel" class="sm" style="padding:4px 6px">
+            <option value="2"${S.bulkPct === 2 ? ' selected' : ''}>-2%</option>
             <option value="5"${S.bulkPct === 5 ? ' selected' : ''}>-5%</option>
             <option value="10"${S.bulkPct === 10 ? ' selected' : ''}>-10%</option>
             <option value="15"${S.bulkPct === 15 ? ' selected' : ''}>-15%</option>
+            <option value="17"${S.bulkPct === 17 ? ' selected' : ''}>-17%</option>
             <option value="20"${S.bulkPct === 20 ? ' selected' : ''}>-20%</option>
             <option value="30"${S.bulkPct === 30 ? ' selected' : ''}>-30%</option>
           </select>
@@ -932,7 +935,7 @@
       return `<tr><td colspan="11" class="muted" style="text-align:center;padding:18px">No operations match the current filter.</td></tr>`;
     }
 
-    const PRESETS = [5, 10, 15, 20, 30];
+    const PRESETS = [2, 5, 10, 15, 17, 20, 30];
     return vis.map(r => {
       const hasSav = r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9;
       const isBad = r.newSam !== null && r.verA !== null && r.newSam > r.verA + 1e-9;
@@ -948,11 +951,12 @@
         </div>
         <div class="small muted">${esc(r.lib.effDate || r.lib.savedDate)} · ${esc(r.lib.sourceStyle || r.lib.savedBy)}</div>`;
       } else if (r.stdRule) {
+        const ruleSub = r.stdRule.remark ? `${r.stdRule.label} · ${r.stdRule.remark}` : r.stdRule.label;
         propHtml = `<div class="row" style="gap:4px">
           <span class="tag t-warn"><b>${fmtN(r.stdRule.proposedSam, 4)}</b></span>
-          <button class="sm btn-apply-rule" data-idx="${r.idx}" title="Apply ${esc(r.stdRule.label)}">✓</button>
+          <button class="sm btn-apply-rule" data-idx="${r.idx}" title="Apply ${esc(ruleSub)}">✓</button>
         </div>
-        <div class="small muted">${esc(r.stdRule.label)}</div>`;
+        <div class="small muted">${esc(ruleSub)}</div>`;
       } else if (r.inLibrary && r.lib) {
         propHtml = `<span class="tag">${esc(t('lowerTag'))} (${fmtN(r.lib.mk, 4)})</span>`;
       } else {
@@ -1012,7 +1016,7 @@
   }
 
   function bindWorkTableEvents() {
-    const PRESETS = [5, 10, 15, 20, 30];
+    const PRESETS = [2, 5, 10, 15, 17, 20, 30];
     $('btnApplyAll').onclick = () => {
       S.draft.rows.forEach(r => {
         if (r.hasLibProposal && r.proposedSam !== null) {
@@ -1031,7 +1035,7 @@
           r.newSam = r.stdRule.proposedSam;
           r.presetPct = (r.stdRule.kind === 'pct' && PRESETS.includes(r.stdRule.value)) ? r.stdRule.value : null;
           r.action = 'STD_RULE';
-          if (!r.remark) r.remark = r.stdRule.label;
+          if (!r.remark) r.remark = r.stdRule.remark ? `${r.stdRule.label} · ${r.stdRule.remark}` : r.stdRule.label;
           n++;
         }
       });
@@ -1076,7 +1080,7 @@
   }
 
   function bindTbodyInputs() {
-    const PRESETS = [5, 10, 15, 20, 30];
+    const PRESETS = [2, 5, 10, 15, 17, 20, 30];
     $('opsTbody').querySelectorAll('.btn-apply-one').forEach(b => {
       b.onclick = () => {
         const r = S.draft.rows[Number(b.dataset.idx)];
@@ -1098,7 +1102,7 @@
           r.newSam = r.stdRule.proposedSam;
           r.presetPct = (r.stdRule.kind === 'pct' && PRESETS.includes(r.stdRule.value)) ? r.stdRule.value : null;
           r.action = 'STD_RULE';
-          if (!r.remark) r.remark = r.stdRule.label;
+          if (!r.remark) r.remark = r.stdRule.remark ? `${r.stdRule.label} · ${r.stdRule.remark}` : r.stdRule.label;
           S.draft.dirty = true;
           $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
           bindTbodyInputs();
