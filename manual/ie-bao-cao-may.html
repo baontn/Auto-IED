@@ -308,7 +308,7 @@
 <table><tr><th>Chủ đề</th><th>Quy tắc</th></tr>
 <tr><td>Thứ tự nguồn</td><td>Layout trước. Không có layout thì dùng costing (chỉ cho mã hàng chưa có layout và chưa có dữ liệu). Dữ liệu nhập tay (REMARK <code>IETL</code>, <code>SMS</code>, <code>PDF</code>, <code>tt</code>, <code>E</code>) chỉ được thay khi người duyệt chọn.</td></tr>
 <tr><td>Mã hàng</td><td>Đọc từ ô B3, D3, D4 (layout thường), B11 (Man-Machine), sau đó tên file. Mã ghép được tách: <code>3801.3802.3803</code>, <code>3801-3803</code>, <code>3901.04</code>, <code>00115_116_117</code>, xuống dòng. Mã khách hàng đặc biệt (SP…, S2xxx, F2xxx, DS…) giữ nguyên như khi ghi.</td></tr>
-<tr><td>Biến thể 48HC / 16HC / ln</td><td>Lấy từ chữ “48HC”/“16HC” trong layout, tên file, thư mục; nếu không có thì theo kế hoạch (có ghi chú để kiểm tra). Chỉ chuyền D chạy 48HC.</td></tr>
+<tr><td>Biến thể 48HC / 16HC / INT</td><td>Lấy từ chữ “48HC”/“16HC” trong layout, tên file, thư mục; nếu không có thì theo kế hoạch (có ghi chú để kiểm tra). Chỉ chuyền D chạy 48HC.</td></tr>
 <tr><td>Nhiều layout cho một mã</td><td>Bulk/Final &gt; Initial, rồi OBD cao hơn, rồi file mới hơn.</td></tr>
 <tr><td>Costing</td><td>Hệ số 48 cho mã có hậu tố 48HC, còn lại 24; công đoạn 31–97, 100, 103, 116; làm tròn: phần thập phân ≤ 0,20 xuống, ngược lại lên, tối thiểu 1.</td></tr>
 <tr><td>So sánh layout – CSDL</td><td><b>Theo nhóm máy</b> (nhóm lấy từ sheet MACHINE GROUP): tổng số máy mỗi nhóm bằng nhau là khớp; khác mã máy trong cùng nhóm không tạo đề xuất và không làm mất “Đã kiểm tra”. Mã máy chưa có nhóm được so sánh riêng.</td></tr>
