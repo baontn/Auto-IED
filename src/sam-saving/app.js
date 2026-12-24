@@ -134,6 +134,8 @@
     dailyHistory: { days: {}, frozenDays: 0, totalDays: 0 },
     lineMap: {},           // line -> PU (from Linemapping.xlsx or Master Plan Unit)
     savedStyles: {},       // styleKey -> saved style record
+    kaizenMap: {},         // cleanGxCode -> latest approved Kaizen { kpNo, pu, projectName, kaizenDate, convertSamDate, dueForSam, samBefore, samAfter, isCombined, opCodes }
+    reviews: {},           // styleKey -> Main PU cross-check review request
     acts: [],              // activity log entries
     wkS: C.weekStart(C.todaySerial()),
     inclBase: localStorage.getItem('ssBase') !== 'N',
@@ -318,13 +320,69 @@
     } catch (e) { console.warn('plan_daily_history write failed', e); }
   }
 
+  function indexKaizenItems(items) {
+    const map = {};
+    const todayIso = C.fmtIsoDate(C.todaySerial());
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function add6MonthsIso(iso) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return '';
+      const y = Number(m[1]), mo = Number(m[2]) - 1 + 6, dy = Number(m[3]);
+      const ny = y + Math.floor(mo / 12), nmo = mo % 12;
+      const maxD = new Date(Date.UTC(ny, nmo + 1, 0)).getUTCDate();
+      return ny + '-' + String(nmo + 1).padStart(2, '0') + '-' + String(Math.min(dy, maxD)).padStart(2, '0');
+    }
+    function fmtMmmYy(iso) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})/);
+      return m ? (MONTHS[Number(m[2]) - 1] + '-' + m[1].slice(2)) : '';
+    }
+    (items || []).forEach(it => {
+      if (!it || it.status !== 'APPROVED') return;
+      let samA = C.num(it.samAfter);
+      if ((samA === null || samA <= 0) && Array.isArray(it.gsdBlocks)) {
+        let sumA = 0;
+        it.gsdBlocks.forEach(b => (b.after || []).forEach(r => { sumA += C.num(r.sam) || 0; }));
+        if (sumA > 0) samA = C.round4(sumA);
+      }
+      if (samA === null || samA <= 0) return;
+      const rawCodes = (it.operations || []).map(o => C.cleanGxCode(o.code)).filter(Boolean);
+      const opCodes = [...new Set(rawCodes)];
+      if (!opCodes.length) return;
+      const kDate = String(it.kaizenDate || '').slice(0, 10);
+      const convDate = add6MonthsIso(kDate);
+      const entry = {
+        id: it.id,
+        kpNo: it.kpNo || it.id,
+        pu: it.pu || '',
+        projectName: it.projectName || '',
+        kaizenDate: kDate,
+        convertSamDate: convDate,
+        convertSamLabel: fmtMmmYy(convDate),
+        dueForSam: !!(convDate && convDate <= todayIso),
+        samBefore: C.round4(C.num(it.samBefore)),
+        samAfter: C.round4(samA),
+        isCombined: opCodes.length > 1 || /combine/i.test(it.kaizenType || '') || /combine/i.test(it.projectName || ''),
+        opCodes
+      };
+      opCodes.forEach(ck => {
+        const prev = map[ck];
+        if (!prev || entry.kaizenDate > prev.kaizenDate || (entry.kaizenDate === prev.kaizenDate && entry.samAfter < prev.samAfter)) {
+          map[ck] = entry;
+        }
+      });
+    });
+    S.kaizenMap = map;
+  }
+
   async function loadSharedData() {
     if (S.localMode || !S.dataDir) {
       try {
         S.additions = JSON.parse(localStorage.getItem('ss_local_additions') || '[]');
         S.savedStyles = JSON.parse(localStorage.getItem('ss_local_saved') || '{}');
+        S.reviews = JSON.parse(localStorage.getItem('ss_local_reviews') || '{}');
         S.acts = JSON.parse(localStorage.getItem('ss_local_acts') || '[]');
         S.dailyHistory = JSON.parse(localStorage.getItem('ss_local_daily_hist') || '{"days":{},"frozenDays":0,"totalDays":0}');
+        indexKaizenItems(JSON.parse(localStorage.getItem('kz_items_v1') || '[]'));
       } catch (e) {}
       rebuildLibrary();
       return;
@@ -411,7 +469,19 @@
       }
     }
 
-    // 5. Activity logs
+    // 5. Main PU Cross-Check Reviews
+    const revDir = await getSubDir('reviews');
+    S.reviews = {};
+    for await (const [fn, h] of revDir.entries()) {
+      if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
+        try {
+          const obj = JSON.parse(await (await h.getFile()).text());
+          if (obj && obj.styleKey) S.reviews[obj.styleKey] = obj;
+        } catch (e) { console.warn('bad review file', fn); }
+      }
+    }
+
+    // 6. Activity logs
     const actDir = await getSubDir('activity');
     S.acts = [];
     for await (const [fn, h] of actDir.entries()) {
@@ -428,7 +498,62 @@
     }
     S.acts.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 
+    // 7. Approved Kaizens from shared data/kaizen/items/*.json (read-only lookup)
+    try {
+      const kzDir = await S.dataDir.getDirectoryHandle('kaizen');
+      const kzItemsDir = await kzDir.getDirectoryHandle('items');
+      const kzItems = [];
+      for await (const [fn, h] of kzItemsDir.entries()) {
+        if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
+          try { kzItems.push(JSON.parse(await (await h.getFile()).text())); } catch (e) {}
+        }
+      }
+      indexKaizenItems(kzItems);
+    } catch (e) { S.kaizenMap = {}; }
+
     rebuildLibrary();
+  }
+
+  async function writeReview(styleKey, revObj) {
+    S.reviews[styleKey] = revObj;
+    if (S.localMode || !S.dataDir) {
+      try { localStorage.setItem('ss_local_reviews', JSON.stringify(S.reviews)); } catch (e) {}
+      return;
+    }
+    const revDir = await getSubDir('reviews');
+    const safeFn = styleKey.replace(/[^A-Za-z0-9._-]/g, '_') + '.json';
+    await writeText(revDir, safeFn, JSON.stringify(revObj, null, 2));
+  }
+
+  function isUserMainPuFor(targetPu, ownerGroup) {
+    if (!S.user) return false;
+    if (S.user.role === 'Supervisor') return true;
+    const uPu = String(S.user.pu || '').trim().toUpperCase();
+    if (!uPu || uPu === 'ALL') return true;
+    const tPu = String(targetPu || '').trim().toUpperCase();
+    if (tPu && uPu === tPu) return true;
+    // Group match: PU1 / PU2 (Sport & Intimate) / PU3
+    const grp = String(ownerGroup || '').trim().toUpperCase() ||
+      (/\bPU\s*1\b|^PU1/.test(tPu) ? 'PU1' : /\bPU\s*2\b|^PU2/.test(tPu) ? 'PU2' : /\bPU\s*3\b|^PU3/.test(tPu) ? 'PU3' : '');
+    if (grp === 'PU1' && /\bPU\s*1\b|^PU1/.test(uPu)) return true;
+    if (grp === 'PU2' && /\bPU\s*2\b|^PU2/.test(uPu)) return true;
+    if (grp === 'PU3' && /\bPU\s*3\b|^PU3/.test(uPu)) return true;
+    return false;
+  }
+
+  function isStyleLockedByReview(sk) {
+    const rec = S.sp.styles[sk];
+    if (!rec) return { locked: false, isMainPuUser: false, rule: { required: false, suggestedTargets: [], defaultTarget: '' }, rev: null, stylePu: '' };
+    const pus = pusOfStyle(rec);
+    const stylePu = pus[0] || '';
+    const rule = C.checkCrossPuRule(stylePu, rec.customer || '', allPUs());
+    const rev = S.reviews[sk] || null;
+    const isApproved = !!(rev && rev.status === 'APPROVED');
+    const isPending = !!(rev && rev.status === 'PENDING');
+    const targetForCheck = (rev && rev.targetPu) || rule.defaultTarget || '';
+    const isMainPuUser = (rule.required || isPending) ? isUserMainPuFor(targetForCheck, rule.ownerGroup) : false;
+    const locked = !isMainPuUser && ((rule.required && !isApproved) || isPending);
+    return { locked, isMainPuUser, rule, rev, stylePu };
   }
 
   async function logActivity(action, style, detail) {
@@ -453,7 +578,8 @@
   /* ================= HELPERS FOR PU, LINES, STYLE LIST ================= */
   function puOfLine(ln) {
     const k = C.K(ln);
-    return S.lineMap[k] || (S.sp.lineUnit && S.sp.lineUnit[k]) || 'ALL';
+    const raw = S.lineMap[k] || (S.sp.lineUnit && S.sp.lineUnit[k]) || 'ALL';
+    return C.normalizePU(raw) || 'ALL';
   }
 
   function pusOfStyle(rec) {
@@ -548,16 +674,28 @@
     }
   }
 
+  function updateReviewBadge() {
+    const pending = Object.values(S.reviews || {}).filter(r => r && r.status === 'PENDING').length;
+    const b = $('revBadge');
+    if (b) {
+      b.textContent = pending;
+      b.hidden = pending === 0;
+    }
+  }
+
   function renderAll() {
     $('wkText').textContent = C.weekText(S.wkS);
-    $('userChip').textContent = S.user ? (S.user.name + ' · ' + (S.user.role === 'Supervisor' ? t('roleSup') : t('roleIE'))) : '';
+    const puBadge = S.user && S.user.pu && S.user.pu !== 'ALL' ? (' · ' + S.user.pu) : '';
+    $('userChip').textContent = S.user ? (S.user.name + ' · ' + (S.user.role === 'Supervisor' ? t('roleSup') : t('roleIE')) + puBadge) : '';
     $('libBadge').textContent = S.coreLib.stats.totalCoreCount;
     updateCostingBadge();
+    updateReviewBadge();
     populatePUSelectors();
     if (S.tab === 'check') { renderSidebar(); renderWork(); }
     else if (S.tab === 'library') renderLibrary();
     else if (S.tab === 'dashboard') renderDashboard();
     else if (S.tab === 'costing') renderCostingStatus();
+    else if (S.tab === 'reviews') renderReviews();
     else if (S.tab === 'detail') renderStyleDetail();
     else if (S.tab === 'status') renderStatus();
     else if (S.tab === 'activity') renderActivity();
@@ -566,6 +704,7 @@
   function populatePUSelectors() {
     const pus = allPUs();
     const fill = (sel, current, allowAll) => {
+      if (!sel) return;
       const opts = (allowAll ? [`<option value="">${esc(t('allPU'))}</option>`] : [])
         .concat(pus.map(p => `<option value="${esc(p)}">${esc(p)}</option>`));
       sel.innerHTML = opts.join('');
@@ -578,7 +717,18 @@
     fill($('fPU'), $('fPU').value, true);
     fill($('dPU'), $('dPU').value, true);
     fill($('cPU'), $('cPU').value, true);
+    fill($('rTargetPu'), $('rTargetPu') ? $('rTargetPu').value : '', true);
     fill($('detPU'), $('detPU').value, true);
+
+    // Also sync Login & Settings PU selectors with real PUs from Plan/Linemapping
+    const userPuList = [...new Set([...(pus || []), 'PU1', 'PU2 Intimate', 'PU2 Sport', 'PU3'].map(p => C.normalizePU(p)).filter(Boolean))];
+    const curUserPu = C.normalizePU((S.user && S.user.pu) || localStorage.getItem('ssUserPu') || '') || userPuList[0] || 'PU1';
+    [$('lgPu'), $('stPu')].forEach(sel => {
+      if (!sel) return;
+      sel.innerHTML = userPuList.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('') +
+        `<option value="ALL">${esc(t('allPU'))}</option>`;
+      sel.value = (curUserPu === 'ALL' || userPuList.includes(curUserPu)) ? curUserPu : userPuList[0];
+    });
   }
 
   function renderSidebar() {
@@ -604,6 +754,9 @@
     }
 
     $('list').innerHTML = filtered.map(it => {
+      const srcOps = getStyleOps(it.key).ops || [];
+      const kzCount = srcOps.filter(o => S.kaizenMap[C.cleanGxCode(o.code || o.gxCode)]).length;
+      const kzPill = kzCount ? ` <span class="tag t-ok">🌱 ${kzCount} KZ</span>` : '';
       const badge = it.status === 'SAVED'
         ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
         : it.status === 'READY'
@@ -614,7 +767,7 @@
         ? `<span class="tag t-ok">-${fmtN(it.totalSaving, 3)}</span>`
         : (it.potentialSaving > 0 ? `<span class="muted small">pot. -${fmtN(it.potentialSaving, 3)}</span>` : '');
       return `<div class="item${S.sel === it.key ? ' on' : ''}" data-sk="${esc(it.key)}">
-        <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span>${badge}</div>
+        <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span><span>${badge}${kzPill}</span></div>
         <div class="row small muted" style="justify-content:space-between;margin-top:3px">
           <span>${esc(C.fmtDate(it.firstDate))} · ${esc(it.firstLines.join(', '))}${srcTag}</span>
           ${savTxt}
@@ -631,7 +784,16 @@
     S.sel = sk;
     const src = getStyleOps(sk);
     if (src.ops.length) {
-      const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
+      const rev = S.reviews[sk];
+      const seedSaved = S.savedStyles[sk] || (rev && rev.rows ? { rows: rev.rows } : null);
+      const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, seedSaved);
+      if (rev && rev.rows && !S.savedStyles[sk]) {
+        const revByKey = new Map(rev.rows.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
+        cmp.rows.forEach(r => {
+          const hit = revByKey.get((r.opNo || '') + '|' + C.cleanGxCode(r.codeKey || r.code));
+          if (hit && hit.presetPct) r.presetPct = hit.presetPct;
+        });
+      }
       S.draft = { styleKey: sk, rows: cmp.rows, dirty: false };
     } else {
       S.draft = null;
@@ -641,8 +803,9 @@
   }
 
   function computeDraftSummary(rows) {
-    let totalVerA = 0, totalFinal = 0, inLib = 0, stdRule = 0, need = 0, applied = 0, manual = 0;
+    let totalVerA = 0, totalFinal = 0, inLib = 0, stdRule = 0, kaizen = 0, need = 0, applied = 0, manual = 0;
     for (const r of rows) {
+      if (S.kaizenMap[C.cleanGxCode(r.code)]) kaizen++;
       if (r.hasLibProposal) inLib++;
       else {
         need++;
@@ -652,13 +815,13 @@
       const eff = r.newSam !== null ? r.newSam : r.verA;
       if (eff !== null) totalFinal += eff;
       if (r.action === 'APPLY_LIB') applied++;
-      if ((r.action === 'MANUAL_SAVING' || r.action === 'STD_RULE' || r.action === 'PCT_DEDUCT') && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
+      if ((r.action === 'MANUAL_SAVING' || r.action === 'STD_RULE' || r.action === 'PCT_DEDUCT' || r.action === 'KAIZEN') && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
     }
     totalVerA = C.round4(totalVerA);
     totalFinal = C.round4(totalFinal);
     const totalSaving = C.round4(totalVerA - totalFinal);
     const savingPct = totalVerA > 0 ? C.round4((totalSaving / totalVerA) * 100) : 0;
-    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, stdRule, need, applied, manual };
+    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, stdRule, kaizen, need, applied, manual };
   }
 
   function renderWork() {
@@ -718,6 +881,7 @@
       <div class="row" style="margin-bottom:8px">
         <button class="primary sm" id="btnApplyAll">${esc(t('applyAll'))} (${sum.inLib})</button>
         <button class="sm" id="btnApplyStd" style="border-color:var(--warn);color:var(--warn)">${esc(t('applyStdRules'))} (${sum.stdRule})</button>
+        ${sum.kaizen ? `<button class="sm" id="btnApplyKz" style="border-color:var(--ok);color:var(--ok);font-weight:600">${esc(t('applyKaizen'))} (${sum.kaizen})</button>` : ''}
         <span class="row" style="gap:4px">
           <select id="bulkPctSel" class="sm" style="padding:4px 6px">
             <option value="5"${S.bulkPct === 5 ? ' selected' : ''}>-5%</option>
@@ -734,6 +898,7 @@
         <div class="pills">
           <button class="${S.opsFilter === 'ALL' ? 'on' : ''}" data-of="ALL">${esc(t('fOpsAll'))} (${sum.totalOps})</button>
           <button class="${S.opsFilter === 'LIB' ? 'on' : ''}" data-of="LIB">${esc(t('fOpsLib'))} (${sum.inLib})</button>
+          ${sum.kaizen ? `<button class="${S.opsFilter === 'KZ' ? 'on' : ''}" data-of="KZ">${esc(t('fOpsKaizen'))} (${sum.kaizen})</button>` : ''}
           <button class="${S.opsFilter === 'NEED' ? 'on' : ''}" data-of="NEED">${esc(t('fOpsNeed'))} (${sum.need})</button>
           <button class="${S.opsFilter === 'SAVED' ? 'on' : ''}" data-of="SAVED">${esc(t('fOpsSaved'))}</button>
         </div>
@@ -741,7 +906,7 @@
           <option value="">${esc(t('allDepts'))}</option>
           ${depts.map(d => `<option value="${esc(d)}"${S.opsDept === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}
         </select>
-        <input id="opsSearchIn" value="${esc(S.opsSearch)}" placeholder="Code / Opn / Machine…" size="18">
+        <input id="opsSearchIn" value="${esc(S.opsSearch)}" placeholder="OPN Code / Opn / Machine…" size="18">
       </div>
       <div class="tablewrap" style="max-height:52vh">
         <table>
@@ -754,15 +919,71 @@
             <th class="n">${esc(t('verA'))}</th>
             <th>${esc(t('proposed'))}</th>
             <th class="n">${esc(t('newSam'))}</th>
+            <th class="n">${esc(t('savingPct'))}</th>
             <th class="n">${esc(t('saving'))}</th>
             <th>${esc(t('remark'))}</th>
           </tr></thead>
           <tbody id="opsTbody">${renderOpsRows(S.draft.rows)}</tbody>
         </table>
-      </div>
-      <div class="row" style="margin-top:12px;justify-content:flex-end">
-        <button id="btnExpStyle">${esc(t('exportStyle'))}</button>
-        <button class="okbtn" id="btnSaveStyle">${esc(t('saveStyle'))}</button>
+      </div>`;
+
+    // Main PU cross-check review banner & action bar
+    const lockInfo = isStyleLockedByReview(S.sel);
+    const { locked, isMainPuUser, rule, rev, stylePu } = lockInfo;
+    const puPool = [...new Set([...(allPUs() || []), 'PU1', 'PU2 Intimate', 'PU2 Sport', 'PU3'].map(p => C.normalizePU(p)))].filter(p => p && p !== stylePu);
+    const curTarget = C.normalizePU((rev && rev.targetPu) || rule.defaultTarget || '') || puPool[0] || 'PU2 Sport';
+
+    let revBanner = '';
+    if (rev && rev.status === 'APPROVED') {
+      revBanner = `<div class="banner ok" style="margin-top:10px;margin-bottom:0">
+        <b>✅ Approved by ${esc(rev.reviewedBy)} (${esc(rev.targetPu)})</b> on ${esc(dtFmt(rev.reviewedAt))}${rev.reviewNote ? ' — ' + esc(rev.reviewNote) : ''}. You can now export Excel and save to database.
+      </div>`;
+    } else if (rev && rev.status === 'PENDING' && isMainPuUser) {
+      revBanner = `<div class="banner info" style="margin-top:10px;margin-bottom:0">
+        <b>📋 Pending Your Main PU Approval (${esc(rev.targetPu)})</b> — Sent by <b>${esc(rev.sentBy)}</b> (${esc(rev.fromPu || stylePu)}) on ${esc(dtFmt(rev.sentAt))}. Review or adjust SAM above, then click <b>Approve Saving</b> directly here.
+      </div>`;
+    } else if (rev && rev.status === 'PENDING') {
+      revBanner = `<div class="banner warn" style="margin-top:10px;margin-bottom:0">
+        <b>⏳ Pending Main PU Approval (${esc(rev.targetPu)})</b> — Sent by ${esc(rev.sentBy)} on ${esc(dtFmt(rev.sentAt))}. ${esc(t('revLockedMsg'))}
+      </div>`;
+    } else if (rev && rev.status === 'REJECTED') {
+      revBanner = `<div class="banner bad" style="margin-top:10px;margin-bottom:0">
+        <b>❌ Rejected by ${esc(rev.reviewedBy)} (${esc(rev.targetPu)})</b> on ${esc(dtFmt(rev.reviewedAt))}${rev.reviewNote ? ': "' + esc(rev.reviewNote) + '"' : ''}. Please revise and resend.
+      </div>`;
+    } else if (rule.required && isMainPuUser) {
+      revBanner = `<div class="banner ok" style="margin-top:10px;margin-bottom:0">
+        <b>✅ Main PU (${esc(S.user.pu || curTarget)}):</b> You belong to the Main PU for ${esc(rec.customer || 'this customer')} — you can approve, export Excel, and save directly without sending back.
+      </div>`;
+    } else if (rule.required) {
+      revBanner = `<div class="banner warn" style="margin-top:10px;margin-bottom:0">
+        <b>🔒 Main PU Approval Required:</b> ${esc(rule.reason)}
+      </div>`;
+    }
+
+    const sendLabel = (rev && (rev.status === 'PENDING' || rev.status === 'REJECTED')) ? t('resendReview') : t('sendReview');
+    const lockAttr = locked ? ` disabled title="${esc(t('revLockedMsg'))}"` : '';
+    const lockIcon = locked ? '🔒 ' : '';
+
+    let leftActionHtml = '';
+    if (isMainPuUser && ((rev && rev.status === 'PENDING') || (rule.required && (!rev || rev.status !== 'APPROVED')))) {
+      leftActionHtml = `
+        <input id="inDirectRevNote" value="${esc(rev ? rev.reviewNote : '')}" placeholder="Main PU remark (optional for approve, required for reject)…" style="flex:1;min-width:180px">
+        <button id="btnDirectApprove" class="okbtn">${esc(t('btnApproveRev'))}</button>
+        ${(rev && rev.status === 'PENDING') ? `<button id="btnDirectReject" style="color:var(--bad);border-color:var(--bad)">${esc(t('btnRejectRev'))}</button>` : ''}`;
+    } else {
+      leftActionHtml = `
+        <span class="small muted">${esc(t('targetMainPu'))}</span>
+        <select id="selTargetPu">
+          ${puPool.map(p => `<option value="${esc(p)}"${p === curTarget ? ' selected' : ''}>${esc(p)}</option>`).join('')}
+        </select>
+        <button id="btnSendReview" class="${locked ? 'primary' : ''}">${esc(sendLabel)}</button>`;
+    }
+
+    html += `${revBanner}
+      <div class="row" style="margin-top:12px;align-items:center">
+        ${leftActionHtml}
+        <button id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
+        <button class="okbtn" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
       </div>
     </div>`;
 
@@ -775,6 +996,7 @@
     const q = C.K(S.opsSearch);
     const vis = rows.filter(r => {
       if (S.opsFilter === 'LIB' && !r.hasLibProposal) return false;
+      if (S.opsFilter === 'KZ' && !S.kaizenMap[C.cleanGxCode(r.code)]) return false;
       if (S.opsFilter === 'NEED' && r.hasLibProposal) return false;
       if (S.opsFilter === 'SAVED' && !(r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9)) return false;
       if (S.opsDept && r.dept !== S.opsDept) return false;
@@ -783,20 +1005,23 @@
     });
 
     if (!vis.length) {
-      return `<tr><td colspan="10" class="muted" style="text-align:center;padding:18px">No operations match the current filter.</td></tr>`;
+      return `<tr><td colspan="11" class="muted" style="text-align:center;padding:18px">No operations match the current filter.</td></tr>`;
     }
 
+    const PRESETS = [5, 10, 15, 20, 30];
     return vis.map(r => {
       const hasSav = r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9;
       const isBad = r.newSam !== null && r.verA !== null && r.newSam > r.verA + 1e-9;
-      const savDelta = (r.newSam !== null && r.verA !== null) ? C.round4(r.verA - r.newSam) : null;
+      const savBal = (r.newSam !== null && r.verA !== null) ? C.round4(r.verA - r.newSam) : null;
+      const savPct = (savBal !== null && r.verA !== null && r.verA > 0) ? (savBal / r.verA) * 100 : null;
       const rowCls = hasSav ? 'row-saved' : (r.hasLibProposal ? 'row-prop' : (r.stdRule ? 'row-rule' : ''));
 
+      const kz = S.kaizenMap[C.cleanGxCode(r.code)] || null;
       let propHtml = '';
       if (r.hasLibProposal && r.lib) {
         propHtml = `<div class="row" style="gap:4px">
           <span class="tag t-info"><b>${fmtN(r.proposedSam, 4)}</b></span>
-          <button class="sm btn-apply-one" data-idx="${r.idx}" title="Apply proposed MK026 SAM">✓</button>
+          <button class="sm btn-apply-one" data-idx="${r.idx}" title="Use Proposed Saving as Actual Saved">✓</button>
         </div>
         <div class="small muted">${esc(r.lib.effDate || r.lib.savedDate)} · ${esc(r.lib.sourceStyle || r.lib.savedBy)}</div>`;
       } else if (r.stdRule) {
@@ -807,11 +1032,40 @@
         <div class="small muted">${esc(r.stdRule.label)}</div>`;
       } else if (r.inLibrary && r.lib) {
         propHtml = `<span class="tag">${esc(t('lowerTag'))} (${fmtN(r.lib.mk, 4)})</span>`;
-      } else {
+      } else if (!kz) {
         propHtml = `<span class="tag t-warn">${esc(t('needTag'))}</span>`;
       }
 
+      if (kz) {
+        const kzHigher = r.verA !== null && kz.samAfter >= r.verA - 1e-9;
+        const dueTag = kz.dueForSam
+          ? `<span class="tag t-ok" style="font-size:10px">${esc(t('kaizenDue'))}</span>`
+          : (kz.convertSamLabel ? `<span class="tag" style="font-size:10px">${esc(t('kaizenBefore6m', kz.convertSamLabel))}</span>` : '');
+        const stylePartners = kz.isCombined
+          ? rows.filter(x => x.idx !== r.idx && kz.opCodes.includes(C.cleanGxCode(x.code)))
+          : [];
+        const combTag = kz.isCombined
+          ? `<div class="small" style="color:var(--warn);font-weight:600">⚠ ${esc(t('kaizenCombinedWarn', kz.opCodes.length))}</div>`
+            + (stylePartners.length ? `<button class="sm btn-apply-kz-comb" data-idx="${r.idx}" style="margin-top:3px;border-color:var(--ok);color:var(--ok)">✓ Apply Combined (${fmtN(kz.samAfter, 2)} + 0)</button>` : '')
+          : '';
+        const sepStyle = propHtml ? 'margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)' : '';
+        propHtml += `<div style="${sepStyle}" title="${esc(kz.projectName)} (${esc(kz.pu)} · ${esc(kz.kaizenDate)})">
+          <div class="row" style="gap:4px">
+            <span class="tag t-ok">🌱 <b>${fmtN(kz.samAfter, 4)}</b></span>
+            <button class="sm btn-apply-kz" data-idx="${r.idx}" title="Pull Kaizen ${esc(kz.kpNo)} SAM After for review">✓</button>
+            ${dueTag}
+            ${kzHigher && !kz.isCombined ? '<span class="tag t-bad" style="font-size:10px">≥ Ver A</span>' : ''}
+          </div>
+          <div class="small muted">${esc(kz.kpNo)} · ${esc(kz.projectName.slice(0, 34))}</div>
+          ${combTag}
+        </div>`;
+      }
+
       const ph = r.proposedSam !== null ? r.proposedSam : (r.stdRule ? r.stdRule.proposedSam : '');
+      const pctText = r.presetPct ? `${r.presetPct}%` : (savPct !== null ? fmtPct(savPct) : '—');
+      const pctStyle = hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : 'color:var(--muted)');
+      const balText = savBal !== null ? (savBal < 0 ? '-' : '') + fmtN(Math.abs(savBal), 4) : '—';
+      const balStyle = hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : '');
       return `<tr class="${rowCls}" data-idx="${r.idx}">
         <td>${esc(r.opNo)}</td>
         <td><b>${esc(r.code)}</b></td>
@@ -820,18 +1074,15 @@
         <td class="small">${esc(r.dept)}</td>
         <td class="n">${fmtN(r.verA, 4)}</td>
         <td>${propHtml}</td>
-        <td class="n"><span class="sam-wrap">
-          <input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${ph}">
-          <select class="pct-sel" data-idx="${r.idx}" title="Quick % deduct">
+        <td class="n"><input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${ph}"></td>
+        <td class="n"><span class="pct-wrap">
+          <span class="pct-val" style="${pctStyle}">${pctText}</span>
+          <select class="pct-sel" data-idx="${r.idx}" title="Pre-set % saving">
             <option value="">%</option>
-            <option value="5">-5%</option>
-            <option value="10">-10%</option>
-            <option value="15">-15%</option>
-            <option value="20">-20%</option>
-            <option value="30">-30%</option>
+            ${PRESETS.map(p => `<option value="${p}"${r.presetPct === p ? ' selected' : ''}>${p}%</option>`).join('')}
           </select>
         </span></td>
-        <td class="n sav-cell" style="${hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : '')}">${savDelta !== null ? (savDelta > 0 ? '-' : '+') + fmtN(Math.abs(savDelta), 4) : '—'}</td>
+        <td class="n sav-cell" style="${balStyle}">${balText}</td>
         <td><input class="note-in" data-idx="${r.idx}" value="${esc(r.remark)}" placeholder="Kaizen / note…"></td>
       </tr>`;
     }).join('');
@@ -863,10 +1114,12 @@
   }
 
   function bindWorkTableEvents() {
+    const PRESETS = [5, 10, 15, 20, 30];
     $('btnApplyAll').onclick = () => {
       S.draft.rows.forEach(r => {
         if (r.hasLibProposal && r.proposedSam !== null) {
           r.newSam = r.proposedSam;
+          r.presetPct = null;
           r.action = 'APPLY_LIB';
         }
       });
@@ -878,6 +1131,7 @@
       S.draft.rows.forEach(r => {
         if (!r.hasLibProposal && r.stdRule && r.newSam === null) {
           r.newSam = r.stdRule.proposedSam;
+          r.presetPct = (r.stdRule.kind === 'pct' && PRESETS.includes(r.stdRule.value)) ? r.stdRule.value : null;
           r.action = 'STD_RULE';
           if (!r.remark) r.remark = r.stdRule.label;
           n++;
@@ -887,6 +1141,27 @@
       toast(t('stdApplied', n), 'ok');
       renderWork();
     };
+    if ($('btnApplyKz')) {
+      $('btnApplyKz').onclick = () => {
+        let applied = 0, skipped = 0;
+        S.draft.rows.forEach(r => {
+          const kz = S.kaizenMap[C.cleanGxCode(r.code)];
+          if (!kz) return;
+          if (kz.isCombined || (r.verA !== null && kz.samAfter >= r.verA - 1e-9)) {
+            skipped++;
+            return;
+          }
+          r.newSam = kz.samAfter;
+          r.presetPct = null;
+          r.action = 'KAIZEN';
+          r.remark = `Kaizen ${kz.kpNo}` + (kz.projectName ? ` (${kz.projectName.slice(0, 30)})` : '');
+          applied++;
+        });
+        S.draft.dirty = true;
+        toast(skipped ? t('kaizenAppliedSkip', applied, skipped) : t('kaizenApplied', applied), applied ? 'ok' : 'warn');
+        renderWork();
+      };
+    }
     $('bulkPctSel').onchange = e => { S.bulkPct = Number(e.target.value) || 5; };
     $('btnApplyPct').onclick = () => {
       const pct = Number($('bulkPctSel').value) || 5;
@@ -895,6 +1170,7 @@
       S.draft.rows.forEach(r => {
         if (r.newSam === null && r.verA !== null && r.verA > 0) {
           r.newSam = C.applyPctDeduct(r.verA, pct);
+          r.presetPct = PRESETS.includes(pct) ? pct : null;
           r.action = 'PCT_DEDUCT';
           if (!r.remark) r.remark = `-${pct}%`;
           n++;
@@ -914,19 +1190,65 @@
       $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
       bindTbodyInputs();
     };
+    if ($('btnSendReview')) $('btnSendReview').onclick = sendStyleForReview;
+    if ($('btnDirectApprove')) $('btnDirectApprove').onclick = () => decideCurrentStyleDirect('APPROVED');
+    if ($('btnDirectReject')) $('btnDirectReject').onclick = () => decideCurrentStyleDirect('REJECTED');
     $('btnSaveStyle').onclick = saveCurrentStyle;
     $('btnExpStyle').onclick = exportCurrentStyle;
     bindTbodyInputs();
   }
 
   function bindTbodyInputs() {
+    const PRESETS = [5, 10, 15, 20, 30];
     $('opsTbody').querySelectorAll('.btn-apply-one').forEach(b => {
       b.onclick = () => {
         const r = S.draft.rows[Number(b.dataset.idx)];
         if (r && r.proposedSam !== null) {
           r.newSam = r.proposedSam;
+          r.presetPct = null;
           r.action = 'APPLY_LIB';
           S.draft.dirty = true;
+          $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+          bindTbodyInputs();
+          updateStyleKpisLive();
+        }
+      };
+    });
+    $('opsTbody').querySelectorAll('.btn-apply-kz-comb').forEach(b => {
+      b.onclick = () => {
+        const r = S.draft.rows[Number(b.dataset.idx)];
+        const kz = r && S.kaizenMap[C.cleanGxCode(r.code)];
+        if (!r || !kz) return;
+        r.newSam = kz.samAfter;
+        r.presetPct = null;
+        r.action = 'KAIZEN';
+        r.remark = `Kaizen ${kz.kpNo} [Combined OPN]`;
+        S.draft.rows.forEach(p => {
+          if (p.idx !== r.idx && kz.opCodes.includes(C.cleanGxCode(p.code))) {
+            p.newSam = 0;
+            p.presetPct = null;
+            p.action = 'KAIZEN';
+            p.remark = `Merged into OPN ${r.opNo || r.code} (${kz.kpNo})`;
+          }
+        });
+        S.draft.dirty = true;
+        toast(`Applied combined Kaizen ${kz.kpNo}: OPN ${r.opNo} = ${fmtN(kz.samAfter, 4)}, merged op(s) = 0.`, 'ok');
+        $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+        bindTbodyInputs();
+        updateStyleKpisLive();
+      };
+    });
+    $('opsTbody').querySelectorAll('.btn-apply-kz').forEach(b => {
+      b.onclick = () => {
+        const r = S.draft.rows[Number(b.dataset.idx)];
+        const kz = r && S.kaizenMap[C.cleanGxCode(r.code)];
+        if (r && kz) {
+          r.newSam = kz.samAfter;
+          r.presetPct = null;
+          r.action = 'KAIZEN';
+          r.remark = `Kaizen ${kz.kpNo}` + (kz.isCombined ? ' [Combined OPN - check merged row]' : '');
+          S.draft.dirty = true;
+          if (kz.isCombined) toast(t('kaizenCombinedWarn', kz.opCodes.length), 'warn');
           $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
           bindTbodyInputs();
           updateStyleKpisLive();
@@ -938,6 +1260,7 @@
         const r = S.draft.rows[Number(b.dataset.idx)];
         if (r && r.stdRule) {
           r.newSam = r.stdRule.proposedSam;
+          r.presetPct = (r.stdRule.kind === 'pct' && PRESETS.includes(r.stdRule.value)) ? r.stdRule.value : null;
           r.action = 'STD_RULE';
           if (!r.remark) r.remark = r.stdRule.label;
           S.draft.dirty = true;
@@ -954,6 +1277,7 @@
         const r = S.draft.rows[Number(sel.dataset.idx)];
         if (r && r.verA !== null && r.verA > 0) {
           r.newSam = C.applyPctDeduct(r.verA, pct);
+          r.presetPct = pct;
           r.action = 'PCT_DEDUCT';
           if (!r.remark) r.remark = `-${pct}%`;
           S.draft.dirty = true;
@@ -968,6 +1292,7 @@
         const r = S.draft.rows[Number(inp.dataset.idx)];
         const v = C.num(inp.value);
         r.newSam = v !== null ? C.round4(v) : null;
+        r.presetPct = null;
         if (r.newSam === null) r.action = r.hasLibProposal ? 'PROPOSED' : 'PENDING';
         else if (r.proposedSam !== null && Math.abs(r.newSam - r.proposedSam) < 1e-6) r.action = 'APPLY_LIB';
         else r.action = 'MANUAL_SAVING';
@@ -979,9 +1304,18 @@
         inp.classList.toggle('saved', hasSav);
         inp.classList.toggle('bad', isBad);
         tr.classList.toggle('row-saved', hasSav);
-        const savCell = tr.querySelector('.sav-cell');
         const d = (r.newSam !== null && r.verA !== null) ? C.round4(r.verA - r.newSam) : null;
-        savCell.textContent = d !== null ? (d > 0 ? '-' : '+') + fmtN(Math.abs(d), 4) : '—';
+        const pct = (d !== null && r.verA !== null && r.verA > 0) ? (d / r.verA) * 100 : null;
+        const pctSel = tr.querySelector('.pct-sel');
+        if (pctSel) pctSel.value = '';
+        const pctVal = tr.querySelector('.pct-val');
+        if (pctVal) {
+          pctVal.textContent = pct !== null ? fmtPct(pct) : '—';
+          pctVal.style.color = hasSav ? 'var(--ok)' : (isBad ? 'var(--bad)' : 'var(--muted)');
+          pctVal.style.fontWeight = hasSav ? '600' : '';
+        }
+        const savCell = tr.querySelector('.sav-cell');
+        savCell.textContent = d !== null ? (d < 0 ? '-' : '') + fmtN(Math.abs(d), 4) : '—';
         savCell.style.color = hasSav ? 'var(--ok)' : (isBad ? 'var(--bad)' : '');
         savCell.style.fontWeight = hasSav ? '600' : '';
         updateStyleKpisLive();
@@ -996,9 +1330,251 @@
     });
   }
 
+  /* ================= MAIN PU CROSS-CHECK REVIEW WORKFLOW ================= */
+  async function sendStyleForReview() {
+    if (!S.sel || !S.draft) return;
+    const rec = S.sp.styles[S.sel];
+    const targetPu = ($('selTargetPu') && $('selTargetPu').value) || '';
+    if (!targetPu) { toast('Please select a Target Main PU.', 'warn'); return; }
+    const sum = computeDraftSummary(S.draft.rows);
+    const hasAnySaved = S.draft.rows.some(r => r.newSam !== null && r.newSam !== undefined);
+    if (!hasAnySaved) {
+      toast('Please apply or enter at least one Actual Saved SAM before sending to Main PU.', 'warn');
+      return;
+    }
+    setBusy(true);
+    try {
+      const stylePu = (pusOfStyle(rec) || [])[0] || '';
+      const revObj = {
+        styleKey: S.sel,
+        style: rec.style,
+        customer: rec.customer || '',
+        fromPu: stylePu,
+        targetPu,
+        lines: (rec.firstLines || []).join(', '),
+        firstDate: rec.firstDate,
+        qty: rec.qty || 0,
+        sentBy: S.user ? S.user.name : '',
+        sentAt: new Date().toISOString(),
+        status: 'PENDING',
+        reviewedBy: '',
+        reviewedAt: '',
+        reviewNote: '',
+        summary: sum,
+        rows: S.draft.rows.map(r => ({
+          opNo: r.opNo, code: r.code, codeKey: r.codeKey, opName: r.opName,
+          machine: r.machine, type: r.type, dept: r.dept,
+          verA: r.verA, proposedSam: r.proposedSam ?? (r.stdRule ? r.stdRule.proposedSam : null),
+          newSam: r.newSam, presetPct: r.presetPct || null, action: r.action, remark: r.remark
+        }))
+      };
+      await writeReview(S.sel, revObj);
+      await logActivity('SEND_REVIEW', rec.style, `${stylePu} → ${targetPu} · MK023 ${sum.totalVerA} → ${sum.totalFinal} (-${sum.savingPct.toFixed(1)}%)`);
+      S.draft.dirty = false;
+      toast(t('revSentOk', rec.style, targetPu), 'ok');
+      updateReviewBadge();
+      renderWork();
+    } catch (e) {
+      toast('Send review failed: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decideCurrentStyleDirect(decision) {
+    if (!S.sel || !S.draft) return;
+    const note = ($('inDirectRevNote') && $('inDirectRevNote').value) || '';
+    if (decision === 'REJECTED' && !String(note).trim()) {
+      toast('Please enter a reason before rejecting.', 'warn');
+      return;
+    }
+    const rec = S.sp.styles[S.sel];
+    const existing = S.reviews[S.sel];
+    const sum = computeDraftSummary(S.draft.rows);
+    const stylePu = (pusOfStyle(rec) || [])[0] || '';
+    const targetPu = (existing && existing.targetPu) || (S.user && S.user.pu) || 'Main PU';
+    setBusy(true);
+    try {
+      const updated = {
+        styleKey: S.sel,
+        style: rec.style,
+        customer: rec.customer || '',
+        fromPu: (existing && existing.fromPu) || stylePu,
+        targetPu,
+        lines: (rec.firstLines || []).join(', '),
+        firstDate: rec.firstDate,
+        qty: rec.qty || 0,
+        sentBy: (existing && existing.sentBy) || (S.user ? S.user.name : ''),
+        sentAt: (existing && existing.sentAt) || new Date().toISOString(),
+        status: decision,
+        reviewedBy: S.user ? S.user.name : '',
+        reviewedAt: new Date().toISOString(),
+        reviewNote: String(note).trim(),
+        summary: sum,
+        rows: S.draft.rows.map(r => ({
+          opNo: r.opNo, code: r.code, codeKey: r.codeKey, opName: r.opName,
+          machine: r.machine, type: r.type, dept: r.dept,
+          verA: r.verA, proposedSam: r.proposedSam ?? (r.stdRule ? r.stdRule.proposedSam : null),
+          newSam: r.newSam, presetPct: r.presetPct || null, action: r.action, remark: r.remark
+        }))
+      };
+      await writeReview(S.sel, updated);
+      await logActivity(decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', rec.style,
+        `${updated.fromPu} → ${updated.targetPu} (direct)${updated.reviewNote ? ' · ' + updated.reviewNote : ''}`);
+      S.draft.dirty = false;
+      toast(decision === 'APPROVED' ? t('revApprovedOk', rec.style) : t('revRejectedOk', rec.style), decision === 'APPROVED' ? 'ok' : 'warn');
+      updateReviewBadge();
+      renderWork();
+    } catch (e) {
+      toast('Review update failed: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decideReview(sk, decision, note) {
+    const rev = S.reviews[sk];
+    if (!rev) return;
+    if (decision === 'REJECTED' && !String(note || '').trim()) {
+      toast('Please enter a reason before rejecting.', 'warn');
+      return;
+    }
+    setBusy(true);
+    try {
+      const updated = Object.assign({}, rev, {
+        status: decision,
+        reviewedBy: S.user ? S.user.name : '',
+        reviewedAt: new Date().toISOString(),
+        reviewNote: String(note || '').trim()
+      });
+      await writeReview(sk, updated);
+      await logActivity(decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', rev.style,
+        `${rev.fromPu} → ${rev.targetPu}${updated.reviewNote ? ' · ' + updated.reviewNote : ''}`);
+      toast(decision === 'APPROVED' ? t('revApprovedOk', rev.style) : t('revRejectedOk', rev.style), decision === 'APPROVED' ? 'ok' : 'warn');
+      updateReviewBadge();
+      renderReviews();
+    } catch (e) {
+      toast('Review update failed: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function renderReviews() {
+    const all = Object.values(S.reviews || {}).sort((a, b) => String(b.sentAt || '').localeCompare(String(a.sentAt || '')));
+    const nPend = all.filter(x => x.status === 'PENDING').length;
+    const nApp = all.filter(x => x.status === 'APPROVED').length;
+    const nRej = all.filter(x => x.status === 'REJECTED').length;
+
+    $('revKpis').innerHTML = `
+      <div class="kpi" style="${nPend > 0 ? 'border-color:var(--warn)' : ''}"><div class="muted small">⏳ Pending Approval</div><div class="big" style="color:var(--warn)">${nPend}</div></div>
+      <div class="kpi"><div class="muted small">✅ Approved</div><div class="big" style="color:var(--ok)">${nApp}</div></div>
+      <div class="kpi"><div class="muted small">❌ Rejected</div><div class="big" style="color:var(--bad)">${nRej}</div></div>
+      <div class="kpi"><div class="muted small">Total Requests</div><div class="big">${all.length}</div></div>`;
+
+    const tp = ($('rTargetPu') && $('rTargetPu').value) || '';
+    const st = ($('rStatus') && $('rStatus').value) || '';
+    const q = C.K(($('rSearch') && $('rSearch').value) || '');
+
+    const list = all.filter(r => {
+      if (tp && r.targetPu !== tp) return false;
+      if (st && r.status !== st) return false;
+      if (q && !C.K(r.style).includes(q) && !C.K(r.customer).includes(q) && !C.K(r.sentBy).includes(q) && !C.K(r.fromPu).includes(q)) return false;
+      return true;
+    });
+
+    $('revCount').textContent = `${list.length} / ${all.length} request(s)`;
+    if (!list.length) {
+      $('revList').innerHTML = `<div class="card muted" style="text-align:center;padding:24px">No Main PU review requests match the current filter.</div>`;
+      return;
+    }
+
+    $('revList').innerHTML = list.map(r => {
+      const s = r.summary || {};
+      const stTag = r.status === 'APPROVED' ? '<span class="tag t-ok">✅ Approved</span>'
+        : r.status === 'REJECTED' ? '<span class="tag t-bad">❌ Rejected</span>'
+        : '<span class="tag t-warn">⏳ Pending Approval</span>';
+      const rowsHtml = (r.rows || []).map(op => {
+        const bal = (op.verA !== null && op.newSam !== null) ? C.round4(op.verA - op.newSam) : null;
+        const pct = op.presetPct ? `${op.presetPct}%` : ((bal !== null && op.verA > 0) ? fmtPct((bal / op.verA) * 100) : '—');
+        const hasSav = bal !== null && bal > 1e-9;
+        return `<tr class="${hasSav ? 'row-saved' : ''}">
+          <td>${esc(op.opNo)}</td>
+          <td><b>${esc(op.code)}</b></td>
+          <td>${esc(op.opName)}</td>
+          <td class="small">${esc(op.dept)}</td>
+          <td class="n">${fmtN(op.verA, 4)}</td>
+          <td class="n">${op.proposedSam !== null && op.proposedSam !== undefined ? fmtN(op.proposedSam, 4) : '—'}</td>
+          <td class="n" style="${hasSav ? 'color:var(--ok);font-weight:600' : ''}">${op.newSam !== null && op.newSam !== undefined ? fmtN(op.newSam, 4) : '—'}</td>
+          <td class="n" style="${hasSav ? 'color:var(--ok);font-weight:600' : ''}">${pct}</td>
+          <td class="n" style="${hasSav ? 'color:var(--ok);font-weight:600' : ''}">${bal !== null ? fmtN(bal, 4) : '—'}</td>
+          <td class="small muted">${esc(op.remark || '')}</td>
+        </tr>`;
+      }).join('');
+
+      return `<div class="card" data-rsk="${esc(r.styleKey)}">
+        <div class="row" style="align-items:flex-start">
+          <div>
+            <div class="row" style="gap:8px">
+              <b style="font-size:17px">${esc(r.style)}</b>
+              ${stTag}
+              <span class="tag t-info">${esc(r.fromPu || '?')} → <b>${esc(r.targetPu)}</b></span>
+              ${r.customer ? `<span class="tag">${esc(r.customer)}</span>` : ''}
+            </div>
+            <div class="small muted" style="margin-top:4px">
+              Sent by <b>${esc(r.sentBy)}</b> · ${esc(dtFmt(r.sentAt))} · Lines: ${esc(r.lines || '—')} · MK023: <b>${fmtN(s.totalVerA, 3)}</b> → Actual Saved: <b>${fmtN(s.totalFinal, 3)}</b> (<span style="color:var(--ok)"><b>-${fmtN(s.totalSaving, 3)} / ${fmtPct(s.savingPct)}</b></span>)
+            </div>
+            ${r.reviewedAt ? `<div class="small muted" style="margin-top:2px">Reviewed by <b>${esc(r.reviewedBy)}</b> on ${esc(dtFmt(r.reviewedAt))}${r.reviewNote ? ' · "' + esc(r.reviewNote) + '"' : ''}</div>` : ''}
+          </div>
+          <button class="sm btn-open-rev" data-sk="${esc(r.styleKey)}" style="margin-left:auto">Open Style →</button>
+        </div>
+        <details ${r.status === 'PENDING' ? 'open' : ''} style="margin-top:10px">
+          <summary class="small" style="cursor:pointer;color:var(--accent);font-weight:600">View Operations (${(r.rows || []).length} ops)</summary>
+          <div class="tablewrap" style="max-height:280px;margin-top:6px">
+            <table><thead><tr>
+              <th>${esc(t('opNo'))}</th><th>${esc(t('gxCode'))}</th><th>${esc(t('opName'))}</th><th>${esc(t('dept'))}</th>
+              <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('proposed'))}</th><th class="n">${esc(t('newSam'))}</th>
+              <th class="n">${esc(t('savingPct'))}</th><th class="n">${esc(t('saving'))}</th><th>${esc(t('remark'))}</th>
+            </tr></thead><tbody>${rowsHtml}</tbody></table>
+          </div>
+        </details>
+        <div class="row" style="margin-top:10px">
+          ${isUserMainPuFor(r.targetPu, '') ? `
+            <input class="rev-note-in" data-sk="${esc(r.styleKey)}" value="${esc(r.reviewNote || '')}" placeholder="Main PU review remark (required when rejecting)…" style="flex:1;min-width:220px">
+            <button class="okbtn btn-rev-approve" data-sk="${esc(r.styleKey)}">${esc(t('btnApproveRev'))}</button>
+            <button class="btn-rev-reject" data-sk="${esc(r.styleKey)}" style="color:var(--bad);border-color:var(--bad)">${esc(t('btnRejectRev'))}</button>
+          ` : `<span class="small muted">🔒 Only Main PU (<b>${esc(r.targetPu)}</b>) or Supervisor can approve/reject this request.</span>`}
+        </div>
+      </div>`;
+    }).join('');
+
+    $('revList').querySelectorAll('.btn-open-rev').forEach(b => {
+      b.onclick = () => { switchTab('check'); selectStyle(b.dataset.sk); };
+    });
+    $('revList').querySelectorAll('.btn-rev-approve').forEach(b => {
+      b.onclick = () => {
+        const sk = b.dataset.sk;
+        const note = $('revList').querySelector(`.rev-note-in[data-sk="${CSS.escape(sk)}"]`)?.value || '';
+        decideReview(sk, 'APPROVED', note);
+      };
+    });
+    $('revList').querySelectorAll('.btn-rev-reject').forEach(b => {
+      b.onclick = () => {
+        const sk = b.dataset.sk;
+        const note = $('revList').querySelector(`.rev-note-in[data-sk="${CSS.escape(sk)}"]`)?.value || '';
+        decideReview(sk, 'REJECTED', note);
+      };
+    });
+  }
+
   /* ================= SAVE STYLE & UPDATE CORE LIBRARY ================= */
   async function saveCurrentStyle() {
     if (!S.sel || !S.draft) return;
+    const lockInfo = isStyleLockedByReview(S.sel);
+    if (lockInfo.locked) {
+      toast(t('revLockedMsg'), 'warn');
+      return;
+    }
     setBusy(true);
     try {
       const styleName = S.sp.styles[S.sel].style;
@@ -1610,10 +2186,12 @@
 
   /* ================= TAB 6: STATUS ================= */
   function getStatusRows(puFilter, scope) {
+    const wkStart = scope === 'WEEK' ? S.wkS : null;
     const wkEnd = scope === 'WEEK' ? (S.wkS + 6) : null;
     const out = [];
     for (const [sk, r] of Object.entries(S.sp.styles || {})) {
-      if (wkEnd !== null && r.firstDate !== null && r.firstDate !== undefined && r.firstDate > wkEnd) continue;
+      if (wkStart !== null && (r.firstDate === null || r.firstDate === undefined || r.firstDate < wkStart)) continue;
+      if (wkEnd !== null && (r.firstDate === null || r.firstDate === undefined || r.firstDate > wkEnd)) continue;
       if (r.baseline && !S.inclBase) continue;
       const pus = pusOfStyle(r);
       if (puFilter && !pus.includes(puFilter)) continue;
@@ -1621,6 +2199,7 @@
       const ns = S.newStylesMeta[sk] || null;
       const ds = ns ? String(ns.dataSource || '') : '';
       const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt);
+      const isWaiting = !!(S.reviews[sk] && S.reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);
       const consoEntry = S.conso.byStyle[sk] || null;
@@ -1629,6 +2208,7 @@
       let stage = 'OTHER';
       let stageLabel = t('stOther');
       if (isSaved) { stage = 'COMPLETE'; stageLabel = 'IE Saved'; }
+      else if (isWaiting) { stage = 'WAITING'; stageLabel = t('stWaiting') + (S.reviews[sk].targetPu ? ` (${S.reviews[sk].targetPu})` : ''); }
       else if (isCosting) { stage = 'COSTING'; stageLabel = t('stCosting'); }
       else if (isMk023) { stage = 'MK023'; stageLabel = t('stMk023'); }
       else if (hasMk026Ops || /DB3|MK026/i.test(ds)) { stage = 'COMPLETE'; stageLabel = 'MK026'; }
@@ -1676,14 +2256,15 @@
         totalFinal,
         totalSaving,
         savingPct,
-        savedBy: isSaved ? (S.savedStyles[sk].savedBy || '') : (stageLabel === 'MK026' ? 'MK026 DB' : '')
+        savedBy: isSaved ? (S.savedStyles[sk].savedBy || '') : (isWaiting ? (S.reviews[sk].sentBy || '') : (stageLabel === 'MK026' ? 'MK026 DB' : ''))
       });
     }
     return out.sort((a, b) => (a.firstDate || 0) - (b.firstDate || 0) || a.style.localeCompare(b.style));
   }
 
   function renderStatus() {
-    const scope = ($('fScope') && $('fScope').value) || 'ALL';
+    const scope = ($('fScope') && $('fScope').value) || 'WEEK';
+    const wkStart = scope === 'WEEK' ? S.wkS : null;
     const wkEnd = scope === 'WEEK' ? (S.wkS + 6) : null;
     const puF = $('fPU').value;
     const stF = $('fSt').value;
@@ -1691,13 +2272,14 @@
 
     const puProg = C.computeStatusByPU(
       S.sp.styles, S.conso.byStyle, S.newStylesMeta, S.savedStyles, pusOfStyle,
-      { wkEnd, inclBase: S.inclBase }
+      { wkStart, wkEnd, inclBase: S.inclBase, reviews: S.reviews }
     );
     S._lastStatusProg = puProg;
 
     const renderPuCard = (s, isTotal) => {
       const tagCls = s.pct >= 100 ? 't-ok' : s.pct >= 50 ? 't-warn' : 't-bad';
       const wOk = s.total > 0 ? (s.complete / s.total * 100).toFixed(1) : '0';
+      const wWt = s.total > 0 ? (s.waiting / s.total * 100).toFixed(1) : '0';
       const wMk = s.total > 0 ? (s.mk023 / s.total * 100).toFixed(1) : '0';
       const wCs = s.total > 0 ? (s.costing / s.total * 100).toFixed(1) : '0';
       const isSelected = isTotal ? !puF : (puF === s.pu);
@@ -1708,11 +2290,13 @@
         <div class="muted small">${esc(t('stComplete'))}</div>
         <div class="bar">
           <i class="b-ok" style="width:${wOk}%" title="${esc(t('stComplete'))}: ${s.complete} (MK026: ${s.mk026}, IE: ${s.ieSaved})"></i>
+          <i class="b-wait" style="width:${wWt}%" title="${esc(t('stWaiting'))}: ${s.waiting}"></i>
           <i class="b-mk" style="width:${wMk}%" title="${esc(t('stMk023'))}: ${s.mk023}"></i>
           <i class="b-cs" style="width:${wCs}%" title="${esc(t('stCosting'))}: ${s.costing}"></i>
         </div>
         <div class="pu-counts">
           <span style="color:var(--ok)">● ${esc(t('stComplete'))}: <b>${s.complete}</b></span>
+          <span style="color:#7c3aed">● ${esc(t('stWaiting'))}: <b>${s.waiting}</b></span>
           <span style="color:var(--info)">● MK023: <b>${s.mk023}</b></span>
           <span style="color:var(--warn)">● Costing: <b>${s.costing}</b></span>
           ${s.other ? `<span class="muted">● ${esc(t('stOther'))}: <b>${s.other}</b></span>` : ''}
@@ -1748,6 +2332,7 @@
       <th class="n">${esc(t('verA'))}</th><th class="n">${esc(t('kpiFinal'))}</th><th class="n">${esc(t('saving'))}</th><th class="n">${esc(t('savingPct'))}</th><th>${esc(t('savedBy'))}</th>
     </tr></thead><tbody>` + rows.map(r => {
       const tag = r.stage === 'COMPLETE' ? `<span class="tag t-ok">${esc(r.stageLabel)}</span>`
+        : r.stage === 'WAITING' ? `<span class="tag t-wait">⏳ ${esc(r.stageLabel)}</span>`
         : r.stage === 'MK023' ? `<span class="tag t-info">${esc(r.stageLabel)}</span>`
         : r.stage === 'COSTING' ? `<span class="tag t-warn">${esc(r.stageLabel)}</span>`
         : `<span class="tag">${esc(r.stageLabel)}</span>`;
@@ -1814,18 +2399,24 @@
 
   function exportCurrentStyle() {
     if (!S.sel || !S.draft) return;
+    const lockInfo = isStyleLockedByReview(S.sel);
+    if (lockInfo.locked) {
+      toast(t('revLockedMsg'), 'warn');
+      return;
+    }
     const styleName = S.sp.styles[S.sel].style;
-    const aoa = [['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'Version A SAM', 'Proposed MK026 SAM', 'New Saving SAM', 'Saving Delta', 'Action', 'Remark', 'Saved By', 'Saved Date']];
+    const aoa = [['StyleNo', 'OperationNo', 'OPN Code', 'Opn Name', 'Machine', 'Type', 'Department', 'MK023', 'Proposed Saving', 'Actual Saved', '% Saving', 'Saving Balance', 'Action', 'Remark', 'Saved By', 'Saved Date']];
     const todayIso = C.fmtIsoDate(C.todaySerial());
     S.draft.rows.forEach(r => {
-      const delta = (r.verA !== null && r.newSam !== null) ? C.round4(r.verA - r.newSam) : '';
-      aoa.push([styleName, r.opNo, r.code, r.opName, r.machine, r.type, r.dept, r.verA, r.proposedSam ?? '', r.newSam ?? '', delta, r.action, r.remark, S.user ? S.user.name : '', todayIso]);
+      const bal = (r.verA !== null && r.newSam !== null) ? C.round4(r.verA - r.newSam) : '';
+      const pct = (bal !== '' && r.verA > 0) ? C.round4((bal / r.verA) * 100) : '';
+      aoa.push([styleName, r.opNo, r.code, r.opName, r.machine, r.type, r.dept, r.verA, r.proposedSam ?? (r.stdRule ? r.stdRule.proposedSam : ''), r.newSam ?? '', pct, bal, r.action, r.remark, S.user ? S.user.name : '', todayIso]);
     });
     exportAoa('SAM Saving', `SAM_Saving_${safe(styleName)}.xlsx`, aoa);
   }
 
   function exportLibrary() {
-    const aoa = [['Department', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'MK026 Eff Date', 'Source', 'Saved By', 'Saved Date', 'Source Style', 'Remark']];
+    const aoa = [['Department', 'OPN Code', 'Opn Name', 'Machine', 'Type', 'MK023', 'MK026 SAM', 'Saving Balance', '% Saving', 'MK026 Eff Date', 'Source', 'Saved By', 'Saved Date', 'Source Style', 'Remark']];
     S.coreLib.list.forEach(x => {
       aoa.push([x.dept, x.code, x.opName, x.machine, x.type, x.verA, x.mk, x.saving, x.savingPct, x.effDate, x.source, x.savedBy, x.savedDate, x.sourceStyle, x.remark]);
     });
@@ -1846,13 +2437,13 @@
     const wb = XLSX.utils.book_new();
     const prog = S._lastStatusProg;
     if (prog && prog.byPu.length) {
-      const s1 = [['PU', 'Total Styles', 'Complete Saving', 'MK026', 'IE Saved', 'MK023 (DB1)', 'Costing (DB2)', 'Other', '% Done']];
-      prog.byPu.forEach(p => s1.push([p.pu, p.total, p.complete, p.mk026, p.ieSaved, p.mk023, p.costing, p.other, p.pct]));
+      const s1 = [['PU', 'Total Styles', 'Complete Saving', 'MK026', 'IE Saved', 'Waiting Approval', 'MK023 (DB1)', 'Costing (DB2)', 'Other', '% Done']];
+      prog.byPu.forEach(p => s1.push([p.pu, p.total, p.complete, p.mk026, p.ieSaved, p.waiting || 0, p.mk023, p.costing, p.other, p.pct]));
       const t0 = prog.totals;
-      s1.push(['TOTAL', t0.total, t0.complete, t0.mk026, t0.ieSaved, t0.mk023, t0.costing, t0.other, t0.pct]);
+      s1.push(['TOTAL', t0.total, t0.complete, t0.mk026, t0.ieSaved, t0.waiting || 0, t0.mk023, t0.costing, t0.other, t0.pct]);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'Progress by PU');
     }
-    const rows = S._lastStatusRows || getStatusRows($('fPU').value, ($('fScope') && $('fScope').value) || 'ALL');
+    const rows = S._lastStatusRows || getStatusRows($('fPU').value, ($('fScope') && $('fScope').value) || 'WEEK');
     const aoa = [['PU', 'StyleNo', 'First Date', 'Lines', 'Stage', 'Total Ops', 'In Library', 'Need Saving', 'Version A SAM', 'Final SAM', 'Total Saving', 'Saving %', 'Saved By']];
     rows.forEach(r => {
       aoa.push([r.pu, r.style, C.fmtDate(r.firstDate), r.firstLines.join(', '), r.stageLabel, r.opsCount, r.inLibCount, r.needSavingCount, r.totalVerA ?? '', r.totalFinal ?? '', r.totalSaving, r.savingPct, r.savedBy]);
@@ -1974,9 +2565,11 @@
       if (S.dbHandle && !(await ensurePerm(S.dbHandle, 'read'))) { toast('Permission denied for SAM Saving Template.', 'err'); return; }
     }
 
+    const userPu = ($('lgPu') && $('lgPu').value) || 'PU1';
     localStorage.setItem('ssName', name);
     localStorage.setItem('ssRole', S.role);
-    S.user = { name, role: S.role };
+    localStorage.setItem('ssUserPu', userPu);
+    S.user = { name, role: S.role, pu: userPu };
     $('login').hidden = true;
 
     setBusy(true);
@@ -1996,7 +2589,7 @@
   function switchTab(tab) {
     S.tab = tab;
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    ['check', 'library', 'dashboard', 'costing', 'detail', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
+    ['check', 'library', 'dashboard', 'costing', 'reviews', 'detail', 'status', 'activity'].forEach(id => { $('tab-' + id).hidden = (id !== tab); });
     renderAll();
   }
 
@@ -2021,6 +2614,15 @@
   /* ================= BOOTSTRAP ================= */
   async function init() {
     $('lgName').value = localStorage.getItem('ssName') || '';
+    const savedUserPu = localStorage.getItem('ssUserPu');
+    if (savedUserPu && $('lgPu')) {
+      if (![...$('lgPu').options].some(o => o.value === savedUserPu)) {
+        const opt = document.createElement('option');
+        opt.value = savedUserPu; opt.textContent = savedUserPu;
+        $('lgPu').insertBefore(opt, $('lgPu').firstChild);
+      }
+      $('lgPu').value = savedUserPu;
+    }
     document.querySelectorAll('[data-role]').forEach(b => {
       b.classList.toggle('on', b.dataset.role === S.role);
       b.onclick = () => {
@@ -2046,7 +2648,15 @@
     $('lgStart').onclick = () => startSession(false);
     $('lgQuick').onclick = () => startSession(true);
 
-    $('btnSettings').onclick = () => { $('stBase').checked = S.inclBase; $('stOnlyNew').checked = S.onlyNewStyles; updateSetupLabels(); $('settings').hidden = false; };
+    $('btnSettings').onclick = () => {
+      if ($('stPu') && S.user && S.user.pu) $('stPu').value = S.user.pu;
+      $('stBase').checked = S.inclBase; $('stOnlyNew').checked = S.onlyNewStyles; updateSetupLabels(); $('settings').hidden = false;
+    };
+    if ($('stPu')) $('stPu').onchange = e => {
+      if (S.user) S.user.pu = e.target.value;
+      localStorage.setItem('ssUserPu', e.target.value);
+      renderAll();
+    };
     $('stClose').onclick = () => { $('settings').hidden = true; };
     $('stBase').onchange = e => { S.inclBase = e.target.checked; localStorage.setItem('ssBase', S.inclBase ? 'Y' : 'N'); renderAll(); };
     $('stOnlyNew').onchange = e => { S.onlyNewStyles = e.target.checked; localStorage.setItem('ssOnlyNew', S.onlyNewStyles ? 'Y' : 'N'); renderAll(); };
@@ -2111,6 +2721,10 @@
     $('cMaxDays').onchange = renderCostingStatus;
     $('cSearch').oninput = renderCostingStatus;
     $('btnExpCost').onclick = exportCostingStatus;
+
+    if ($('rTargetPu')) $('rTargetPu').onchange = renderReviews;
+    if ($('rStatus')) $('rStatus').onchange = renderReviews;
+    if ($('rSearch')) $('rSearch').oninput = renderReviews;
 
     $('detStyle').oninput = () => { S.detLimit = 250; renderStyleDetail(); };
     $('detOp').oninput = () => { S.detLimit = 250; renderStyleDetail(); };

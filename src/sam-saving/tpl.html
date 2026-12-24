@@ -37,6 +37,7 @@ header h1{font-size:16px;margin:0 4px 0 0}
 .tabs button.on{background:var(--sel);color:var(--accent);font-weight:600}
 .tabs .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--sel);color:var(--accent);font-size:11px;font-weight:600}
 .tabs .cnt.bad{background:var(--bad);color:#fff}
+.tabs .cnt.warn{background:var(--warn);color:#fff}
 .week{display:flex;gap:4px;align-items:center;margin-left:auto}
 .week b{min-width:165px;text-align:center}
 .user{display:flex;gap:6px;align-items:center}
@@ -75,8 +76,10 @@ header h1{font-size:16px;margin:0 4px 0 0}
 .sam-in.saved{border-color:var(--ok);background:var(--okbg);color:var(--ok);font-weight:600}
 .sam-in.bad{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
 .note-in{width:140px;padding:4px 6px;font-size:12px}
-.pct-sel{padding:3px 4px;font-size:12px;width:62px}
+.pct-sel{padding:3px 4px;font-size:12px;width:58px}
 .sam-wrap{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end}
+.pct-wrap{display:inline-flex;gap:5px;align-items:center;justify-content:flex-end;white-space:nowrap}
+.pct-val{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}
 tr.row-prop td{background:color-mix(in srgb,var(--infobg) 35%,transparent)}
 tr.row-rule td{background:color-mix(in srgb,var(--warnbg) 35%,transparent)}
 tr.row-saved td{background:color-mix(in srgb,var(--okbg) 45%,transparent)}
@@ -93,7 +96,9 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 .kpi.pu-card.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0;display:flex}
 .bar i{display:block;height:100%}
-.bar i.b-ok{background:var(--ok)}.bar i.b-mk{background:var(--info)}.bar i.b-cs{background:var(--warn)}
+.bar i.b-ok{background:var(--ok)}.bar i.b-wait{background:#7c3aed}.bar i.b-mk{background:var(--info)}.bar i.b-cs{background:var(--warn)}
+.t-wait{background:#f3e8ff;color:#7c3aed}
+@media (prefers-color-scheme:dark){.t-wait{background:#2e1a4a;color:#c4b5fd}.bar i.b-wait{background:#a78bfa}}
 .pu-counts{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:4px;font-size:12px}
 .tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:66vh}
 .dash-gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
@@ -141,6 +146,15 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
         <button data-role="Supervisor" data-i18n="roleSup"></button>
       </div>
     </div>
+    <label><span data-i18n="puLabel"></span>
+      <select id="lgPu">
+        <option value="PU1">PU1</option>
+        <option value="PU2 Intimate">PU2 Intimate</option>
+        <option value="PU2 Sport">PU2 Sport</option>
+        <option value="PU3">PU3</option>
+        <option value="ALL">All PUs</option>
+      </select>
+    </label>
     <div class="setup">
       <b data-i18n="filesOnce"></b>
       <div><span id="lgDir" class="small"></span><button id="lgDirBtn" class="sm"></button></div>
@@ -157,6 +171,15 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 <div class="overlay" id="settings" hidden>
   <div class="modal">
     <h2 data-i18n="settings"></h2>
+    <label><span data-i18n="puLabel"></span>
+      <select id="stPu">
+        <option value="PU1">PU1</option>
+        <option value="PU2 Intimate">PU2 Intimate</option>
+        <option value="PU2 Sport">PU2 Sport</option>
+        <option value="PU3">PU3</option>
+        <option value="ALL">All PUs</option>
+      </select>
+    </label>
     <div class="setup">
       <div><span id="stDir" class="small"></span><button id="stDirBtn" class="sm" data-i18n="change"></button></div>
       <div><span id="stDb" class="small"></span><button id="stDbBtn" class="sm" data-i18n="change"></button></div>
@@ -184,6 +207,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <button data-tab="library"><span data-i18n="tabLib"></span><span class="cnt" id="libBadge">0</span></button>
     <button data-tab="dashboard"><span data-i18n="tabDash"></span></button>
     <button data-tab="costing"><span data-i18n="tabCosting"></span><span class="cnt bad" id="costBadge" hidden>0</span></button>
+    <button data-tab="reviews"><span data-i18n="tabReviews"></span><span class="cnt warn" id="revBadge" hidden>0</span></button>
     <button data-tab="detail"><span data-i18n="tabDetail"></span></button>
     <button data-tab="status"><span data-i18n="tabStatus"></span></button>
     <button data-tab="activity"><span data-i18n="tabAct"></span></button>
@@ -241,7 +265,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
       <option value="Database" data-i18n="srcDb"></option>
       <option value="IE Saving" data-i18n="srcIE"></option>
     </select>
-    <input id="libSearch" placeholder="GxCode / Opn Name / Machine / Style / User…" size="32" autocomplete="off">
+    <input id="libSearch" placeholder="OPN Code / Opn Name / Machine / Style / User…" size="32" autocomplete="off">
     <span class="muted small" id="libCount"></span>
     <button id="btnExpIeAdds" style="margin-left:auto" data-i18n="exportIeAdds"></button>
     <button id="btnExpLib" data-i18n="exportXl"></button>
@@ -306,6 +330,23 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   <div class="tablewrap" id="costTable"></div>
 </section>
 
+<!-- ============ TAB 4B: MAIN PU REVIEWS ============ -->
+<section id="tab-reviews" class="page" hidden>
+  <div class="kpis" id="revKpis"></div>
+  <div class="row">
+    <select id="rTargetPu"></select>
+    <select id="rStatus">
+      <option value="PENDING">Pending Approval</option>
+      <option value="APPROVED">Approved</option>
+      <option value="REJECTED">Rejected</option>
+      <option value="">All Statuses</option>
+    </select>
+    <input id="rSearch" placeholder="Search Style / Customer / Sent By…" size="26" autocomplete="off">
+    <span class="muted small" id="revCount"></span>
+  </div>
+  <div id="revList" style="display:flex;flex-direction:column;gap:12px"></div>
+</section>
+
 <!-- ============ TAB 5: STYLE DETAIL ============ -->
 <section id="tab-detail" class="page" hidden>
   <div class="kpis" id="detKpis"></div>
@@ -334,13 +375,14 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   <div class="row">
     <b data-i18n="styles"></b>
     <select id="fScope">
-      <option value="ALL" data-i18n="dashScopeAll"></option>
       <option value="WEEK" data-i18n="dashScopeWeek"></option>
+      <option value="ALL" data-i18n="dashScopeAll"></option>
     </select>
     <select id="fPU"></select>
     <select id="fSt">
       <option value="" data-i18n="allStatus"></option>
       <option value="COMPLETE" data-i18n="stComplete"></option>
+      <option value="WAITING" data-i18n="stWaiting"></option>
       <option value="MK023" data-i18n="stMk023"></option>
       <option value="COSTING" data-i18n="stCosting"></option>
     </select>

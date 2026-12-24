@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hướng dẫn sử dụng — Quản lý Kaizen</title>
+<link rel="icon" href="../icon.png">
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--text:#1b2230;--muted:#667085;--line:#e4e7ec;--accent:#0058a0}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--panel);border-bottom:3px solid var(--accent);padding:10px 18px;display:flex;gap:12px;align-items:center}
+header a{color:var(--accent);text-decoration:none;font-weight:600}
+main{max-width:900px;margin:20px auto;padding:0 16px 40px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:14px 0}
+h1{font-size:22px;margin:0} h2{font-size:17px;color:var(--accent);margin:0 0 8px}
+code{background:#eef3f9;padding:1px 6px;border-radius:4px;font-size:13px}
+</style></head><body>
+<header><a href="../index.html">← Trang chủ IE Tools</a><a href="../kaizen/Kaizen.html">Mở Quản lý Kaizen</a><a href="kaizen.en.html" style="margin-left:auto">English</a></header>
+<main>
+<h1>Hướng dẫn sử dụng — Quản lý Kaizen (v1.0.0)</h1>
+
+<div class="card">
+<h2>1. Đăng nhập &amp; Kết nối thư mục dữ liệu chung</h2>
+<ul>
+<li>Mở <code>kaizen/Kaizen.html</code> bằng Chrome hoặc Edge.</li>
+<li>Nhập <b>Mã nhân viên</b>, <b>Họ tên</b>, chọn <b>Vai trò</b> (<i>Nhân viên IED</i>, <i>Giám sát IED</i>, <i>Điều phối PU</i>, hoặc <i>Master toàn nhà máy</i>) và chọn <b>PU</b>.</li>
+<li>Nhấn <b>Chọn thư mục data</b> (cùng thư mục <code>data</code> với Layout Check / SAM Saving). Chương trình sẽ tự động đọc danh sách PU chuẩn từ <code>Linemapping.xlsx</code> và tra cứu mã hàng / công đoạn từ <code>data/sam_saving/</code>.</li>
+<li>Mỗi phiếu Kaizen được lưu thành 1 file JSON riêng trong <code>data/kaizen/items/</code> nên nhiều người có thể làm việc cùng lúc không lo ghi đè.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>2. Quy trình 3 bước trên hệ thống</h2>
+<ol>
+<li><b>Nhân viên IED — Lập phiếu chi tiết Kaizen</b>: Nhập thông tin chung (hỗ trợ thêm nhiều nhân viên cho Kaizen nhóm), chọn mã công đoạn &amp; mã hàng (tự động gợi ý SMV và sản lượng từ SAM Saving), dán ảnh Trước/Sau (<code>Ctrl+V</code>), dán bảng GSD từ Excel, nhập <b>Sản lượng 6 tháng</b>. Hệ thống tự động kiểm tra trùng mã công đoạn với lịch sử 2022–2026 và tự tính <code>% Tăng năng suất</code>, <code>SAH 6 tháng</code>, xếp loại <code>Star / Token / Token/Quarterly / 6S</code>. Nhấn <b>Gửi Giám sát duyệt</b>.</li>
+<li><b>Giám sát IED — Duyệt &amp; Tự động cấp mã KP</b>: Vào tab <b>Duyệt &amp; Phiếu của tôi</b> → mở phiếu chờ duyệt → chọn <b>Duyệt &amp; Cấp mã KP</b> (tự động sinh mã <code>KP-XXXX.YYYY</code> liên tiếp không trùng), hoặc <b>Yêu cầu sửa</b> / <b>Từ chối</b> (tự chuyển vào <i>Kaizen Rejects</i>).</li>
+<li><b>Điều phối PU &amp; Master toàn nhà máy — Tổng hợp &amp; Xuất báo cáo</b>: Tab <b>Tổng hợp Kaizen</b> tự động gộp tất cả phiếu đã duyệt theo PU hoặc toàn nhà máy, theo dõi mốc <b>Báo PDN (+5 tháng)</b> và <b>Đổi SAM mới (+6 tháng)</b>, xuất file Excel Summary <b>giữ nguyên công thức sống</b> (<code>SUBTOTAL</code>, <code>EDATE</code>, <code>SUMIF</code>, <code>COUNTIFS</code>) hoặc xuất/gộp gói <code>.json</code> giữa các PU.</li>
+</ol>
+</div>
+
+<div class="card">
+<h2>3. Nạp dữ liệu lịch sử lần đầu</h2>
+<p>Vào tab <b>Nhập dữ liệu &amp; Cấu hình</b> → chọn file <code>Kaizen_List_2026.xlsx</code> để nạp toàn bộ 2.375 mã công đoạn từ sheet <code>check code</code>, cập nhật bộ đếm mã KP mới nhất và (tùy chọn) đưa các dự án 2026 đã duyệt vào hệ thống.</p>
+</div>
+</main></body></html>

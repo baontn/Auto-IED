@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SAM Saving: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.1: Hướng dẫn sử dụng</b><a href="sam-saving.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../sam-saving/SamSaving.html">Mở SAM Saving ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.2: Hướng dẫn sử dụng</b><a href="sam-saving.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../sam-saving/SamSaving.html">Mở SAM Saving ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -92,6 +92,16 @@
 <li>Cập nhật ngay vào <b>Code Library</b>, <b>Dashboard</b>, <b>Style Detail</b> và ghi nhật ký vào tab <b>Activity</b>.</li>
 <li>Bấm <span class="btn">⬇ Export Style (.xlsx)</span> để xuất bảng công đoạn của mã hàng ra Excel.</li>
 </ul>
+
+<h3 id="saving-review">4.3 Gửi PU chính kiểm tra &amp; duyệt (Main PU Review)</h3>
+<p>Theo quy tắc phân quyền khách hàng chính giữa các PU:</p>
+<ul>
+<li><b>PU1</b> là PU chính của khách hàng: <code>VSS</code>, <code>PNK</code>, <code>AEO</code>.</li>
+<li><b>PU3</b> là PU chính của khách hàng: <code>UQO</code> (Uniqlo).</li>
+<li><b>PU2 Sport &amp; Intimate</b> là PU chính của <b>các khách hàng còn lại</b>.</li>
+</ul>
+<p>Khi một PU chạy mã hàng thuộc khách hàng của PU chính khác, hệ thống tự động gợi ý <b>PU chính nhận duyệt</b> (có thể chọn lại PU đích trong dropdown nếu phát sinh khách hàng mới) và <b>khóa nút Export Excel &amp; Lưu vào CSDL</b>. IE bấm <span class="btn">📤 Gửi PU chính duyệt</span>; PU chính mở tab <b>Duyệt PU chính (Main PU Review)</b> để xem chi tiết từng công đoạn và bấm <span class="btn">✅ Duyệt Saving</span> (hoặc từ chối kèm lý do). Chỉ sau khi PU chính duyệt, PU thực hiện mới được mở khóa để tải Excel và lưu vào CSDL.</p>
+<figure><a href="img/ss-09-reviews.png"><img src="img/ss-09-reviews.png" alt="Tab Main PU Review" loading="lazy"></a><figcaption>Tab Main PU Review: PU chính xem chi tiết công đoạn của mã hàng gửi chéo và duyệt hoặc từ chối.</figcaption></figure>
 </section>
 
 <section id="library"><h2>5. Tab Code Library (Thư viện SAM chuẩn)</h2>

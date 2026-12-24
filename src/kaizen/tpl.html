@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaizen Management · Crystal IE</title>
+<link rel="icon" href="../icon.png">
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--text:#1b2230;--muted:#667085;--line:#e4e7ec;--accent:#0058a0;--accent-tx:#fff;--brand-red:#ed1c24;--ok:#15803d;--okbg:#e8f6ee;--warn:#9a6700;--warnbg:#fff4d6;--bad:#c4202b;--badbg:#fdecec;--info:#0b5cad;--infobg:#e6f0ff;--sel:#e3eef8;--sh:0 1px 2px rgba(16,24,40,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1117;--panel:#171b23;--text:#e7eaf0;--muted:#9aa4b5;--line:#2a303c;--accent:#5e9fe0;--accent-tx:#06101e;--brand-red:#ff5a5f;--ok:#5fd37a;--okbg:#10301b;--warn:#e6b84a;--warnbg:#38290b;--bad:#ff8a84;--badbg:#3a1618;--info:#7db9ff;--infobg:#132a46;--sel:#15335a;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+button,select,input,textarea{font:inherit;color:var(--text)}
+button{padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-tx);border-color:var(--accent);font-weight:600}
+button.ok{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:600}
+button.warn{background:var(--warnbg);color:var(--warn);border-color:var(--warn);font-weight:600}
+button.bad{background:var(--badbg);color:var(--bad);border-color:var(--bad);font-weight:600}
+button.sm{padding:3px 8px;font-size:12px}
+input,select,textarea{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+textarea{resize:vertical;min-height:64px}
+.muted{color:var(--muted)} .small{font-size:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;white-space:nowrap;font-weight:600}
+.t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}.t-bad{background:var(--badbg);color:var(--bad)}.t-info{background:var(--infobg);color:var(--info)}.t-mute{background:var(--bg);color:var(--muted)}
+header{background:var(--panel);border-bottom:3px solid var(--accent);box-shadow:0 1px 0 var(--brand-red);padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:20}
+header h1{font-size:16px;margin:0}
+.grow{flex:1}
+.homebtn{color:var(--accent);text-decoration:none;font-size:13px;font-weight:600}
+.uchip{background:var(--sel);color:var(--accent);border-radius:16px;padding:4px 10px;font-weight:600;font-size:13px}
+.lang{display:inline-flex;gap:3px}.lang button{padding:3px 8px;font-size:12px}.lang button.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.rolebar{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px}
+.rolebar button{border:0;background:none;padding:4px 9px;font-size:12px;border-radius:7px}
+.rolebar button.on{background:var(--panel);color:var(--accent);font-weight:600;box-shadow:var(--sh)}
+nav.tabs{background:var(--panel);border-bottom:1px solid var(--line);padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;background:none;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button:hover{color:var(--text)}
+nav.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+nav.tabs .badge{background:var(--bad);color:#fff;border-radius:999px;padding:0 6px;font-size:11px;margin-left:5px}
+#statusBar{padding:6px 16px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--ok)}.dot.local{background:var(--warn)}
+main{padding:12px 16px 48px;max-width:1460px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px;box-shadow:var(--sh)}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h3{font-size:13px;margin:12px 0 6px;color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:900px){.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:12px;font-weight:600;color:var(--muted)}
+.chkrow{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:6px 0}
+.chkrow label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text);font-weight:500}
+.chkrow input[type=checkbox]{width:auto;margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;background:var(--panel);position:sticky;top:0;z-index:1}
+td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{overflow:auto;max-height:560px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--sh)}
+.kpi .lbl{font-size:12px;color:var(--muted);font-weight:600}
+.kpi .val{font-size:26px;font-weight:700;margin-top:4px;color:var(--accent)}
+.kpi .sub{font-size:12px;color:var(--muted);margin-top:2px}
+.metrics-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:10px}
+.mbox{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.mbox .ml{font-size:11px;color:var(--muted);font-weight:600}
+.mbox .mv{font-size:17px;font-weight:700;margin-top:2px}
+.alert{border-radius:10px;padding:10px 12px;margin:8px 0;border:1px solid var(--line);font-size:13px}
+.alert.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.alert.warn{background:var(--warnbg);border-color:var(--warn);color:var(--warn)}
+.alert.bad{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.dropzone{border:2px dashed var(--line);border-radius:10px;padding:10px;background:var(--bg);min-height:92px}
+.dropzone:focus-within,.dropzone.over{border-color:var(--accent);background:var(--sel)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumb{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:110px;height:82px;background:var(--panel)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
+.thumb button{position:absolute;top:2px;right:2px;padding:0 5px;font-size:11px;border-radius:5px;background:rgba(0,0,0,.65);color:#fff;border:0}
+.pbar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--accent)}
+/* Modal & Drawer */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}.overlay[hidden]{display:none}
+.modal{background:var(--panel);border-radius:12px;padding:20px;width:480px;max-width:100%;display:flex;flex-direction:column;gap:10px;max-height:92vh;overflow:auto}.modal h2{margin:0;font-size:18px}
+.setup{border:1px dashed var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}.setup div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.38);opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(780px,100%);background:var(--panel);z-index:31;transform:translateX(100%);transition:transform .22s ease;box-shadow:-8px 0 30px rgba(0,0,0,.2);display:flex;flex-direction:column;visibility:hidden}
+.drawer.on{transform:none;visibility:visible}
+.drawer header{position:static;border-bottom:1px solid var(--line);box-shadow:none;padding:12px 16px}.drawer header h2{margin:0;font-size:16px;flex:1}
+.drawer .body{padding:14px 16px;overflow:auto;flex:1}
+.drawer .foot{border-top:1px solid var(--line);padding:10px 16px;background:var(--panel);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:80;padding:24px;cursor:zoom-out}.lightbox[hidden]{display:none!important}.lightbox img{max-width:95vw;max-height:92vh;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+/* Git-style GSD Diff */
+.diff-tbl{font-size:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.diff-tbl th{font-size:11px;padding:5px 6px}
+.diff-tbl td{padding:4px 6px;font-family:"Cascadia Mono","Consolas",monospace,"Segoe UI";border-bottom:1px solid var(--line)}
+.diff-del{background:#ffebe9;color:#82071e}
+.diff-add{background:#e6ffec;color:#116329}
+.diff-mod{background:#fff8c5;color:#7a4f01}
+.diff-empty{background:var(--bg);color:var(--muted)}
+.diff-sign{font-weight:700;width:18px;text-align:center;user-select:none}
+.diff-grp td{background:var(--sel);color:var(--accent);font-weight:700;font-family:"Segoe UI",Arial,sans-serif;padding:6px 8px}
+.diff-grp.rem td{background:var(--badbg);color:var(--bad)}
+.pill-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pill-tab{padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:12px;font-weight:600;cursor:pointer}
+.pill-tab.on{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.pill-tab.rem{border-color:var(--bad);color:var(--bad);background:var(--badbg)}
+.vid-item{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-top:6px;flex-wrap:wrap}
+.sum-bar{display:flex;align-items:center;gap:10px;background:var(--sel);border:1px solid var(--accent);border-radius:9px;padding:8px 12px;margin-top:8px;flex-wrap:wrap}
+@media (prefers-color-scheme:dark){.diff-del{background:#3d1418;color:#ffb4b0}.diff-add{background:#12341d;color:#7ee787}.diff-mod{background:#382a0a;color:#f2cc60}}
+/* Busy indicator */
+#busyBar{position:fixed;top:0;left:0;right:0;height:3px;background:var(--accent);z-index:99;display:none}
+#busyPill{position:fixed;bottom:16px;right:16px;background:var(--panel);border:1px solid var(--accent);border-radius:999px;padding:6px 14px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;align-items:center;gap:8px;z-index:99;font-size:13px;font-weight:600}
+.spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#091d36;color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;z-index:90;display:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+@media print{header,nav.tabs,#statusBar,.no-print{display:none!important}.drawer{position:static;transform:none;width:100%;box-shadow:none}}
+</style>
+</head>
+<body>
+<div id="busyBar"></div>
+<div id="busyPill"><span class="spin"></span><span id="busyTxt"></span></div>
+<div id="toast"></div>
+
+<header>
+  <h1 data-t="title">Quản lý Kaizen</h1>
+  <span class="tag t-info" id="verTag">v{{VERSION}}</span>
+  <div class="rolebar" id="roleBar" hidden></div>
+  <span class="grow"></span>
+  <span class="uchip" id="userChip" hidden></span>
+  <button id="bRef" class="sm" data-t="refresh" hidden></button>
+  <button id="bLogout" class="sm" data-t="logout" hidden></button>
+  <a class="homebtn" href="../index.html" data-t="home"></a>
+  <span class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span>
+</header>
+
+<nav class="tabs" id="navTabs" hidden></nav>
+<div id="statusBar"></div>
+<main id="main"></main>
+
+<!-- Login modal -->
+<div class="overlay" id="loginModal">
+  <div class="modal">
+    <div class="row"><h2 data-t="title" style="flex:1"></h2><div class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
+    <div class="muted small" data-t="sub"></div>
+    <div class="grid2">
+      <div class="fld"><label data-t="yourId"></label><input id="lgId" placeholder="226387"></div>
+      <div class="fld"><label data-t="yourName"></label><input id="lgName" autocomplete="name"></div>
+    </div>
+    <div class="grid3">
+      <div class="fld"><label data-t="yourRole"></label>
+        <select id="lgRole">
+          <option value="officer" data-t="roleOfficer"></option>
+          <option value="sup" data-t="roleSup"></option>
+          <option value="pucoord" data-t="rolePuCoord"></option>
+          <option value="master" data-t="roleMaster"></option>
+        </select>
+      </div>
+      <div class="fld"><label data-t="yourPu"></label><select id="lgPu"></select></div>
+      <div class="fld"><label data-t="yourDept"></label><input id="lgDept" value="IED"></div>
+    </div>
+    <div class="setup">
+      <b data-t="filesOnce"></b>
+      <div><span id="lgDirTxt" class="small muted"></span><button id="lgDirBtn" type="button" data-t="pickDir"></button></div>
+      <div><span id="lgSamTxt" class="small muted"></span><button id="lgSamBtn" type="button" data-t="pickSamFile"></button><input type="file" id="lgSamIn" accept=".xlsx,.xlsm,.xlsb" hidden></div>
+      <div><span id="lgPrevTxt" class="small muted"></span><button id="lgPrevBtn" type="button" data-t="pickPrevDir"></button></div>
+    </div>
+    <div class="tag t-bad" id="lgErr" hidden></div>
+    <button class="primary" id="lgStart" data-t="start"></button>
+    <div class="muted small" data-t="nameNote"></div>
+  </div>
+</div>
+
+<!-- Review / Detail Drawer -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true">
+  <header><h2 id="dTitle"></h2><button id="dClose" class="sm">✕</button></header>
+  <div class="body" id="dBody"></div>
+  <div class="foot no-print" id="dFoot" hidden></div>
+</aside>
+<div class="lightbox" id="lightbox" hidden><img id="lbImg" alt="Preview"></div>
+
+<datalist id="dlStyles"></datalist>
+<datalist id="dlOps"></datalist>
+
+<script>
+/*__XLSX__*/
+</script>
+<script>
+/*__EXCELJS__*/
+</script>
+<script>
+/*__CORE__*/
+/*__I18N__*/
+/*__EXPORT__*/
+/*__APP__*/
+</script>
+</body>
+</html>
