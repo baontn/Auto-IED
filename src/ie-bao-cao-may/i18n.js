@@ -1,6 +1,8 @@
 // ===================== TEXTS (VI / EN) =====================
 var I18N = {
   vi: {
+    bShow: 'Xem {0} dòng',
+    bTitle: 'Gom theo tình huống', bHint: 'Các dòng chờ duyệt giống nhau: kiểm tra một lần, bấm một nút.', bSame: 'Cùng file layout: không cần máy chuẩn bị', bPair: '{0} → {1} trên {2} dòng', bDoSame: 'Xác nhận cùng layout cho {0} dòng', bDoKeep: 'Giữ cả {0} dòng', bDoRemove: 'Bỏ cả {0} dòng', bOpenHint: 'Bấm ✎ để mở và sửa riêng từng dòng.', bThPair: 'Từ → Đến', bThQty: 'Máy chuẩn bị', bThLoad: 'Ngày lên chuyền', bQSame: 'Xác nhận {0} dòng là cùng layout (bỏ chuẩn bị máy, nhớ cặp mã hàng)?', bQKeep: 'Giữ nguyên đề xuất của {0} dòng?', bQRemove: 'Bỏ chuẩn bị máy của {0} dòng?', busyBatch: 'Đang ghi quyết định…',
     connTitle: 'Tệp dữ liệu (chọn một lần trên máy này)', connShared: 'Dùng chung mọi vai trò — chuyển vai trò không cần kết nối lại',
     btnChange: 'Đổi…', btnChoose: 'Chọn…', dirRefreshBtn: '🔄 Đọc lại layout',
     dirRefreshHint: 'không bắt buộc — chỉ đọc lại khi bấm Đọc lại layout',
@@ -233,6 +235,8 @@ var I18N = {
     c_Added: 'Mới', c_Changed: 'Thay đổi', c_Unchanged: 'Không đổi'
   },
   en: {
+    bShow: 'Show {0} rows',
+    bTitle: 'Grouped by situation', bHint: 'Pending rows that are the same: check once, press one button.', bSame: 'Same layout file: no prep machines needed', bPair: '{0} → {1} on {2} rows', bDoSame: 'Confirm same layout for {0} rows', bDoKeep: 'Keep all {0} rows', bDoRemove: 'Remove all {0} rows', bOpenHint: 'Press ✎ to open and edit one row on its own.', bThPair: 'From → To', bThQty: 'Prep machines', bThLoad: 'Loading date', bQSame: 'Confirm {0} rows as the same layout (no prep, remember the style pairs)?', bQKeep: 'Keep the proposal of {0} rows?', bQRemove: 'Remove the prep of {0} rows?', busyBatch: 'Saving decisions…',
     connTitle: 'Files (set once on this computer)', connShared: 'Shared across all roles — switch roles without reconnecting',
     btnChange: 'Change…', btnChoose: 'Choose…', dirRefreshBtn: '🔄 Refresh layouts',
     dirRefreshHint: 'optional — only refreshed when you click Refresh layouts',

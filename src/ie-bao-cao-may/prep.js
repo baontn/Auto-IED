@@ -731,3 +731,23 @@ function withFill(mbl, info) {
   Object.keys(lines).forEach(function (l) { Object.keys(lines[l]).forEach(function (d) { var D = lines[l][d]; Object.keys(D).forEach(function (st) { Object.keys(D[st]).forEach(function (g) { var B = byGroup[g] = byGroup[g] || {}; B[d] = (B[d] || 0) + D[st][g]; }); }); }); });
   return Object.assign({}, mbl, { lines: lines, byGroup: byGroup, est: est, idleBy: info.by, idle: info });
 }
+
+// ---------- v7.50: IE Tech batch blocks ----------
+// PENDING prep rows that are really the same situation are shown as one block, so IE Tech checks the block once:
+//   'same' = the pair sits in one Match group made by the SAME layout file (simFn(x) is truthy) -> no changeover machines needed
+//   'pair' = the same running style -> next style on two or more lines / loading dates (decision keys differ by line, the answer is usually the same)
+// rows already decided (KEPT / ADJUSTED / REMOVED / AUTO_SKIP) never appear. Pure function: node tests/ie-bao-cao-may/tbatch.js
+function prepBatchBlocks(rows, simFn) {
+  var same = [], pairs = {}, byLine = function (a, b) { return String(a.line).localeCompare(String(b.line)) || String(a.load).localeCompare(String(b.load)); };
+  (rows || []).forEach(function (x) {
+    if (!x || x.status !== 'PENDING') return;
+    var sm = simFn ? simFn(x) : null;
+    if (sm) { same.push({ row: x, files: sm.files || [] }); return; }
+    if (!x.from || !x.to) return;
+    var k = x.from + ' \u2192 ' + x.to; (pairs[k] = pairs[k] || []).push(x);
+  });
+  var out = [];
+  if (same.length) out.push({ id: 'same', rows: same.map(function (a) { return a.row; }).sort(byLine), files: same.reduce(function (a, c) { c.files.forEach(function (f) { if (a.indexOf(f) < 0) a.push(f); }); return a; }, []).slice(0, 4) });
+  Object.keys(pairs).sort().forEach(function (k) { var r = pairs[k]; if (r.length >= 2) out.push({ id: 'pair', key: k, from: r[0].from, to: r[0].to, rows: r.slice().sort(byLine) }); });
+  return out;
+}
