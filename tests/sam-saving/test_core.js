@@ -137,45 +137,79 @@ test('parseNewStylesSheet reads StyleNo and DataSource', () => {
   assert.strictEqual(res.meta['ST-DB2'].dataSource, 'DB2 (Costing)');
 });
 
-test('matchStandardSavingRule matches all 7 factory saving rules and applyPctDeduct works', () => {
-  // 1. Spread fabric (-30%)
+test('matchStandardSavingRule matches all 12 factory saving rules (Cutting, QC, Packing, Bra/Panty/Straps Bundling, Bartack/Zigzag, ICKM by suffix)', () => {
+  // 1a. Cutting Auto cut (-20%)
+  const rAutoCut = C.matchStandardSavingRule({ opNo: '5', opName: 'Automatic cutting machines', machine: 'CACM', type: 'C', dept: 'Cutting', verA: 0.2000 });
+  assert.strictEqual(rAutoCut.id, 'AUTO_CUT');
+  assert.strictEqual(rAutoCut.proposedSam, 0.16);
+
+  // 1b. Cutting Auto trải / Spread fabric (-30%)
   const rSpread = C.matchStandardSavingRule({ opNo: '1', opName: 'Automatically spread fabric', machine: 'ASDM', type: 'C', dept: 'Cutting', verA: 0.2000 });
-  assert.strictEqual(rSpread.id, 'SPREAD_FABRIC');
+  assert.strictEqual(rSpread.id, 'AUTO_SPREAD');
   assert.strictEqual(rSpread.proposedSam, 0.14);
 
-  // 2. Cutting auto (-30%)
-  const rAutoCut = C.matchStandardSavingRule({ opNo: '5', opName: 'Automatic cutting machines', machine: 'CACM', type: 'C', dept: 'Cutting', verA: 0.2000 });
-  assert.strictEqual(rAutoCut.id, 'CUTTING_AUTO');
-  assert.strictEqual(rAutoCut.proposedSam, 0.14);
+  // 1c. Cutting Bundling OPN 390 (-10%, Follow number of cut part)
+  const rCut390 = C.matchStandardSavingRule({ opNo: '390', opName: 'Bundle cut panel', machine: 'MNHD', type: 'C', dept: 'Cutting', verA: 0.2000 });
+  assert.strictEqual(rCut390.id, 'CUT_BUNDLING_390');
+  assert.strictEqual(rCut390.proposedSam, 0.18);
+  assert.strictEqual(rCut390.remark, 'Follow number of cut part');
 
-  // 3. Cutting (-10%)
-  const rCut = C.matchStandardSavingRule({ opNo: '381', opName: 'Bundle cut panel', machine: 'MNHD', type: 'C', dept: 'Cutting', verA: 0.2000 });
-  assert.strictEqual(rCut.id, 'CUTTING');
-  assert.strictEqual(rCut.proposedSam, 0.18);
+  // 2. QC OPN 104 & 105 (-15%)
+  const rQc104 = C.matchStandardSavingRule({ opNo: '104', opName: 'GMT INLINE INSPECTION', machine: 'MNHD', type: 'I', dept: 'Quality', verA: 1.0000 });
+  assert.strictEqual(rQc104.id, 'QC_104_105');
+  assert.strictEqual(rQc104.proposedSam, 0.85);
+  const rQc105 = C.matchStandardSavingRule({ opNo: '105', opName: 'Endline', machine: 'MNHD', type: 'N', dept: 'Manual', verA: 0.4000 });
+  assert.strictEqual(rQc105.id, 'QC_104_105');
+  assert.strictEqual(rQc105.proposedSam, 0.34);
 
-  // 4. Endline inspection (-15%)
-  const rInsp = C.matchStandardSavingRule({ opNo: '104', opName: 'GMT INLINE INSPECTION', machine: 'MNHD', type: 'I', dept: 'Quality', verA: 1.0000 });
-  assert.strictEqual(rInsp.id, 'ENDLINE_INSP');
-  assert.strictEqual(rInsp.proposedSam, 0.85);
-
-  // 5. Packing 110 (-0.0141)
+  // 3a. Packing 110 (-2%)
   const rP110 = C.matchStandardSavingRule({ opNo: '110', opName: 'Packing', machine: 'MNHD', type: 'F', dept: 'Packing/Iron', verA: 0.5000 });
   assert.strictEqual(rP110.id, 'PACKING_110');
-  assert.strictEqual(rP110.proposedSam, 0.4859);
+  assert.strictEqual(rP110.proposedSam, 0.49);
 
-  // 6. Packing 120 (-0.0034)
-  const rP120 = C.matchStandardSavingRule({ opNo: '120', opName: 'CATTONING', machine: 'MNHD', type: 'F', dept: 'Packing/Iron', verA: 0.2000 });
+  // 3b. Packing 120 (-17%)
+  const rP120 = C.matchStandardSavingRule({ opNo: '120', opName: 'CARTONING', machine: 'MNHD', type: 'F', dept: 'Packing/Iron', verA: 0.2000 });
   assert.strictEqual(rP120.id, 'PACKING_120');
-  assert.strictEqual(rP120.proposedSam, 0.1966);
+  assert.strictEqual(rP120.proposedSam, 0.166);
 
-  // 7. Strap (-0.0050)
-  const rStrap = C.matchStandardSavingRule({ opNo: '500', opName: 'Measure and cut strap', machine: 'CRKM', type: 'T', dept: 'Strap', verA: 0.1500 });
-  assert.strictEqual(rStrap.id, 'STRAP');
-  assert.strictEqual(rStrap.proposedSam, 0.145);
+  // 4a. Bra Bundling (-0.010 deduction on Bra sewing ops)
+  const rBraBund = C.matchStandardSavingRule({ style: 'HMM26-00080-3801(H1)', opNo: '35', code: 'NBNKOLAT2245', opName: 'OL join neckline', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 0.4851 });
+  assert.strictEqual(rBraBund.id, 'BRA_BUNDLING');
+  assert.strictEqual(rBraBund.proposedSam, 0.4751);
+
+  // 4b. Panty Bundling (-0.005 deduction on Panty sewing ops)
+  const rPantyBund = C.matchStandardSavingRule({ style: 'ANF26-00015-3903(H1)', opNo: '44', code: 'NKSEOLJN2290', opName: 'OLM join side seam', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 0.5095 });
+  assert.strictEqual(rPantyBund.id, 'PANTY_BUNDLING');
+  assert.strictEqual(rPantyBund.proposedSam, 0.5045);
+
+  // 4c. Straps Bundling (-0.005 deduction on Strap ops, even on BT1M strap op)
+  const rStrap = C.matchStandardSavingRule({ opNo: '503', opName: 'Bartack shoulder strap', machine: 'BT1M', type: 'T', dept: 'Strap', verA: 0.1628 });
+  assert.strictEqual(rStrap.id, 'STRAPS_BUNDLING');
+  assert.strictEqual(rStrap.proposedSam, 0.1578);
+
+  // 4d. Bra + Panty Bartack & Zigzag OPN (-10%)
+  const rBt = C.matchStandardSavingRule({ style: 'HMM26-00080-3801(H1)', opNo: '42', opName: 'Bartack *2', machine: 'BT1M', type: 'S', dept: 'Sewing', verA: 0.2000 });
+  assert.strictEqual(rBt.id, 'BARTACK_ZIGZAG');
+  assert.strictEqual(rBt.proposedSam, 0.18);
+  const rZz = C.matchStandardSavingRule({ style: 'ANF26-00015-3903(H1)', opNo: '33', opName: '1ZZ topstitch leg', machine: '1ZZF', type: 'S', dept: 'Sewing', verA: 0.4000 });
+  assert.strictEqual(rZz.id, 'BARTACK_ZIGZAG');
+  assert.strictEqual(rZz.proposedSam, 0.36);
+
+  // 5a. Áo ngắn (11xx, 23xx, 38xx, 41xx) + ICKM -> Target SAM 0.2096
+  for (const st of ['MNS26-00410-1105(MB)', 'VSS26-00100-2301(XX)', 'HMM26-00080-3801(H1)', 'HMM26-00096-4102(XX)']) {
+    const rShort = C.matchStandardSavingRule({ style: st, opNo: '97', opName: 'Insert foam pad *2', machine: 'ICKM', type: 'S', dept: 'Sewing', verA: 0.3367 });
+    assert.strictEqual(rShort.id, 'ICKM_SHORT_TOP');
+    assert.strictEqual(rShort.proposedSam, 0.2096);
+  }
+
+  // 5b. Áo dài (40xx) + ICKM -> Target SAM 0.2833
+  const rLong = C.matchStandardSavingRule({ style: 'ANF26-00048-4003(H1)', opNo: '97', opName: 'Insert foam pad *2+turn inner', machine: 'ICKM', type: 'Y', dept: 'Sewing', verA: 0.4230 });
+  assert.strictEqual(rLong.id, 'ICKM_LONG_TOP');
+  assert.strictEqual(rLong.proposedSam, 0.2833);
 
   // Preset % deduct
-  assert.strictEqual(C.applyPctDeduct(1.0, 5), 0.95);
-  assert.strictEqual(C.applyPctDeduct(1.0, 10), 0.9);
+  assert.strictEqual(C.applyPctDeduct(1.0, 2), 0.98);
+  assert.strictEqual(C.applyPctDeduct(1.0, 17), 0.83);
 });
 
 test('buildCoreLibrary lets newer MK026 EffDate supersede older IE Saving (even when raised >= VerA)', () => {

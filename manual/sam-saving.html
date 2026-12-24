@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SAM Saving: Hướng dẫn sử dụng</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.2: Hướng dẫn sử dụng</b><a href="sam-saving.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../sam-saving/SamSaving.html">Mở SAM Saving ›</a><a href="../index.html">‹ Trang chủ</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.7.1: Hướng dẫn sử dụng</b><a href="sam-saving.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a><a href="../sam-saving/SamSaving.html">Mở SAM Saving ›</a><a href="../index.html">‹ Trang chủ</a></header>
 <div class="wrap">
 <nav class="toc"><b>Nội dung</b>
 <a href="#gioi-thieu">1. Giới thiệu</a>
@@ -68,20 +68,25 @@
 
 <h3 id="saving-rules">4.1 Áp dụng đề xuất &amp; Quy tắc Saving chuẩn</h3>
 <ul>
-<li><span class="btn">✓ Apply All Proposed MK026</span>: Tự động điền SAM MK026 từ Thư viện cho tất cả các <code>GxCode</code> đã khớp.</li>
-<li><span class="btn">⚡ Apply Standard Rules</span>: Áp dụng 7 quy tắc Saving chuẩn của xưởng cho các công đoạn chưa có trong Thư viện:</li>
+<li><span class="btn">✓ Apply All Proposed Saving</span>: Tự động điền SAM từ Thư viện cho tất cả các <code>OPN Code</code> đã khớp.</li>
+<li><span class="btn">⚡ Apply Standard Rules</span>: Tự động áp dụng bộ 12 quy tắc Saving chuẩn của xưởng cho các công đoạn chưa có trong Thư viện:</li>
 </ul>
-<table><tr><th>Loại công đoạn / Bộ phận</th><th>Quy tắc giảm SAM</th><th>Loại</th></tr>
-<tr><td><b>Cutting</b> (Cắt thường)</td><td><code>-10%</code></td><td>Theo %</td></tr>
-<tr><td><b>Cutting auto</b> (Cắt tự động)</td><td><code>-30%</code></td><td>Theo %</td></tr>
-<tr><td><b>Spread fabric</b> (Trải vải)</td><td><code>-30%</code></td><td>Theo %</td></tr>
-<tr><td><b>Endline inspection</b> (Kiểm cuối chuyền)</td><td><code>-15%</code></td><td>Theo %</td></tr>
-<tr><td><b>Packing 110</b></td><td><code>-0.0141</code> phút</td><td>Trừ cố định</td></tr>
-<tr><td><b>Packing 120</b></td><td><code>-0.0034</code> phút</td><td>Trừ cố định</td></tr>
-<tr><td><b>Strap</b></td><td><code>-0.0050</code> phút</td><td>Trừ cố định</td></tr></table>
+<table><tr><th>STT</th><th>Bộ phận / Nhóm</th><th>Chi tiết</th><th>OPN / Đuôi mã / Máy</th><th>Mức Saving / SAM áp dụng</th><th>Ghi chú</th></tr>
+<tr><td>1</td><td><b>Cutting</b></td><td>Auto cut</td><td>Máy <code>CACM</code> / Auto cut</td><td><code>-20%</code></td><td>Theo %</td></tr>
+<tr><td></td><td></td><td>Auto trải</td><td>Máy <code>ASDM</code> / Auto spread</td><td><code>-30%</code></td><td>Theo %</td></tr>
+<tr><td></td><td></td><td>Bundling</td><td>OPN <code>390</code></td><td><code>-10%</code></td><td>Follow number of cut part</td></tr>
+<tr><td>2</td><td><b>QC</b></td><td>Kiểm tra</td><td>OPN <code>104, 105</code></td><td><code>-15%</code></td><td>Theo %</td></tr>
+<tr><td>3</td><td><b>Packing</b></td><td>Đóng gói</td><td>OPN <code>110</code></td><td><code>-2%</code></td><td>Theo %</td></tr>
+<tr><td></td><td></td><td>Đóng thùng</td><td>OPN <code>120</code></td><td><code>-17%</code></td><td>Theo %</td></tr>
+<tr><td>4</td><td><b>Bra</b></td><td>Bundling</td><td>Công đoạn may Bra</td><td><code>-0.0100</code> phút</td><td>Trừ cố định (deduction)</td></tr>
+<tr><td></td><td><b>Panty</b></td><td>Bundling</td><td>Công đoạn may Panty</td><td><code>-0.0050</code> phút</td><td>Trừ cố định (deduction)</td></tr>
+<tr><td></td><td><b>Straps</b></td><td>Bundling</td><td>Công đoạn dây vai (<code>Type T</code>)</td><td><code>-0.0050</code> phút</td><td>Trừ cố định (deduction)</td></tr>
+<tr><td></td><td><b>Bra + Panty</b></td><td>Bartack &amp; Zigzag</td><td>Máy/OPN <code>BT</code> &amp; <code>ZZ</code></td><td><code>-10%</code></td><td>Theo %</td></tr>
+<tr><td>5</td><td><b>Áo ngắn</b></td><td>Luồn mút</td><td>Đuôi <code>11xx, 23xx, 38xx, 41xx</code> · Máy <code>ICKM</code></td><td><code>0.2096</code> phút</td><td>SAM áp dụng cố định</td></tr>
+<tr><td></td><td><b>Áo dài</b></td><td>Luồn mút</td><td>Đuôi <code>40xx</code> · Máy <code>ICKM</code></td><td><code>0.2833</code> phút</td><td>SAM áp dụng cố định</td></tr></table>
 <ul>
-<li><b>Trừ nhanh theo % (Dropdown):</b> Chọn mức <code>-5%</code>, <code>-10%</code>, <code>-15%</code>, <code>-20%</code> hoặc <code>-30%</code> ở thanh công cụ rồi bấm <span class="btn">Apply % to remaining</span> để áp cho các công đoạn còn lại, hoặc chọn dropdown <code>%</code> trực tiếp trên từng dòng.</li>
-<li>Có thể nhập tay giá trị <b>New Saving SAM</b> và ghi chú <b>Kaizen / Remark</b> cho từng công đoạn.</li>
+<li><b>Trừ nhanh theo % (Dropdown):</b> Chọn mức <code>-2%</code>, <code>-5%</code>, <code>-10%</code>, <code>-15%</code>, <code>-17%</code>, <code>-20%</code> hoặc <code>-30%</code> ở thanh công cụ rồi bấm <span class="btn">Apply % to remaining</span> để áp cho các công đoạn còn lại, hoặc chọn dropdown <code>%</code> trực tiếp trên từng dòng.</li>
+<li>Có thể nhập tay giá trị <b>Actual Saved</b> và ghi chú <b>Kaizen / Remark</b> cho từng công đoạn.</li>
 </ul>
 
 <h3 id="saving-save">4.2 Lưu &amp; Cập nhật Thư viện</h3>

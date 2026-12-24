@@ -137,7 +137,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 <!-- ============ LOGIN ============ -->
 <div class="overlay" id="login">
   <div class="modal">
-    <div class="row"><h2 data-i18n="appTitle"></h2><span class="tag t-info">V1.7.0</span><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
+    <div class="row"><h2 data-i18n="appTitle"></h2><span class="tag t-info">V1.7.1</span><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
     <div class="muted small" data-i18n="appSub"></div>
     <label><span data-i18n="yourName"></span><input id="lgName" data-i18n-ph="namePh" autocomplete="name"></label>
     <div><b data-i18n="iAm"></b>
@@ -201,7 +201,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 
 <!-- ============ TOP BAR ============ -->
 <header>
-  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag">V1.7.0</span>
+  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag">V1.7.1</span>
   <nav class="tabs">
     <button data-tab="check" class="on"><span data-i18n="tabCheck"></span></button>
     <button data-tab="library"><span data-i18n="tabLib"></span><span class="cnt" id="libBadge">0</span></button>
@@ -1013,30 +1013,97 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
   }
 
   // Standard Factory SAM Saving Rules:
-  //   % saving:
-  //     - Spread fabric: 30%
-  //     - Cutting auto:  30%
-  //     - Cutting:       10%
-  //     - Endline inspection: 15%
-  //   Fixed SAM saving:
-  //     - Packing 110: -0.0141
-  //     - Packing 120: -0.0034
-  //     - Strap:       -0.0050
+  //   1. Cutting:
+  //      - Auto cut:      20%
+  //      - Auto trải:     30%
+  //      - Bundling 390:  10% (Remark: Follow number of cut part)
+  //   2. QC:
+  //      - OPN 104, 105:  15%
+  //   3. Packing:
+  //      - OPN 110:        2%
+  //      - OPN 120:       17%
+  //   4. Bra / Panty / Straps:
+  //      - Bra Bundling (sewing bundle handling):    -0.0100 SAM deduction
+  //      - Panty Bundling (sewing bundle handling):  -0.0050 SAM deduction
+  //      - Straps Bundling (strap bundle handling):  -0.0050 SAM deduction
+  //      - Bra + Panty Bartack & Zigzag OPN:         10%
+  //   5. ICKM Fixed Applied SAM by Style Suffix:
+  //      - Áo ngắn (11xx, 23xx, 38xx, 41xx) + ICKM:  0.2096 SAM
+  //      - Áo dài  (40xx)                   + ICKM:  0.2833 SAM
   const STANDARD_SAVING_RULES = [
-    { id: 'SPREAD_FABRIC', label: 'Spread fabric (-30%)', kind: 'pct', value: 30 },
-    { id: 'CUTTING_AUTO',  label: 'Cutting auto (-30%)',  kind: 'pct', value: 30 },
-    { id: 'CUTTING',       label: 'Cutting (-10%)',       kind: 'pct', value: 10 },
-    { id: 'ENDLINE_INSP',  label: 'Endline inspection (-15%)', kind: 'pct', value: 15 },
-    { id: 'PACKING_110',   label: 'Packing 110 (-0.0141)', kind: 'sam', value: 0.0141 },
-    { id: 'PACKING_120',   label: 'Packing 120 (-0.0034)', kind: 'sam', value: 0.0034 },
-    { id: 'STRAP',         label: 'Strap (-0.0050)',      kind: 'sam', value: 0.0050 }
+    { id: 'AUTO_CUT',         label: 'Cutting · Auto cut (-20%)',                  kind: 'pct',    value: 20 },
+    { id: 'AUTO_SPREAD',      label: 'Cutting · Auto trải (-30%)',                 kind: 'pct',    value: 30 },
+    { id: 'CUT_BUNDLING_390', label: 'Cutting · Bundling 390 (-10%)',              kind: 'pct',    value: 10, remark: 'Follow number of cut part' },
+    { id: 'QC_104_105',       label: 'QC · OPN 104, 105 (-15%)',                   kind: 'pct',    value: 15 },
+    { id: 'PACKING_110',      label: 'Packing · OPN 110 (-2%)',                    kind: 'pct',    value: 2 },
+    { id: 'PACKING_120',      label: 'Packing · OPN 120 (-17%)',                   kind: 'pct',    value: 17 },
+    { id: 'BRA_BUNDLING',     label: 'Bra · Bundling (-0.0100)',                   kind: 'sam',    value: 0.0100 },
+    { id: 'PANTY_BUNDLING',   label: 'Panty · Bundling (-0.0050)',                 kind: 'sam',    value: 0.0050 },
+    { id: 'STRAPS_BUNDLING',  label: 'Straps · Bundling (-0.0050)',                kind: 'sam',    value: 0.0050 },
+    { id: 'BARTACK_ZIGZAG',   label: 'Bartack & Zigzag (-10%)',                    kind: 'pct',    value: 10 },
+    { id: 'ICKM_SHORT_TOP',   label: 'Áo ngắn (11xx/23xx/38xx/41xx) · ICKM (0.2096)', kind: 'target', value: 0.2096 },
+    { id: 'ICKM_LONG_TOP',    label: 'Áo dài (40xx) · ICKM (0.2833)',              kind: 'target', value: 0.2833 }
   ];
+
+  const RULE_BY_ID = Object.fromEntries(STANDARD_SAVING_RULES.map(r => [r.id, r]));
 
   function applyPctDeduct(verA, pct) {
     const v = num(verA);
     const p = num(pct);
     if (v === null || p === null) return null;
     return round4(Math.max(0, v * (1 - p / 100)));
+  }
+
+  // Extract 2-digit prefix of trailing 4-digit garment code in style number
+  // e.g. "HMM26-00080-3801(H1)" -> "38", "ANF26-00048-4003(H1)" -> "40", "11xx" -> "11"
+  function extractStyleSuffix2(style) {
+    const base = String(style ?? '').trim().replace(/\s*\([^)]*\)\s*$/, '').trim();
+    if (!base) return '';
+    const m = base.match(/(?:^|-)(\d{2})(?:\d{2}|xx)$/i);
+    return m ? m[1] : '';
+  }
+
+  const BRA_SUFFIXES = new Set(['11', '13', '15', '20', '23', '27', '30', '33', '38', '40', '41']);
+  const PANTY_SUFFIXES = new Set(['12', '14', '16', '19', '29', '39', '43', '44']);
+  const RE_PANTY_CODE = /^(NK|CBKN|CTKN|IKNF|PAN)/i;
+  const RE_BRA_CODE = /^(NB|CBBR|CTBR|INBR|NSSTBR)/i;
+  const RE_PANTY_NAME = /\b(panty|panties|knicker|brief|thong|hipster|boyshort|gusset|crotch)\b|内裤|底裤|裤裆/i;
+  const RE_BRA_NAME = /\b(bra|bralette|underwire|wire\s*casing|hook\s*&?\s*eye|cookies?|foam\s*pad|cup)\b|文胸|胸围|罩杯/i;
+
+  // Detect whether a style / operation belongs to BRA or PANTY (returns 'BRA' | 'PANTY' | '')
+  function detectGarmentGroup(style, styleOps, op) {
+    if (op) {
+      const explicit = String(op.garmentGroup || op.section || '').trim().toUpperCase();
+      if (explicit === 'BRA') return 'BRA';
+      if (explicit === 'PANTY' || explicit === 'KNICKER') return 'PANTY';
+      const c = cleanGxCode(op.codeKey || op.code);
+      if (RE_PANTY_CODE.test(c)) return 'PANTY';
+      if (RE_BRA_CODE.test(c)) return 'BRA';
+    }
+
+    const suf = extractStyleSuffix2(style || (op && op.style));
+    if (PANTY_SUFFIXES.has(suf)) return 'PANTY';
+    if (BRA_SUFFIXES.has(suf)) return 'BRA';
+
+    if (Array.isArray(styleOps) && styleOps.length) {
+      let nBra = 0, nPanty = 0;
+      for (const x of styleOps) {
+        const c = cleanGxCode(x.codeKey || x.code);
+        const nm = String(x.opName || '');
+        if (RE_PANTY_CODE.test(c) || RE_PANTY_NAME.test(nm)) nPanty++;
+        if (RE_BRA_CODE.test(c) || RE_BRA_NAME.test(nm)) nBra++;
+      }
+      if (nPanty > nBra) return 'PANTY';
+      if (nBra > nPanty) return 'BRA';
+    }
+
+    if (op) {
+      const nm = String(op.opName || '');
+      const dp = String(op.dept || '');
+      if (/^panty$/i.test(dp) || RE_PANTY_NAME.test(nm)) return 'PANTY';
+      if (/^bra$/i.test(dp) || RE_BRA_NAME.test(nm)) return 'BRA';
+    }
+    return '';
   }
 
   function matchStandardSavingRule(op) {
@@ -1048,41 +1115,71 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     const name = String(op.opName ?? '').trim();
     const mach = K(op.machine);
     const typ = K(op.type);
-    const dept = String(op.dept ?? '').trim() || mapDepartment(typ);
+    const rawDept = String(op.dept ?? '').trim();
+    const dept = rawDept || mapDepartment(typ);
+    const suf = extractStyleSuffix2(op.style);
+
+    const isCutting = dept === 'Cutting' || ['C', 'C1', 'C2', 'C3', 'C4', 'H', 'H1', 'PP'].includes(typ);
+    const isSewing = dept === 'Sewing' || ['S', 'S1', 'S2', 'S3', 'S4', 'A', 'B', 'M', 'O', 'O1', 'P', 'Y'].includes(typ);
 
     let rule = null;
 
-    // 1. Packing 110 / 120 (fixed SAM)
+    // 1. Packing 110 (-2%) & Packing 120 (-17%)
     if (opNo === '110' || /\bpacking\s*110\b/i.test(name)) {
-      rule = STANDARD_SAVING_RULES[4];
-    } else if (opNo === '120' || /\bpacking\s*120\b/i.test(name)) {
-      rule = STANDARD_SAVING_RULES[5];
+      rule = RULE_BY_ID.PACKING_110;
+    } else if (opNo === '120' || /\b(packing|carton\w*)\s*120\b/i.test(name)) {
+      rule = RULE_BY_ID.PACKING_120;
     }
-    // 2. Strap (fixed SAM)
-    else if (dept === 'Strap' || typ === 'T') {
-      rule = STANDARD_SAVING_RULES[6];
+    // 2. QC 104, 105 (-15%)
+    else if (
+      opNo === '104' || opNo === '105' ||
+      ((dept === 'Quality' || /^qc$/i.test(rawDept) || typ === 'I') && (!opNo || /inspect|endline|尾查|中查/i.test(name))) ||
+      /\bendline\s*inspect/i.test(name)
+    ) {
+      rule = RULE_BY_ID.QC_104_105;
     }
-    // 3. Spread fabric (30%)
-    else if (mach === 'ASDM' || (dept === 'Cutting' && /\b(spread|spead)/i.test(name))) {
-      rule = STANDARD_SAVING_RULES[0];
+    // 3. Straps Bundling (-0.0050 deduction)
+    else if (dept === 'Strap' || /^straps?$/i.test(rawDept) || typ === 'T') {
+      rule = RULE_BY_ID.STRAPS_BUNDLING;
     }
-    // 4. Cutting auto (30%)
-    else if (mach === 'CACM' || (dept === 'Cutting' && /auto/i.test(name) && /cut/i.test(name))) {
-      rule = STANDARD_SAVING_RULES[1];
+    // 4. Cutting: Auto trải (-30%), Auto cut (-20%), Bundling 390 (-10%)
+    else if (mach === 'ASDM' || (isCutting && (/\b(spread|spead)\b/i.test(name) || /trải|trai|拉布/i.test(name)))) {
+      rule = RULE_BY_ID.AUTO_SPREAD;
+    } else if (mach === 'CACM' || (isCutting && ((/auto/i.test(name) && /\b(cut\w*|cắt|cat)\b/i.test(name)) || /自动裁/i.test(name)))) {
+      rule = RULE_BY_ID.AUTO_CUT;
+    } else if (
+      opNo === '390' ||
+      (isCutting && /\b(bundle\s*cut\s*panel|bundling)\b/i.test(name) && !/label|information\s*paper|sticker/i.test(name))
+    ) {
+      rule = RULE_BY_ID.CUT_BUNDLING_390;
     }
-    // 5. General Cutting (10%)
-    else if (dept === 'Cutting' || ['C', 'C1', 'C2', 'C3', 'C4', 'H', 'H1', 'PP'].includes(typ)) {
-      rule = STANDARD_SAVING_RULES[2];
+    // 5. ICKM Fixed Target SAM by Style Suffix:
+    //    - Áo ngắn (11xx, 23xx, 38xx, 41xx) -> 0.2096
+    //    - Áo dài  (40xx)                   -> 0.2833
+    else if (mach === 'ICKM' && (['11', '23', '38', '41'].includes(suf) || /áo\s*ngắn|ao\s*ngan/i.test(name))) {
+      rule = RULE_BY_ID.ICKM_SHORT_TOP;
+    } else if (mach === 'ICKM' && (suf === '40' || /áo\s*dài|ao\s*dai/i.test(name))) {
+      rule = RULE_BY_ID.ICKM_LONG_TOP;
     }
-    // 6. Endline inspection / Quality (15%)
-    else if (dept === 'Quality' || typ === 'I' || /endline\s*inspect/i.test(name)) {
-      rule = STANDARD_SAVING_RULES[3];
+    // 6. Bra + Panty: Bartack & Zigzag OPN (-10%)
+    else if (
+      (isSewing || /^bra|panty/i.test(rawDept)) &&
+      (/^(BT\d*[A-Z]*|BART\w*|\d*ZZ[A-Z]*)$/i.test(mach) ||
+        (/\b(bartack|bar\s*tack|btk|zig\s*zag|[123]zz)\b|打.*枣|人字车|曲折缝/i.test(name) && !/button\s*sew|button\s*hole/i.test(name)))
+    ) {
+      rule = RULE_BY_ID.BARTACK_ZIGZAG;
+    }
+    // 7. Bra Bundling (-0.0100) & Panty Bundling (-0.0050)
+    else if (isSewing || /^(bra|panty)$/i.test(rawDept)) {
+      const grp = detectGarmentGroup(op.style, null, op);
+      if (grp === 'BRA') rule = RULE_BY_ID.BRA_BUNDLING;
+      else if (grp === 'PANTY') rule = RULE_BY_ID.PANTY_BUNDLING;
     }
 
     if (!rule) return null;
     const proposedSam = rule.kind === 'pct'
       ? applyPctDeduct(verA, rule.value)
-      : round4(Math.max(0, verA - rule.value));
+      : (rule.kind === 'target' ? round4(rule.value) : round4(Math.max(0, verA - rule.value)));
     if (proposedSam === null || !(proposedSam < verA - 1e-9)) return null;
 
     return {
@@ -1090,6 +1187,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
       label: rule.label,
       kind: rule.kind,
       value: rule.value,
+      remark: rule.remark || '',
       proposedSam,
       saving: round4(verA - proposedSam)
     };
@@ -1229,6 +1327,9 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     let appliedCount = 0;
     let manualSavedCount = 0;
 
+    const firstStyleName = (savedRec && savedRec.style) || (styleOps[0] && styleOps[0].style) || '';
+    const styleGarmentGroup = detectGarmentGroup(firstStyleName, styleOps, null);
+
     for (let i = 0; i < styleOps.length; i++) {
       const op = styleOps[i];
       const codeKey = cleanGxCode(op.codeKey || op.code);
@@ -1239,7 +1340,13 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 
       const hasLibProposal = !!(lib && verA !== null && lib.mk < verA - 1e-9);
       const proposedSam = hasLibProposal ? lib.mk : null;
+      const opStyle = op.style || firstStyleName;
+      const opGroup = detectGarmentGroup(opStyle, null, op) || styleGarmentGroup;
       const stdRule = matchStandardSavingRule({
+        style: opStyle,
+        garmentGroup: opGroup,
+        code: op.code || codeKey,
+        codeKey,
         opNo: op.opNo,
         opName: op.opName || (lib ? lib.opName : ''),
         machine: op.machine || (lib ? lib.machine : ''),
@@ -1435,7 +1542,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
       if (!ops || !ops.length) continue;
 
       const savedRec = savedStyles ? savedStyles[item.key] : null;
-      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec);
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style });
       const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
       const cust = item.customer || 'Other';
       const qty = histStyleQty[item.key] !== undefined ? histStyleQty[item.key] : (Number(item.qty) || 0);
@@ -1677,7 +1784,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
       const ops = getOpsFn(item.key);
       if (!ops || !ops.length) continue;
       const savedRec = savedStyles ? savedStyles[item.key] : null;
-      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec);
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style });
       const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
       const cust = item.customer || '';
       const qty = (histStyleQty && histStyleQty[item.key] !== undefined) ? histStyleQty[item.key] : (Number(item.qty) || 0);
@@ -1951,7 +2058,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     mapDepartment, normalizePU, findHeader,
     parseDataConso, buildCoreLibrary,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
-    parseStyleImportRows, matchStandardSavingRule, applyPctDeduct,
+    parseStyleImportRows, extractStyleSuffix2, detectGarmentGroup, matchStandardSavingRule, applyPctDeduct,
     compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows, computeStatusByPU, checkCrossPuRule
   };
 });
@@ -2939,7 +3046,7 @@ const I18N = {
       const nsMeta = S.newStylesMeta[sk] || null;
       let cmp = null;
       if (src.ops.length) {
-        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
+        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk] || { style: r.style });
       }
       out.push({
         key: sk,
@@ -3089,7 +3196,8 @@ const I18N = {
     const src = getStyleOps(sk);
     if (src.ops.length) {
       const rev = S.reviews[sk];
-      const seedSaved = S.savedStyles[sk] || (rev && rev.rows ? { rows: rev.rows } : null);
+      const recObj = S.sp.styles[sk];
+      const seedSaved = S.savedStyles[sk] || (rev && rev.rows ? { style: recObj ? recObj.style : '', ops: rev.rows } : (recObj ? { style: recObj.style } : null));
       const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, seedSaved);
       if (rev && rev.rows && !S.savedStyles[sk]) {
         const revByKey = new Map(rev.rows.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
@@ -3188,9 +3296,11 @@ const I18N = {
         ${sum.kaizen ? `<button class="sm" id="btnApplyKz" style="border-color:var(--ok);color:var(--ok);font-weight:600">${esc(t('applyKaizen'))} (${sum.kaizen})</button>` : ''}
         <span class="row" style="gap:4px">
           <select id="bulkPctSel" class="sm" style="padding:4px 6px">
+            <option value="2"${S.bulkPct === 2 ? ' selected' : ''}>-2%</option>
             <option value="5"${S.bulkPct === 5 ? ' selected' : ''}>-5%</option>
             <option value="10"${S.bulkPct === 10 ? ' selected' : ''}>-10%</option>
             <option value="15"${S.bulkPct === 15 ? ' selected' : ''}>-15%</option>
+            <option value="17"${S.bulkPct === 17 ? ' selected' : ''}>-17%</option>
             <option value="20"${S.bulkPct === 20 ? ' selected' : ''}>-20%</option>
             <option value="30"${S.bulkPct === 30 ? ' selected' : ''}>-30%</option>
           </select>
@@ -3312,7 +3422,7 @@ const I18N = {
       return `<tr><td colspan="11" class="muted" style="text-align:center;padding:18px">No operations match the current filter.</td></tr>`;
     }
 
-    const PRESETS = [5, 10, 15, 20, 30];
+    const PRESETS = [2, 5, 10, 15, 17, 20, 30];
     return vis.map(r => {
       const hasSav = r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9;
       const isBad = r.newSam !== null && r.verA !== null && r.newSam > r.verA + 1e-9;
@@ -3329,11 +3439,12 @@ const I18N = {
         </div>
         <div class="small muted">${esc(r.lib.effDate || r.lib.savedDate)} · ${esc(r.lib.sourceStyle || r.lib.savedBy)}</div>`;
       } else if (r.stdRule) {
+        const ruleSub = r.stdRule.remark ? `${r.stdRule.label} · ${r.stdRule.remark}` : r.stdRule.label;
         propHtml = `<div class="row" style="gap:4px">
           <span class="tag t-warn"><b>${fmtN(r.stdRule.proposedSam, 4)}</b></span>
-          <button class="sm btn-apply-rule" data-idx="${r.idx}" title="Apply ${esc(r.stdRule.label)}">✓</button>
+          <button class="sm btn-apply-rule" data-idx="${r.idx}" title="Apply ${esc(ruleSub)}">✓</button>
         </div>
-        <div class="small muted">${esc(r.stdRule.label)}</div>`;
+        <div class="small muted">${esc(ruleSub)}</div>`;
       } else if (r.inLibrary && r.lib) {
         propHtml = `<span class="tag">${esc(t('lowerTag'))} (${fmtN(r.lib.mk, 4)})</span>`;
       } else if (!kz) {
@@ -3418,7 +3529,7 @@ const I18N = {
   }
 
   function bindWorkTableEvents() {
-    const PRESETS = [5, 10, 15, 20, 30];
+    const PRESETS = [2, 5, 10, 15, 17, 20, 30];
     $('btnApplyAll').onclick = () => {
       S.draft.rows.forEach(r => {
         if (r.hasLibProposal && r.proposedSam !== null) {
@@ -3437,7 +3548,7 @@ const I18N = {
           r.newSam = r.stdRule.proposedSam;
           r.presetPct = (r.stdRule.kind === 'pct' && PRESETS.includes(r.stdRule.value)) ? r.stdRule.value : null;
           r.action = 'STD_RULE';
-          if (!r.remark) r.remark = r.stdRule.label;
+          if (!r.remark) r.remark = r.stdRule.remark ? `${r.stdRule.label} · ${r.stdRule.remark}` : r.stdRule.label;
           n++;
         }
       });
@@ -3503,7 +3614,7 @@ const I18N = {
   }
 
   function bindTbodyInputs() {
-    const PRESETS = [5, 10, 15, 20, 30];
+    const PRESETS = [2, 5, 10, 15, 17, 20, 30];
     $('opsTbody').querySelectorAll('.btn-apply-one').forEach(b => {
       b.onclick = () => {
         const r = S.draft.rows[Number(b.dataset.idx)];
@@ -3566,7 +3677,7 @@ const I18N = {
           r.newSam = r.stdRule.proposedSam;
           r.presetPct = (r.stdRule.kind === 'pct' && PRESETS.includes(r.stdRule.value)) ? r.stdRule.value : null;
           r.action = 'STD_RULE';
-          if (!r.remark) r.remark = r.stdRule.label;
+          if (!r.remark) r.remark = r.stdRule.remark ? `${r.stdRule.label} · ${r.stdRule.remark}` : r.stdRule.label;
           S.draft.dirty = true;
           $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
           bindTbodyInputs();

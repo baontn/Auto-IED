@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SAM Saving: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.6.2: User guide</b><a href="sam-saving.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../sam-saving/SamSaving.html">Open SAM Saving ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>SAM Saving V1.7.1: User guide</b><a href="sam-saving.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../sam-saving/SamSaving.html">Open SAM Saving ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -68,20 +68,25 @@
 
 <h3 id="saving-rules">4.1 Proposals &amp; Standard Saving Rules</h3>
 <ul>
-<li><span class="btn">✓ Apply All Proposed MK026</span>: Fills the Core Library MK026 SAM for every matched <code>GxCode</code> in one click.</li>
-<li><span class="btn">⚡ Apply Standard Rules</span>: Applies the 7 factory standard saving rules to operations not yet in the library:</li>
+<li><span class="btn">✓ Apply All Proposed Saving</span>: Fills the Core Library proposed SAM for every matched <code>OPN Code</code> in one click.</li>
+<li><span class="btn">⚡ Apply Standard Rules</span>: Automatically applies the 12 factory standard saving rules to operations not yet in the library:</li>
 </ul>
-<table><tr><th>Operation / Department</th><th>Standard Deduction</th><th>Type</th></tr>
-<tr><td><b>Cutting</b></td><td><code>-10%</code></td><td>Percentage</td></tr>
-<tr><td><b>Cutting auto</b></td><td><code>-30%</code></td><td>Percentage</td></tr>
-<tr><td><b>Spread fabric</b></td><td><code>-30%</code></td><td>Percentage</td></tr>
-<tr><td><b>Endline inspection</b></td><td><code>-15%</code></td><td>Percentage</td></tr>
-<tr><td><b>Packing 110</b></td><td><code>-0.0141</code> min</td><td>Fixed SAM</td></tr>
-<tr><td><b>Packing 120</b></td><td><code>-0.0034</code> min</td><td>Fixed SAM</td></tr>
-<tr><td><b>Strap</b></td><td><code>-0.0050</code> min</td><td>Fixed SAM</td></tr></table>
+<table><tr><th>No.</th><th>Section</th><th>Detail</th><th>OPN / Style Suffix / Machine</th><th>Saving / Applied SAM</th><th>Remark</th></tr>
+<tr><td>1</td><td><b>Cutting</b></td><td>Auto cut</td><td>Machine <code>CACM</code> / Auto cut</td><td><code>-20%</code></td><td>Percentage</td></tr>
+<tr><td></td><td></td><td>Auto trải (Spread)</td><td>Machine <code>ASDM</code> / Auto spread</td><td><code>-30%</code></td><td>Percentage</td></tr>
+<tr><td></td><td></td><td>Bundling</td><td>OPN <code>390</code></td><td><code>-10%</code></td><td>Follow number of cut part</td></tr>
+<tr><td>2</td><td><b>QC</b></td><td>Inspection</td><td>OPN <code>104, 105</code></td><td><code>-15%</code></td><td>Percentage</td></tr>
+<tr><td>3</td><td><b>Packing</b></td><td>Polybag packing</td><td>OPN <code>110</code></td><td><code>-2%</code></td><td>Percentage</td></tr>
+<tr><td></td><td></td><td>Cartoning</td><td>OPN <code>120</code></td><td><code>-17%</code></td><td>Percentage</td></tr>
+<tr><td>4</td><td><b>Bra</b></td><td>Bundling</td><td>Bra sewing operations</td><td><code>-0.0100</code> min</td><td>Fixed deduction</td></tr>
+<tr><td></td><td><b>Panty</b></td><td>Bundling</td><td>Panty sewing operations</td><td><code>-0.0050</code> min</td><td>Fixed deduction</td></tr>
+<tr><td></td><td><b>Straps</b></td><td>Bundling</td><td>Strap operations (<code>Type T</code>)</td><td><code>-0.0050</code> min</td><td>Fixed deduction</td></tr>
+<tr><td></td><td><b>Bra + Panty</b></td><td>Bartack &amp; Zigzag</td><td><code>BT</code> &amp; <code>ZZ</code> machines / OPNs</td><td><code>-10%</code></td><td>Percentage</td></tr>
+<tr><td>5</td><td><b>Short Top (Áo ngắn)</b></td><td>Insert pad / cookie</td><td>Suffix <code>11xx, 23xx, 38xx, 41xx</code> · Machine <code>ICKM</code></td><td><code>0.2096</code> min</td><td>Fixed applied SAM</td></tr>
+<tr><td></td><td><b>Long Top (Áo dài)</b></td><td>Insert pad / cookie</td><td>Suffix <code>40xx</code> · Machine <code>ICKM</code></td><td><code>0.2833</code> min</td><td>Fixed applied SAM</td></tr></table>
 <ul>
-<li><b>Quick % Deduct dropdown:</b> Pick <code>-5%</code>, <code>-10%</code>, <code>-15%</code>, <code>-20%</code> or <code>-30%</code> in the toolbar and click <span class="btn">Apply % to remaining</span>, or pick a percentage on any individual row.</li>
-<li>You can also type any custom <b>New Saving SAM</b> and add a <b>Kaizen / Remark</b> note per operation.</li>
+<li><b>Quick % Deduct dropdown:</b> Pick <code>-2%</code>, <code>-5%</code>, <code>-10%</code>, <code>-15%</code>, <code>-17%</code>, <code>-20%</code> or <code>-30%</code> in the toolbar and click <span class="btn">Apply % to remaining</span>, or pick a percentage on any individual row.</li>
+<li>You can also type any custom <b>Actual Saved</b> SAM and add a <b>Kaizen / Remark</b> note per operation.</li>
 </ul>
 
 <h3 id="saving-save">4.2 Save &amp; Update Library</h3>
