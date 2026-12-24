@@ -308,7 +308,7 @@
 <table><tr><th>Topic</th><th>Rule</th></tr>
 <tr><td>Source order</td><td>Layout first. With no layout, costing is used (only for styles with no layout and no data). Manual data (REMARK <code>IETL</code>, <code>SMS</code>, <code>PDF</code>, <code>tt</code>, <code>E</code>) is replaced only when the reviewer chooses.</td></tr>
 <tr><td>Style</td><td>Read from the cells B3, D3, D4 (normal layout), B11 (Man-Machine), then the file name. Combined codes are split: <code>3801.3802.3803</code>, <code>3801-3803</code>, <code>3901.04</code>, <code>00115_116_117</code>, line breaks. Special customer codes (SP…, S2xxx, F2xxx, DS…) are kept as written.</td></tr>
-<tr><td>Variant 48HC / 16HC / ln</td><td>Taken from the text "48HC"/"16HC" in the layout, the file name, the folder; if absent, from the plan (with a note to check). Only D lines run 48HC.</td></tr>
+<tr><td>Variant 48HC / 16HC / INT</td><td>Taken from the text "48HC"/"16HC" in the layout, the file name, the folder; if absent, from the plan (with a note to check). Only D lines run 48HC.</td></tr>
 <tr><td>Several layouts for one style</td><td>Bulk/Final &gt; Initial, then higher OBD, then the newer file.</td></tr>
 <tr><td>Costing</td><td>Factor 48 for styles with the suffix 48HC, otherwise 24; operations 31–97, 100, 103, 116; rounding: decimal part ≤ 0.20 rounds down, otherwise up, minimum 1.</td></tr>
 <tr><td>Layout – database comparison</td><td><b>By machine group</b> (groups come from the MACHINE GROUP sheet): the same total machines in every group is a match; different machine codes inside the same group do not create a proposal and do not remove "Checked". Machine codes with no group are compared one by one.</td></tr>

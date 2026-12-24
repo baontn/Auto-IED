@@ -17,7 +17,7 @@ var CFG = {
   layoutRemark: 'sx',                      // REMARK written for rows coming from layouts
   costingRemark: 'costing',
   layoutRemarks: ['sx'],                   // existing REMARKs that mean "from layout" (replaceable)
-  allowedVariants: ['', '48HC', '16HC', 'LN'],
+  allowedVariants: ['', '48HC', '16HC', 'INT'],   // INT replaced LN (PU1 lines, MC Report change of Dec 2026); an old LN suffix is now reported as a wrong style suffix to rename
   // special customers: style code kept exactly as written (no variant), e.g. SP31679V01, S2750WTR197, DS271CSPW102
   specialStyle: /\b(SP\d{5}V\d{2}|DS\d{3}[A-Z0-9]{5,}|[SF]2\d{3}[A-Z0-9]{3,})\b/g,
   onlyRelevant: true,                      // propose only styles in plan or already in DB

@@ -47,7 +47,7 @@ var CFG = {
   layoutRemark: 'sx',                      // REMARK written for rows coming from layouts
   costingRemark: 'costing',
   layoutRemarks: ['sx'],                   // existing REMARKs that mean "from layout" (replaceable)
-  allowedVariants: ['', '48HC', '16HC', 'LN'],
+  allowedVariants: ['', '48HC', '16HC', 'INT'],   // INT replaced LN (PU1 lines, MC Report change of Dec 2026); an old LN suffix is now reported as a wrong style suffix to rename
   // special customers: style code kept exactly as written (no variant), e.g. SP31679V01, S2750WTR197, DS271CSPW102
   specialStyle: /\b(SP\d{5}V\d{2}|DS\d{3}[A-Z0-9]{5,}|[SF]2\d{3}[A-Z0-9]{3,})\b/g,
   onlyRelevant: true,                      // propose only styles in plan or already in DB
@@ -1036,7 +1036,7 @@ var I18N = {
     i_readFail: 'Không đọc được file', i_noStyle: 'Không có mã hàng', i_badQty: 'Số lượng không hợp lệ', i_variant: 'Hậu tố mã hàng sai',
     i_unknownCode: 'Mã máy lạ', i_dup: 'Dòng bị dán trùng',
     a_readFail: 'Mở file kiểm tra (mật khẩu, file hỏng)', a_noStyle: 'Đổi tên file hoặc điền mã hàng vào B3/D3/B11',
-    a_badQty: 'Sửa số lượng trong layout', a_variant: 'Sửa tên mã hàng trong database (ví dụ In → ln)',
+    a_badQty: 'Sửa số lượng trong layout', a_variant: 'Sửa tên mã hàng trong database (ví dụ ln → INT)',
     a_unknownCode: 'Thêm mã máy vào MACHINE GROUP rồi quét lại', a_dup: 'Đánh dấu để giữ một bản',
     a_noCosting: 'Kiểm tra STMS, làm mới query COSTING PROPOSAL', a_costingErr: 'Sửa Sheet2 file costing hoặc dữ liệu STMS',
     r_OK: 'OK', r_NoMatch: 'Không có bảng máy', r_Failed: 'Lỗi',
@@ -1266,7 +1266,7 @@ var I18N = {
     i_readFail: 'File cannot be read', i_noStyle: 'No style name', i_badQty: 'Invalid quantity', i_variant: 'Wrong style suffix',
     i_unknownCode: 'Unknown machine code', i_dup: 'Rows pasted twice',
     a_readFail: 'Open the file to check (password, damaged)', a_noStyle: 'Rename the file or fill the style in B3/D3/B11',
-    a_badQty: 'Fix the quantity in the layout', a_variant: 'Correct the style name in the database (e.g. In → ln)',
+    a_badQty: 'Fix the quantity in the layout', a_variant: 'Correct the style name in the database (e.g. ln → INT)',
     a_unknownCode: 'Add the code to MACHINE GROUP, then scan again', a_dup: 'Tick to keep one copy',
     a_noCosting: 'Check STMS, refresh the COSTING PROPOSAL query', a_costingErr: 'Fix Sheet2 of the costing file or STMS data',
     r_OK: 'OK', r_NoMatch: 'No machine table', r_Failed: 'Error',
