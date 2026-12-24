@@ -3,8 +3,6 @@
 ## Security hardening (unreleased)
 - Layout Check: `valId` read from the shared `validations/*.json` is now HTML-escaped where it is put in `data-*` attributes (a crafted record could break out of the attribute).
 - Layout Check: the other record fields printed into tables (`lay`, `db`, `diff`, `layout`, `dbNow`, `dbAtCheck`, `remaining`) are escaped too.
-- Content-Security-Policy meta (`connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`) added to Layout Check, IE Bao cao may, PPC, SAM Saving, Plan Compare and Non C&M (the browser now refuses any network request from these pages; the SheetJS CDN fallback is a script load and still works). Not applied to Layout Sim / Design3D (workers, OCR).
-- Supervisor Dashboard: Content-Security-Policy meta (`connect-src 'none'` etc.) so the browser itself enforces "no network calls".
 
 Dates are the build dates in the working sessions (Nov 2026). "LC" = Layout Check, "IBM" = IE Báo cáo máy (IE_BaoCaoMay.html).
 
