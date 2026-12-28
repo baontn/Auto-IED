@@ -1,7 +1,7 @@
 # Changelog
 
 ## Suite renamed (unreleased)
-- The suite name "Công cụ IE" / "IE Tools" is now **"Hệ thống IED CMVN"** (VI) / **"Process Engineer New Integrated System"** (EN): home page title, header and heading, the home buttons of Layout Sim, Design3D, Kaizen and SAM Saving, the Kaizen and Layout Sim manuals, README, file metadata (Excel / PDF creator). Tool names are unchanged. No version numbers bumped.
+- The suite name "Công cụ IE" / "IE Tools" is now **"IED Tool Box"** (both languages): home page title, header and heading, the home buttons of Layout Sim, Design3D, Kaizen and SAM Saving, the Kaizen and Layout Sim manuals, README, file metadata (Excel / PDF creator). Tool names are unchanged. No version numbers bumped.
 ## IE Báo cáo máy v7.51
 - **Fix: day columns squeezed to one character** (dates written vertically) in the IE Tech grid. `resize.js`: widths remembered for a table are no longer applied to a table with another number of columns, columns without a stored width keep their natural width, and the IE Tech batch card (`data-norz`) no longer shifts the table numbering. Test `rz_columns_ui.py`.
 

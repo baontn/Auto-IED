@@ -98,7 +98,7 @@ function makePdf(canvases,meta){
   obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
   obj(2,'<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+N+' >>');
   var d=new Date(),p2=function(v){return ('0'+v).slice(-2);};
-  obj(3,'<< /Title '+hex16(meta.title||'')+' /Author '+hex16(meta.author||'')+' /Subject '+hex16(meta.subject||'')+' /Creator (IED CMVN 3D fixture design) /Producer (IED CMVN) /CreationDate (D:'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds())+') >>');
+  obj(3,'<< /Title '+hex16(meta.title||'')+' /Author '+hex16(meta.author||'')+' /Subject '+hex16(meta.subject||'')+' /Creator (IED Tool Box 3D fixture design) /Producer (IED Tool Box) /CreationDate (D:'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds())+') >>');
   for(i=0;i<N;i++){
     var jpg=dataUrlBytes(canvases[i].toDataURL('image/jpeg',0.92)),b=4+3*i,cs='q 842 0 0 595 0 0 cm /Im0 Do Q';
     obj(b,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 '+(b+2)+' 0 R >> /ProcSet [/PDF /ImageC] >> /Contents '+(b+1)+' 0 R >>');
