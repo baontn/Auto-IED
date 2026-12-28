@@ -514,15 +514,26 @@
     rebuildLibrary();
   }
 
+  const revSig = r => r ? [r.status, r.sentAt, r.reviewedAt].join('|') : '';
+  // false = the proposal was changed by somebody else after this screen was loaded: nothing is written, the newest version is shown
   async function writeReview(styleKey, revObj) {
-    S.reviews[styleKey] = revObj;
     if (S.localMode || !S.dataDir) {
+      S.reviews[styleKey] = revObj;
       try { localStorage.setItem('ss_local_reviews', JSON.stringify(S.reviews)); } catch (e) {}
-      return;
+      return true;
     }
     const revDir = await getSubDir('reviews');
     const safeFn = styleKey.replace(/[^A-Za-z0-9._-]/g, '_') + '.json';
+    const txt = await readText(revDir, safeFn), disk = txt ? JSON.parse(txt) : null;
+    if (disk && revSig(disk) !== revSig(S.reviews[styleKey])) {
+      S.reviews[styleKey] = disk;
+      toast(t('revChanged', disk.style, disk.status, disk.status === 'PENDING' ? disk.sentBy : disk.reviewedBy), 'warn');
+      updateReviewBadge(); renderReviews(); if (S.sel === styleKey) renderWork();
+      return false;
+    }
     await writeText(revDir, safeFn, JSON.stringify(revObj, null, 2));
+    S.reviews[styleKey] = revObj;
+    return true;
   }
 
   function isUserMainPuFor(targetPu, ownerGroup) {
@@ -1372,7 +1383,7 @@
           newSam: r.newSam, presetPct: r.presetPct || null, action: r.action, remark: r.remark
         }))
       };
-      await writeReview(S.sel, revObj);
+      if (!(await writeReview(S.sel, revObj))) return;
       await logActivity('SEND_REVIEW', rec.style, `${stylePu} → ${targetPu} · MK023 ${sum.totalVerA} → ${sum.totalFinal} (-${sum.savingPct.toFixed(1)}%)`);
       S.draft.dirty = false;
       toast(t('revSentOk', rec.style, targetPu), 'ok');
@@ -1422,7 +1433,7 @@
           newSam: r.newSam, presetPct: r.presetPct || null, action: r.action, remark: r.remark
         }))
       };
-      await writeReview(S.sel, updated);
+      if (!(await writeReview(S.sel, updated))) return;
       await logActivity(decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', rec.style,
         `${updated.fromPu} → ${updated.targetPu} (direct)${updated.reviewNote ? ' · ' + updated.reviewNote : ''}`);
       S.draft.dirty = false;
@@ -1451,7 +1462,7 @@
         reviewedAt: new Date().toISOString(),
         reviewNote: String(note || '').trim()
       });
-      await writeReview(sk, updated);
+      if (!(await writeReview(sk, updated))) return;
       await logActivity(decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', rev.style,
         `${rev.fromPu} → ${rev.targetPu}${updated.reviewNote ? ' · ' + updated.reviewNote : ''}`);
       toast(decision === 'APPROVED' ? t('revApprovedOk', rev.style) : t('revRejectedOk', rev.style), decision === 'APPROVED' ? 'ok' : 'warn');

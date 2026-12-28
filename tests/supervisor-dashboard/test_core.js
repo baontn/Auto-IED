@@ -88,7 +88,30 @@ ok('Needs attention: ranked, bad before warn, machine shortage, filters by tool'
   const r = SD.attention(sam, lc, prep, { now: NOW, max: 100 }); assert.strictEqual(r.items[0].key, 'attLcFlag');
   assert.ok(r.items.slice(0, r.bad).every(x => x.sev === 'bad')); assert.ok(r.items.slice(r.bad).every(x => x.sev === 'warn'));
   const sh = r.items.filter(x => x.key === 'attShort'); assert.deepStrictEqual(sh.map(x => [x.args[0], x.sev]), [['BT1M', 'bad'], ['SN2M', 'warn']], 'short within 3 days = act now, later = soon');
-  assert.deepStrictEqual(r.byTool, { LC: 3, SAM: 2, IBM: 2 }); assert.strictEqual(SD.attention(sam, lc, null, { now: NOW }).byTool.IBM, 0);
+  assert.deepStrictEqual(r.byTool, { LC: 3, SAM: 2, IBM: 2, KZ: 0 }); assert.strictEqual(SD.attention(sam, lc, null, { now: NOW }).byTool.IBM, 0);
   assert.strictEqual(SD.attention(sam, lc, prep, { now: NOW, max: 2 }).items.length, 2); assert.strictEqual(SD.attention(sam, lc, prep, { now: NOW, max: 2 }).total, r.total);
+});
+ok('Kaizen: counts by status, PU / period filters, waiting approval, milestones, attention rows', () => {
+  const KZ = require('../../src/kaizen/core.js'), calc = it => KZ.calcMetrics(it, KZ.DEFAULT_CONFIG), day = d => new Date(NOW - d * DAY).toISOString().slice(0, 10);
+  const it = (id, status, pu, d, extra) => Object.assign({ id, status, pu, projectName: 'P' + id, kpNo: status === 'APPROVED' ? 'KP-000' + id + '.2026' : '', createdBy: 'Hoa', kaizenDate: day(d), updatedAt: iso(d), samBefore: 2, samAfter: 1, qty6m: 6000 }, extra || {});
+  const items = [it(1, 'APPROVED', 'PU1', 10, { kaizenDate: day(160) }), it(2, 'SUBMITTED', 'PU1', 5, { submittedAt: iso(5) }), it(3, 'SUBMITTED', 'PU2', 1, { submittedAt: iso(1) }), it(4, 'REJECTED', 'PU1', 3), it(5, 'APPROVED', 'PU1', 90), it(6, 'APPROVED', 'PU2', 5, { pdnCommunicated: true, samConverted: true })];
+  const a = SD.kaizenSummary(items, { now: NOW, calc, from: NOW - 30 * DAY });
+  assert.deepStrictEqual([a.counts.APPROVED, a.counts.SUBMITTED, a.counts.REJECTED], [2, 2, 1], 'item 5 (90 days) is outside the period');
+  const b = SD.kaizenSummary(items, { now: NOW, calc, pu: 'PU1', from: NOW - 30 * DAY });
+  assert.deepStrictEqual([b.counts.APPROVED, b.counts.SUBMITTED], [1, 1]); assert.strictEqual(b.pending[0].wait, 5); assert.strictEqual(b.sah, 100, '(2-1) x 6000 / 60');
+  assert.deepStrictEqual(b.miles.map(m => m.kind), ['PDN', 'SAM'], 'approved 160 days ago: PDN (+5 months) and SAM (+6 months) due, both overdue or close'); assert.ok(b.miles[0].days < 0);
+  const at = SD.attention({ pending: [], byWeek: [] }, { fails: [], notChecked: [] }, null, { now: NOW, kz: b });
+  assert.deepStrictEqual(at.all.filter(x => x.tool === 'KZ').map(x => x.key).sort(), ['attKzPdn', 'attKzWait'].concat(b.miles[1].days < 0 ? ['attKzSam'] : ['attKzSoon']).sort());
+  assert.strictEqual(at.all.find(x => x.key === 'attKzWait').sev, 'bad', '5 days waiting = act now'); assert.strictEqual(at.byTool.KZ, at.all.filter(x => x.tool === 'KZ').length);
+});
+ok('SAM Saving reviews: only PENDING ones for the viewed Main PU (group match), oldest first, attention rows', () => {
+  const rv = (k, to, st, d) => ({ styleKey: k, style: k, fromPu: 'PU3', targetPu: to, status: st, sentAt: iso(d), sentBy: 'X' });
+  const list = [rv('A', 'PU1', 'PENDING', 5), rv('B', 'PU2 Sport', 'PENDING', 1), rv('C', 'PU1', 'APPROVED', 2), rv('D', 'PU2 Intimate', 'PENDING', 9), rv('E', 'PU1', 'REJECTED', 1)];
+  const a = SD.samReviews(list, { now: NOW, pu: 'PU2 Sport' });
+  assert.deepStrictEqual(a.pending.map(x => x.key), ['D', 'B'], 'PU2 Sport and PU2 Intimate are one group (as in SAM Saving)');
+  const b = SD.samReviews(list, { now: NOW, pu: 'PU1' }); assert.deepStrictEqual([b.pending.map(x => x.key), b.approved, b.rejected], [['A'], 1, 1]);
+  assert.strictEqual(SD.samReviews(list, { now: NOW, pu: '' }).pending.length, 3, 'All PUs sees every pending one');
+  const at = SD.attention({ pending: [], byWeek: [] }, { fails: [], notChecked: [] }, null, { now: NOW, rv: b });
+  assert.deepStrictEqual(at.all.map(x => [x.key, x.sev, x.tool]), [['attSamRev', 'bad', 'SAM']]); assert.strictEqual(at.byTool.SAM, 1);
 });
 console.log(n, 'passed');

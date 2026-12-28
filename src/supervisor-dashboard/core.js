@@ -173,7 +173,55 @@ var SD = (function () {
   }
   function dm(iso) { var m = String(iso || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? m[3] + '/' + m[2] : ''; }
 
-  // ---- "Needs attention": one ranked list over the three tools ----
+
+
+  // ---- Who may decide for a PU (same idea as SAM Saving "Main PU"): the viewed PU equals the target PU or the same group (PU2 Sport / PU2 Intimate = PU2); All PUs ('') may decide for any ----
+  function puGroup(x) { x = String(x || '').toUpperCase(); var m = x.match(/\bPU\s*(\d)/); return m ? 'PU' + m[1] : ''; }
+  function puMatch(target, viewPu) {
+    if (!viewPu) return true; var a = String(target || '').trim().toUpperCase(), b = String(viewPu).trim().toUpperCase();
+    return !!a && (a === b || (puGroup(a) !== '' && puGroup(a) === puGroup(b)));
+  }
+  // ---- SAM Saving: Main PU cross-check requests (data\sam_saving\reviews\*.json, status PENDING | APPROVED | REJECTED) waiting for the Main PU in view ----
+  function samReviews(reviews, o) {
+    o = o || {}; var now = o.now || Date.now(), out = { pending: [], approved: 0, rejected: 0 };
+    (reviews || []).forEach(function (r) {
+      if (!r || !r.styleKey) return;
+      if (r.status === 'APPROVED') { if (puMatch(r.targetPu, o.pu)) out.approved++; return; }
+      if (r.status === 'REJECTED') { if (puMatch(r.targetPu, o.pu)) out.rejected++; return; }
+      if (r.status !== 'PENDING' || !puMatch(r.targetPu, o.pu)) return;
+      var at = toMs(r.sentAt); out.pending.push({ key: r.styleKey, style: r.style || r.styleKey, fromPu: r.fromPu || '', targetPu: r.targetPu || '', by: r.sentBy || '', at: at, wait: at == null ? 0 : ageDays(at, now), summary: r.summary || {}, rec: r });
+    });
+    out.pending.sort(function (a, b) { return b.wait - a.wait; }); return out;
+  }
+
+  // ---- Kaizen (data\kaizen\items\*.json written by the Kaizen tool) ----
+  // items = Kaizen records; o.calc = Kaizen core calcMetrics(item, cfg) (KZCore, inlined in the page); o.pu = '' for all PUs; o.from = window start (ms) on the record's last change; o.now
+  // counts per status, SAH saved by approved items, approvals waiting (SUBMITTED), the 5-month PDN / 6-month SAM milestones of approved items, top people by SAH
+  function kaizenSummary(items, o) {
+    o = o || {}; var now = o.now || Date.now(), calc = o.calc || function () { return { sahSaving: 0, counterCheck: 'Star', commPdnDate: '', convertSamDate: '' }; };
+    var out = { counts: { APPROVED: 0, SUBMITTED: 0, REVISION: 0, REJECTED: 0, DRAFT: 0 }, total: 0, sah: 0, tiers: { 'Token/Quarterly': 0, Token: 0, Star: 0, '6S': 0 }, pending: [], miles: [], rows: [], top: [] }, per = {};
+    (items || []).forEach(function (it) {
+      if (!it || !it.id || !out.counts.hasOwnProperty(it.status)) return;
+      if (o.pu && String(it.pu || '') !== o.pu) return;
+      var at = toMs(it.submittedAt) || toMs(it.updatedAt) || toMs(it.kaizenDate); if (!inWindow(at, o.from == null ? null : o.from) && it.status !== 'SUBMITTED') return;
+      var m = calc(it) || {}, sah = +m.sahSaving || 0, nm = (it.employees && it.employees[0] && it.employees[0].name) || it.createdBy || '';
+      var row = { id: it.id, kpNo: it.kpNo || '', name: it.projectName || it.title || '', pu: it.pu || '', by: nm, status: it.status, at: at, sah: sah, tier: m.counterCheck || '' };
+      out.counts[it.status]++; out.total++; out.rows.push(row);
+      if (it.status === 'SUBMITTED') { var w = toMs(it.submittedAt) || toMs(it.updatedAt); row.wait = w == null ? 0 : ageDays(w, now); out.pending.push(row); }
+      if (it.status !== 'APPROVED') return;
+      out.sah += sah; out.tiers[m.counterCheck] = (out.tiers[m.counterCheck] || 0) + 1;
+      var k = up(nm) || '?'; per[k] = per[k] || { name: nm, n: 0, sah: 0 }; per[k].n++; per[k].sah += sah;
+      var today = isoDay(now);
+      if (m.commPdnDate && !it.pdnCommunicated && m.commPdnDate <= isoDay(now + 45 * DAY)) out.miles.push({ kind: 'PDN', id: it.id, kpNo: row.kpNo, name: row.name, pu: row.pu, date: m.commPdnDate, days: Math.round((Date.parse(m.commPdnDate) - Date.parse(today)) / DAY) });
+      if (m.convertSamDate && !it.samConverted && m.convertSamDate <= isoDay(now + 45 * DAY)) out.miles.push({ kind: 'SAM', id: it.id, kpNo: row.kpNo, name: row.name, pu: row.pu, date: m.convertSamDate, days: Math.round((Date.parse(m.convertSamDate) - Date.parse(today)) / DAY) });
+    });
+    out.sah = Math.round(out.sah * 100) / 100;
+    out.pending.sort(function (a, b) { return b.wait - a.wait; }); out.miles.sort(function (a, b) { return a.days - b.days; }); out.rows.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    out.top = Object.keys(per).map(function (k) { per[k].sah = Math.round(per[k].sah * 100) / 100; return per[k]; }).sort(function (a, b) { return b.sah - a.sah; }).slice(0, 6);
+    return out;
+  }
+
+  // ---- "Needs attention": one ranked list over the three tools (+ Kaizen when o.kz = kaizenSummary()) ----
   // bad = act now, warn = soon. rank: bad before warn, then the oldest / closest first. prep = prepStatus() or null
   function attention(sam, lc, prep, o) {
     o = o || {}; var out = [], lim = o.max || 12, today = isoDay(o.now || Date.now()), in3 = isoDay(addDays(startOfDay(o.now || Date.now()), 3));
@@ -183,9 +231,16 @@ var SD = (function () {
     if (prep) prep.groups.forEach(function (g) { if (g.status === 'SHORT') { var soon = g.firstShort && g.firstShort <= in3; out.push({ sev: soon ? 'bad' : 'warn', tag: 'short', tool: 'IBM', key: 'attShort', args: [g.group, g.short, dm(g.firstShort) || '?', g.need, g.avail], rank: (soon ? 600 : 400) + g.short }); } });
     var s7 = sam.pending.filter(function (x) { return x.daysLeft > 3 && x.daysLeft <= 7; }).length; if (s7) out.push({ sev: 'warn', tag: 'soon', tool: 'SAM', key: 'attSam7', args: [s7], rank: 300 });
     var l7 = lc.notChecked.filter(function (x) { return x.daysLeft > 3 && x.daysLeft <= 7; }).length; if (l7) out.push({ sev: 'warn', tag: 'soon', tool: 'LC', key: 'attLc7', args: [l7], rank: 290 });
+    (o.rv ? o.rv.pending : []).forEach(function (x) { out.push({ sev: x.wait >= 3 ? 'bad' : 'warn', tag: 'wait', tool: 'SAM', key: 'attSamRev', args: [x.style, x.fromPu || '?', x.wait], rank: 660 + x.wait }); });
+    var kz = o.kz;
+    if (kz) {
+      kz.pending.forEach(function (x) { out.push({ sev: x.wait >= 3 ? 'bad' : 'warn', tag: 'wait', tool: 'KZ', key: 'attKzWait', args: [(x.kpNo ? x.kpNo + ' ' : '') + x.name, x.wait], rank: 650 + x.wait }); });
+      kz.miles.forEach(function (x) { if (x.days < 0) out.push({ sev: 'bad', tag: 'ms', tool: 'KZ', key: x.kind === 'PDN' ? 'attKzPdn' : 'attKzSam', args: [(x.kpNo ? x.kpNo + ' ' : '') + x.name, -x.days], rank: 500 - x.days }); });
+      var soonM = kz.miles.filter(function (x) { return x.days >= 0; }).length; if (soonM) out.push({ sev: 'warn', tag: 'soon', tool: 'KZ', key: 'attKzSoon', args: [soonM], rank: 280 });
+    }
     out.sort(function (a, b) { return (b.sev === 'bad') - (a.sev === 'bad') || b.rank - a.rank; });
     var all = o.max === 0 ? out : out;
-    return { total: out.length, bad: out.filter(function (x) { return x.sev === 'bad'; }).length, byTool: { LC: out.filter(function (x) { return x.tool === 'LC'; }).length, SAM: out.filter(function (x) { return x.tool === 'SAM'; }).length, IBM: out.filter(function (x) { return x.tool === 'IBM'; }).length }, items: out.slice(0, lim), all: all };
+    return { total: out.length, bad: out.filter(function (x) { return x.sev === 'bad'; }).length, byTool: { LC: out.filter(function (x) { return x.tool === 'LC'; }).length, SAM: out.filter(function (x) { return x.tool === 'SAM'; }).length, IBM: out.filter(function (x) { return x.tool === 'IBM'; }).length, KZ: out.filter(function (x) { return x.tool === 'KZ'; }).length }, items: out.slice(0, lim), all: all };
   }
   // ---- activity feed from the three tools ----
   function feed(items, o) {
@@ -194,6 +249,6 @@ var SD = (function () {
       .filter(function (e) { return e.at != null && inWindow(e.at, from); }).sort(function (a, b) { return b.at - a.at; }).slice(0, o.max || 60);
   }
   function csv(rows) { return '\ufeff' + rows.map(function (r) { return r.map(function (c) { var s = String(c == null ? '' : c); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }).join('\r\n') + '\r\n'; }
-  return { K: K, lookupPU: lookupPU, parseLineMap: parseLineMap, puChoices: puChoices, pusOf: pusOf, attention: attention, lcWeek: lcWeek, samWeek: samWeek, samSavedWeek: samSavedWeek, opsSavedOf: opsSavedOf, prepStatus: prepStatus, addDays: addDays, dm: dm, up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, feed: feed, csv: csv, round: round };
+  return { K: K, lookupPU: lookupPU, parseLineMap: parseLineMap, puChoices: puChoices, pusOf: pusOf, attention: attention, samReviews: samReviews, puMatch: puMatch, kaizenSummary: kaizenSummary, lcWeek: lcWeek, samWeek: samWeek, samSavedWeek: samSavedWeek, opsSavedOf: opsSavedOf, prepStatus: prepStatus, addDays: addDays, dm: dm, up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, feed: feed, csv: csv, round: round };
 })();
 if (typeof module !== 'undefined') module.exports = SD;

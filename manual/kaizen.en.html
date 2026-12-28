@@ -6,7 +6,7 @@
 </head><body>
 <header>
   <img src="../logo.png" alt="Crystal" onerror="this.remove()">
-  <b>Kaizen Management v1.7.2: User Guide</b>
+  <b>Kaizen Management v1.7.3: User Guide</b>
   <a href="kaizen.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a>
   <a href="../kaizen/Kaizen.html">Open Kaizen Management ›</a>
   <a href="../index.html">‹ Home</a>
@@ -47,7 +47,9 @@
   <h2>2. Login &amp; One-Time Data Connections</h2>
   <p>Open <code>kaizen/Kaizen.html</code> in Chrome or Edge. Enter your <b>Employee ID</b>, <b>Full Name</b>, <b>Role</b>, and <b>PU</b>, then connect up to 4 sources (remembered automatically on this PC):</p>
   <ul>
-    <li><b>Choose data folder</b>: Shared IED Tool Box <code>data</code> folder. Automatically loads canonical PUs from <code>Linemapping.xlsx</code> and stores each Kaizen as an individual JSON file in <code>data/kaizen/items/</code> so multiple users never overwrite each other.</li>
+    <li><b>Choose data folder</b>: Shared IED Tool Box <code>data</code> folder. Automatically loads canonical PUs from <code>Linemapping.xlsx</code> and stores each Kaizen as an individual JSON file in <code>data/kaizen/items/</code> so multiple users never overwrite each other. Since v1.7.3 the number is reserved in the shared folder (<code>data\kaizen\kp</code>), so supervisors who approve at the same moment get different numbers; this step takes about one second more.</li>
+    <li><b>Sheet just updated by someone else</b>: if the sheet changed after it was opened on this computer, nothing is overwritten; the tool names the person and shows the latest version. An approved sheet cannot be overwritten from an old screen; the correction typed there is not saved.</li>
+    <li><b>KP numbers doubled in the past</b>: opening the sheet shows a red warning; the supervisor of the PU presses <b>Give this sheet a new number</b> on one of the two sheets.</li>
     <li><b>Choose Data Conso / SAM Saving file</b> (optional): Loads Styles, Opn Numbers, Operation Codes, Machines, SMV, and 6-month plan quantities for instant auto-fill.</li>
     <li><b>Choose Previous Kaizen folder</b> (optional): Connects legacy <code>.xlsm / .xlsx</code> summary files for duplicate-code checks, lazy detail-sheet/photo viewing, and 1-click cloning.</li>
     <li><b>Choose Video folder</b> (recommended): Points to your existing shared Video folder. Attaching videos stores <b>relative links only (zero copy)</b> — no <code>.mp4</code> files are ever duplicated into <code>data/kaizen/media/</code>.</li>
