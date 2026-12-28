@@ -1117,7 +1117,7 @@
     function smvWarnHtml(aceBeforeTotal, opSmv, hasRows) {
       if (!hasRows || !(opSmv > 0)) return '';
       var diff = C.roundN(aceBeforeTotal - opSmv, 4);
-      if (Math.abs(diff) > 0.005) {
+      if (Math.abs(diff) > 0.0005) {
         var sign = diff > 0 ? '+' : '';
         return '<div class="alert warn" style="margin-bottom:8px">⚠️ '
           + esc(t('aceWarnMismatch', { ace: aceBeforeTotal.toFixed(4), smv: opSmv.toFixed(4), diff: sign + diff.toFixed(4) }))
@@ -1132,7 +1132,11 @@
       opts = opts || {};
       var tot = C.calcAceTotal(rows, bundlingVal, allowInfo.factor);
       var breakdown = (tot.bundling > 0 || allowInfo.factor !== 1)
-        ? (' <span class="small muted">(' + tot.rawSam.toFixed(4) + (tot.bundling > 0 ? (' + ' + tot.bundling.toFixed(4)) : '') + ' × ' + allowInfo.factor.toFixed(2) + ')</span>')
+        ? (' <span class="small muted">'
+          + (tot.bundling > 0
+            ? ('(' + tot.rawSam.toFixed(4) + ' + ' + tot.bundling.toFixed(4) + ') × ' + allowInfo.factor.toFixed(2))
+            : (tot.rawSam.toFixed(4) + ' × ' + allowInfo.factor.toFixed(2)))
+          + '</span>')
         : '';
       var tbl = rows && rows.length
         ? '<div class="scroll" style="max-height:210px;margin-top:6px"><table><thead><tr><th>Code</th><th class="n" style="width:60px">Freq</th><th>Description</th><th class="n">TMU</th><th class="n">SAM</th><th style="width:30px"></th></tr></thead><tbody>'
