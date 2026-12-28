@@ -56,6 +56,7 @@ async def main():
         # ---- an old officer screen must not overwrite the approval
         n = 'K A-PU1'; before = (await items())[n]; await edit(off[0], n); await off[0].fill('#fProj', n + ' changed'); await jc(off[0], '#btnSubmit'); await off[0].wait_for_timeout(500 + LAT * 20); now = {i['id']: i for i in (await items()).values()}[before['id']]
         check('officer on an old screen cannot overwrite the approval', now == before, now); check('the officer is told who changed it', 'SUP PU1' in await off[0].inner_text('body'))
+        await sub(off[0], 'NEXT'); it = await items(); check('the next new Kaizen of that officer is a new sheet', it.get('K NEXT', {}).get('status') == 'SUBMITTED' and it['K NEXT']['id'] != before['id'] and it[n] == before)
         # ---- sheet still waiting, changed by someone else: the officer is asked; the reviewer note is kept
         await sub(off[1], 'C'); await jc(sup[1], '#bRef'); await sup[1].wait_for_timeout(500 + LAT * 40); await jc(sup[1], '#main [data-rev]'); await sup[1].fill('#dRevNote', 'add photo'); await jc(sup[1], '#dBtnRev'); await sup[1].wait_for_timeout(500 + LAT * 20)
         await off[1].evaluate('()=>{window.confirm=()=>false}'); await edit(off[1], 'K C'); await jc(off[1], '#btnSubmit'); await off[1].wait_for_timeout(500 + LAT * 20); check('answer No: the returned sheet stays returned', (await items())['K C']['status'] == 'REVISION')

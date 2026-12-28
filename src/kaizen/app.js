@@ -302,6 +302,13 @@
       busyOff();
     }
   }
+  // the sheet in the form was changed by somebody else and is not overwritten: the form is emptied (otherwise the next new Kaizen would still be tied to that sheet)
+  // and the list shows the latest version. After a write error nothing is touched, so the typed text can be saved again.
+  function leaveStale(f) {
+    var now = S.items.find(function (x) { return x.id === f.id; });
+    if (!now || String(now.updatedAt || '') === String(f.updatedAt || '')) return;
+    clearWorkDraft(); S.form = newBlankForm(); S.tab = 'queue'; S.qFilter = 'mine'; renderTabs(); renderMain();
+  }
   // a new KP number that nobody else can get (local mode: only this computer)
   async function newKpNumber(it) {
     var yr = Number((it.kaizenDate || C.todayIso()).slice(0, 4)) || new Date().getFullYear(), gen;
@@ -1911,7 +1918,7 @@
       if (!C.cleanStr(f.projectName)) { toast(t('errProjectName')); return; }
       f.status = 'DRAFT';
       var fd = Object.assign({}, f);
-      if (!(await saveItem(fd, 'DRAFT', { ask: true }))) return;
+      if (!(await saveItem(fd, 'DRAFT', { ask: true }))) return leaveStale(f);
       f.updatedAt = fd.updatedAt;
       clearWorkDraft();
       toast(t('savedDraft'));
@@ -1931,7 +1938,7 @@
       f.submittedAt = new Date().toISOString();
       f.submittedBy = S.user.name;
       f.dupCheckResult = dups.length ? ('Match: ' + dups[0].matchedCode + ' (' + (dups[0].period || dups[0].kpNo) + ')') : 'OK';
-      if (!(await saveItem(Object.assign({}, f), 'SUBMIT', { ask: true }))) return;
+      if (!(await saveItem(Object.assign({}, f), 'SUBMIT', { ask: true }))) return leaveStale(f);
       clearWorkDraft();
       toast(t('submittedOk'));
       S.form = newBlankForm();
