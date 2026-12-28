@@ -1,5 +1,8 @@
 # Changelog
 
+## IE Báo cáo máy v7.51
+- **Fix: day columns squeezed to one character** (dates written vertically) in the IE Tech grid. `resize.js`: widths remembered for a table are no longer applied to a table with another number of columns, columns without a stored width keep their natural width, and the IE Tech batch card (`data-norz`) no longer shifts the table numbering. Test `rz_columns_ui.py`.
+
 ## v7.50 (IBM): IE Tech batch blocks
 - IE Tech: pending prep rows that are the same situation are grouped in a card above the grid (`prepBatchBlocks` in prep.js, `tBatchHtml` / `techBatch` in techui.js): **same layout file** (pair in one Match group made by the same layout file: one button "Xác nhận cùng layout" writes REMOVE + `sameLayout` for every row and remembers each style pair once in `prep/shared`), and **same changeover on several lines** (same running style -> next style: Keep all / Remove all). The list of rows can be opened and each row edited with ✎. A confirm box shows the row count; records are written one after the other, exactly like single clicks (nothing new in the data protocol). Tests `tbatch.js` (4) and `batch_ui.py` (synthetic data; the scan result of the same-layout block is simulated, not read from real layouts).
 
