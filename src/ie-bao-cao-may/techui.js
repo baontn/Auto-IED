@@ -331,7 +331,7 @@ function techRender() {
 function tBatchHtml(mine) {
   TS.blocks = prepBatchBlocks(mine, tSimMatch); TS.batchOpen = TS.batchOpen || {};
   if (!TS.blocks.length) return '';
-  var h = '<div class="card" id="tBatch" style="margin:0 0 8px"><div class="row"><b>' + esc(t('bTitle')) + '</b><span class="muted small">' + esc(t('bHint')) + '</span></div>';
+  var h = '<div class="card" id="tBatch" data-norz="1" style="margin:0 0 8px"><div class="row"><b>' + esc(t('bTitle')) + '</b><span class="muted small">' + esc(t('bHint')) + '</span></div>';
   TS.blocks.forEach(function (b, i) {
     var id = b.id === 'same' ? 'same' : 'pair:' + b.key, n = b.rows.length, head = b.id === 'same' ? t('bSame', [n]) : t('bPair', [b.from, b.to, n]);
     h += '<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row"><b>' + esc(head) + '</b>' + (b.id === 'same' ? '<button class="primary" data-ba="same" data-bi="' + i + '">' + esc(t('bDoSame', [n])) + '</button>' : '<button class="primary" data-ba="keep" data-bi="' + i + '">' + esc(t('bDoKeep', [n])) + '</button><button data-ba="remove" data-bi="' + i + '">' + esc(t('bDoRemove', [n])) + '</button>') + '</div>' +
