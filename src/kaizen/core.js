@@ -31,8 +31,132 @@
     departments: ['IED', 'PDN', 'CUT', 'TNC', 'PDC', 'MTN', 'MOULD', 'MEC', 'PRT', 'Tech', 'TSC', 'PRJ', 'GMT'],
     nonProdDepts: ['MTN', 'PRJ', 'IED', 'TSC', 'MEC', 'GMT', 'Tech', 'PDN Tech'],
     defaultPUs: ['PU0', 'PU1', 'PU2 Sport', 'PU2 Intimate', 'PU3', 'PU5', 'PT1'],
-    defaultMachines: ['1SLM', '1SLC', '1ZZM', 'TZZM', '3OL', '4OL', '5OL', 'BT1M', 'BSTM', 'FLM', 'USFM', 'AMS', 'Heat Press', 'Iron', 'MAN']
+    defaultMachines: ['1SLM', '1SLC', '1SLA', '1SGM', '2SLM', '1ZZH', '1ZZM', '3ZZH', '3ZZM', 'TZZM', '2OLM', '3OLM', '4OLM', '1CSM', '2CSM', '3CSM', 'BT1M', 'BTSM', 'BTCM', 'AMS', 'USFM', 'USCM', 'CHPM', 'SFAM', 'SFHM', 'Manual']
   };
+
+  /* ---- IEES / ACE Standard Motion Code Library (Default TMU + Distance Table) ---- */
+  var ACE_CODE_LIB = [
+    // 1. Obtain & Match part or parts
+    { no: 1, group: 'Obtain & Match', code: 'OM2H', desc: 'Obtain 2 parts with 1 hand and Match them with 2 Hands', descVi: 'Lấy 2 mảnh BTP bằng 1 tay và sắp bằng 2 tay', tmu: 72, dist: { 5: 63, 15: 68, 30: 72, 45: 76, 80: 81 }, action: 'GPGPG' },
+    { no: 1, group: 'Obtain & Match', code: 'OM2S', desc: 'Obtain and Match parts by Sequence (2 hands)', descVi: 'Lấy lần lượt từng mảnh BTP và sắp bằng 2 tay', tmu: 106, dist: { 5: 74, 15: 94, 30: 106, 45: 110, 80: 115 }, action: 'GPGPGG' },
+    { no: 1, group: 'Obtain & Match', code: 'OM2T', desc: 'Obtain and Match parts by Together (2 hands)', descVi: 'Lấy và sắp 2 mảnh BTP cùng lúc bằng 2 tay', tmu: 77, dist: { 5: 68, 15: 73, 30: 77, 45: 81, 80: 86 }, action: 'GGPGG' },
+    { no: 1, group: 'Obtain & Match', code: 'OMOT', desc: 'Position to presser-foot', descVi: 'Đặt vào chân vịt', tmu: 39, dist: { 5: 30, 15: 35, 30: 39, 45: 45, 80: 50 }, action: 'PF' },
+    { no: 1, group: 'Obtain & Match', code: 'OMP1', desc: 'Obtain and match 1 part with 1 hand (difficult)', descVi: 'Lấy và sắp 1 mảnh BTP bằng 1 tay (khó)', tmu: 59, dist: { 5: 50, 15: 55, 30: 59, 45: 63, 80: 68 }, action: 'GPG' },
+    { no: 1, group: 'Obtain & Match', code: 'OMP2', desc: 'Obtain and match 1 part with 2 hands', descVi: 'Lấy và sắp 1 mảnh BTP bằng 2 tay', tmu: 70, dist: { 5: 61, 15: 66, 30: 70, 45: 74, 80: 79 }, action: 'GPGPG' },
+    { no: 1, group: 'Obtain & Match', code: 'OMPE', desc: 'Obtain and match 1 part with 1 hand (simple)', descVi: 'Lấy và sắp 1 mảnh BTP bằng 1 tay (dễ)', tmu: 50, dist: { 5: 43, 15: 46, 30: 50, 45: 54, 80: 59 }, action: 'GPG' },
+    // 2. Aligning & Adjusting
+    { no: 2, group: 'Aligning & Adjusting', code: 'AA2P', desc: 'Align and Adjust 2 parts together (2 hands)', descVi: 'Sắp và điều chỉnh mép 2 mảnh BTP cùng lúc (2 tay)', tmu: 60, dist: { 5: 51, 15: 56, 30: 60, 45: 64, 80: 69 }, action: 'GGPG' },
+    { no: 2, group: 'Aligning & Adjusting', code: 'AAPT', desc: 'Align and Adjust top piece', descVi: 'Sắp và điều chỉnh mép của mảnh BTP ở trên', tmu: 44, dist: { 5: 35, 15: 40, 30: 44, 45: 48, 80: 53 }, action: 'GPG' },
+    { no: 2, group: 'Aligning & Adjusting', code: 'AASH', desc: 'Adjust a part to change direction - without presser-foot control', descVi: 'Điều chỉnh hướng BTP - không điều chỉnh chân vịt', tmu: 24, dist: { 5: 18, 15: 21, 30: 24, 45: 28, 80: 32 }, action: 'GP' },
+    { no: 2, group: 'Aligning & Adjusting', code: 'AASF', desc: 'Adjust a part to change direction - with presser-foot control', descVi: 'Điều chỉnh hướng BTP - có điều chỉnh chân vịt', tmu: 33, dist: { 5: 28, 15: 30, 30: 33, 45: 37, 80: 41 }, action: 'GPF' },
+    // 3. Dispose (get + put)
+    { no: 3, group: 'Dispose', code: 'DP1H', desc: 'Disposing part with 1 hand', descVi: 'Chuyển BTP bằng 1 tay', tmu: 24, dist: { 5: 18, 15: 21, 30: 24, 45: 28, 80: 32 }, action: 'GP' },
+    { no: 3, group: 'Dispose', code: 'DP2H', desc: 'Asiding part with 2 hands', descVi: 'Chuyển BTP bằng 2 tay', tmu: 43, dist: { 5: 34, 15: 39, 30: 43, 45: 47, 80: 52 }, action: 'GGP' },
+    { no: 3, group: 'Dispose', code: 'DPSH', desc: 'Disposing part sliding', descVi: 'Gạt BTP sang 1 bên', tmu: 24, dist: { 5: 18, 15: 21, 30: 24, 45: 28, 80: 32 }, action: 'GP' },
+    // 4. Forming Shapes
+    { no: 4, group: 'Forming Shapes', code: 'FSLD', desc: 'Forming shape by single folding', descVi: 'Gập đôi BTP', tmu: 44, dist: { 5: 35, 15: 40, 30: 44, 45: 48, 80: 53 }, action: 'GPG' },
+    { no: 4, group: 'Forming Shapes', code: 'FSNF', desc: 'Unfold piece', descVi: 'Mở gập BTP', tmu: 25, dist: { 5: 18, 15: 21, 30: 25, 45: 29, 80: 33 }, action: 'GP' },
+    { no: 4, group: 'Forming Shapes', code: 'FSRS', desc: 'Creasing shape by weight motions', descVi: 'Vuốt đường gập của BTP bằng lực nhấn nhẹ', tmu: 29, dist: { 5: 22, 15: 25, 30: 29, 45: 33, 80: 38 }, action: 'G,GW,P,PW' },
+    { no: 4, group: 'Forming Shapes', code: 'FSUS', desc: 'Unfold seams', descVi: 'Banh đường sườn trước khi may', tmu: 28, dist: { 5: 21, 15: 24, 30: 28, 45: 32, 80: 37 }, action: 'GG' },
+    // 5. Trimming & Tool Use
+    { no: 5, group: 'Trimming & Tool Use', code: 'TTUT', desc: 'Trimming tool-scissors, obtain, position, cut & dispose', descVi: 'Sử dụng kéo: Lấy kéo, đặt vị trí, cắt và để lại chỗ cũ', tmu: 51, dist: { 5: 42, 15: 47, 30: 51, 45: 55, 80: 60 }, action: 'GPPP' },
+    { no: 5, group: 'Trimming & Tool Use', code: 'TTAT', desc: 'Trimming - additional cut', descVi: 'Cắt thêm (kéo bấm đã cầm sẵn trong tay)', tmu: 25, dist: { 5: 16, 15: 21, 30: 25, 45: 30, 80: 36 }, action: 'PP' },
+    { no: 5, group: 'Trimming & Tool Use', code: 'TTCH', desc: 'Trimming a piece using chain-part', descVi: 'Cắt từng mảnh từ một chuỗi BTP', tmu: 51, dist: { 5: 44, 15: 47, 30: 51, 45: 55, 80: 60 }, action: 'GPPP' },
+    { no: 5, group: 'Trimming & Tool Use', code: 'TTLD', desc: 'Trimming with a blade from a fixed location', descVi: 'Cắt bằng dao tại 1 vị trí cố định', tmu: 33, dist: { 5: 24, 15: 29, 30: 33, 45: 39, 80: 44 }, action: 'GP' },
+    // 6. Handling Machine
+    { no: 6, group: 'Handling Machine', code: 'MH1A', desc: 'Sew to Hold - approximately 1 cm', descVi: 'May để giữ - khoảng 1cm', tmu: 18, action: 'FF' },
+    { no: 6, group: 'Handling Machine', code: 'MHTB', desc: 'Machine handling - manual backtack to begin stitching', descVi: 'Thao tác máy - lại mũi bằng tay đầu đường may', tmu: 33, action: 'GPPPG' },
+    { no: 6, group: 'Handling Machine', code: 'MHTE', desc: 'Machine handling - manual backtack to end stitching', descVi: 'Thao tác máy - lại mũi bằng tay cuối đường may', tmu: 37, action: 'G,P,PT,P,P,G' },
+    { no: 6, group: 'Handling Machine', code: 'MHWW', desc: 'Machine handling - hand wheel for needle rotation', descVi: 'Thao tác máy - Quay tay nâng kim', tmu: 45, action: 'GPGPG' },
+    { no: 6, group: 'Handling Machine', code: 'MHTK', desc: 'Machine backtack by knuckle', descVi: 'Lại mũi bằng cách ấn ngón tay', tmu: 15 },
+    { no: 6, group: 'Handling Machine', code: 'MHFC', desc: 'Machine backtack/cutting by foot motion', descVi: 'Lại mũi / cắt chỉ bằng chân', tmu: 9 },
+    { no: 6, group: 'Handling Machine', code: 'MHMC', desc: 'Machine cutting - automatic', descVi: 'Cắt tự động bằng thao tác chân', tmu: 3 },
+    { no: 6, group: 'Handling Machine', code: 'MHSC', desc: 'Machine cutting - Suction (HAND PUSH)', descVi: 'Cắt (đưa BTP vòng vào máy để cắt - máy vắt sổ)', tmu: 11 },
+    // 7. Get or Put Data (default TMU = 30cm)
+    { no: 7, group: 'Get or Put Data', code: 'GA', desc: 'Get part contact (lay hand on surface)', descVi: 'Đặt tay lên mặt trên của BTP', tmu: 9, dist: { 5: 3, 15: 6, 30: 9, 45: 13, 80: 17 } },
+    { no: 7, group: 'Get or Put Data', code: 'GB', desc: 'Get with 1 hand', descVi: 'Lấy bằng 1 tay', tmu: 14, dist: { 5: 7, 15: 10, 30: 14, 45: 18, 80: 23 } },
+    { no: 7, group: 'Get or Put Data', code: 'GC', desc: 'Get part fingers movement', descVi: 'Lấy BTP bằng ngón tay', tmu: 23, dist: { 5: 14, 15: 19, 30: 23, 45: 27, 80: 32 } },
+    { no: 7, group: 'Get or Put Data', code: 'PA', desc: 'Put part approximate', descVi: 'Đặt BTP (không cần vị trí chính xác hoàn toàn)', tmu: 11, dist: { 5: 3, 15: 6, 30: 11, 45: 15, 80: 20 } },
+    { no: 7, group: 'Get or Put Data', code: 'PB', desc: 'Put part 1 correction', descVi: 'Đặt BTP điều chỉnh tại 1 điểm', tmu: 19, dist: { 5: 10, 15: 15, 30: 19, 45: 24, 80: 30 } },
+    { no: 7, group: 'Get or Put Data', code: 'PC', desc: 'Put part 2 corrections', descVi: 'Đặt BTP điều chỉnh tại 2 điểm', tmu: 30, dist: { 5: 21, 15: 26, 30: 30, 45: 36, 80: 41 } },
+    // 8. Additional MTM elements
+    { no: 8, group: 'Additional MTM', code: 'A', desc: 'Apply pressure', descVi: 'Ấn lực', tmu: 14 },
+    { no: 8, group: 'Additional MTM', code: 'AB', desc: 'Arise from bending', descVi: 'Đứng dậy sau khi cúi', tmu: 32 },
+    { no: 8, group: 'Additional MTM', code: 'B', desc: 'Bend (and rise)', descVi: 'Cúi xuống và đứng dậy', tmu: 61 },
+    { no: 8, group: 'Additional MTM', code: 'BD', desc: 'Bend down', descVi: 'Cúi xuống', tmu: 29 },
+    { no: 8, group: 'Additional MTM', code: 'C', desc: 'Crank', descVi: 'Quay tay', tmu: 15 },
+    { no: 8, group: 'Additional MTM', code: 'E', desc: 'Eye action (simple binary checks)', descVi: 'Kiểm tra bằng mắt', tmu: 7 },
+    { no: 8, group: 'Additional MTM', code: 'F', desc: 'Foot or short leg motion', descVi: 'Thao tác chân / bàn đạp', tmu: 9 },
+    { no: 8, group: 'Additional MTM', code: 'P', desc: 'Pace or step to move body', descVi: 'Bước di chuyển', tmu: 18 },
+    { no: 8, group: 'Additional MTM', code: 'R', desc: 'Regrasp', descVi: 'Cầm nắm lại', tmu: 6 },
+    { no: 8, group: 'Additional MTM', code: 'SIT', desc: 'Sit', descVi: 'Ngồi xuống', tmu: 35 },
+    { no: 8, group: 'Additional MTM', code: 'STD', desc: 'Stand', descVi: 'Đứng lên', tmu: 44 },
+    // 9. Clerical Data
+    { no: 9, group: 'Clerical Data', code: 'WW', desc: 'Write a word', descVi: 'Viết 1 từ', tmu: 85 },
+    { no: 9, group: 'Clerical Data', code: 'WL', desc: 'Write a letter', descVi: 'Viết 1 chữ cái', tmu: 25 },
+    { no: 9, group: 'Clerical Data', code: 'WD', desc: 'Write data', descVi: 'Ghi dữ liệu', tmu: 17 },
+    { no: 9, group: 'Clerical Data', code: 'WP', desc: 'Write punctuation (write a symbol)', descVi: 'Viết dấu câu / ký hiệu', tmu: 10 },
+    { no: 9, group: 'Clerical Data', code: 'RW', desc: 'Read a word', descVi: 'Đọc 1 từ', tmu: 5 }
+  ];
+
+  var ACE_CODE_MAP = {};
+  ACE_CODE_LIB.forEach(function (entry) { ACE_CODE_MAP[entry.code.toUpperCase()] = entry; });
+
+  function lookupAceCode(rawCode) {
+    var s = cleanStr(rawCode).toUpperCase();
+    if (!s) return null;
+    if (ACE_CODE_MAP[s]) return ACE_CODE_MAP[s];
+    // Support distance-suffixed codes like GB15, AAPT15, OM2H45
+    var m = s.match(/^([A-Z0-9]+?)(5|15|30|45|80)$/);
+    if (m && ACE_CODE_MAP[m[1]]) {
+      var base = ACE_CODE_MAP[m[1]];
+      var dVal = base.dist && base.dist[Number(m[2])];
+      if (dVal !== undefined) {
+        return Object.assign({}, base, { code: s, tmu: dVal });
+      }
+    }
+    return null;
+  }
+
+  /* ---- Machine Allowance Table (Book 1 standard multipliers) ---- */
+  var MACHINE_ALLOWANCE = {
+    '1ZZH': 1.18, '1ZZL': 1.18, '1ZZC': 1.18, '1ZZM': 1.18, '1ZZF': 1.18,
+    'TZZM': 1.25, '3ZZH': 1.18, '3ZZM': 1.18,
+    'BTSM': 1.15, 'BSTM': 1.15, 'BT2M': 1.18, 'BT1M': 1.18, 'BTCM': 1.18, 'AMS': 1.18,
+    '1CSM': 1.17, '2CSM': 1.17, '2CSC': 1.17, '3CSM': 1.17,
+    '2OLM': 1.15, '3OLM': 1.15, '3OLB': 1.15, '3OLE': 1.15, '4OLM': 1.15, '4OLB': 1.15,
+    '2OL': 1.15, '3OL': 1.15, '4OL': 1.15,
+    'SNLB': 1.18, 'AOCM': 1.17, '1SGM': 1.18, '1SLM': 1.18, '1SLC': 1.18, '1SLA': 1.18, '2SLM': 1.23,
+    'CRKM': 1.15, 'CTCM': 1.15, 'SFAM': 1.15, 'SFHM': 1.15, 'RDRM': 1.15, 'RDHM': 1.15, 'SFSM': 1.15,
+    'USCM': 1.17, 'PFMC': 1.15, 'USFM': 1.17, 'CHSG': 1.15, 'HMCM': 1.15, 'CHPM': 1.17,
+    'SAIB': 1.15, 'SAIW': 1.15, 'SCTM': 1.15,
+    'MANUAL': 1.17, 'MAN': 1.17, 'MNHD': 1.17,
+    'BKMC': 1.17, 'COCT': 1.17, 'CSKM': 1.17, 'CFSM': 1.17, 'PPMC': 1.17, 'CLCM': 1.17,
+    'BTPC': 1.15, 'DECT': 1.15, 'SDEC': 1.15, 'MKPT': 1.15, 'HSMC': 1.15, 'RLFM': 1.15,
+    'SPMC': 1.15, 'SPMC-1': 1.15, 'TFLM': 1.15, 'WDMC': 1.15, 'EMBM': 1.15,
+    'MMDM': 1.18, 'GFIR': 1.17, 'GHGM': 1.15
+  };
+
+  function getMachineAllowance(machineCode) {
+    var k = cleanStr(machineCode).toUpperCase();
+    if (!k) return { factor: 1, matched: false, code: '' };
+    if (MACHINE_ALLOWANCE[k]) return { factor: MACHINE_ALLOWANCE[k], matched: true, code: k };
+    // Try stripping spaces or matching prefix like "Manual ..."
+    if (k.indexOf('MANUAL') === 0) return { factor: 1.17, matched: true, code: 'MANUAL' };
+    var firstTok = k.split(/[\s\/(]+/)[0];
+    if (MACHINE_ALLOWANCE[firstTok]) return { factor: MACHINE_ALLOWANCE[firstTok], matched: true, code: firstTok };
+    return { factor: 1, matched: false, code: k };
+  }
+
+  function calcAceTotal(rows, bundlingMin, allowanceFactor) {
+    var rawSam = sumGsdSam(rows);
+    var bundling = num(bundlingMin);
+    var allow = num(allowanceFactor);
+    if (!allow || allow <= 0) allow = 1;
+    var subtotal = roundN(rawSam + bundling, 4);
+    var totalSam = roundN(subtotal * allow, 4);
+    return { rawSam: rawSam, bundling: roundN(bundling, 4), subtotal: subtotal, allowance: allow, totalSam: totalSam };
+  }
 
   var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -247,7 +371,9 @@
         desc = cleanStr(cols[2]);
         sam = num(cols[3]);
       }
-      rows.push({ code: code, freq: freq || 1, desc: desc, tmu: roundN(tmu, 3), sam: roundN(sam, 4) });
+      var fq = freq || 1;
+      var uTmu = fq > 0 ? roundN(tmu / fq, 3) : roundN(tmu, 3);
+      rows.push({ code: code, freq: fq, desc: desc, unitTmu: uTmu, tmu: roundN(tmu, 3), sam: roundN(sam, 4) });
     }
     return rows;
   }
@@ -369,8 +495,9 @@
     var gsdAfterSum = 0;
     var blocks = getGsdBlocks(item);
     blocks.forEach(function (blk) {
-      gsdBeforeSum += sumGsdSam(blk.before);
-      gsdAfterSum += sumGsdSam(blk.after);
+      var allow = num(blk.allowance) || 1;
+      gsdBeforeSum += calcAceTotal(blk.before, blk.bundlingBefore, allow).totalSam;
+      gsdAfterSum += calcAceTotal(blk.after, blk.bundlingAfter, allow).totalSam;
     });
     gsdBeforeSum = roundN(gsdBeforeSum, 4);
     gsdAfterSum = roundN(gsdAfterSum, 4);
@@ -741,31 +868,42 @@
     if (item && item.gsdMode === 'combine' && ops.length > 1) {
       var allBefore = [];
       var opLabels = [];
+      var sumBundB = 0;
       ops.forEach(function (o, i) {
         var lbl = o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1));
         opLabels.push(lbl);
+        sumBundB += num(o.bundlingBefore);
         (o.gsdBefore || []).forEach(function (r) { allBefore.push(r); });
       });
+      var primaryAllow = getMachineAllowance(ops[0] && ops[0].machineBefore).factor;
       return [{
         id: 'combined',
         label: 'Combined ' + opLabels.join(' + '),
         before: allBefore,
-        after: item.gsdAfterCombined || []
+        after: item.gsdAfterCombined || [],
+        bundlingBefore: roundN(sumBundB, 4),
+        bundlingAfter: num(item.bundlingAfterCombined),
+        allowance: primaryAllow
       }];
     }
-    var hasOpGsd = ops.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length); });
+    var hasOpGsd = ops.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length) || num(o.bundlingBefore) > 0 || num(o.bundlingAfter) > 0; });
     if (hasOpGsd) {
       return ops.map(function (o, i) {
         var lbl = (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1)))
           + (o.code ? (' · ' + o.code) : '')
           + (o.desc ? (' — ' + o.desc.slice(0, 42)) : '');
+        var allow = getMachineAllowance(o.machineBefore).factor;
         return {
           id: 'op_' + i,
           label: lbl,
           opnNo: o.opnNo || '',
           code: o.code || '',
           desc: o.desc || '',
+          machineBefore: o.machineBefore || '',
           smv: num(o.smv),
+          allowance: allow,
+          bundlingBefore: num(o.bundlingBefore),
+          bundlingAfter: num(o.bundlingAfter),
           before: o.gsdBefore || [],
           after: o.gsdAfter || []
         };
@@ -773,9 +911,13 @@
     }
     if (item && item.gsdBlocks && item.gsdBlocks.length) return item.gsdBlocks;
     var lbl0 = ops[0] && ops[0].opnNo ? ('OPN ' + ops[0].opnNo) : 'OPN 1';
+    var allow0 = getMachineAllowance(ops[0] && ops[0].machineBefore).factor;
     return [{
       id: 'blk_0',
       label: lbl0,
+      allowance: allow0,
+      bundlingBefore: num(ops[0] && ops[0].bundlingBefore),
+      bundlingAfter: num(ops[0] && ops[0].bundlingAfter),
       before: (item && item.gsdBefore) || [],
       after: (item && item.gsdAfter) || []
     }];
@@ -1256,6 +1398,11 @@
 
   return {
     DEFAULT_CONFIG: DEFAULT_CONFIG,
+    ACE_CODE_LIB: ACE_CODE_LIB,
+    MACHINE_ALLOWANCE: MACHINE_ALLOWANCE,
+    lookupAceCode: lookupAceCode,
+    getMachineAllowance: getMachineAllowance,
+    calcAceTotal: calcAceTotal,
     pad: pad,
     cleanStr: cleanStr,
     num: num,

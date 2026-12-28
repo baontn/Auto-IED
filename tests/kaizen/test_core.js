@@ -105,4 +105,20 @@ assert.strictEqual(mMulti.sahSaving, 800);
 
 assert.strictEqual(C.getVideos({ videoBefore: 'https://a.mp4' }, 'Before').length, 1);
 
+// 9. ACE Code Library, Machine Allowance & Bundling calculation (v1.7.0)
+assert.ok(C.ACE_CODE_LIB.length >= 50, 'ACE_CODE_LIB has all IEES standard codes');
+assert.strictEqual(C.lookupAceCode('OM2H').tmu, 72);
+assert.strictEqual(C.lookupAceCode('omot').tmu, 39);
+assert.strictEqual(C.lookupAceCode('GB15').tmu, 10);
+assert.strictEqual(C.lookupAceCode('AAPT15').tmu, 40);
+assert.strictEqual(C.getMachineAllowance('4OLM').factor, 1.15);
+assert.strictEqual(C.getMachineAllowance('1SLM').factor, 1.18);
+assert.strictEqual(C.getMachineAllowance('TZZM').factor, 1.25);
+assert.strictEqual(C.getMachineAllowance('Manual').factor, 1.17);
+assert.strictEqual(C.getMachineAllowance('').factor, 1);
+var aceTot = C.calcAceTotal([{ sam: 0.4000 }, { sam: 0.0624 }], 0.02, 1.15);
+assert.strictEqual(aceTot.rawSam, 0.4624);
+assert.strictEqual(aceTot.bundling, 0.02);
+assert.strictEqual(aceTot.totalSam, 0.5548);
+
 console.log('ALL KZCore unit tests passed!');

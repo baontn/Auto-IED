@@ -810,7 +810,7 @@
       kaizenDate: C.todayIso(),
       employees: [{ id: S.user.id || '', name: S.user.name || '' }],
       benefits: { productivity: true, costSaving: true, others: false },
-      operations: [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [], gsdBefore: [], gsdAfter: [] }],
+      operations: [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [], gsdBefore: [], gsdAfter: [], bundlingBefore: '', bundlingAfter: '' }],
       styles: [],
       styleQtys: {},
       problemStatement: '',
@@ -822,6 +822,7 @@
       imagesAfter: [],
       gsdMode: 'separate',
       gsdAfterCombined: [],
+      bundlingAfterCombined: '',
       gsdBefore: [],
       gsdAfter: [],
       samBefore: '',
@@ -835,6 +836,15 @@
     };
   }
 
+  function fillAceDatalist() {
+    var dl = $('dlAceCodes');
+    if (!dl) return;
+    dl.innerHTML = C.ACE_CODE_LIB.map(function (c) {
+      var lbl = c.code + ' (' + c.tmu + ' TMU) — ' + c.desc + (c.descVi ? (' / ' + c.descVi) : '');
+      return '<option value="' + esc(c.code) + '">' + esc(lbl) + '</option>';
+    }).join('');
+  }
+
   /* ---- Language & Header Sync ---- */
   function applyLang() {
     document.documentElement.lang = S.lang;
@@ -844,6 +854,7 @@
     [].forEach.call(document.querySelectorAll('.lang button'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-lang') === S.lang);
     });
+    fillAceDatalist();
     renderRoleBar();
     renderTabs();
     updateStatusBar();
@@ -1079,37 +1090,83 @@
       + '<div class="dropzone" id="dzAfter" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgA">' + esc(t('addImgAfter')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgA" accept="image/*" multiple hidden></div><div class="thumbs" id="thAfter"></div></div></div>');
     html.push('</div></div>');
 
-    // Section 4: Clear Visual GSD Analysis (Combine-into-1-After OR Separate per OPN — no hidden tabs)
+    // Section 4: Clear Visual ACE Analysis (Library + Populate to After + Bundling + Machine Allowance + SMV Mismatch Warning)
     var opsLen = f.operations.length;
     if (!f.gsdMode) f.gsdMode = (opsLen > 1 && f.kaizenType === 'Combine OPN') ? 'combine' : 'separate';
     if (!Array.isArray(f.gsdAfterCombined)) f.gsdAfterCombined = [];
+    if (f.bundlingAfterCombined === undefined) f.bundlingAfterCombined = '';
     var isComb = opsLen > 1 && f.gsdMode === 'combine';
 
     function opBannerHtml(o, i) {
       var maLbl = o.machineAfter === '__OTHER__' ? (o.machineAfterOther || 'Other') : (o.machineAfter || '');
+      var allowInfo = C.getMachineAllowance(o.machineBefore);
       var mcBadge = (o.machineBefore || maLbl) ? ('<span class="tag t-mute">' + esc((o.machineBefore || '—') + ' → ' + (maLbl || '—')) + '</span>') : '';
+      var allowBadge = allowInfo.matched
+        ? ('<span class="tag t-info">' + esc(t('aceAllowance')) + ': ×' + allowInfo.factor.toFixed(2) + ' (' + esc(allowInfo.code) + ')</span>')
+        : ('<span class="tag t-mute">' + esc(t('aceNoMachAllow')) + '</span>');
       return '<div class="row" style="margin-bottom:6px;padding:6px 10px;border-radius:8px;background:var(--sel);border:1px solid var(--line)">'
         + '<span class="tag t-info"><b>' + esc(o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1))) + '</b></span>'
         + (o.code ? ('<b>' + esc(o.code) + '</b>') : '<span class="muted small">(no code)</span>')
         + '<span class="small" style="flex:1">' + esc(o.desc || '') + '</span>'
         + mcBadge
+        + allowBadge
         + '<span class="tag t-ok">SMV: <b>' + C.num(o.smv).toFixed(4) + '</b></span>'
         + '</div>';
     }
 
-    function gsdBoxHtml(boxId, title, rows) {
-      var total = C.sumGsdSam(rows);
+    function smvWarnHtml(aceBeforeTotal, opSmv, hasRows) {
+      if (!hasRows || !(opSmv > 0)) return '';
+      var diff = C.roundN(aceBeforeTotal - opSmv, 4);
+      if (Math.abs(diff) > 0.005) {
+        var sign = diff > 0 ? '+' : '';
+        return '<div class="alert warn" style="margin-bottom:8px">⚠️ '
+          + esc(t('aceWarnMismatch', { ace: aceBeforeTotal.toFixed(4), smv: opSmv.toFixed(4), diff: sign + diff.toFixed(4) }))
+          + '</div>';
+      }
+      return '<div class="small" style="color:var(--ok);margin-bottom:6px;font-weight:600">'
+        + esc(t('aceMatchOk', { smv: opSmv.toFixed(4) }))
+        + '</div>';
+    }
+
+    function gsdBoxHtml(boxId, title, rows, bundlingVal, allowInfo, opts) {
+      opts = opts || {};
+      var tot = C.calcAceTotal(rows, bundlingVal, allowInfo.factor);
+      var breakdown = (tot.bundling > 0 || allowInfo.factor !== 1)
+        ? (' <span class="small muted">(' + tot.rawSam.toFixed(4) + (tot.bundling > 0 ? (' + ' + tot.bundling.toFixed(4)) : '') + ' × ' + allowInfo.factor.toFixed(2) + ')</span>')
+        : '';
       var tbl = rows && rows.length
-        ? '<div class="scroll" style="max-height:170px;margin-top:6px"><table><thead><tr><th>Code</th><th class="n">Freq</th><th>Description</th><th class="n">TMU</th><th class="n">SAM</th></tr></thead><tbody>'
-          + rows.map(function (r) {
-            return '<tr><td>' + esc(r.code) + '</td><td class="n">' + r.freq + '</td><td>' + esc(r.desc) + '</td><td class="n">' + r.tmu + '</td><td class="n">' + r.sam + '</td></tr>';
+        ? '<div class="scroll" style="max-height:210px;margin-top:6px"><table><thead><tr><th>Code</th><th class="n" style="width:60px">Freq</th><th>Description</th><th class="n">TMU</th><th class="n">SAM</th><th style="width:30px"></th></tr></thead><tbody>'
+          + rows.map(function (r, ri) {
+            return '<tr><td><b>' + esc(r.code) + '</b></td>'
+              + '<td class="n"><input type="number" step="1" min="0" data-gfreq="' + boxId + ':' + ri + '" value="' + C.num(r.freq) + '" style="width:52px;padding:2px 4px;text-align:right"></td>'
+              + '<td class="small">' + esc(r.desc) + '</td>'
+              + '<td class="n">' + r.tmu + '</td>'
+              + '<td class="n">' + r.sam + '</td>'
+              + '<td><button type="button" class="sm bad" data-grm="' + boxId + ':' + ri + '" style="padding:1px 6px" title="Remove">✕</button></td></tr>';
           }).join('') + '</tbody></table></div>'
         : '';
-      return '<div style="margin-bottom:10px"><div class="row" style="margin-bottom:4px"><b class="small" style="color:var(--accent)">' + esc(title) + '</b> <span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + total.toFixed(4) + '</span></div>'
+      var addBar = '<div class="row" style="margin-top:6px;gap:6px">'
+        + '<input data-gadd-code="' + boxId + '" list="dlAceCodes" placeholder="' + esc(t('aceAddCodePh')) + '" style="flex:1;min-width:140px">'
+        + '<input type="number" step="1" min="1" data-gadd-freq="' + boxId + '" value="1" title="Freq" style="width:58px;text-align:right">'
+        + '<button type="button" class="sm primary" data-gadd-btn="' + boxId + '">' + esc(t('aceAddBtn')) + '</button>'
+        + '</div>';
+      return '<div style="margin-bottom:10px">'
+        + '<div class="row" style="margin-bottom:4px;flex-wrap:wrap">'
+        + '<b class="small" style="color:var(--accent)">' + esc(title) + '</b> '
+        + '<span class="tag ' + (opts.isAfter ? 't-ok' : 't-info') + '">' + esc(t('gsdTotal')) + ' <b>' + tot.totalSam.toFixed(4) + '</b></span>'
+        + breakdown
+        + '</div>'
         + '<textarea data-gp="' + boxId + '" rows="2" placeholder="' + esc(t('gsdPastePh')) + '"></textarea>'
-        + '<div class="row" style="margin-top:4px"><button type="button" class="sm" data-gapp="' + boxId + '">' + esc(t('gsdApply')) + '</button>'
-        + '<button type="button" class="sm" data-gclr="' + boxId + '">' + esc(t('gsdClear')) + '</button></div>'
-        + tbl + '</div>';
+        + '<div class="row" style="margin-top:5px;flex-wrap:wrap;gap:6px">'
+        + '<button type="button" class="sm" data-gapp="' + boxId + '">' + esc(t('gsdApply')) + '</button>'
+        + '<button type="button" class="sm" data-gclr="' + boxId + '">' + esc(t('gsdClear')) + '</button>'
+        + (opts.popTarget ? ('<button type="button" class="sm primary" data-gpop="' + boxId + '">' + esc(t('acePopulateAfter')) + '</button>') : '')
+        + '<label class="small muted" style="display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-weight:600">'
+        + esc(t('aceBundling')) + ':'
+        + '<input type="number" step="0.001" min="0" data-gbund="' + boxId + '" value="' + esc(bundlingVal === '' || bundlingVal === undefined ? '' : bundlingVal) + '" placeholder="0.000" style="width:78px;padding:3px 6px;text-align:right">'
+        + '</label>'
+        + '</div>'
+        + tbl + addBar + '</div>';
     }
 
     html.push('<div class="card"><h2>' + esc(t('secGsd'))
@@ -1123,27 +1180,41 @@
 
     if (isComb) {
       var opNames = f.operations.map(function (o, i) { return o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1)); }).join(' + ');
-      var sumBeforeAll = 0;
-      f.operations.forEach(function (o) { sumBeforeAll += C.sumGsdSam(o.gsdBefore); });
+      var sumBeforeAll = 0, sumOpSmvAll = 0, hasAnyBefore = false;
+      f.operations.forEach(function (o) {
+        var ai = C.getMachineAllowance(o.machineBefore);
+        sumBeforeAll += C.calcAceTotal(o.gsdBefore, o.bundlingBefore, ai.factor).totalSam;
+        sumOpSmvAll += C.num(o.smv);
+        if (o.gsdBefore && o.gsdBefore.length) hasAnyBefore = true;
+      });
+      var primaryAllow = C.getMachineAllowance(f.operations[0] && f.operations[0].machineBefore);
+      var combAfterTot = C.calcAceTotal(f.gsdAfterCombined, f.bundlingAfterCombined, primaryAllow.factor);
       html.push('<div class="muted small" style="margin-bottom:8px">' + esc(t('gsdCombinedHint')) + '</div>');
+      html.push(smvWarnHtml(C.roundN(sumBeforeAll, 4), C.roundN(sumOpSmvAll, 4), hasAnyBefore));
       html.push('<div class="grid2">');
       // Left column: ALL Before operations stacked visibly
-      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>BEFORE (' + esc(opNames) + ')</b><span class="grow"></span><span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + C.roundN(sumBeforeAll, 4).toFixed(4) + '</span></div>'
+      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>BEFORE (' + esc(opNames) + ')</b><span class="grow"></span>'
+        + '<button type="button" class="sm primary" data-gpop="COMB_ALL">' + esc(t('acePopulateAfter')) + '</button> '
+        + '<span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + C.roundN(sumBeforeAll, 4).toFixed(4) + '</span></div>'
         + f.operations.map(function (o, i) {
-          return opBannerHtml(o, i) + gsdBoxHtml('B:' + i, t('gsdBefore') + ' (' + (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1))) + ')', o.gsdBefore);
+          var ai = C.getMachineAllowance(o.machineBefore);
+          return opBannerHtml(o, i) + gsdBoxHtml('B:' + i, t('gsdBefore') + ' (' + (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1))) + ')', o.gsdBefore, o.bundlingBefore, ai, {});
         }).join('') + '</div>');
-      // Right column: ONE single Combined After box
-      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>AFTER (' + esc(opNames) + ')</b><span class="grow"></span><span class="tag t-ok">' + esc(t('gsdTotal')) + ' ' + C.sumGsdSam(f.gsdAfterCombined).toFixed(4) + '</span></div>'
-        + gsdBoxHtml('COMB_A', t('gsdCombinedAfterTitle', { ops: opNames }), f.gsdAfterCombined)
+      // Right column: ONE single Combined After box (same allowance as primary Before op)
+      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>AFTER (' + esc(opNames) + ')</b><span class="grow"></span><span class="tag t-ok">' + esc(t('gsdTotal')) + ' ' + combAfterTot.totalSam.toFixed(4) + '</span></div>'
+        + gsdBoxHtml('COMB_A', t('gsdCombinedAfterTitle', { ops: opNames }), f.gsdAfterCombined, f.bundlingAfterCombined, primaryAllow, { isAfter: true })
         + '</div>');
       html.push('</div>');
     } else {
-      // Separate mode: show every operation cleanly stacked (Before | After side-by-side)
+      // Separate mode: show every operation cleanly stacked (Before | After side-by-side, After takes same allowance as Before)
       f.operations.forEach(function (o, i) {
+        var allowInfo = C.getMachineAllowance(o.machineBefore);
+        var totB = C.calcAceTotal(o.gsdBefore, o.bundlingBefore, allowInfo.factor);
         html.push('<div class="mbox" style="margin-bottom:10px">' + opBannerHtml(o, i)
+          + smvWarnHtml(totB.totalSam, C.num(o.smv), !!(o.gsdBefore && o.gsdBefore.length))
           + '<div class="grid2">'
-          + gsdBoxHtml('B:' + i, t('gsdBefore'), o.gsdBefore)
-          + gsdBoxHtml('A:' + i, t('gsdAfter'), o.gsdAfter)
+          + gsdBoxHtml('B:' + i, t('gsdBefore'), o.gsdBefore, o.bundlingBefore, allowInfo, { popTarget: true })
+          + gsdBoxHtml('A:' + i, t('gsdAfter'), o.gsdAfter, o.bundlingAfter, allowInfo, { isAfter: true })
           + '</div></div>');
       });
     }
@@ -1494,6 +1565,17 @@
         }
         refreshFormLiveCalcs();
       };
+      if (key === 'machineBefore' || key === 'smv') {
+        inp.onchange = function () {
+          var hasAce = f.operations.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length); }) || (f.gsdAfterCombined && f.gsdAfterCombined.length);
+          if (hasAce) {
+            syncGsdTotalsToSam();
+            renderFormTab();
+          } else {
+            refreshFormLiveCalcs();
+          }
+        };
+      }
     });
     [].forEach.call(document.querySelectorAll('[data-rm-op]'), function (b) {
       b.onclick = function () {
@@ -1536,7 +1618,48 @@
       };
     });
 
-    // GSD mode switch (Combine into 1 After vs Separate) & paste apply/clear
+    // ACE mode switch (Combine into 1 After vs Separate), paste, populate, bundling, freq edit, remove & add from library
+    function getAceRowsByBox(boxId) {
+      if (boxId === 'COMB_A') return f.gsdAfterCombined;
+      var p = boxId.split(':');
+      var op = f.operations[Number(p[1])];
+      if (!op) return null;
+      var key = p[0] === 'B' ? 'gsdBefore' : 'gsdAfter';
+      if (!Array.isArray(op[key])) op[key] = [];
+      return op[key];
+    }
+    function setAceRowsByBox(boxId, rows) {
+      if (boxId === 'COMB_A') f.gsdAfterCombined = rows;
+      else {
+        var p = boxId.split(':');
+        var op = f.operations[Number(p[1])];
+        if (op) op[p[0] === 'B' ? 'gsdBefore' : 'gsdAfter'] = rows;
+      }
+    }
+    function syncGsdTotalsToSam() {
+      var tb = 0, ta = 0;
+      if (f.gsdMode === 'combine' && f.operations.length > 1) {
+        f.operations.forEach(function (o) {
+          var ai = C.getMachineAllowance(o.machineBefore);
+          tb += C.calcAceTotal(o.gsdBefore, o.bundlingBefore, ai.factor).totalSam;
+        });
+        var pAi = C.getMachineAllowance(f.operations[0] && f.operations[0].machineBefore);
+        ta = C.calcAceTotal(f.gsdAfterCombined, f.bundlingAfterCombined, pAi.factor).totalSam;
+      } else {
+        f.operations.forEach(function (o) {
+          var ai = C.getMachineAllowance(o.machineBefore);
+          tb += C.calcAceTotal(o.gsdBefore, o.bundlingBefore, ai.factor).totalSam;
+          ta += C.calcAceTotal(o.gsdAfter, o.bundlingAfter, ai.factor).totalSam;
+        });
+      }
+      if (tb > 0) f.samBefore = C.roundN(tb, 4);
+      var hasAfter = (f.gsdAfterCombined && f.gsdAfterCombined.length)
+        || C.num(f.bundlingAfterCombined) > 0
+        || f.operations.some(function (o) { return (o.gsdAfter && o.gsdAfter.length) || C.num(o.bundlingAfter) > 0; });
+      if (ta > 0 || hasAfter) {
+        f.samAfter = C.roundN(ta, 4);
+      }
+    }
     [].forEach.call(document.querySelectorAll('[data-gmode]'), function (b) {
       b.onclick = function () {
         f.gsdMode = b.getAttribute('data-gmode');
@@ -1544,30 +1667,55 @@
         renderFormTab();
       };
     });
-    function syncGsdTotalsToSam() {
-      var tb = 0, ta = 0;
-      if (f.gsdMode === 'combine' && f.operations.length > 1) {
-        f.operations.forEach(function (o) { tb += C.sumGsdSam(o.gsdBefore); });
-        ta = C.sumGsdSam(f.gsdAfterCombined);
-      } else {
-        f.operations.forEach(function (o) { tb += C.sumGsdSam(o.gsdBefore); ta += C.sumGsdSam(o.gsdAfter); });
-      }
-      if (tb > 0) f.samBefore = C.roundN(tb, 4);
-      if (ta > 0 || (f.gsdAfterCombined && f.gsdAfterCombined.length) || f.operations.some(function (o) { return o.gsdAfter && o.gsdAfter.length; })) {
-        f.samAfter = C.roundN(ta, 4);
-      }
-    }
     [].forEach.call(document.querySelectorAll('[data-gapp]'), function (b) {
       b.onclick = function () {
         var boxId = b.getAttribute('data-gapp');
         var taEl = document.querySelector('[data-gp="' + boxId + '"]');
         var parsed = C.parseGsdPaste(taEl ? taEl.value : '');
         if (!parsed.length) return;
-        if (boxId === 'COMB_A') f.gsdAfterCombined = parsed;
-        else {
-          var p = boxId.split(':');
-          var op = f.operations[Number(p[1])];
-          if (op) op[p[0] === 'B' ? 'gsdBefore' : 'gsdAfter'] = parsed;
+        setAceRowsByBox(boxId, parsed);
+        // Auto-populate After when pasting Before if After is still empty
+        if (boxId.indexOf('B:') === 0) {
+          var idxB = Number(boxId.split(':')[1]);
+          if (f.gsdMode === 'combine' && f.operations.length > 1) {
+            if (!f.gsdAfterCombined || !f.gsdAfterCombined.length) {
+              var allB = [];
+              f.operations.forEach(function (o) { (o.gsdBefore || []).forEach(function (r) { allB.push(Object.assign({}, r)); }); });
+              f.gsdAfterCombined = allB;
+            }
+          } else {
+            var opB = f.operations[idxB];
+            if (opB && (!opB.gsdAfter || !opB.gsdAfter.length)) {
+              opB.gsdAfter = parsed.map(function (r) { return Object.assign({}, r); });
+              if ((opB.bundlingAfter === '' || opB.bundlingAfter === undefined) && opB.bundlingBefore) {
+                opB.bundlingAfter = opB.bundlingBefore;
+              }
+            }
+          }
+        }
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gpop]'), function (b) {
+      b.onclick = function () {
+        var src = b.getAttribute('data-gpop');
+        if (src === 'COMB_ALL') {
+          var allB = [];
+          var sumBund = 0;
+          f.operations.forEach(function (o) {
+            (o.gsdBefore || []).forEach(function (r) { allB.push(Object.assign({}, r)); });
+            sumBund += C.num(o.bundlingBefore);
+          });
+          f.gsdAfterCombined = allB;
+          if (sumBund > 0) f.bundlingAfterCombined = C.roundN(sumBund, 4);
+        } else if (src.indexOf('B:') === 0) {
+          var idxP = Number(src.split(':')[1]);
+          var opP = f.operations[idxP];
+          if (opP) {
+            opP.gsdAfter = (opP.gsdBefore || []).map(function (r) { return Object.assign({}, r); });
+            opP.bundlingAfter = opP.bundlingBefore || '';
+          }
         }
         syncGsdTotalsToSam();
         renderFormTab();
@@ -1575,15 +1723,90 @@
     });
     [].forEach.call(document.querySelectorAll('[data-gclr]'), function (b) {
       b.onclick = function () {
-        var boxId = b.getAttribute('data-gclr');
-        if (boxId === 'COMB_A') f.gsdAfterCombined = [];
+        setAceRowsByBox(b.getAttribute('data-gclr'), []);
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gbund]'), function (inp) {
+      inp.onchange = function () {
+        var boxId = inp.getAttribute('data-gbund');
+        var val = inp.value === '' ? '' : C.num(inp.value);
+        if (boxId === 'COMB_A') f.bundlingAfterCombined = val;
         else {
           var p = boxId.split(':');
           var op = f.operations[Number(p[1])];
-          if (op) op[p[0] === 'B' ? 'gsdBefore' : 'gsdAfter'] = [];
+          if (op) op[p[0] === 'B' ? 'bundlingBefore' : 'bundlingAfter'] = val;
         }
         syncGsdTotalsToSam();
         renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gfreq]'), function (inp) {
+      inp.onchange = function () {
+        var parts = inp.getAttribute('data-gfreq').split(':');
+        var boxId = parts.length === 3 ? (parts[0] + ':' + parts[1]) : parts[0];
+        var ri = Number(parts[parts.length - 1]);
+        var rows = getAceRowsByBox(boxId);
+        if (!rows || !rows[ri]) return;
+        var r = rows[ri];
+        var oldFreq = C.num(r.freq) || 1;
+        var uTmu = r.unitTmu !== undefined ? C.num(r.unitTmu) : (oldFreq > 0 ? C.roundN(C.num(r.tmu) / oldFreq, 3) : C.num(r.tmu));
+        if (!uTmu && r.code) {
+          var libHit = C.lookupAceCode(r.code);
+          if (libHit) uTmu = libHit.tmu;
+        }
+        var newFreq = Math.max(0, C.num(inp.value));
+        r.unitTmu = uTmu;
+        r.freq = newFreq;
+        r.tmu = C.roundN(uTmu * newFreq, 3);
+        r.sam = C.roundN(r.tmu * 0.0005, 4);
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-grm]'), function (b) {
+      b.onclick = function () {
+        var parts = b.getAttribute('data-grm').split(':');
+        var boxId = parts.length === 3 ? (parts[0] + ':' + parts[1]) : parts[0];
+        var ri = Number(parts[parts.length - 1]);
+        var rows = getAceRowsByBox(boxId);
+        if (!rows) return;
+        rows.splice(ri, 1);
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    function addAceCodeToBox(boxId) {
+      var codeEl = document.querySelector('[data-gadd-code="' + boxId + '"]');
+      var freqEl = document.querySelector('[data-gadd-freq="' + boxId + '"]');
+      var rawCode = C.cleanStr(codeEl ? codeEl.value : '');
+      if (!rawCode) return;
+      var freq = Math.max(1, C.num(freqEl ? freqEl.value : 1) || 1);
+      var hit = C.lookupAceCode(rawCode);
+      var unitTmu = hit ? hit.tmu : 0;
+      var tmu = C.roundN(unitTmu * freq, 3);
+      var sam = C.roundN(tmu * 0.0005, 4);
+      var desc = hit ? (S.lang === 'vi' && hit.descVi ? (hit.desc + ' — ' + hit.descVi) : hit.desc) : rawCode;
+      var rows = getAceRowsByBox(boxId);
+      if (!rows) return;
+      rows.push({
+        code: hit ? hit.code : rawCode.toUpperCase(),
+        freq: freq,
+        desc: desc,
+        unitTmu: unitTmu,
+        tmu: tmu,
+        sam: sam
+      });
+      syncGsdTotalsToSam();
+      renderFormTab();
+    }
+    [].forEach.call(document.querySelectorAll('[data-gadd-btn]'), function (b) {
+      b.onclick = function () { addAceCodeToBox(b.getAttribute('data-gadd-btn')); };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gadd-code]'), function (inp) {
+      inp.onkeydown = function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); addAceCodeToBox(inp.getAttribute('data-gadd-code')); }
       };
     });
 

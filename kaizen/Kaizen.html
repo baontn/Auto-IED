@@ -125,7 +125,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 
 <header>
   <h1 data-t="title">Quản lý Kaizen</h1>
-  <span class="tag t-info" id="verTag">v1.6.0</span>
+  <span class="tag t-info" id="verTag">v1.7.0</span>
   <div class="rolebar" id="roleBar" hidden></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span>
@@ -184,6 +184,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 
 <datalist id="dlStyles"></datalist>
 <datalist id="dlOps"></datalist>
+<datalist id="dlAceCodes"></datalist>
 
 <script>
 /*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
@@ -291,8 +292,132 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     departments: ['IED', 'PDN', 'CUT', 'TNC', 'PDC', 'MTN', 'MOULD', 'MEC', 'PRT', 'Tech', 'TSC', 'PRJ', 'GMT'],
     nonProdDepts: ['MTN', 'PRJ', 'IED', 'TSC', 'MEC', 'GMT', 'Tech', 'PDN Tech'],
     defaultPUs: ['PU0', 'PU1', 'PU2 Sport', 'PU2 Intimate', 'PU3', 'PU5', 'PT1'],
-    defaultMachines: ['1SLM', '1SLC', '1ZZM', 'TZZM', '3OL', '4OL', '5OL', 'BT1M', 'BSTM', 'FLM', 'USFM', 'AMS', 'Heat Press', 'Iron', 'MAN']
+    defaultMachines: ['1SLM', '1SLC', '1SLA', '1SGM', '2SLM', '1ZZH', '1ZZM', '3ZZH', '3ZZM', 'TZZM', '2OLM', '3OLM', '4OLM', '1CSM', '2CSM', '3CSM', 'BT1M', 'BTSM', 'BTCM', 'AMS', 'USFM', 'USCM', 'CHPM', 'SFAM', 'SFHM', 'Manual']
   };
+
+  /* ---- IEES / ACE Standard Motion Code Library (Default TMU + Distance Table) ---- */
+  var ACE_CODE_LIB = [
+    // 1. Obtain & Match part or parts
+    { no: 1, group: 'Obtain & Match', code: 'OM2H', desc: 'Obtain 2 parts with 1 hand and Match them with 2 Hands', descVi: 'Lấy 2 mảnh BTP bằng 1 tay và sắp bằng 2 tay', tmu: 72, dist: { 5: 63, 15: 68, 30: 72, 45: 76, 80: 81 }, action: 'GPGPG' },
+    { no: 1, group: 'Obtain & Match', code: 'OM2S', desc: 'Obtain and Match parts by Sequence (2 hands)', descVi: 'Lấy lần lượt từng mảnh BTP và sắp bằng 2 tay', tmu: 106, dist: { 5: 74, 15: 94, 30: 106, 45: 110, 80: 115 }, action: 'GPGPGG' },
+    { no: 1, group: 'Obtain & Match', code: 'OM2T', desc: 'Obtain and Match parts by Together (2 hands)', descVi: 'Lấy và sắp 2 mảnh BTP cùng lúc bằng 2 tay', tmu: 77, dist: { 5: 68, 15: 73, 30: 77, 45: 81, 80: 86 }, action: 'GGPGG' },
+    { no: 1, group: 'Obtain & Match', code: 'OMOT', desc: 'Position to presser-foot', descVi: 'Đặt vào chân vịt', tmu: 39, dist: { 5: 30, 15: 35, 30: 39, 45: 45, 80: 50 }, action: 'PF' },
+    { no: 1, group: 'Obtain & Match', code: 'OMP1', desc: 'Obtain and match 1 part with 1 hand (difficult)', descVi: 'Lấy và sắp 1 mảnh BTP bằng 1 tay (khó)', tmu: 59, dist: { 5: 50, 15: 55, 30: 59, 45: 63, 80: 68 }, action: 'GPG' },
+    { no: 1, group: 'Obtain & Match', code: 'OMP2', desc: 'Obtain and match 1 part with 2 hands', descVi: 'Lấy và sắp 1 mảnh BTP bằng 2 tay', tmu: 70, dist: { 5: 61, 15: 66, 30: 70, 45: 74, 80: 79 }, action: 'GPGPG' },
+    { no: 1, group: 'Obtain & Match', code: 'OMPE', desc: 'Obtain and match 1 part with 1 hand (simple)', descVi: 'Lấy và sắp 1 mảnh BTP bằng 1 tay (dễ)', tmu: 50, dist: { 5: 43, 15: 46, 30: 50, 45: 54, 80: 59 }, action: 'GPG' },
+    // 2. Aligning & Adjusting
+    { no: 2, group: 'Aligning & Adjusting', code: 'AA2P', desc: 'Align and Adjust 2 parts together (2 hands)', descVi: 'Sắp và điều chỉnh mép 2 mảnh BTP cùng lúc (2 tay)', tmu: 60, dist: { 5: 51, 15: 56, 30: 60, 45: 64, 80: 69 }, action: 'GGPG' },
+    { no: 2, group: 'Aligning & Adjusting', code: 'AAPT', desc: 'Align and Adjust top piece', descVi: 'Sắp và điều chỉnh mép của mảnh BTP ở trên', tmu: 44, dist: { 5: 35, 15: 40, 30: 44, 45: 48, 80: 53 }, action: 'GPG' },
+    { no: 2, group: 'Aligning & Adjusting', code: 'AASH', desc: 'Adjust a part to change direction - without presser-foot control', descVi: 'Điều chỉnh hướng BTP - không điều chỉnh chân vịt', tmu: 24, dist: { 5: 18, 15: 21, 30: 24, 45: 28, 80: 32 }, action: 'GP' },
+    { no: 2, group: 'Aligning & Adjusting', code: 'AASF', desc: 'Adjust a part to change direction - with presser-foot control', descVi: 'Điều chỉnh hướng BTP - có điều chỉnh chân vịt', tmu: 33, dist: { 5: 28, 15: 30, 30: 33, 45: 37, 80: 41 }, action: 'GPF' },
+    // 3. Dispose (get + put)
+    { no: 3, group: 'Dispose', code: 'DP1H', desc: 'Disposing part with 1 hand', descVi: 'Chuyển BTP bằng 1 tay', tmu: 24, dist: { 5: 18, 15: 21, 30: 24, 45: 28, 80: 32 }, action: 'GP' },
+    { no: 3, group: 'Dispose', code: 'DP2H', desc: 'Asiding part with 2 hands', descVi: 'Chuyển BTP bằng 2 tay', tmu: 43, dist: { 5: 34, 15: 39, 30: 43, 45: 47, 80: 52 }, action: 'GGP' },
+    { no: 3, group: 'Dispose', code: 'DPSH', desc: 'Disposing part sliding', descVi: 'Gạt BTP sang 1 bên', tmu: 24, dist: { 5: 18, 15: 21, 30: 24, 45: 28, 80: 32 }, action: 'GP' },
+    // 4. Forming Shapes
+    { no: 4, group: 'Forming Shapes', code: 'FSLD', desc: 'Forming shape by single folding', descVi: 'Gập đôi BTP', tmu: 44, dist: { 5: 35, 15: 40, 30: 44, 45: 48, 80: 53 }, action: 'GPG' },
+    { no: 4, group: 'Forming Shapes', code: 'FSNF', desc: 'Unfold piece', descVi: 'Mở gập BTP', tmu: 25, dist: { 5: 18, 15: 21, 30: 25, 45: 29, 80: 33 }, action: 'GP' },
+    { no: 4, group: 'Forming Shapes', code: 'FSRS', desc: 'Creasing shape by weight motions', descVi: 'Vuốt đường gập của BTP bằng lực nhấn nhẹ', tmu: 29, dist: { 5: 22, 15: 25, 30: 29, 45: 33, 80: 38 }, action: 'G,GW,P,PW' },
+    { no: 4, group: 'Forming Shapes', code: 'FSUS', desc: 'Unfold seams', descVi: 'Banh đường sườn trước khi may', tmu: 28, dist: { 5: 21, 15: 24, 30: 28, 45: 32, 80: 37 }, action: 'GG' },
+    // 5. Trimming & Tool Use
+    { no: 5, group: 'Trimming & Tool Use', code: 'TTUT', desc: 'Trimming tool-scissors, obtain, position, cut & dispose', descVi: 'Sử dụng kéo: Lấy kéo, đặt vị trí, cắt và để lại chỗ cũ', tmu: 51, dist: { 5: 42, 15: 47, 30: 51, 45: 55, 80: 60 }, action: 'GPPP' },
+    { no: 5, group: 'Trimming & Tool Use', code: 'TTAT', desc: 'Trimming - additional cut', descVi: 'Cắt thêm (kéo bấm đã cầm sẵn trong tay)', tmu: 25, dist: { 5: 16, 15: 21, 30: 25, 45: 30, 80: 36 }, action: 'PP' },
+    { no: 5, group: 'Trimming & Tool Use', code: 'TTCH', desc: 'Trimming a piece using chain-part', descVi: 'Cắt từng mảnh từ một chuỗi BTP', tmu: 51, dist: { 5: 44, 15: 47, 30: 51, 45: 55, 80: 60 }, action: 'GPPP' },
+    { no: 5, group: 'Trimming & Tool Use', code: 'TTLD', desc: 'Trimming with a blade from a fixed location', descVi: 'Cắt bằng dao tại 1 vị trí cố định', tmu: 33, dist: { 5: 24, 15: 29, 30: 33, 45: 39, 80: 44 }, action: 'GP' },
+    // 6. Handling Machine
+    { no: 6, group: 'Handling Machine', code: 'MH1A', desc: 'Sew to Hold - approximately 1 cm', descVi: 'May để giữ - khoảng 1cm', tmu: 18, action: 'FF' },
+    { no: 6, group: 'Handling Machine', code: 'MHTB', desc: 'Machine handling - manual backtack to begin stitching', descVi: 'Thao tác máy - lại mũi bằng tay đầu đường may', tmu: 33, action: 'GPPPG' },
+    { no: 6, group: 'Handling Machine', code: 'MHTE', desc: 'Machine handling - manual backtack to end stitching', descVi: 'Thao tác máy - lại mũi bằng tay cuối đường may', tmu: 37, action: 'G,P,PT,P,P,G' },
+    { no: 6, group: 'Handling Machine', code: 'MHWW', desc: 'Machine handling - hand wheel for needle rotation', descVi: 'Thao tác máy - Quay tay nâng kim', tmu: 45, action: 'GPGPG' },
+    { no: 6, group: 'Handling Machine', code: 'MHTK', desc: 'Machine backtack by knuckle', descVi: 'Lại mũi bằng cách ấn ngón tay', tmu: 15 },
+    { no: 6, group: 'Handling Machine', code: 'MHFC', desc: 'Machine backtack/cutting by foot motion', descVi: 'Lại mũi / cắt chỉ bằng chân', tmu: 9 },
+    { no: 6, group: 'Handling Machine', code: 'MHMC', desc: 'Machine cutting - automatic', descVi: 'Cắt tự động bằng thao tác chân', tmu: 3 },
+    { no: 6, group: 'Handling Machine', code: 'MHSC', desc: 'Machine cutting - Suction (HAND PUSH)', descVi: 'Cắt (đưa BTP vòng vào máy để cắt - máy vắt sổ)', tmu: 11 },
+    // 7. Get or Put Data (default TMU = 30cm)
+    { no: 7, group: 'Get or Put Data', code: 'GA', desc: 'Get part contact (lay hand on surface)', descVi: 'Đặt tay lên mặt trên của BTP', tmu: 9, dist: { 5: 3, 15: 6, 30: 9, 45: 13, 80: 17 } },
+    { no: 7, group: 'Get or Put Data', code: 'GB', desc: 'Get with 1 hand', descVi: 'Lấy bằng 1 tay', tmu: 14, dist: { 5: 7, 15: 10, 30: 14, 45: 18, 80: 23 } },
+    { no: 7, group: 'Get or Put Data', code: 'GC', desc: 'Get part fingers movement', descVi: 'Lấy BTP bằng ngón tay', tmu: 23, dist: { 5: 14, 15: 19, 30: 23, 45: 27, 80: 32 } },
+    { no: 7, group: 'Get or Put Data', code: 'PA', desc: 'Put part approximate', descVi: 'Đặt BTP (không cần vị trí chính xác hoàn toàn)', tmu: 11, dist: { 5: 3, 15: 6, 30: 11, 45: 15, 80: 20 } },
+    { no: 7, group: 'Get or Put Data', code: 'PB', desc: 'Put part 1 correction', descVi: 'Đặt BTP điều chỉnh tại 1 điểm', tmu: 19, dist: { 5: 10, 15: 15, 30: 19, 45: 24, 80: 30 } },
+    { no: 7, group: 'Get or Put Data', code: 'PC', desc: 'Put part 2 corrections', descVi: 'Đặt BTP điều chỉnh tại 2 điểm', tmu: 30, dist: { 5: 21, 15: 26, 30: 30, 45: 36, 80: 41 } },
+    // 8. Additional MTM elements
+    { no: 8, group: 'Additional MTM', code: 'A', desc: 'Apply pressure', descVi: 'Ấn lực', tmu: 14 },
+    { no: 8, group: 'Additional MTM', code: 'AB', desc: 'Arise from bending', descVi: 'Đứng dậy sau khi cúi', tmu: 32 },
+    { no: 8, group: 'Additional MTM', code: 'B', desc: 'Bend (and rise)', descVi: 'Cúi xuống và đứng dậy', tmu: 61 },
+    { no: 8, group: 'Additional MTM', code: 'BD', desc: 'Bend down', descVi: 'Cúi xuống', tmu: 29 },
+    { no: 8, group: 'Additional MTM', code: 'C', desc: 'Crank', descVi: 'Quay tay', tmu: 15 },
+    { no: 8, group: 'Additional MTM', code: 'E', desc: 'Eye action (simple binary checks)', descVi: 'Kiểm tra bằng mắt', tmu: 7 },
+    { no: 8, group: 'Additional MTM', code: 'F', desc: 'Foot or short leg motion', descVi: 'Thao tác chân / bàn đạp', tmu: 9 },
+    { no: 8, group: 'Additional MTM', code: 'P', desc: 'Pace or step to move body', descVi: 'Bước di chuyển', tmu: 18 },
+    { no: 8, group: 'Additional MTM', code: 'R', desc: 'Regrasp', descVi: 'Cầm nắm lại', tmu: 6 },
+    { no: 8, group: 'Additional MTM', code: 'SIT', desc: 'Sit', descVi: 'Ngồi xuống', tmu: 35 },
+    { no: 8, group: 'Additional MTM', code: 'STD', desc: 'Stand', descVi: 'Đứng lên', tmu: 44 },
+    // 9. Clerical Data
+    { no: 9, group: 'Clerical Data', code: 'WW', desc: 'Write a word', descVi: 'Viết 1 từ', tmu: 85 },
+    { no: 9, group: 'Clerical Data', code: 'WL', desc: 'Write a letter', descVi: 'Viết 1 chữ cái', tmu: 25 },
+    { no: 9, group: 'Clerical Data', code: 'WD', desc: 'Write data', descVi: 'Ghi dữ liệu', tmu: 17 },
+    { no: 9, group: 'Clerical Data', code: 'WP', desc: 'Write punctuation (write a symbol)', descVi: 'Viết dấu câu / ký hiệu', tmu: 10 },
+    { no: 9, group: 'Clerical Data', code: 'RW', desc: 'Read a word', descVi: 'Đọc 1 từ', tmu: 5 }
+  ];
+
+  var ACE_CODE_MAP = {};
+  ACE_CODE_LIB.forEach(function (entry) { ACE_CODE_MAP[entry.code.toUpperCase()] = entry; });
+
+  function lookupAceCode(rawCode) {
+    var s = cleanStr(rawCode).toUpperCase();
+    if (!s) return null;
+    if (ACE_CODE_MAP[s]) return ACE_CODE_MAP[s];
+    // Support distance-suffixed codes like GB15, AAPT15, OM2H45
+    var m = s.match(/^([A-Z0-9]+?)(5|15|30|45|80)$/);
+    if (m && ACE_CODE_MAP[m[1]]) {
+      var base = ACE_CODE_MAP[m[1]];
+      var dVal = base.dist && base.dist[Number(m[2])];
+      if (dVal !== undefined) {
+        return Object.assign({}, base, { code: s, tmu: dVal });
+      }
+    }
+    return null;
+  }
+
+  /* ---- Machine Allowance Table (Book 1 standard multipliers) ---- */
+  var MACHINE_ALLOWANCE = {
+    '1ZZH': 1.18, '1ZZL': 1.18, '1ZZC': 1.18, '1ZZM': 1.18, '1ZZF': 1.18,
+    'TZZM': 1.25, '3ZZH': 1.18, '3ZZM': 1.18,
+    'BTSM': 1.15, 'BSTM': 1.15, 'BT2M': 1.18, 'BT1M': 1.18, 'BTCM': 1.18, 'AMS': 1.18,
+    '1CSM': 1.17, '2CSM': 1.17, '2CSC': 1.17, '3CSM': 1.17,
+    '2OLM': 1.15, '3OLM': 1.15, '3OLB': 1.15, '3OLE': 1.15, '4OLM': 1.15, '4OLB': 1.15,
+    '2OL': 1.15, '3OL': 1.15, '4OL': 1.15,
+    'SNLB': 1.18, 'AOCM': 1.17, '1SGM': 1.18, '1SLM': 1.18, '1SLC': 1.18, '1SLA': 1.18, '2SLM': 1.23,
+    'CRKM': 1.15, 'CTCM': 1.15, 'SFAM': 1.15, 'SFHM': 1.15, 'RDRM': 1.15, 'RDHM': 1.15, 'SFSM': 1.15,
+    'USCM': 1.17, 'PFMC': 1.15, 'USFM': 1.17, 'CHSG': 1.15, 'HMCM': 1.15, 'CHPM': 1.17,
+    'SAIB': 1.15, 'SAIW': 1.15, 'SCTM': 1.15,
+    'MANUAL': 1.17, 'MAN': 1.17, 'MNHD': 1.17,
+    'BKMC': 1.17, 'COCT': 1.17, 'CSKM': 1.17, 'CFSM': 1.17, 'PPMC': 1.17, 'CLCM': 1.17,
+    'BTPC': 1.15, 'DECT': 1.15, 'SDEC': 1.15, 'MKPT': 1.15, 'HSMC': 1.15, 'RLFM': 1.15,
+    'SPMC': 1.15, 'SPMC-1': 1.15, 'TFLM': 1.15, 'WDMC': 1.15, 'EMBM': 1.15,
+    'MMDM': 1.18, 'GFIR': 1.17, 'GHGM': 1.15
+  };
+
+  function getMachineAllowance(machineCode) {
+    var k = cleanStr(machineCode).toUpperCase();
+    if (!k) return { factor: 1, matched: false, code: '' };
+    if (MACHINE_ALLOWANCE[k]) return { factor: MACHINE_ALLOWANCE[k], matched: true, code: k };
+    // Try stripping spaces or matching prefix like "Manual ..."
+    if (k.indexOf('MANUAL') === 0) return { factor: 1.17, matched: true, code: 'MANUAL' };
+    var firstTok = k.split(/[\s\/(]+/)[0];
+    if (MACHINE_ALLOWANCE[firstTok]) return { factor: MACHINE_ALLOWANCE[firstTok], matched: true, code: firstTok };
+    return { factor: 1, matched: false, code: k };
+  }
+
+  function calcAceTotal(rows, bundlingMin, allowanceFactor) {
+    var rawSam = sumGsdSam(rows);
+    var bundling = num(bundlingMin);
+    var allow = num(allowanceFactor);
+    if (!allow || allow <= 0) allow = 1;
+    var subtotal = roundN(rawSam + bundling, 4);
+    var totalSam = roundN(subtotal * allow, 4);
+    return { rawSam: rawSam, bundling: roundN(bundling, 4), subtotal: subtotal, allowance: allow, totalSam: totalSam };
+  }
 
   var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -507,7 +632,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         desc = cleanStr(cols[2]);
         sam = num(cols[3]);
       }
-      rows.push({ code: code, freq: freq || 1, desc: desc, tmu: roundN(tmu, 3), sam: roundN(sam, 4) });
+      var fq = freq || 1;
+      var uTmu = fq > 0 ? roundN(tmu / fq, 3) : roundN(tmu, 3);
+      rows.push({ code: code, freq: fq, desc: desc, unitTmu: uTmu, tmu: roundN(tmu, 3), sam: roundN(sam, 4) });
     }
     return rows;
   }
@@ -629,8 +756,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     var gsdAfterSum = 0;
     var blocks = getGsdBlocks(item);
     blocks.forEach(function (blk) {
-      gsdBeforeSum += sumGsdSam(blk.before);
-      gsdAfterSum += sumGsdSam(blk.after);
+      var allow = num(blk.allowance) || 1;
+      gsdBeforeSum += calcAceTotal(blk.before, blk.bundlingBefore, allow).totalSam;
+      gsdAfterSum += calcAceTotal(blk.after, blk.bundlingAfter, allow).totalSam;
     });
     gsdBeforeSum = roundN(gsdBeforeSum, 4);
     gsdAfterSum = roundN(gsdAfterSum, 4);
@@ -1001,31 +1129,42 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (item && item.gsdMode === 'combine' && ops.length > 1) {
       var allBefore = [];
       var opLabels = [];
+      var sumBundB = 0;
       ops.forEach(function (o, i) {
         var lbl = o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1));
         opLabels.push(lbl);
+        sumBundB += num(o.bundlingBefore);
         (o.gsdBefore || []).forEach(function (r) { allBefore.push(r); });
       });
+      var primaryAllow = getMachineAllowance(ops[0] && ops[0].machineBefore).factor;
       return [{
         id: 'combined',
         label: 'Combined ' + opLabels.join(' + '),
         before: allBefore,
-        after: item.gsdAfterCombined || []
+        after: item.gsdAfterCombined || [],
+        bundlingBefore: roundN(sumBundB, 4),
+        bundlingAfter: num(item.bundlingAfterCombined),
+        allowance: primaryAllow
       }];
     }
-    var hasOpGsd = ops.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length); });
+    var hasOpGsd = ops.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length) || num(o.bundlingBefore) > 0 || num(o.bundlingAfter) > 0; });
     if (hasOpGsd) {
       return ops.map(function (o, i) {
         var lbl = (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1)))
           + (o.code ? (' · ' + o.code) : '')
           + (o.desc ? (' — ' + o.desc.slice(0, 42)) : '');
+        var allow = getMachineAllowance(o.machineBefore).factor;
         return {
           id: 'op_' + i,
           label: lbl,
           opnNo: o.opnNo || '',
           code: o.code || '',
           desc: o.desc || '',
+          machineBefore: o.machineBefore || '',
           smv: num(o.smv),
+          allowance: allow,
+          bundlingBefore: num(o.bundlingBefore),
+          bundlingAfter: num(o.bundlingAfter),
           before: o.gsdBefore || [],
           after: o.gsdAfter || []
         };
@@ -1033,9 +1172,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     if (item && item.gsdBlocks && item.gsdBlocks.length) return item.gsdBlocks;
     var lbl0 = ops[0] && ops[0].opnNo ? ('OPN ' + ops[0].opnNo) : 'OPN 1';
+    var allow0 = getMachineAllowance(ops[0] && ops[0].machineBefore).factor;
     return [{
       id: 'blk_0',
       label: lbl0,
+      allowance: allow0,
+      bundlingBefore: num(ops[0] && ops[0].bundlingBefore),
+      bundlingAfter: num(ops[0] && ops[0].bundlingAfter),
       before: (item && item.gsdBefore) || [],
       after: (item && item.gsdAfter) || []
     }];
@@ -1516,6 +1659,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
   return {
     DEFAULT_CONFIG: DEFAULT_CONFIG,
+    ACE_CODE_LIB: ACE_CODE_LIB,
+    MACHINE_ALLOWANCE: MACHINE_ALLOWANCE,
+    lookupAceCode: lookupAceCode,
+    getMachineAllowance: getMachineAllowance,
+    calcAceTotal: calcAceTotal,
     pad: pad,
     cleanStr: cleanStr,
     num: num,
@@ -1604,7 +1752,7 @@ window.KZ_I18N = {
     secHeader: '1. Thông tin chung',
     secOps: '2. Công đoạn & Mã hàng áp dụng (có tra cứu SAM Saving)',
     secEvidence: '3. Hiện trạng, Hình ảnh & Video Trước / Sau',
-    secGsd: '4. Phân tích thao tác GSD (Trước / Sau)',
+    secGsd: '4. Phân tích thao tác ACE (Trước / Sau)',
     secImpact: '5. Hiệu quả 6 tháng & Xếp loại khen thưởng',
 
     fProjectName: 'Tên dự án Kaizen *',
@@ -1662,15 +1810,15 @@ window.KZ_I18N = {
     gsdAllTab: '📊 Tất cả & So sánh Diff',
     gsdModeCombine: '🔗 Gộp thành 1 CĐ sau Kaizen',
     gsdModeSeparate: '📑 Giữ riêng từng CĐ',
-    gsdCombinedAfterTitle: 'GSD Sau Kaizen (Đã gộp {ops})',
-    gsdCombinedHint: 'Bên trái: dán GSD Trước của từng CĐ · Bên phải: dán 1 bảng GSD Sau đã gộp.',
+    gsdCombinedAfterTitle: 'ACE Sau Kaizen (Đã gộp {ops})',
+    gsdCombinedHint: 'Bên trái: dán ACE Trước của từng CĐ · Bên phải: chuyển sang Sau rồi xóa/thêm mã ACE.',
     gsdAddBlock: '+ Thêm khối CĐ',
     gsdRemovedOp: 'ĐÃ BỎ CĐ',
     styleQtyTitle: 'Tổng hợp Sản lượng 6 tháng theo Mã hàng áp dụng',
     styleQtyFromPlan: '✓ Tự động từ SAM Saving Plan',
     styleQtyManual: '⚠ Nhập tay (chưa có trong Plan)',
     styleQtyTotal: 'Tổng Sản lượng 6 tháng:',
-    gsdDiffTitle: 'So sánh mã GSD (Đỏ = Bỏ đi · Xanh = Thêm mới · Vàng = Thay đổi)',
+    gsdDiffTitle: 'So sánh mã ACE (Đỏ = Bỏ đi · Xanh = Thêm mới · Vàng = Thay đổi)',
     gsdRemoved: 'Bỏ',
     gsdAdded: 'Thêm',
     gsdModified: 'Sửa',
@@ -1678,12 +1826,20 @@ window.KZ_I18N = {
     addImgBefore: '📷 Thêm ảnh Trước',
     addImgAfter: '📷 Thêm ảnh Sau',
 
-    gsdBefore: 'GSD Trước Kaizen',
-    gsdAfter: 'GSD Sau Kaizen',
-    gsdPastePh: 'Dán bảng từ Excel/GSD (Code [Tab] Freq [Tab] Description [Tab] TMU [Tab] SAM)...',
+    gsdBefore: 'ACE Trước Kaizen',
+    gsdAfter: 'ACE Sau Kaizen',
+    gsdPastePh: 'Dán bảng từ Excel/ACE (Code [Tab] Freq [Tab] Description [Tab] TMU [Tab] SAM)...',
     gsdApply: 'Áp dụng bảng dán',
     gsdClear: 'Xóa bảng',
-    gsdTotal: 'Tổng SAM GSD:',
+    gsdTotal: 'Tổng SAM ACE:',
+    acePopulateAfter: '→ Chuyển sang Sau',
+    aceBundling: 'Bundling (phút)',
+    aceAllowance: 'Allowance',
+    aceNoMachAllow: 'Chưa chọn máy (×1.00)',
+    aceAddCodePh: 'Chọn mã ACE từ thư viện (VD: OM2H, AAPT, F)...',
+    aceAddBtn: '+ Thêm mã',
+    aceWarnMismatch: 'Cảnh báo: Tổng SAM ACE Trước ({ace}) khác SMV công đoạn Trước ({smv}) — chênh lệch {diff} phút. Kiểm tra lại Bundling, Allowance hoặc bảng mã ACE.',
+    aceMatchOk: '✓ Khớp SMV công đoạn Trước ({smv})',
 
     fSamBefore: 'SAM Trước (phút)',
     fSamAfter: 'SAM Sau (phút)',
@@ -1864,7 +2020,7 @@ window.KZ_I18N = {
     secHeader: '1. General Information',
     secOps: '2. Operations & Styles Applied (with SAM Saving lookup)',
     secEvidence: '3. Problem Statement, Photos & Videos (Before / After)',
-    secGsd: '4. GSD Motion Analysis (Before / After)',
+    secGsd: '4. ACE Motion Analysis (Before / After)',
     secImpact: '5. 6-Month Impact & Reward Classification',
 
     fProjectName: 'Kaizen Project Name *',
@@ -1922,15 +2078,15 @@ window.KZ_I18N = {
     gsdAllTab: '📊 All & Diff View',
     gsdModeCombine: '🔗 Combine into 1 After OPN',
     gsdModeSeparate: '📑 Keep separate per OPN',
-    gsdCombinedAfterTitle: 'GSD After Kaizen (Combined {ops})',
-    gsdCombinedHint: 'Left: paste Before GSD for each OPN · Right: paste 1 Combined After GSD.',
+    gsdCombinedAfterTitle: 'ACE After Kaizen (Combined {ops})',
+    gsdCombinedHint: 'Left: paste Before ACE for each OPN · Right: populate to After then remove/add ACE codes.',
     gsdAddBlock: '+ Add OPN Block',
     gsdRemovedOp: 'REMOVED',
     styleQtyTitle: '6-Month Quantity Breakdown by Applicable Styles',
     styleQtyFromPlan: '✓ Auto from SAM Saving Plan',
     styleQtyManual: '⚠ Manual entry (not in Plan)',
     styleQtyTotal: 'Total Qty 6 Months:',
-    gsdDiffTitle: 'GSD Code Diff (Red = Removed · Green = Added · Yellow = Modified)',
+    gsdDiffTitle: 'ACE Code Diff (Red = Removed · Green = Added · Yellow = Modified)',
     gsdRemoved: 'Removed',
     gsdAdded: 'Added',
     gsdModified: 'Modified',
@@ -1938,12 +2094,20 @@ window.KZ_I18N = {
     addImgBefore: '📷 Add Before Photo',
     addImgAfter: '📷 Add After Photo',
 
-    gsdBefore: 'GSD Before Kaizen',
-    gsdAfter: 'GSD After Kaizen',
-    gsdPastePh: 'Paste rows from Excel/GSD (Code [Tab] Freq [Tab] Description [Tab] TMU [Tab] SAM)...',
+    gsdBefore: 'ACE Before Kaizen',
+    gsdAfter: 'ACE After Kaizen',
+    gsdPastePh: 'Paste rows from Excel/ACE (Code [Tab] Freq [Tab] Description [Tab] TMU [Tab] SAM)...',
     gsdApply: 'Apply pasted rows',
     gsdClear: 'Clear table',
-    gsdTotal: 'GSD Total SAM:',
+    gsdTotal: 'ACE Total SAM:',
+    acePopulateAfter: '→ Populate to After',
+    aceBundling: 'Bundling (min)',
+    aceAllowance: 'Allowance',
+    aceNoMachAllow: 'No machine (×1.00)',
+    aceAddCodePh: 'Pick ACE code from library (e.g. OM2H, AAPT, F)...',
+    aceAddBtn: '+ Add code',
+    aceWarnMismatch: 'Warning: ACE Before Total SAM ({ace}) does not match Opn SMV Before ({smv}) — diff {diff} min. Check Bundling, Allowance, or ACE rows.',
+    aceMatchOk: '✓ Matches Opn SMV Before ({smv})',
 
     fSamBefore: 'SAM Before (min)',
     fSamAfter: 'SAM After (min)',
@@ -2376,18 +2540,29 @@ window.KZExport = (function () {
     ws.addRow(['Cost Saving 3M (USD)', m.costUsd, 'Counter Check Tier', m.counterCheck]);
     ws.addRow(['Communicate PDN (+5M)', m.commPdnLabel, 'Convert New SAM (+6M)', m.convertSamLabel]);
 
-    if ((it.gsdBefore && it.gsdBefore.length) || (it.gsdAfter && it.gsdAfter.length)) {
-      ws.addRow([]);
-      ws.addRow(['GSD BEFORE', '', '', '', 'GSD AFTER', '', '', '']);
-      ws.lastRow.eachCell(function (c) { c.fill = SUB_FILL; c.font = { bold: true }; });
-      ws.addRow(['Code', 'Freq', 'Description', 'SAM', 'Code', 'Freq', 'Description', 'SAM']);
-      ws.lastRow.eachCell(function (c) { c.fill = HEADER_FILL; c.font = HEADER_FONT; });
-      var maxG = Math.max((it.gsdBefore || []).length, (it.gsdAfter || []).length);
-      for (var i = 0; i < maxG; i++) {
-        var gb = (it.gsdBefore || [])[i] || {};
-        var ga = (it.gsdAfter || [])[i] || {};
-        ws.addRow([gb.code || '', gb.freq || '', gb.desc || '', gb.sam || '', ga.code || '', ga.freq || '', ga.desc || '', ga.sam || '']);
-      }
+    var blocks = C.getGsdBlocks(it);
+    var hasAce = blocks.some(function (b) { return (b.before && b.before.length) || (b.after && b.after.length); });
+    if (hasAce) {
+      blocks.forEach(function (blk) {
+        if (!(blk.before && blk.before.length) && !(blk.after && blk.after.length)) return;
+        var allow = C.num(blk.allowance) || 1;
+        var totB = C.calcAceTotal(blk.before, blk.bundlingBefore, allow);
+        var totA = C.calcAceTotal(blk.after, blk.bundlingAfter, allow);
+        ws.addRow([]);
+        ws.addRow(['ACE BEFORE (' + blk.label + ')', '', '', '', 'ACE AFTER (' + blk.label + ')', '', '', '']);
+        ws.lastRow.eachCell(function (c) { c.fill = SUB_FILL; c.font = { bold: true }; });
+        ws.addRow(['Code', 'Freq', 'Description', 'SAM', 'Code', 'Freq', 'Description', 'SAM']);
+        ws.lastRow.eachCell(function (c) { c.fill = HEADER_FILL; c.font = HEADER_FONT; });
+        var maxG = Math.max((blk.before || []).length, (blk.after || []).length);
+        for (var i = 0; i < maxG; i++) {
+          var gb = (blk.before || [])[i] || {};
+          var ga = (blk.after || [])[i] || {};
+          ws.addRow([gb.code || '', gb.freq || '', gb.desc || '', gb.sam || '', ga.code || '', ga.freq || '', ga.desc || '', ga.sam || '']);
+        }
+        ws.addRow(['Bundling', '', '', totB.bundling, 'Bundling', '', '', totA.bundling]);
+        ws.addRow(['Allowance (×' + allow.toFixed(2) + ')', '', 'Total ACE SAM', totB.totalSam, 'Allowance (×' + allow.toFixed(2) + ')', '', 'Total ACE SAM', totA.totalSam]);
+        ws.lastRow.font = { bold: true };
+      });
     }
 
     ws.columns = [{ width: 22 }, { width: 24 }, { width: 32 }, { width: 16 }, { width: 22 }, { width: 16 }, { width: 32 }, { width: 12 }];
@@ -3261,7 +3436,7 @@ window.KZExport = (function () {
       kaizenDate: C.todayIso(),
       employees: [{ id: S.user.id || '', name: S.user.name || '' }],
       benefits: { productivity: true, costSaving: true, others: false },
-      operations: [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [], gsdBefore: [], gsdAfter: [] }],
+      operations: [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [], gsdBefore: [], gsdAfter: [], bundlingBefore: '', bundlingAfter: '' }],
       styles: [],
       styleQtys: {},
       problemStatement: '',
@@ -3273,6 +3448,7 @@ window.KZExport = (function () {
       imagesAfter: [],
       gsdMode: 'separate',
       gsdAfterCombined: [],
+      bundlingAfterCombined: '',
       gsdBefore: [],
       gsdAfter: [],
       samBefore: '',
@@ -3286,6 +3462,15 @@ window.KZExport = (function () {
     };
   }
 
+  function fillAceDatalist() {
+    var dl = $('dlAceCodes');
+    if (!dl) return;
+    dl.innerHTML = C.ACE_CODE_LIB.map(function (c) {
+      var lbl = c.code + ' (' + c.tmu + ' TMU) — ' + c.desc + (c.descVi ? (' / ' + c.descVi) : '');
+      return '<option value="' + esc(c.code) + '">' + esc(lbl) + '</option>';
+    }).join('');
+  }
+
   /* ---- Language & Header Sync ---- */
   function applyLang() {
     document.documentElement.lang = S.lang;
@@ -3295,6 +3480,7 @@ window.KZExport = (function () {
     [].forEach.call(document.querySelectorAll('.lang button'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-lang') === S.lang);
     });
+    fillAceDatalist();
     renderRoleBar();
     renderTabs();
     updateStatusBar();
@@ -3530,37 +3716,83 @@ window.KZExport = (function () {
       + '<div class="dropzone" id="dzAfter" tabindex="0" style="margin-top:8px"><div class="row"><button type="button" class="sm" id="btnImgA">' + esc(t('addImgAfter')) + '</button><span class="small muted">' + esc(t('pasteImgHint')) + '</span><input type="file" id="inImgA" accept="image/*" multiple hidden></div><div class="thumbs" id="thAfter"></div></div></div>');
     html.push('</div></div>');
 
-    // Section 4: Clear Visual GSD Analysis (Combine-into-1-After OR Separate per OPN — no hidden tabs)
+    // Section 4: Clear Visual ACE Analysis (Library + Populate to After + Bundling + Machine Allowance + SMV Mismatch Warning)
     var opsLen = f.operations.length;
     if (!f.gsdMode) f.gsdMode = (opsLen > 1 && f.kaizenType === 'Combine OPN') ? 'combine' : 'separate';
     if (!Array.isArray(f.gsdAfterCombined)) f.gsdAfterCombined = [];
+    if (f.bundlingAfterCombined === undefined) f.bundlingAfterCombined = '';
     var isComb = opsLen > 1 && f.gsdMode === 'combine';
 
     function opBannerHtml(o, i) {
       var maLbl = o.machineAfter === '__OTHER__' ? (o.machineAfterOther || 'Other') : (o.machineAfter || '');
+      var allowInfo = C.getMachineAllowance(o.machineBefore);
       var mcBadge = (o.machineBefore || maLbl) ? ('<span class="tag t-mute">' + esc((o.machineBefore || '—') + ' → ' + (maLbl || '—')) + '</span>') : '';
+      var allowBadge = allowInfo.matched
+        ? ('<span class="tag t-info">' + esc(t('aceAllowance')) + ': ×' + allowInfo.factor.toFixed(2) + ' (' + esc(allowInfo.code) + ')</span>')
+        : ('<span class="tag t-mute">' + esc(t('aceNoMachAllow')) + '</span>');
       return '<div class="row" style="margin-bottom:6px;padding:6px 10px;border-radius:8px;background:var(--sel);border:1px solid var(--line)">'
         + '<span class="tag t-info"><b>' + esc(o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1))) + '</b></span>'
         + (o.code ? ('<b>' + esc(o.code) + '</b>') : '<span class="muted small">(no code)</span>')
         + '<span class="small" style="flex:1">' + esc(o.desc || '') + '</span>'
         + mcBadge
+        + allowBadge
         + '<span class="tag t-ok">SMV: <b>' + C.num(o.smv).toFixed(4) + '</b></span>'
         + '</div>';
     }
 
-    function gsdBoxHtml(boxId, title, rows) {
-      var total = C.sumGsdSam(rows);
+    function smvWarnHtml(aceBeforeTotal, opSmv, hasRows) {
+      if (!hasRows || !(opSmv > 0)) return '';
+      var diff = C.roundN(aceBeforeTotal - opSmv, 4);
+      if (Math.abs(diff) > 0.005) {
+        var sign = diff > 0 ? '+' : '';
+        return '<div class="alert warn" style="margin-bottom:8px">⚠️ '
+          + esc(t('aceWarnMismatch', { ace: aceBeforeTotal.toFixed(4), smv: opSmv.toFixed(4), diff: sign + diff.toFixed(4) }))
+          + '</div>';
+      }
+      return '<div class="small" style="color:var(--ok);margin-bottom:6px;font-weight:600">'
+        + esc(t('aceMatchOk', { smv: opSmv.toFixed(4) }))
+        + '</div>';
+    }
+
+    function gsdBoxHtml(boxId, title, rows, bundlingVal, allowInfo, opts) {
+      opts = opts || {};
+      var tot = C.calcAceTotal(rows, bundlingVal, allowInfo.factor);
+      var breakdown = (tot.bundling > 0 || allowInfo.factor !== 1)
+        ? (' <span class="small muted">(' + tot.rawSam.toFixed(4) + (tot.bundling > 0 ? (' + ' + tot.bundling.toFixed(4)) : '') + ' × ' + allowInfo.factor.toFixed(2) + ')</span>')
+        : '';
       var tbl = rows && rows.length
-        ? '<div class="scroll" style="max-height:170px;margin-top:6px"><table><thead><tr><th>Code</th><th class="n">Freq</th><th>Description</th><th class="n">TMU</th><th class="n">SAM</th></tr></thead><tbody>'
-          + rows.map(function (r) {
-            return '<tr><td>' + esc(r.code) + '</td><td class="n">' + r.freq + '</td><td>' + esc(r.desc) + '</td><td class="n">' + r.tmu + '</td><td class="n">' + r.sam + '</td></tr>';
+        ? '<div class="scroll" style="max-height:210px;margin-top:6px"><table><thead><tr><th>Code</th><th class="n" style="width:60px">Freq</th><th>Description</th><th class="n">TMU</th><th class="n">SAM</th><th style="width:30px"></th></tr></thead><tbody>'
+          + rows.map(function (r, ri) {
+            return '<tr><td><b>' + esc(r.code) + '</b></td>'
+              + '<td class="n"><input type="number" step="1" min="0" data-gfreq="' + boxId + ':' + ri + '" value="' + C.num(r.freq) + '" style="width:52px;padding:2px 4px;text-align:right"></td>'
+              + '<td class="small">' + esc(r.desc) + '</td>'
+              + '<td class="n">' + r.tmu + '</td>'
+              + '<td class="n">' + r.sam + '</td>'
+              + '<td><button type="button" class="sm bad" data-grm="' + boxId + ':' + ri + '" style="padding:1px 6px" title="Remove">✕</button></td></tr>';
           }).join('') + '</tbody></table></div>'
         : '';
-      return '<div style="margin-bottom:10px"><div class="row" style="margin-bottom:4px"><b class="small" style="color:var(--accent)">' + esc(title) + '</b> <span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + total.toFixed(4) + '</span></div>'
+      var addBar = '<div class="row" style="margin-top:6px;gap:6px">'
+        + '<input data-gadd-code="' + boxId + '" list="dlAceCodes" placeholder="' + esc(t('aceAddCodePh')) + '" style="flex:1;min-width:140px">'
+        + '<input type="number" step="1" min="1" data-gadd-freq="' + boxId + '" value="1" title="Freq" style="width:58px;text-align:right">'
+        + '<button type="button" class="sm primary" data-gadd-btn="' + boxId + '">' + esc(t('aceAddBtn')) + '</button>'
+        + '</div>';
+      return '<div style="margin-bottom:10px">'
+        + '<div class="row" style="margin-bottom:4px;flex-wrap:wrap">'
+        + '<b class="small" style="color:var(--accent)">' + esc(title) + '</b> '
+        + '<span class="tag ' + (opts.isAfter ? 't-ok' : 't-info') + '">' + esc(t('gsdTotal')) + ' <b>' + tot.totalSam.toFixed(4) + '</b></span>'
+        + breakdown
+        + '</div>'
         + '<textarea data-gp="' + boxId + '" rows="2" placeholder="' + esc(t('gsdPastePh')) + '"></textarea>'
-        + '<div class="row" style="margin-top:4px"><button type="button" class="sm" data-gapp="' + boxId + '">' + esc(t('gsdApply')) + '</button>'
-        + '<button type="button" class="sm" data-gclr="' + boxId + '">' + esc(t('gsdClear')) + '</button></div>'
-        + tbl + '</div>';
+        + '<div class="row" style="margin-top:5px;flex-wrap:wrap;gap:6px">'
+        + '<button type="button" class="sm" data-gapp="' + boxId + '">' + esc(t('gsdApply')) + '</button>'
+        + '<button type="button" class="sm" data-gclr="' + boxId + '">' + esc(t('gsdClear')) + '</button>'
+        + (opts.popTarget ? ('<button type="button" class="sm primary" data-gpop="' + boxId + '">' + esc(t('acePopulateAfter')) + '</button>') : '')
+        + '<label class="small muted" style="display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-weight:600">'
+        + esc(t('aceBundling')) + ':'
+        + '<input type="number" step="0.001" min="0" data-gbund="' + boxId + '" value="' + esc(bundlingVal === '' || bundlingVal === undefined ? '' : bundlingVal) + '" placeholder="0.000" style="width:78px;padding:3px 6px;text-align:right">'
+        + '</label>'
+        + '</div>'
+        + tbl + addBar + '</div>';
     }
 
     html.push('<div class="card"><h2>' + esc(t('secGsd'))
@@ -3574,27 +3806,41 @@ window.KZExport = (function () {
 
     if (isComb) {
       var opNames = f.operations.map(function (o, i) { return o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1)); }).join(' + ');
-      var sumBeforeAll = 0;
-      f.operations.forEach(function (o) { sumBeforeAll += C.sumGsdSam(o.gsdBefore); });
+      var sumBeforeAll = 0, sumOpSmvAll = 0, hasAnyBefore = false;
+      f.operations.forEach(function (o) {
+        var ai = C.getMachineAllowance(o.machineBefore);
+        sumBeforeAll += C.calcAceTotal(o.gsdBefore, o.bundlingBefore, ai.factor).totalSam;
+        sumOpSmvAll += C.num(o.smv);
+        if (o.gsdBefore && o.gsdBefore.length) hasAnyBefore = true;
+      });
+      var primaryAllow = C.getMachineAllowance(f.operations[0] && f.operations[0].machineBefore);
+      var combAfterTot = C.calcAceTotal(f.gsdAfterCombined, f.bundlingAfterCombined, primaryAllow.factor);
       html.push('<div class="muted small" style="margin-bottom:8px">' + esc(t('gsdCombinedHint')) + '</div>');
+      html.push(smvWarnHtml(C.roundN(sumBeforeAll, 4), C.roundN(sumOpSmvAll, 4), hasAnyBefore));
       html.push('<div class="grid2">');
       // Left column: ALL Before operations stacked visibly
-      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>BEFORE (' + esc(opNames) + ')</b><span class="grow"></span><span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + C.roundN(sumBeforeAll, 4).toFixed(4) + '</span></div>'
+      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>BEFORE (' + esc(opNames) + ')</b><span class="grow"></span>'
+        + '<button type="button" class="sm primary" data-gpop="COMB_ALL">' + esc(t('acePopulateAfter')) + '</button> '
+        + '<span class="tag t-info">' + esc(t('gsdTotal')) + ' ' + C.roundN(sumBeforeAll, 4).toFixed(4) + '</span></div>'
         + f.operations.map(function (o, i) {
-          return opBannerHtml(o, i) + gsdBoxHtml('B:' + i, t('gsdBefore') + ' (' + (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1))) + ')', o.gsdBefore);
+          var ai = C.getMachineAllowance(o.machineBefore);
+          return opBannerHtml(o, i) + gsdBoxHtml('B:' + i, t('gsdBefore') + ' (' + (o.opnNo ? ('OPN ' + o.opnNo) : ('OPN ' + (i + 1))) + ')', o.gsdBefore, o.bundlingBefore, ai, {});
         }).join('') + '</div>');
-      // Right column: ONE single Combined After box
-      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>AFTER (' + esc(opNames) + ')</b><span class="grow"></span><span class="tag t-ok">' + esc(t('gsdTotal')) + ' ' + C.sumGsdSam(f.gsdAfterCombined).toFixed(4) + '</span></div>'
-        + gsdBoxHtml('COMB_A', t('gsdCombinedAfterTitle', { ops: opNames }), f.gsdAfterCombined)
+      // Right column: ONE single Combined After box (same allowance as primary Before op)
+      html.push('<div class="mbox"><div class="row" style="margin-bottom:8px"><b>AFTER (' + esc(opNames) + ')</b><span class="grow"></span><span class="tag t-ok">' + esc(t('gsdTotal')) + ' ' + combAfterTot.totalSam.toFixed(4) + '</span></div>'
+        + gsdBoxHtml('COMB_A', t('gsdCombinedAfterTitle', { ops: opNames }), f.gsdAfterCombined, f.bundlingAfterCombined, primaryAllow, { isAfter: true })
         + '</div>');
       html.push('</div>');
     } else {
-      // Separate mode: show every operation cleanly stacked (Before | After side-by-side)
+      // Separate mode: show every operation cleanly stacked (Before | After side-by-side, After takes same allowance as Before)
       f.operations.forEach(function (o, i) {
+        var allowInfo = C.getMachineAllowance(o.machineBefore);
+        var totB = C.calcAceTotal(o.gsdBefore, o.bundlingBefore, allowInfo.factor);
         html.push('<div class="mbox" style="margin-bottom:10px">' + opBannerHtml(o, i)
+          + smvWarnHtml(totB.totalSam, C.num(o.smv), !!(o.gsdBefore && o.gsdBefore.length))
           + '<div class="grid2">'
-          + gsdBoxHtml('B:' + i, t('gsdBefore'), o.gsdBefore)
-          + gsdBoxHtml('A:' + i, t('gsdAfter'), o.gsdAfter)
+          + gsdBoxHtml('B:' + i, t('gsdBefore'), o.gsdBefore, o.bundlingBefore, allowInfo, { popTarget: true })
+          + gsdBoxHtml('A:' + i, t('gsdAfter'), o.gsdAfter, o.bundlingAfter, allowInfo, { isAfter: true })
           + '</div></div>');
       });
     }
@@ -3945,6 +4191,17 @@ window.KZExport = (function () {
         }
         refreshFormLiveCalcs();
       };
+      if (key === 'machineBefore' || key === 'smv') {
+        inp.onchange = function () {
+          var hasAce = f.operations.some(function (o) { return (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length); }) || (f.gsdAfterCombined && f.gsdAfterCombined.length);
+          if (hasAce) {
+            syncGsdTotalsToSam();
+            renderFormTab();
+          } else {
+            refreshFormLiveCalcs();
+          }
+        };
+      }
     });
     [].forEach.call(document.querySelectorAll('[data-rm-op]'), function (b) {
       b.onclick = function () {
@@ -3987,7 +4244,48 @@ window.KZExport = (function () {
       };
     });
 
-    // GSD mode switch (Combine into 1 After vs Separate) & paste apply/clear
+    // ACE mode switch (Combine into 1 After vs Separate), paste, populate, bundling, freq edit, remove & add from library
+    function getAceRowsByBox(boxId) {
+      if (boxId === 'COMB_A') return f.gsdAfterCombined;
+      var p = boxId.split(':');
+      var op = f.operations[Number(p[1])];
+      if (!op) return null;
+      var key = p[0] === 'B' ? 'gsdBefore' : 'gsdAfter';
+      if (!Array.isArray(op[key])) op[key] = [];
+      return op[key];
+    }
+    function setAceRowsByBox(boxId, rows) {
+      if (boxId === 'COMB_A') f.gsdAfterCombined = rows;
+      else {
+        var p = boxId.split(':');
+        var op = f.operations[Number(p[1])];
+        if (op) op[p[0] === 'B' ? 'gsdBefore' : 'gsdAfter'] = rows;
+      }
+    }
+    function syncGsdTotalsToSam() {
+      var tb = 0, ta = 0;
+      if (f.gsdMode === 'combine' && f.operations.length > 1) {
+        f.operations.forEach(function (o) {
+          var ai = C.getMachineAllowance(o.machineBefore);
+          tb += C.calcAceTotal(o.gsdBefore, o.bundlingBefore, ai.factor).totalSam;
+        });
+        var pAi = C.getMachineAllowance(f.operations[0] && f.operations[0].machineBefore);
+        ta = C.calcAceTotal(f.gsdAfterCombined, f.bundlingAfterCombined, pAi.factor).totalSam;
+      } else {
+        f.operations.forEach(function (o) {
+          var ai = C.getMachineAllowance(o.machineBefore);
+          tb += C.calcAceTotal(o.gsdBefore, o.bundlingBefore, ai.factor).totalSam;
+          ta += C.calcAceTotal(o.gsdAfter, o.bundlingAfter, ai.factor).totalSam;
+        });
+      }
+      if (tb > 0) f.samBefore = C.roundN(tb, 4);
+      var hasAfter = (f.gsdAfterCombined && f.gsdAfterCombined.length)
+        || C.num(f.bundlingAfterCombined) > 0
+        || f.operations.some(function (o) { return (o.gsdAfter && o.gsdAfter.length) || C.num(o.bundlingAfter) > 0; });
+      if (ta > 0 || hasAfter) {
+        f.samAfter = C.roundN(ta, 4);
+      }
+    }
     [].forEach.call(document.querySelectorAll('[data-gmode]'), function (b) {
       b.onclick = function () {
         f.gsdMode = b.getAttribute('data-gmode');
@@ -3995,30 +4293,55 @@ window.KZExport = (function () {
         renderFormTab();
       };
     });
-    function syncGsdTotalsToSam() {
-      var tb = 0, ta = 0;
-      if (f.gsdMode === 'combine' && f.operations.length > 1) {
-        f.operations.forEach(function (o) { tb += C.sumGsdSam(o.gsdBefore); });
-        ta = C.sumGsdSam(f.gsdAfterCombined);
-      } else {
-        f.operations.forEach(function (o) { tb += C.sumGsdSam(o.gsdBefore); ta += C.sumGsdSam(o.gsdAfter); });
-      }
-      if (tb > 0) f.samBefore = C.roundN(tb, 4);
-      if (ta > 0 || (f.gsdAfterCombined && f.gsdAfterCombined.length) || f.operations.some(function (o) { return o.gsdAfter && o.gsdAfter.length; })) {
-        f.samAfter = C.roundN(ta, 4);
-      }
-    }
     [].forEach.call(document.querySelectorAll('[data-gapp]'), function (b) {
       b.onclick = function () {
         var boxId = b.getAttribute('data-gapp');
         var taEl = document.querySelector('[data-gp="' + boxId + '"]');
         var parsed = C.parseGsdPaste(taEl ? taEl.value : '');
         if (!parsed.length) return;
-        if (boxId === 'COMB_A') f.gsdAfterCombined = parsed;
-        else {
-          var p = boxId.split(':');
-          var op = f.operations[Number(p[1])];
-          if (op) op[p[0] === 'B' ? 'gsdBefore' : 'gsdAfter'] = parsed;
+        setAceRowsByBox(boxId, parsed);
+        // Auto-populate After when pasting Before if After is still empty
+        if (boxId.indexOf('B:') === 0) {
+          var idxB = Number(boxId.split(':')[1]);
+          if (f.gsdMode === 'combine' && f.operations.length > 1) {
+            if (!f.gsdAfterCombined || !f.gsdAfterCombined.length) {
+              var allB = [];
+              f.operations.forEach(function (o) { (o.gsdBefore || []).forEach(function (r) { allB.push(Object.assign({}, r)); }); });
+              f.gsdAfterCombined = allB;
+            }
+          } else {
+            var opB = f.operations[idxB];
+            if (opB && (!opB.gsdAfter || !opB.gsdAfter.length)) {
+              opB.gsdAfter = parsed.map(function (r) { return Object.assign({}, r); });
+              if ((opB.bundlingAfter === '' || opB.bundlingAfter === undefined) && opB.bundlingBefore) {
+                opB.bundlingAfter = opB.bundlingBefore;
+              }
+            }
+          }
+        }
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gpop]'), function (b) {
+      b.onclick = function () {
+        var src = b.getAttribute('data-gpop');
+        if (src === 'COMB_ALL') {
+          var allB = [];
+          var sumBund = 0;
+          f.operations.forEach(function (o) {
+            (o.gsdBefore || []).forEach(function (r) { allB.push(Object.assign({}, r)); });
+            sumBund += C.num(o.bundlingBefore);
+          });
+          f.gsdAfterCombined = allB;
+          if (sumBund > 0) f.bundlingAfterCombined = C.roundN(sumBund, 4);
+        } else if (src.indexOf('B:') === 0) {
+          var idxP = Number(src.split(':')[1]);
+          var opP = f.operations[idxP];
+          if (opP) {
+            opP.gsdAfter = (opP.gsdBefore || []).map(function (r) { return Object.assign({}, r); });
+            opP.bundlingAfter = opP.bundlingBefore || '';
+          }
         }
         syncGsdTotalsToSam();
         renderFormTab();
@@ -4026,15 +4349,90 @@ window.KZExport = (function () {
     });
     [].forEach.call(document.querySelectorAll('[data-gclr]'), function (b) {
       b.onclick = function () {
-        var boxId = b.getAttribute('data-gclr');
-        if (boxId === 'COMB_A') f.gsdAfterCombined = [];
+        setAceRowsByBox(b.getAttribute('data-gclr'), []);
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gbund]'), function (inp) {
+      inp.onchange = function () {
+        var boxId = inp.getAttribute('data-gbund');
+        var val = inp.value === '' ? '' : C.num(inp.value);
+        if (boxId === 'COMB_A') f.bundlingAfterCombined = val;
         else {
           var p = boxId.split(':');
           var op = f.operations[Number(p[1])];
-          if (op) op[p[0] === 'B' ? 'gsdBefore' : 'gsdAfter'] = [];
+          if (op) op[p[0] === 'B' ? 'bundlingBefore' : 'bundlingAfter'] = val;
         }
         syncGsdTotalsToSam();
         renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gfreq]'), function (inp) {
+      inp.onchange = function () {
+        var parts = inp.getAttribute('data-gfreq').split(':');
+        var boxId = parts.length === 3 ? (parts[0] + ':' + parts[1]) : parts[0];
+        var ri = Number(parts[parts.length - 1]);
+        var rows = getAceRowsByBox(boxId);
+        if (!rows || !rows[ri]) return;
+        var r = rows[ri];
+        var oldFreq = C.num(r.freq) || 1;
+        var uTmu = r.unitTmu !== undefined ? C.num(r.unitTmu) : (oldFreq > 0 ? C.roundN(C.num(r.tmu) / oldFreq, 3) : C.num(r.tmu));
+        if (!uTmu && r.code) {
+          var libHit = C.lookupAceCode(r.code);
+          if (libHit) uTmu = libHit.tmu;
+        }
+        var newFreq = Math.max(0, C.num(inp.value));
+        r.unitTmu = uTmu;
+        r.freq = newFreq;
+        r.tmu = C.roundN(uTmu * newFreq, 3);
+        r.sam = C.roundN(r.tmu * 0.0005, 4);
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    [].forEach.call(document.querySelectorAll('[data-grm]'), function (b) {
+      b.onclick = function () {
+        var parts = b.getAttribute('data-grm').split(':');
+        var boxId = parts.length === 3 ? (parts[0] + ':' + parts[1]) : parts[0];
+        var ri = Number(parts[parts.length - 1]);
+        var rows = getAceRowsByBox(boxId);
+        if (!rows) return;
+        rows.splice(ri, 1);
+        syncGsdTotalsToSam();
+        renderFormTab();
+      };
+    });
+    function addAceCodeToBox(boxId) {
+      var codeEl = document.querySelector('[data-gadd-code="' + boxId + '"]');
+      var freqEl = document.querySelector('[data-gadd-freq="' + boxId + '"]');
+      var rawCode = C.cleanStr(codeEl ? codeEl.value : '');
+      if (!rawCode) return;
+      var freq = Math.max(1, C.num(freqEl ? freqEl.value : 1) || 1);
+      var hit = C.lookupAceCode(rawCode);
+      var unitTmu = hit ? hit.tmu : 0;
+      var tmu = C.roundN(unitTmu * freq, 3);
+      var sam = C.roundN(tmu * 0.0005, 4);
+      var desc = hit ? (S.lang === 'vi' && hit.descVi ? (hit.desc + ' — ' + hit.descVi) : hit.desc) : rawCode;
+      var rows = getAceRowsByBox(boxId);
+      if (!rows) return;
+      rows.push({
+        code: hit ? hit.code : rawCode.toUpperCase(),
+        freq: freq,
+        desc: desc,
+        unitTmu: unitTmu,
+        tmu: tmu,
+        sam: sam
+      });
+      syncGsdTotalsToSam();
+      renderFormTab();
+    }
+    [].forEach.call(document.querySelectorAll('[data-gadd-btn]'), function (b) {
+      b.onclick = function () { addAceCodeToBox(b.getAttribute('data-gadd-btn')); };
+    });
+    [].forEach.call(document.querySelectorAll('[data-gadd-code]'), function (inp) {
+      inp.onkeydown = function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); addAceCodeToBox(inp.getAttribute('data-gadd-code')); }
       };
     });
 

@@ -297,18 +297,29 @@ window.KZExport = (function () {
     ws.addRow(['Cost Saving 3M (USD)', m.costUsd, 'Counter Check Tier', m.counterCheck]);
     ws.addRow(['Communicate PDN (+5M)', m.commPdnLabel, 'Convert New SAM (+6M)', m.convertSamLabel]);
 
-    if ((it.gsdBefore && it.gsdBefore.length) || (it.gsdAfter && it.gsdAfter.length)) {
-      ws.addRow([]);
-      ws.addRow(['GSD BEFORE', '', '', '', 'GSD AFTER', '', '', '']);
-      ws.lastRow.eachCell(function (c) { c.fill = SUB_FILL; c.font = { bold: true }; });
-      ws.addRow(['Code', 'Freq', 'Description', 'SAM', 'Code', 'Freq', 'Description', 'SAM']);
-      ws.lastRow.eachCell(function (c) { c.fill = HEADER_FILL; c.font = HEADER_FONT; });
-      var maxG = Math.max((it.gsdBefore || []).length, (it.gsdAfter || []).length);
-      for (var i = 0; i < maxG; i++) {
-        var gb = (it.gsdBefore || [])[i] || {};
-        var ga = (it.gsdAfter || [])[i] || {};
-        ws.addRow([gb.code || '', gb.freq || '', gb.desc || '', gb.sam || '', ga.code || '', ga.freq || '', ga.desc || '', ga.sam || '']);
-      }
+    var blocks = C.getGsdBlocks(it);
+    var hasAce = blocks.some(function (b) { return (b.before && b.before.length) || (b.after && b.after.length); });
+    if (hasAce) {
+      blocks.forEach(function (blk) {
+        if (!(blk.before && blk.before.length) && !(blk.after && blk.after.length)) return;
+        var allow = C.num(blk.allowance) || 1;
+        var totB = C.calcAceTotal(blk.before, blk.bundlingBefore, allow);
+        var totA = C.calcAceTotal(blk.after, blk.bundlingAfter, allow);
+        ws.addRow([]);
+        ws.addRow(['ACE BEFORE (' + blk.label + ')', '', '', '', 'ACE AFTER (' + blk.label + ')', '', '', '']);
+        ws.lastRow.eachCell(function (c) { c.fill = SUB_FILL; c.font = { bold: true }; });
+        ws.addRow(['Code', 'Freq', 'Description', 'SAM', 'Code', 'Freq', 'Description', 'SAM']);
+        ws.lastRow.eachCell(function (c) { c.fill = HEADER_FILL; c.font = HEADER_FONT; });
+        var maxG = Math.max((blk.before || []).length, (blk.after || []).length);
+        for (var i = 0; i < maxG; i++) {
+          var gb = (blk.before || [])[i] || {};
+          var ga = (blk.after || [])[i] || {};
+          ws.addRow([gb.code || '', gb.freq || '', gb.desc || '', gb.sam || '', ga.code || '', ga.freq || '', ga.desc || '', ga.sam || '']);
+        }
+        ws.addRow(['Bundling', '', '', totB.bundling, 'Bundling', '', '', totA.bundling]);
+        ws.addRow(['Allowance (×' + allow.toFixed(2) + ')', '', 'Total ACE SAM', totB.totalSam, 'Allowance (×' + allow.toFixed(2) + ')', '', 'Total ACE SAM', totA.totalSam]);
+        ws.lastRow.font = { bold: true };
+      });
     }
 
     ws.columns = [{ width: 22 }, { width: 24 }, { width: 32 }, { width: 16 }, { width: 22 }, { width: 16 }, { width: 32 }, { width: 12 }];
