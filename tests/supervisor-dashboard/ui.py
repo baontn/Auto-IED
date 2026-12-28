@@ -47,7 +47,7 @@ def fs(with_short=True):
          'k1.json': kz_item('k1', 'APPROVED', 'PU1', 'KP-0001.2026', 'Template cho tui sau', 'Hoa', 10, samB=2.0, samA=1.2, qty=60000, pdn=False, kd=160),
          'k2.json': kz_item('k2', 'APPROVED', 'PU1', 'KP-0002.2026', 'Doi may 2 kim', 'Lan', 25, samB=1.5, samA=1.4, qty=9000, pdn=True, kd=200),
          'k3.json': dict(kz_item('k3', 'SUBMITTED', 'PU1', '', 'Gop cong doan 12-13', 'Hoa', 5, sub=5), gsdBlocks=[{'id': 'b0', 'label': 'OPN 12', 'allowance': 1.1, 'before': [{'code': 'OM2H', 'freq': 1, 'desc': 'Lay 2 manh', 'sam': 0.0432}, {'code': 'DP1H', 'freq': 2, 'desc': 'Chuyen BTP', 'sam': 0.0288}], 'after': [{'code': 'OM2H', 'freq': 1, 'desc': 'Lay 2 manh', 'sam': 0.0432}, {'code': 'FSLD', 'freq': 1, 'desc': 'Gap doi', 'sam': 0.0264}]}],
-                       imagesBefore=['data:image/gif;base64,R0lGODlhAQABAAAAACw='], videosBefore=[{'label': 'Truoc', 'ref': 'media:truoc.mp4'}], videosAfter=[{'label': 'Sau', 'ref': 'https://example.invalid/sau.mp4'}, {'label': 'Sau 2', 'ref': 'vdir:2026/sau2.mp4'}]),
+                       imagesBefore=['data:image/gif;base64,R0lGODlhAQABAAAAACw='], videosBefore=[{'label': 'Truoc', 'ref': 'media:truoc.mp4'}], videosAfter=[{'label': 'Sau', 'ref': 'https://example.invalid/sau.mp4'}, {'label': 'Sau 2', 'ref': 'vdir:2026/sau2.mp4'}, {'label': 'Sau 3', 'ref': '\\\\\\\\server\\\\share\\\\sau3.mp4'}]),
          'k4.json': kz_item('k4', 'SUBMITTED', 'PU2', '', 'Giam thao tac gap ong', 'Mai', 1, sub=1),
          'k5.json': kz_item('k5', 'REVISION', 'PU1', '', 'Sua phieu', 'Lan', 3),
          'k6.json': kz_item('k6', 'REJECTED', 'PU2', '', 'Trung ma', 'Mai', 8),
@@ -162,11 +162,13 @@ with sync_playwright() as p:
     ev = txt(pg, '#dbody')
     check('detail shows the ACE codes before / after with removed, added counts and the SAM change', 'Mã ACE' in ev and 'OM2H' in ev and 'DP1H' in ev and 'FSLD' in ev and '-1 bỏ' in ev and '+1 thêm' in ev, ev[:600])
     pg.wait_for_selector('[data-imgs="Before"] img', timeout=3000)
-    check('the photo is shown and the 3 videos are listed (2 After, 1 Before)', pg.locator('[data-imgs="Before"] img').count() == 1 and pg.locator('[data-vid]').count() == 3)
+    check('the photo is shown and the 4 videos are listed (3 After, 1 Before)', pg.locator('[data-imgs="Before"] img').count() == 1 and pg.locator('[data-vid]').count() == 4)
     pg.click('[data-vid="Before:0"]'); pg.wait_for_selector('#dvid video', timeout=3000)
     check('a video stored as media: in data\\kaizen\\media plays inside the drawer', pg.get_attribute('#dvid video', 'src').startswith('blob:'))
     pg.click('[data-vid="After:0"]'); pg.wait_for_selector('#dvid video', timeout=3000)
     check('a video given as a web link plays from the link', pg.get_attribute('#dvid video', 'src') == 'https://example.invalid/sau.mp4')
+    pg.click('[data-vid="After:2"]'); pg.wait_for_selector('#dvid code', timeout=3000)
+    check('a video stored as a network path shows the path to copy and does not try to play', 'server' in txt(pg, '#dvid') and pg.locator('#dvid video').count() == 0, txt(pg, '#dvid'))
     pg.evaluate("(()=>{ window.showDirectoryPicker = async()=>{ throw new Error('cancel'); }; })()"); pg.click('[data-vid="After:1"]'); pg.wait_for_selector('#dvid .tag', timeout=3000)
     check('a video kept in the Kaizen video folder asks for that folder once; when not chosen it says which file is missing and how', 'sau2.mp4' in txt(pg, '#dvid') and 'thư mục video' in txt(pg, '#dvid'), txt(pg, '#dvid'))
     pg.fill('#dnote', 'Tot'); pg.click('[data-act="KZ:k3:APPROVED"]'); pg.wait_for_function("(()=>{const o=__FS.kaizen.items['k3.json']; const j=typeof o==='string'?JSON.parse(o):o; return j.status==='APPROVED'})()", timeout=5000); pg.wait_for_timeout(500)

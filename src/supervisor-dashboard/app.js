@@ -259,7 +259,12 @@ async function fillEvidence() {
 }
 async function playVideo(side, i) {
   var it = (S.d.kz || []).filter(function (x) { return x.id === S.dr.sel.slice(3); })[0], v = it && KZCore.getVideos(it, side)[i]; if (!v) return;
-  var host = $('dvid'); host.innerHTML = '<p class="muted small">' + esc(t('vidLoading')) + '</p>'; var u = await videoUrl(v.ref);
+  var host = $('dvid'), raw = String(v.ref || '').trim();
+  if (/^(file:|\\\\|[A-Za-z]:[\\\/]|\/)/.test(raw)) {                       // a plain path (network share / disk): the browser cannot read it from a page; give the path to copy and a link that works when this page is opened from a file
+    var href = /^file:/i.test(raw) ? raw : 'file:///' + raw.replace(/^\\\\/, '').replace(/\\/g, '/');
+    host.innerHTML = '<p class="small"><b>' + esc(v.label || t('kzVideo')) + '</b><br><code>' + esc(raw) + '</code></p><p class="muted small">' + esc(t('vidPath')) + '</p><a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(t('vidOpen')) + '</a>'; return;
+  }
+  host.innerHTML = '<p class="muted small">' + esc(t('vidLoading')) + '</p>'; var u = await videoUrl(v.ref);
   if (!u) { host.innerHTML = '<p class="tag t-warn" style="white-space:normal">' + esc(t('vidNotFound', [String(v.ref || '').replace(/^(media:|vdir:|vfile:)/, '')])) + '</p>'; return; }
   host.innerHTML = '<div class="small"><b>' + esc(v.label || t('kzVideo')) + '</b> · <a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t('vidOpen')) + '</a></div><video controls autoplay style="width:100%;max-height:360px;background:#000;border-radius:8px" src="' + esc(u) + '"></video>';
 }
