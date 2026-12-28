@@ -26,6 +26,11 @@ OPS = [{'opNo': 1, 'verA': 2, 'newSam': 1.5}, {'opNo': 2, 'verA': 3, 'newSam': 3
 SHORT = {'version': 1, 'at': iso(0), 'by': 'Cons', 'groups': [
     {'group': 'BT1M', 'need': 22, 'avail': 18, 'firstShort': day(1), 'pus': {'PU1': {'inUse': 9, 'prepped': 3, 'idle': 0}, 'PU2': {'inUse': 5, 'prepped': 0, 'idle': 2}}},
     {'group': 'SN2M', 'need': 40, 'avail': 43, 'pus': {'PU1': {'inUse': 24, 'prepped': 5, 'idle': 2}}}, {'group': 'OL5T', 'need': 15, 'avail': 20, 'pus': {'PU1': {'inUse': 8, 'prepped': 0, 'idle': 3}}}]}
+def kz_item(i, st, pu, kp, name, by, age, samB=0, samA=0, qty=0, sub=None, pdn=False, kd=None):
+    d = (now - datetime.timedelta(days=kd if kd is not None else age)).strftime('%Y-%m-%d')
+    o = {'id': i, 'status': st, 'pu': pu, 'kpNo': kp, 'projectName': name, 'createdBy': by, 'employees': [{'id': 'E' + i, 'name': by}], 'kaizenDate': d, 'updatedAt': iso(age), 'samBefore': samB, 'samAfter': samA, 'qty6m': qty, 'pdnCommunicated': pdn, 'remarks': ''}
+    if sub is not None: o['submittedAt'] = iso(sub)
+    return o
 def fs(with_short=True):
     prep = {'proposals': {}, 'reviews': {}, 'actions': {}}
     if with_short: prep['shortage.json'] = SHORT
@@ -35,6 +40,14 @@ def fs(with_short=True):
                      'c.json': {'style': 'LC-F', 'status': 'FAIL', 'pu': 'PU1', 'user': 'Hoa', 'savedAt': iso(2)}, 'd.json': {'style': 'LC-B', 'status': 'PASS', 'pu': 'PU2', 'user': 'Lan', 'savedAt': iso(1)}},
      'variations': {'v.json': {'style': 'LC-F', 'action': 'LAYOUT_TO_FIX', 'at': iso(3), 'by': 'Mai'}},
      'activity': {'2026-12.jsonl': json.dumps({'at': iso(1), 'user': 'Lan', 'action': 'CHECK', 'style': 'LC-B'}) + '\n'},
+     'kaizen': {'config.json': {}, 'items': {
+         'k1.json': kz_item('k1', 'APPROVED', 'PU1', 'KP-0001.2026', 'Template cho tui sau', 'Hoa', 10, samB=2.0, samA=1.2, qty=60000, pdn=False, kd=160),
+         'k2.json': kz_item('k2', 'APPROVED', 'PU1', 'KP-0002.2026', 'Doi may 2 kim', 'Lan', 25, samB=1.5, samA=1.4, qty=9000, pdn=True, kd=200),
+         'k3.json': kz_item('k3', 'SUBMITTED', 'PU1', '', 'Gop cong doan 12-13', 'Hoa', 5, sub=5),
+         'k4.json': kz_item('k4', 'SUBMITTED', 'PU2', '', 'Giam thao tac gap ong', 'Mai', 1, sub=1),
+         'k5.json': kz_item('k5', 'REVISION', 'PU1', '', 'Sua phieu', 'Lan', 3),
+         'k6.json': kz_item('k6', 'REJECTED', 'PU2', '', 'Trung ma', 'Mai', 8),
+         'k7.json': kz_item('k7', 'APPROVED', 'PU2', 'KP-0003.2026', 'Template ve sinh', 'Mai', 20, samB=3.0, samA=1.5, qty=40000, pdn=True, kd=20)}},
      'prep': prep,
      'sam_saving': {'styles': {'s1.json': {'styleKey': 'LC-P', 'style': 'LC-P', 'savedAt': at_wk(0, 15), 'savedBy': 'Hoa', 'summary': {'totalVerA': 10, 'totalFinal': 8, 'totalSaving': 2, 'savingPct': 20}, 'ops': OPS},
                                 'ops_old.json': {'styleKey': 'LC-OLD', 'style': 'LC-OLD', 'savedAt': (mon - datetime.timedelta(days=3)).isoformat(), 'savedBy': 'Lan', 'summary': {'totalVerA': 6, 'totalFinal': 5, 'totalSaving': 1}, 'ops': OPS[:2]}},
@@ -83,7 +96,8 @@ with sync_playwright() as p:
     check('the PU switch in the bar is remembered for the next start', pg.evaluate("localStorage.getItem('sd_pu')") == 'PU1')
     wk0 = txt(pg, '#ctl .wkt'); check('week picker shows the current week (Tuần N · dd/mm – dd/mm)', re.match(r'Tuần \d+ · \d\d/\d\d – \d\d/\d\d$', wk0) is not None, wk0)
     k = [re.sub(r'\s+', ' ', e) for e in pg.evaluate("[...document.querySelectorAll('.kpi')].map(t=>t.innerText)")]
-    check('3 tiles (Layout Check, Máy chuẩn bị, SAM Saving), no Shortage actions tile', len(k) == 3 and k[0].startswith('Layout Check') and k[1].startswith('Máy chuẩn bị') and k[2].startswith('SAM Saving'), str(k))
+    check('4 tiles (Layout Check, Máy chuẩn bị, SAM Saving, Kaizen), no Shortage actions tile', len(k) == 4 and k[0].startswith('Layout Check') and k[1].startswith('Máy chuẩn bị') and k[2].startswith('SAM Saving') and k[3].startswith('Kaizen'), str(k))
+    check('Kaizen tile (PU1): 2 approved, 1 waiting approval, 815 SAH saved, 1 Token/Quarterly', '2 đã duyệt' in k[3] and '1 chờ duyệt' in k[3] and '815 SAH' in k[3] and '1 Token/Quarterly' in k[3], k[3])
     check('LC tile: 1 failed this week (LC-F), 2 of 3 not done', re.search(r'\b1 không đạt \(tuần\)', k[0]) is not None and '33 % đã xong' in k[0] and '3 mã' in k[0], k[0])
     check('Prep tile: 4 machines short, 1 group short', k[1].count('4') >= 1 and '1 nhóm thiếu' in k[1] and 'máy thiếu' in k[1], k[1])
     att = [re.sub(r'\s+', ' ', e) for e in pg.evaluate("[...document.querySelectorAll('.row')].map(a=>a.innerText)")]
@@ -91,7 +105,7 @@ with sync_playwright() as p:
     check('no prep rows or shortage actions in the list', not any('chờ IE Tech' in a or 'quá hạn' in a or 'Dự kiến' in a for a in att))
     pg.click('[data-attf="IBM"]'); n = pg.locator('.row').count(); check('tool filter IBM leaves only the machine shortage row', n == 1, str(n)); pg.click('[data-attf="ALL"]')
     # --- flow bars by week -> drawer
-    check('flow bars: LC, prep (machine groups) and SAM, segments clickable', pg.locator('.stack').count() == 3 and pg.locator('.stack i[data-flow]').count() >= 6)
+    check('flow bars: LC, prep (machine groups) and SAM, segments clickable', pg.locator('.stack').count() == 4 and pg.locator('.stack i[data-flow]').count() >= 6)
     pg.click('.stack i[data-flow="LC|FAIL"]'); pg.wait_for_selector('#drawer.on'); d = txt(pg, '#drawer')
     check('click Layout Check Fail -> drawer lists only the failed style of the week with its checks', 'LC-F' in d and 'LC-P' not in d and 'LC-N' not in d and 'A1-C' in d and ' 2' in d, d[:200])
     pg.click('[data-dst="ALL"]'); d = txt(pg, '#drawer'); check('All status chip lists the 3 PU1 styles of the week, not the next-week or running style', all(x in d for x in ['LC-P', 'LC-F', 'LC-N']) and 'LC-NEXT' not in d and 'LC-RUN' not in d and 'LC-B' not in d, d[:300])
@@ -115,6 +129,14 @@ with sync_playwright() as p:
     pg.click('#ctl [data-wk="1"]'); wk1 = txt(pg, '#ctl .wkt'); check('next week: label changes, flow shows next-week style only', wk1 != wk0 and '1 mã' in txt(pg, '.flow'), wk1 + ' / ' + txt(pg, '.flow')[:120])
     pg.click('#ctl [data-wk="-1"]'); pg.click('#ctl [data-wk="-1"]'); check('previous weeks: no styles', '0 mã' in txt(pg, '.flow')); pg.click('#ctl [data-wk="0"]'); check('This week button returns', txt(pg, '#ctl .wkt') == wk0)
     # --- PU switch from the bar, no gate
+    kzr = [txt(pg, '.row') for _ in [0]]
+    pg.click('[data-attf="KZ"]'); att = re.sub(r'\s+', ' ', pg.inner_text('.card:has(h2:has-text("Cần xử lý"))')); pg.click('[data-attf="ALL"]')
+    check('Needs attention lists the Kaizen sheet waiting 5 days and the overdue PDN / SAM milestones', 'Gop cong doan 12-13' in att and 'quá hạn báo PDN' in att and 'quá hạn đổi SAM' in att, att[:600])
+    pg.click('.kpi[data-open="KZ"]'); pg.wait_for_selector('#drawer.on'); dk = txt(pg, '#drawer')
+    check('Kaizen drawer: PU1 sheets only, status chips, milestones section', 'Template cho tui sau' in dk and 'Giam thao tac gap ong' not in dk and 'Chờ duyệt 1' in dk and 'Mốc sắp tới' in dk, dk[:400])
+    pg.click('#drawer [data-dst="SUBMITTED"]'); dk2 = txt(pg, '#dbody')
+    check('Kaizen drawer filter: waiting approval shows the PU1 sheet with days waited', 'Gop cong doan 12-13' in dk2 and '5 ngày' in dk2 and 'Template cho tui sau' not in dk2.split('Mốc sắp tới')[0], dk2[:300])
+    pg.click('#dclose'); pg.wait_for_timeout(250)
     pg.click('#ctl [data-pu="PU2"]'); k2 = [re.sub(r'\s+', ' ', e) for e in pg.evaluate("[...document.querySelectorAll('.kpi')].map(t=>t.innerText)")]
     check('PU2 from the bar: 0 failed, LC 1 style loading this week (LC-B)', re.search(r'\b0 không đạt \(tuần\)', k2[0]) and '1 mã' in k2[0], k2[0])
     check('machine shortage is factory-wide (same 4 short under PU2)', 'máy thiếu' in k2[1] and re.search(r'\b4 máy thiếu', k2[1]), k2[1])
@@ -127,7 +149,7 @@ with sync_playwright() as p:
     check('no JavaScript error', not pg.errs, str(pg.errs)); pg.close()
     # --- no snapshot yet
     pg = new_page(br, fs(False)); pg.click('#lgDirBtn'); pg.wait_for_timeout(800); login(pg, 'PU1')
-    k3 = re.sub(r'\s+', ' ', pg.evaluate("document.querySelectorAll('.kpi')[1].innerText")); check('without prep\\shortage.json the Prep tile says so and the page still works', 'chưa có dữ liệu' in k3 and 'shortage.json' in k3 and pg.locator('.stack').count() == 2, k3)
+    k3 = re.sub(r'\s+', ' ', pg.evaluate("document.querySelectorAll('.kpi')[1].innerText")); check('without prep\\shortage.json the Prep tile says so and the page still works', 'chưa có dữ liệu' in k3 and 'shortage.json' in k3 and pg.locator('.stack').count() == 3, k3)
     pg.click('.kpi[data-open="PREP"]'); pg.wait_for_selector('#drawer.on'); check('Prep drawer explains the missing snapshot', 'shortage.json' in txt(pg, '#dbody')); check('no JavaScript error (no snapshot)', not pg.errs, str(pg.errs))
     br.close()
 print(sum(ok), '/', len(ok), 'passed'); sys.exit(0 if all(ok) else 1)

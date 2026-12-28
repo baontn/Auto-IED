@@ -7,7 +7,7 @@ import pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src' / 'supervisor-dashboard'
 OUT = ROOT / 'dashboard' / 'SupervisorDashboard.html'
-PARTS = [('CORE', SRC / 'core.js'), ('I18N', SRC / 'i18n.js'), ('APP', SRC / 'app.js')]
+PARTS = [('KZCORE', ROOT / 'src' / 'kaizen' / 'core.js'), ('CORE', SRC / 'core.js'), ('I18N', SRC / 'i18n.js'), ('APP', SRC / 'app.js')]
 
 def main():
     html = (SRC / 'tpl.html').read_text(encoding='utf-8')
