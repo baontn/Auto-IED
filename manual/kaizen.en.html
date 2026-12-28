@@ -1,42 +1,172 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>User Guide — Kaizen Management</title>
+<title>Kaizen Management: User Guide</title>
 <link rel="icon" href="../icon.png">
-<style>
-:root{--bg:#f4f5f7;--panel:#fff;--text:#1b2230;--muted:#667085;--line:#e4e7ec;--accent:#0058a0}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Segoe UI",Roboto,Arial,sans-serif}
-header{background:var(--panel);border-bottom:3px solid var(--accent);padding:10px 18px;display:flex;gap:12px;align-items:center}
-header a{color:var(--accent);text-decoration:none;font-weight:600}
-main{max-width:900px;margin:20px auto;padding:0 16px 40px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:14px 0}
-h1{font-size:22px;margin:0} h2{font-size:17px;color:var(--accent);margin:0 0 8px}
-code{background:#eef3f9;padding:1px 6px;border-radius:4px;font-size:13px}
-</style></head><body>
-<header><a href="../index.html">← IED Tool Box</a><a href="../kaizen/Kaizen.html">Open Kaizen Management</a><a href="kaizen.html" style="margin-left:auto">Tiếng Việt</a></header>
+<link rel="stylesheet" href="manual.css">
+</head><body>
+<header>
+  <img src="../logo.png" alt="Crystal" onerror="this.remove()">
+  <b>Kaizen Management v1.7.2: User Guide</b>
+  <a href="kaizen.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a>
+  <a href="../kaizen/Kaizen.html">Open Kaizen Management ›</a>
+  <a href="../index.html">‹ Home</a>
+</header>
+
+<div class="wrap">
+<nav class="toc"><b>Contents</b>
+  <a href="#intro">1. Overview &amp; Roles</a>
+  <a href="#login">2. One-Time Login &amp; Connections</a>
+  <a href="#form">3. Officer Kaizen Detail Form</a>
+  <a class="sub" href="#ops">Operations &amp; SAM Saving Lookup</a>
+  <a class="sub" href="#media">Photos &amp; Zero-Copy Videos</a>
+  <a class="sub" href="#ace">ACE Analysis, Bundling &amp; Allowance</a>
+  <a class="sub" href="#impact">6-Month Qty &amp; Reward Tier</a>
+  <a href="#approval">4. Supervisor Review &amp; Auto KP No</a>
+  <a href="#summary">5. PU &amp; All-PU Master Summary</a>
+  <a href="#dashboard">6. Dashboard &amp; Awardees</a>
+  <a href="#legacy">7. Legacy Archive &amp; SAM Saving Sync</a>
+  <a href="#autosave">8. Auto-Save Draft Protection</a>
+</nav>
+
 <main>
-<h1>User Guide — Kaizen Management (v1.0.0)</h1>
+<section id="intro">
+  <h1>Kaizen Management</h1>
+  <p class="lead">End-to-end digital Kaizen workflow for factory IED teams: <b>IED Officer Detail Sheet</b> (integrated with SAM Saving lookup, built-in IEES/ACE motion code library, Bundling &amp; Book 1 Machine Allowance, duplicate code check), <b>Supervisor Approval &amp; auto KP numbering</b>, <b>PU Coordinator Summary</b>, and <b>All-PU Master</b> based on 6-month SAH. Runs offline in Chrome/Edge with zero server setup.</p>
+  <h2>1. Overview &amp; Roles</h2>
+  <table>
+    <tr><th>Role</th><th>Main Responsibilities</th></tr>
+    <tr><td><b>IED Officer</b></td><td>Create Kaizen Detail Sheets, look up operations from SAM Saving, paste ACE Before → populate to After and edit/add ACE codes, attach photos &amp; shared video links, and submit for review.</td></tr>
+    <tr><td><b>IED Supervisor</b></td><td>Review pending submissions by PU, inspect Red/Green/Yellow ACE Code Diff, open Before/After videos in one click, and <b>Approve &amp; Issue KP No</b> (<code>KP-XXXX.YYYY</code>), <b>Request Revision</b>, or <b>Reject</b>.</td></tr>
+    <tr><td><b>PU Coordinator</b></td><td>Manage the PU <b>Kaizen Summary</b>, track <b>Communicate PDN (+5m)</b> &amp; <b>Convert New SAM (+6m)</b> milestones, export formula-preserving Excel Summary or PU <code>.json</code> pack.</td></tr>
+    <tr><td><b>Master Coordinator</b></td><td>View and filter all PUs together, merge PU packs, review <b>Token/Quarterly</b> awardees on the Dashboard, and export Master Excel &amp; Power BI CSV.</td></tr>
+  </table>
+  <div class="note">All screenshots in this guide use <b>simulated demo data</b> (<i>Demo Officer A</i>, synthetic style codes <code>DEMO26-...</code>) and contain no real production data.</div>
+</section>
 
-<div class="card">
-<h2>1. Sign-in &amp; Shared Data Folder</h2>
-<ul>
-<li>Open <code>kaizen/Kaizen.html</code> in Chrome or Edge.</li>
-<li>Enter your <b>Employee ID</b>, <b>Full Name</b>, <b>Role</b> (<i>IED Officer</i>, <i>IED Supervisor</i>, <i>PU Coordinator</i>, or <i>Master Coordinator</i>) and <b>Production Unit (PU)</b>.</li>
-<li>Click <b>Choose data folder</b> (the same shared <code>data</code> folder used by Layout Check / SAM Saving). The tool automatically reads canonical PUs from <code>Linemapping.xlsx</code> and operation/style lookup data from <code>data/sam_saving/</code>.</li>
-<li>Each Kaizen is stored as an individual JSON file in <code>data/kaizen/items/</code> so multiple officers and supervisors can work concurrently without conflicts.</li>
-</ul>
-</div>
+<section id="login">
+  <h2>2. Login &amp; One-Time Data Connections</h2>
+  <p>Open <code>kaizen/Kaizen.html</code> in Chrome or Edge. Enter your <b>Employee ID</b>, <b>Full Name</b>, <b>Role</b>, and <b>PU</b>, then connect up to 4 sources (remembered automatically on this PC):</p>
+  <ul>
+    <li><b>Choose data folder</b>: Shared IED Tool Box <code>data</code> folder. Automatically loads canonical PUs from <code>Linemapping.xlsx</code> and stores each Kaizen as an individual JSON file in <code>data/kaizen/items/</code> so multiple users never overwrite each other.</li>
+    <li><b>Choose Data Conso / SAM Saving file</b> (optional): Loads Styles, Opn Numbers, Operation Codes, Machines, SMV, and 6-month plan quantities for instant auto-fill.</li>
+    <li><b>Choose Previous Kaizen folder</b> (optional): Connects legacy <code>.xlsm / .xlsx</code> summary files for duplicate-code checks, lazy detail-sheet/photo viewing, and 1-click cloning.</li>
+    <li><b>Choose Video folder</b> (recommended): Points to your existing shared Video folder. Attaching videos stores <b>relative links only (zero copy)</b> — no <code>.mp4</code> files are ever duplicated into <code>data/kaizen/media/</code>.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-01-login.png" alt="Kaizen Management Login Modal">
+    <figcaption>Figure 1: Login screen with one-time remembered connections (data folder, Data Conso, Previous Kaizen, Video folder).</figcaption>
+  </figure>
+</section>
 
-<div class="card">
-<h2>2. End-to-End 3-Step Workflow</h2>
-<ol>
-<li><b>IED Officer — Detail Form</b>: Fill general info (supports multi-employee teams), enter Operation Codes &amp; Styles (auto-completes SMV and Qty from SAM Saving), paste Before/After photos (<code>Ctrl+V</code>), paste GSD tables from Excel, and enter <b>Qty 6 Months</b>. Duplicate Operation Codes are checked live against 2022–2026 history, and 6-month SAH + reward tier (<code>Star / Token / Token/Quarterly / 6S</code>) are calculated automatically.</li>
-<li><b>IED Supervisor — Approval &amp; Auto KP Numbering</b>: Open <b>Approvals &amp; My Items</b> → click <b>Review</b> → click <b>Approve &amp; Issue KP No</b> (auto-generates sequential <code>KP-XXXX.YYYY</code>), or <b>Request Revision</b> / <b>Reject</b> (logged in <i>Kaizen Rejects</i>).</li>
-<li><b>PU Coordinator &amp; Master Coordinator — Summary &amp; Export</b>: The <b>Kaizen Summary</b> tab aggregates approved Kaizens per PU or factory-wide, tracks <b>PDN Communication (+5M)</b> and <b>New SAM Conversion (+6M)</b> milestones, exports corporate Excel workbooks with <b>live formulas</b>, and supports PU Pack <code>.json</code> export/merge.</li>
-</ol>
-</div>
+<section id="form">
+  <h2>3. IED Officer Kaizen Detail Form</h2>
 
-<div class="card">
-<h2>3. One-Time Legacy Excel Import</h2>
-<p>Open <b>Import &amp; Policy Setup</b> → select <code>Kaizen_List_2026.xlsx</code> to import all historical operation codes from <code>check code</code>, seed the KP number counter, and optionally import existing 2026 approved records.</p>
+  <h3 id="ops">3.1. General Info &amp; Operations (SAM Saving Lookup)</h3>
+  <ul>
+    <li>Add multiple employees (<b>+ Add person</b>) for team Kaizen projects.</li>
+    <li>In <b>2. Operations &amp; Styles Applied</b>, pick directly from <b>Pick operation from Style</b> or type the <b>Opn No</b> / <b>Operation Code</b> — Description, Machine Before, SMV, and Style auto-fill from SAM Saving / Data Conso.</li>
+    <li><b>Machine After</b>: Select from the machine dropdown (includes <i>Other</i> for custom machine names).</li>
+    <li><b>Duplicate Operation Code Check</b>: Automatically checks 2022–2026 history and active Kaizens. If a match is found for a different improvement method, a justification note is required before submitting.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-02-form-ops.png" alt="Kaizen Detail Form Sections 1 and 2">
+    <figcaption>Figure 2: Section 1 (General Info) &amp; Section 2 (Operations, Machine Before/After, automatic duplicate check).</figcaption>
+  </figure>
+
+  <h3 id="media">3.2. Problem Statement, Photos &amp; Zero-Copy Videos</h3>
+  <ul>
+    <li><b>Photos</b>: Upload or paste directly (<code>Ctrl+V</code>) into the Before / After boxes (auto-compressed).</li>
+    <li><b>Multiple Videos</b>: Click <b>🎬 + Add video file(s)</b> to pick one or more videos from your shared Video folder. Only the link (<code>vdir:...</code>) is saved; clicking <b>🎬 View video</b> plays the original file in a new tab.</li>
+  </ul>
+
+  <h3 id="ace">3.3. ACE Motion Analysis, Bundling &amp; Machine Allowance</h3>
+  <ul>
+    <li><b>Combine vs. Separate OPN</b>: With 2+ operations, switch between <b>🔗 Combine into 1 After OPN</b> and <b>📑 Keep separate per OPN</b>.</li>
+    <li><b>Paste Before → Auto-Populate After</b>: Paste ACE rows from Excel into <b>ACE Before Kaizen</b> and click <b>Apply pasted rows</b>. If After is empty, it automatically populates After (or click <b>→ Populate to After</b> anytime).</li>
+    <li><b>Interactive After Editing &amp; Live Diff</b>:
+      <ul>
+        <li>Click <b>✕</b> on any row to remove a motion → immediately highlights <b>Red (- Removed)</b> in the ACE Code Diff.</li>
+        <li>Edit <b>Freq</b> inline → recalculates <code>TMU</code> &amp; <code>SAM = TMU / 2000</code> and highlights <b>Yellow (~ Modified)</b>.</li>
+        <li>Pick from the built-in <b>53-code IEES/ACE Library</b> (e.g., <code>OM2H, OM2T, AAPT, MHMC, DP1H, F</code>) → uses the default <code>TMU</code> column, click <b>+ Add code</b> → highlights <b>Green (+ Added)</b>.</li>
+      </ul>
+    </li>
+    <li><b>Bundling &amp; Machine Allowance</b>: Enter <b>Bundling (min)</b> right beside <i>Apply / Clear</i>. Machine Allowance is automatically looked up by <b>Machine Before</b> from the Book 1 table (e.g., <code>4OLM × 1.15</code>, <code>1SLM × 1.18</code>, <code>2SLM × 1.23</code>, <code>Manual × 1.17</code>):
+      <br><code>ACE Total SAM = (Raw ACE SAM + Bundling) × Allowance</code> — After uses the exact same Allowance as Before.</li>
+    <li><b>SMV Mismatch Warning</b>: If <code>ACE Before Total SAM</code> differs from the Section 2 <code>Opn SMV Before</code> by more than <code>0.0005 min</code>, an amber warning banner alerts the officer to verify Bundling, Allowance, or ACE rows.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-03-ace-diff.png" alt="ACE Motion Analysis, Bundling, Allowance and Code Diff">
+    <figcaption>Figure 3: Section 4 ACE Motion Analysis showing SMV mismatch warning, (SAM + Bundling) × Allowance, ACE code library picker, and Red/Green/Yellow Code Diff.</figcaption>
+  </figure>
+
+  <h3 id="impact">3.4. Multi-Style 6-Month Quantity &amp; Reward Classification</h3>
+  <ul>
+    <li>When multiple styles apply, the <b>6-Month Quantity Breakdown</b> automatically pulls per-style plan quantities from SAM Saving and sums them into <b>Qty 6 Months</b>.</li>
+    <li>Automatically calculates <code>Output/hr</code>, <code>% Productivity</code>, <code>SAH Saving (6 Months)</code>, <b>Communicate PDN (+5m)</b>, <b>Convert New SAM (+6m)</b>, and <b>Counter Check Tier</b> (<code>Star</code> / <code>Token</code> / <code>Token/Quarterly</code> / <code>6S</code>).</li>
+  </ul>
+  <figure>
+    <img src="img/kz-04-impact.png" alt="6-Month Impact and Reward Classification">
+    <figcaption>Figure 4: Multi-style 6-month quantity breakdown, live impact metrics strip, and Token/Quarterly classification.</figcaption>
+  </figure>
+</section>
+
+<section id="approval">
+  <h2>4. Supervisor Review &amp; Auto KP Numbering</h2>
+  <p>Switch to <b>IED Supervisor</b> and open <b>✅ Approvals &amp; My Items</b>. Filter by <i>Pending Approval</i>, <i>My Submissions</i>, <i>Needs Revision</i>, <i>Rejected</i>, or <i>All Statuses</i>.</p>
+  <figure>
+    <img src="img/kz-05-queue.png" alt="Supervisor Approval Queue">
+    <figcaption>Figure 5: Supervisor Approval Queue filtered to Pending Approval.</figcaption>
+  </figure>
+  <p>Click <b>👁 Review</b> to open the full Review Drawer with SAH impact, operation details, Before/After video buttons, zoomable photos, and the ACE Code Diff:</p>
+  <ul>
+    <li><b>✅ Approve &amp; Issue KP No</b>: Auto-generates the next sequential <code>KP-XXXX.YYYY</code> and adds the project to <i>Kaizen Summary</i>.</li>
+    <li><b>↩️ Request Revision</b>: Returns the sheet to the Officer with a required comment.</li>
+    <li><b>❌ Reject</b>: Moves the sheet to <i>Kaizen Rejects</i> (can be reopened later if needed).</li>
+  </ul>
+  <figure>
+    <img src="img/kz-06-review.png" alt="Supervisor Review Drawer">
+    <figcaption>Figure 6: Review Drawer with live SAH metrics, zero-copy Video playback buttons, and Approve / Revision / Reject controls.</figcaption>
+  </figure>
+</section>
+
+<section id="summary">
+  <h2>5. PU Coordinator &amp; All-PU Master Summary</h2>
+  <p>The <b>📊 Kaizen Summary</b> tab shows both <b>Kaizen Summary (Approved)</b> and <b>Kaizen Rejects</b>, filterable by PU, Month, Tier, and free-text search.</p>
+  <ul>
+    <li>Track and toggle <b>PDN Notified (+5M)</b> and <b>SAM Converted (+6M)</b> per item.</li>
+    <li>Click <b>📥 Export Summary Excel (with formulas)</b> to generate a 4-sheet corporate workbook (<code>Policy criteria</code>, <code>Kaizen Summary</code>, <code>Summary by PU</code>, <code>Kaizen Rejects</code>) with live Excel formulas (<code>SUBTOTAL</code>, <code>EDATE</code>, <code>SUMIF</code>, <code>COUNTIFS</code>).</li>
+    <li>Use <b>📦 Export / 📂 Merge PU Pack (.json)</b> when PUs work on separate network shares.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-07-summary.png" alt="Kaizen Summary Tab">
+    <figcaption>Figure 7: Master Kaizen Summary with PU/Month/Tier filters, milestone tracking buttons, and formula Excel export.</figcaption>
+  </figure>
+</section>
+
+<section id="dashboard">
+  <h2>6. Dashboard &amp; Quarterly Awardees</h2>
+  <p>The <b>🏆 Dashboard &amp; Awardees</b> tab summarizes approved counts, total 6-month SAH, cost savings, PU breakdown, tier distribution, <b>Token/Quarterly</b> awardee candidates, IED Officer SAH leaderboard, and upcoming +6M SAM conversion reminders.</p>
+  <figure>
+    <img src="img/kz-08-dashboard.png" alt="Kaizen Dashboard and Awardees">
+    <figcaption>Figure 8: Dashboard KPIs, Summary by PU, Quarterly Awardees, and Officer SAH leaderboard.</figcaption>
+  </figure>
+</section>
+
+<section id="legacy">
+  <h2>7. Legacy Archive &amp; SAM Saving Integration</h2>
+  <ul>
+    <li><b>Historical Import</b>: Open <b>⚙️ Import &amp; Policy Setup</b> → select <code>Kaizen_List_2026.xlsx</code> to import 2022–2026 <code>check code</code> history, sync the KP counter, and export Power BI <code>Kaizen.csv</code>.</li>
+    <li><b>Legacy <code>.xlsm</code> Viewer</b>: With <i>Previous Kaizen folder</i> connected at Login, open old PU summary files to inspect original detail sheets &amp; embedded photos, or click <b>📋 Clone to New Kaizen</b>.</li>
+    <li><b>SAM Saving Sync</b>: Approved Kaizens in <code>data/kaizen/items/</code> automatically appear inside the <b>SAM Saving</b> tool with <code>🌱 KZ</code> badges, proposed <b>SAM After</b>, <code>+6M</code> due status, and <code>⚠ Combined OPN</code> helpers.</li>
+  </ul>
+</section>
+
+<section id="autosave">
+  <h2>8. Auto-Save Draft Protection</h2>
+  <div class="ok">
+    <b>Protected against accidental reloads (v1.7.2):</b> Every edit on the Kaizen Detail Form is <b>continuously auto-saved</b> in browser storage. If Edge Sleeping Tabs reloads the page or you accidentally press <code>F5</code>, the browser warns before leaving and <b>automatically restores your unsaved in-progress form</b> on reload.
+  </div>
+</section>
+</main>
 </div>
-</main></body></html>
+</body></html>

@@ -1,42 +1,173 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hướng dẫn sử dụng — Quản lý Kaizen</title>
+<title>Quản lý Kaizen: Hướng dẫn sử dụng</title>
 <link rel="icon" href="../icon.png">
-<style>
-:root{--bg:#f4f5f7;--panel:#fff;--text:#1b2230;--muted:#667085;--line:#e4e7ec;--accent:#0058a0}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Segoe UI",Roboto,Arial,sans-serif}
-header{background:var(--panel);border-bottom:3px solid var(--accent);padding:10px 18px;display:flex;gap:12px;align-items:center}
-header a{color:var(--accent);text-decoration:none;font-weight:600}
-main{max-width:900px;margin:20px auto;padding:0 16px 40px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:14px 0}
-h1{font-size:22px;margin:0} h2{font-size:17px;color:var(--accent);margin:0 0 8px}
-code{background:#eef3f9;padding:1px 6px;border-radius:4px;font-size:13px}
-</style></head><body>
-<header><a href="../index.html">← Trang chủ IED Tool Box</a><a href="../kaizen/Kaizen.html">Mở Quản lý Kaizen</a><a href="kaizen.en.html" style="margin-left:auto">English</a></header>
+<link rel="stylesheet" href="manual.css">
+</head><body>
+<header>
+  <img src="../logo.png" alt="Crystal" onerror="this.remove()">
+  <b>Quản lý Kaizen v1.7.2: Hướng dẫn sử dụng</b>
+  <a href="kaizen.en.html" title="English" onclick="try{localStorage.setItem('ie_site_lang','en')}catch(e){}">EN</a>
+  <a href="../kaizen/Kaizen.html">Mở Quản lý Kaizen ›</a>
+  <a href="../index.html">‹ Trang chủ</a>
+</header>
+
+<div class="wrap">
+<nav class="toc"><b>Nội dung</b>
+  <a href="#gioi-thieu">1. Giới thiệu &amp; Vai trò</a>
+  <a href="#dang-nhap">2. Đăng nhập &amp; Kết nối 1 lần</a>
+  <a href="#lap-phieu">3. Lập phiếu chi tiết Kaizen</a>
+  <a class="sub" href="#cong-doan">Công đoạn &amp; Tra cứu SAM Saving</a>
+  <a class="sub" href="#hinh-video">Ảnh &amp; Video (không copy file)</a>
+  <a class="sub" href="#ace">Phân tích ACE, Bundling &amp; Allowance</a>
+  <a class="sub" href="#hieu-qua">Sản lượng 6T &amp; Xếp loại</a>
+  <a href="#duyet">4. Giám sát duyệt &amp; Cấp mã KP</a>
+  <a href="#tong-hop">5. Tổng hợp PU &amp; Master</a>
+  <a href="#dashboard">6. Bảng điều khiển &amp; Khen thưởng</a>
+  <a href="#nhap-cu">7. Dữ liệu cũ &amp; Đồng bộ SAM Saving</a>
+  <a href="#luu-y">8. Tự động lưu nháp &amp; Lưu ý</a>
+</nav>
+
 <main>
-<h1>Hướng dẫn sử dụng — Quản lý Kaizen (v1.0.0)</h1>
+<section id="gioi-thieu">
+  <h1>Quản lý Kaizen</h1>
+  <p class="lead">Hệ thống số hóa trọn quy trình Kaizen của nhà máy: từ <b>Phiếu chi tiết Kaizen</b> của Nhân viên IED (tích hợp tra cứu SAM Saving, thư viện mã ACE, Bundling &amp; Machine Allowance, kiểm tra trùng mã lịch sử), đến <b>Giám sát duyệt &amp; tự động cấp mã KP</b>, <b>Tổng hợp PU</b> và <b>Master toàn nhà máy</b> theo SAH 6 tháng. Chạy trực tiếp trên Chrome/Edge, không cần cài đặt.</p>
+  <h2>1. Giới thiệu &amp; 4 vai trò trên hệ thống</h2>
+  <table>
+    <tr><th>Vai trò</th><th>Công việc chính</th></tr>
+    <tr><td><b>Nhân viên IED</b></td><td>Lập phiếu chi tiết Kaizen, tra cứu công đoạn từ SAM Saving, dán bảng ACE Trước → chuyển sang Sau để xóa/thêm mã ACE, gắn link Video &amp; ảnh Trước/Sau, gửi Giám sát duyệt.</td></tr>
+    <tr><td><b>Giám sát IED</b></td><td>Xem hàng chờ duyệt theo PU, kiểm tra ACE Code Diff (Đỏ/Xanh/Vàng), mở xem Video trực tiếp, nhấn <b>Duyệt &amp; Cấp mã KP</b> (tự sinh <code>KP-XXXX.YYYY</code>), <b>Yêu cầu sửa</b> hoặc <b>Từ chối</b>.</td></tr>
+    <tr><td><b>Điều phối PU</b></td><td>Quản lý bảng <b>Tổng hợp Kaizen</b> của PU mình, theo dõi mốc <b>Báo PDN (+5 tháng)</b> và <b>Đổi SAM mới (+6 tháng)</b>, xuất Excel Summary có công thức sống hoặc gói <code>.json</code>.</td></tr>
+    <tr><td><b>Master toàn nhà máy</b></td><td>Xem &amp; lọc toàn bộ các PU, gộp gói PU, xem Dashboard ứng viên Giải thưởng Quý (<code>Token/Quarterly</code>), xuất Master Excel &amp; CSV cho Power BI.</td></tr>
+  </table>
+  <div class="note">Tất cả ảnh minh họa trong tài liệu này sử dụng <b>dữ liệu mẫu giả lập</b> (<i>Demo Officer A</i>, mã hàng <code>DEMO26-...</code>), không chứa dữ liệu sản xuất thật.</div>
+</section>
 
-<div class="card">
-<h2>1. Đăng nhập &amp; Kết nối thư mục dữ liệu chung</h2>
-<ul>
-<li>Mở <code>kaizen/Kaizen.html</code> bằng Chrome hoặc Edge.</li>
-<li>Nhập <b>Mã nhân viên</b>, <b>Họ tên</b>, chọn <b>Vai trò</b> (<i>Nhân viên IED</i>, <i>Giám sát IED</i>, <i>Điều phối PU</i>, hoặc <i>Master toàn nhà máy</i>) và chọn <b>PU</b>.</li>
-<li>Nhấn <b>Chọn thư mục data</b> (cùng thư mục <code>data</code> với Layout Check / SAM Saving). Chương trình sẽ tự động đọc danh sách PU chuẩn từ <code>Linemapping.xlsx</code> và tra cứu mã hàng / công đoạn từ <code>data/sam_saving/</code>.</li>
-<li>Mỗi phiếu Kaizen được lưu thành 1 file JSON riêng trong <code>data/kaizen/items/</code> nên nhiều người có thể làm việc cùng lúc không lo ghi đè.</li>
-</ul>
-</div>
+<section id="dang-nhap">
+  <h2>2. Đăng nhập &amp; Kết nối thư mục (chọn 1 lần duy nhất)</h2>
+  <p>Mở <code>kaizen/Kaizen.html</code> bằng Chrome hoặc Edge. Ở màn hình đăng nhập, nhập <b>Mã nhân viên</b>, <b>Họ tên</b>, chọn <b>Vai trò</b>, <b>PU</b> và kết nối 4 nguồn dữ liệu (trình duyệt tự nhớ cho những lần mở sau):</p>
+  <ul>
+    <li><b>Chọn thư mục data</b>: Thư mục <code>data</code> dùng chung của IED Tool Box. Hệ thống tự đọc danh sách PU chuẩn từ <code>Linemapping.xlsx</code> và lưu mỗi phiếu Kaizen thành 1 file JSON riêng trong <code>data/kaizen/items/</code> (nhiều người làm cùng lúc không ghi đè nhau).</li>
+    <li><b>Chọn file Data Conso / SAM Saving</b> (tùy chọn): Nạp danh sách Mã hàng, STT công đoạn, Mã công đoạn, Máy, SMV và Sản lượng 6 tháng để tự điền khi lập phiếu.</li>
+    <li><b>Chọn thư mục Kaizen cũ</b> (tùy chọn): Kết nối thư mục chứa các file <code>.xlsm / .xlsx</code> cũ để tra cứu trùng mã, xem chi tiết/ảnh cũ và nhân bản làm Kaizen mới.</li>
+    <li><b>Chọn thư mục Video</b> (tùy chọn, khuyến nghị): Chọn thư mục chứa video dùng chung. Hệ thống <b>chỉ lưu đường dẫn tương đối</b>, tuyệt đối <b>không copy file video</b> vào <code>data/kaizen/media/</code> giúp dung lượng thư mục <code>data</code> luôn siêu nhẹ.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-01-login.png" alt="Màn hình đăng nhập Quản lý Kaizen">
+    <figcaption>Hình 1: Màn hình đăng nhập với 4 kết nối nhớ 1 lần (data, Data Conso, Kaizen cũ, Video folder).</figcaption>
+  </figure>
+</section>
 
-<div class="card">
-<h2>2. Quy trình 3 bước trên hệ thống</h2>
-<ol>
-<li><b>Nhân viên IED — Lập phiếu chi tiết Kaizen</b>: Nhập thông tin chung (hỗ trợ thêm nhiều nhân viên cho Kaizen nhóm), chọn mã công đoạn &amp; mã hàng (tự động gợi ý SMV và sản lượng từ SAM Saving), dán ảnh Trước/Sau (<code>Ctrl+V</code>), dán bảng GSD từ Excel, nhập <b>Sản lượng 6 tháng</b>. Hệ thống tự động kiểm tra trùng mã công đoạn với lịch sử 2022–2026 và tự tính <code>% Tăng năng suất</code>, <code>SAH 6 tháng</code>, xếp loại <code>Star / Token / Token/Quarterly / 6S</code>. Nhấn <b>Gửi Giám sát duyệt</b>.</li>
-<li><b>Giám sát IED — Duyệt &amp; Tự động cấp mã KP</b>: Vào tab <b>Duyệt &amp; Phiếu của tôi</b> → mở phiếu chờ duyệt → chọn <b>Duyệt &amp; Cấp mã KP</b> (tự động sinh mã <code>KP-XXXX.YYYY</code> liên tiếp không trùng), hoặc <b>Yêu cầu sửa</b> / <b>Từ chối</b> (tự chuyển vào <i>Kaizen Rejects</i>).</li>
-<li><b>Điều phối PU &amp; Master toàn nhà máy — Tổng hợp &amp; Xuất báo cáo</b>: Tab <b>Tổng hợp Kaizen</b> tự động gộp tất cả phiếu đã duyệt theo PU hoặc toàn nhà máy, theo dõi mốc <b>Báo PDN (+5 tháng)</b> và <b>Đổi SAM mới (+6 tháng)</b>, xuất file Excel Summary <b>giữ nguyên công thức sống</b> (<code>SUBTOTAL</code>, <code>EDATE</code>, <code>SUMIF</code>, <code>COUNTIFS</code>) hoặc xuất/gộp gói <code>.json</code> giữa các PU.</li>
-</ol>
-</div>
+<section id="lap-phieu">
+  <h2>3. Lập phiếu chi tiết Kaizen (Nhân viên IED)</h2>
 
-<div class="card">
-<h2>3. Nạp dữ liệu lịch sử lần đầu</h2>
-<p>Vào tab <b>Nhập dữ liệu &amp; Cấu hình</b> → chọn file <code>Kaizen_List_2026.xlsx</code> để nạp toàn bộ 2.375 mã công đoạn từ sheet <code>check code</code>, cập nhật bộ đếm mã KP mới nhất và (tùy chọn) đưa các dự án 2026 đã duyệt vào hệ thống.</p>
+  <h3 id="cong-doan">3.1. Thông tin chung &amp; Công đoạn áp dụng (tra cứu SAM Saving)</h3>
+  <ul>
+    <li>Hỗ trợ thêm nhiều nhân viên (<b>+ Thêm người</b>) cho dự án Kaizen nhóm.</li>
+    <li>Ở mục <b>2. Công đoạn &amp; Mã hàng áp dụng</b>: bạn có thể chọn nhanh từ thanh <b>Chọn công đoạn từ Mã hàng</b>, hoặc gõ trực tiếp <b>STT CĐ</b> / <b>Mã công đoạn</b> — hệ thống tự điền <i>Mô tả, Máy Trước, SMV, Mã hàng</i> từ file Data Conso / SAM Saving.</li>
+    <li><b>Máy Sau</b>: chọn từ danh sách thả xuống (có tùy chọn <i>Khác / Other</i> để gõ tên máy mới).</li>
+    <li><b>Kiểm tra trùng mã (Check code)</b>: tự động đối chiếu ngay lập tức với lịch sử 2022–2026 và các phiếu đang hoạt động. Nếu trùng mã nhưng làm theo phương pháp cải tiến khác, hệ thống yêu cầu ghi rõ giải thích trước khi gửi duyệt.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-02-form-ops.png" alt="Phiếu chi tiết Kaizen mục 1 và 2">
+    <figcaption>Hình 2: Mục 1 (Thông tin chung) &amp; Mục 2 (Công đoạn, Máy Trước/Sau, tự động kiểm tra trùng mã).</figcaption>
+  </figure>
+
+  <h3 id="hinh-video">3.2. Hiện trạng, Hình ảnh &amp; Video Trước / Sau (Zero-Copy)</h3>
+  <ul>
+    <li><b>Hình ảnh</b>: Chọn file ảnh hoặc dán trực tiếp từ clipboard (<code>Ctrl+V</code>) vào khung Trước / Sau. Ảnh tự động nén nhẹ.</li>
+    <li><b>Nhiều Video</b>: Nhấn <b>🎬 + Chọn file video</b> (mở ngay trong Thư mục Video đã kết nối) để gắn 1 hoặc nhiều video Trước/Sau. Hệ thống chỉ lưu liên kết (<code>vdir:...</code>), không nhân bản file <code>.mp4</code>. Nhấn <b>🎬 Xem video</b> để mở phát ở cửa sổ mới.</li>
+  </ul>
+
+  <h3 id="ace">3.3. Phân tích thao tác ACE, Bundling &amp; Machine Allowance</h3>
+  <ul>
+    <li><b>Gộp CĐ hay Giữ riêng</b>: Khi có từ 2 công đoạn trở lên, chọn <b>🔗 Gộp thành 1 CĐ sau Kaizen</b> (khi loại là <i>Combine OPN</i>) hoặc <b>📑 Giữ riêng từng CĐ</b>.</li>
+    <li><b>Dán Trước → Tự chuyển sang Sau</b>: Dán bảng mã ACE từ Excel vào khung <b>ACE Trước Kaizen</b> rồi nhấn <b>Áp dụng bảng dán</b>. Nếu bảng Sau đang trống, hệ thống <b>tự động điền sang ACE Sau</b> (hoặc nhấn nút <b>→ Chuyển sang Sau</b> bất cứ lúc nào).</li>
+    <li><b>Sửa trực tiếp trên bảng Sau</b>:
+      <ul>
+        <li>Nhấn <b>✕</b> trên từng dòng để bỏ thao tác thừa → tự hiện màu <b>Đỏ (- Bỏ)</b> ở bảng Diff bên dưới.</li>
+        <li>Chỉnh trực tiếp số <b>Freq</b> → tự tính lại <code>TMU</code> &amp; <code>SAM = TMU / 2000</code> và hiện màu <b>Vàng (~ Sửa)</b>.</li>
+        <li>Dùng thanh <b>Chọn mã ACE từ thư viện</b> (đầy đủ 53 mã IEES chuẩn như <code>OM2H, OM2T, AAPT, MHMC, DP1H, F...</code>) → tự lấy <b>TMU mặc định</b>, nhấn <b>+ Thêm mã</b> → hiện màu <b>Xanh (+ Thêm)</b>.</li>
+      </ul>
+    </li>
+    <li><b>Bundling &amp; Machine Allowance</b>: Điền thời gian <b>Bundling (phút)</b> ngay cạnh nút <i>Áp dụng / Xóa bảng</i>. Hệ thống tự tra hệ số <b>Allowance</b> theo <b>Máy Trước</b> từ bảng chuẩn Book 1 (VD: <code>4OLM × 1.15</code>, <code>1SLM × 1.18</code>, <code>2SLM × 1.23</code>, <code>Manual × 1.17</code>...) và áp dụng công thức:
+      <br><code>Tổng SAM ACE = (SAM ACE gốc + Bundling) × Allowance</code> — bảng <b>Sau</b> dùng cùng hệ số Allowance với bảng Trước.</li>
+    <li><b>Cảnh báo lệch SMV</b>: Nếu <code>Tổng SAM ACE Trước</code> chênh lệch quá <code>0.0005 phút</code> so với <code>SMV công đoạn Trước</code> ở Mục 2, hệ thống hiện khung cảnh báo màu vàng để IE kiểm tra lại Bundling, Allowance hoặc dòng mã ACE.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-03-ace-diff.png" alt="Phân tích ACE, Bundling, Allowance và ACE Code Diff">
+    <figcaption>Hình 3: Phân tích ACE Trước/Sau, cảnh báo lệch SMV, Bundling, Allowance ×1.15 (4OLM), thư viện mã ACE và bảng so sánh Diff Đỏ/Xanh/Vàng.</figcaption>
+  </figure>
+
+  <h3 id="hieu-qua">3.4. Tổng hợp Sản lượng 6 tháng &amp; Xếp loại khen thưởng</h3>
+  <ul>
+    <li>Khi áp dụng cho nhiều mã hàng, bảng <b>Tổng hợp Sản lượng 6 tháng</b> tự động lấy sản lượng từng mã hàng từ SAM Saving Plan và cộng tổng.</li>
+    <li>Hệ thống tự tính <code>Sản lượng/giờ</code>, <code>% Tăng năng suất</code>, <code>SAH tiết kiệm (6 tháng)</code>, mốc <b>Báo PDN (+5 tháng)</b>, <b>Đổi SAM mới (+6 tháng)</b> và phân hạng <b>Counter Check</b> (<code>Star</code> / <code>Token</code> / <code>Token/Quarterly</code> / <code>6S</code>).</li>
+    <li>Nhấn <b>💾 Lưu nháp</b> để lưu vào thư mục chung hoặc <b>📤 Gửi Giám sát duyệt</b>.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-04-impact.png" alt="Hiệu quả 6 tháng và xếp loại khen thưởng">
+    <figcaption>Hình 4: Bảng tách sản lượng nhiều mã hàng, thanh chỉ số hiệu quả 6 tháng và xếp loại Token/Quarterly.</figcaption>
+  </figure>
+</section>
+
+<section id="duyet">
+  <h2>4. Giám sát IED duyệt &amp; Tự động cấp mã KP</h2>
+  <p>Chuyển sang vai trò <b>Giám sát IED</b> và mở tab <b>✅ Duyệt &amp; Phiếu của tôi</b>. Bộ lọc cho phép xem <i>Chờ duyệt</i>, <i>Phiếu của tôi</i>, <i>Cần sửa lại</i>, <i>Đã từ chối</i> hoặc <i>Tất cả</i>.</p>
+  <figure>
+    <img src="img/kz-05-queue.png" alt="Hàng chờ duyệt của Giám sát">
+    <figcaption>Hình 5: Danh sách phiếu chờ Giám sát duyệt theo PU.</figcaption>
+  </figure>
+  <p>Nhấn <b>👁 Xem &amp; Duyệt</b> để mở ngăn xem chi tiết: Giám sát thấy đầy đủ chỉ số SAH, bảng công đoạn, nút <b>🎬 Xem video</b> Trước/Sau, ảnh phóng to, và bảng <b>ACE Code Diff</b> (Đỏ/Xanh/Vàng):</p>
+  <ul>
+    <li><b>✅ Duyệt &amp; Cấp mã KP</b>: Tự động sinh mã <code>KP-XXXX.YYYY</code> kế tiếp không trùng và đưa thẳng vào <i>Kaizen Summary</i>.</li>
+    <li><b>↩️ Yêu cầu sửa</b>: Trả phiếu về Nhân viên kèm nhận xét bắt buộc.</li>
+    <li><b>❌ Từ chối</b>: Chuyển phiếu sang danh sách <i>Kaizen Rejects</i> (có thể mở lại sau nếu cần).</li>
+  </ul>
+  <figure>
+    <img src="img/kz-06-review.png" alt="Ngăn xem chi tiết và duyệt của Giám sát">
+    <figcaption>Hình 6: Ngăn duyệt chi tiết với chỉ số SAH, nút mở Video trực tiếp và 3 hành động Duyệt / Yêu cầu sửa / Từ chối.</figcaption>
+  </figure>
+</section>
+
+<section id="tong-hop">
+  <h2>5. Tổng hợp PU &amp; Master toàn nhà máy</h2>
+  <p>Tab <b>📊 Tổng hợp Kaizen</b> hiển thị cả 2 danh sách <b>Kaizen Summary (Đã duyệt)</b> và <b>Kaizen Rejects (Từ chối)</b>, lọc theo PU, Tháng, Xếp loại và tìm kiếm nhanh.</p>
+  <ul>
+    <li>Tích đánh dấu <b>Đã báo PDN (+5T)</b> và <b>Đã đổi SAM (+6T)</b> ngay trên từng dòng.</li>
+    <li>Nhấn <b>📥 Xuất Excel Summary (có công thức)</b> để tải file <code>.xlsx</code> đầy đủ 4 sheet (<code>Policy criteria</code>, <code>Kaizen Summary</code>, <code>Summary by PU</code>, <code>Kaizen Rejects</code>) với công thức Excel sống (<code>SUBTOTAL</code>, <code>EDATE</code>, <code>SUMIF</code>, <code>COUNTIFS</code>).</li>
+    <li>Hỗ trợ <b>📦 Xuất / 📂 Gộp gói PU (.json)</b> khi các PU làm việc tách biệt mạng.</li>
+  </ul>
+  <figure>
+    <img src="img/kz-07-summary.png" alt="Bảng tổng hợp Kaizen Summary">
+    <figcaption>Hình 7: Tab Tổng hợp Kaizen với bộ lọc PU/Tháng/Xếp loại, nút theo dõi mốc PDN/SAM và xuất Excel có công thức.</figcaption>
+  </figure>
+</section>
+
+<section id="dashboard">
+  <h2>6. Bảng điều khiển &amp; Ứng viên Giải thưởng Quý</h2>
+  <p>Tab <b>🏆 Bảng điều khiển &amp; Khen thưởng</b> tổng hợp tức thì KPI toàn nhà máy (hoặc theo PU), bảng tổng hợp theo PU, phân bố xếp loại, danh sách ứng viên <b>Token/Quarterly</b>, bảng xếp hạng Nhân viên IED theo SAH 6 tháng và cảnh báo các dự án sắp đến hạn đổi SAM (+6 tháng).</p>
+  <figure>
+    <img src="img/kz-08-dashboard.png" alt="Dashboard Kaizen và Giải thưởng Quý">
+    <figcaption>Hình 8: Bảng điều khiển KPI, tổng hợp theo PU, ứng viên Giải thưởng Quý và bảng xếp hạng SAH.</figcaption>
+  </figure>
+</section>
+
+<section id="nhap-cu">
+  <h2>7. Dữ liệu lịch sử cũ &amp; Tích hợp SAM Saving</h2>
+  <ul>
+    <li><b>Nhập Master lịch sử</b>: Vào tab <b>⚙️ Nhập dữ liệu &amp; Cấu hình</b> → chọn <code>Kaizen_List_2026.xlsx</code> để nạp lịch sử <code>check code</code> (2022–2026), đồng bộ bộ đếm mã KP và xuất <code>Kaizen.csv</code> cho Power BI.</li>
+    <li><b>Xem file Kaizen cũ (<code>.xlsm</code>)</b>: Khi đã kết nối <i>Thư mục Kaizen cũ</i> ở màn hình Đăng nhập, Giám sát có thể mở xem sheet chi tiết &amp; hình ảnh nhúng từ file <code>.xlsm</code> cũ và nhấn <b>📋 Nhân bản làm Kaizen mới</b>.</li>
+    <li><b>Tự động đồng bộ sang công cụ SAM Saving</b>: Các phiếu Kaizen đã duyệt trong <code>data/kaizen/items/</code> sẽ tự động hiển thị huy hiệu <code>🌱 KZ</code> và đề xuất <b>SAM Sau Kaizen</b> ngay trong công cụ <b>SAM Saving</b> (kèm cảnh báo mốc <code>+6M</code> và cảnh báo <code>⚠ Combined OPN</code> cho công đoạn gộp).</li>
+  </ul>
+</section>
+
+<section id="luu-y">
+  <h2>8. Bảo vệ dữ liệu &amp; Tự động lưu nháp</h2>
+  <div class="ok">
+    <b>Chống mất dữ liệu khi đang nhập (v1.7.2):</b> Mọi thao tác gõ/chỉnh sửa trên Phiếu chi tiết Kaizen đều được <b>tự động lưu nháp cục bộ</b> trong trình duyệt. Nếu trình duyệt tự tải lại tab (Edge Sleeping Tabs) hoặc lỡ nhấn <code>F5</code>, hệ thống sẽ cảnh báo trước khi thoát và <b>tự động khôi phục nguyên vẹn phiếu đang nhập dở</b> khi mở lại.
+  </div>
+</section>
+</main>
 </div>
-</main></body></html>
+</body></html>
