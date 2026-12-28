@@ -780,7 +780,7 @@
       populateDatalists();
       updateStatusBar();
       toast(t('samWbLoaded', { n: S.samWbRecords.length, f: file.name }));
-      if (S.tab === 'form') renderFormTab();
+      if (!S._entered && S.tab === 'form') renderFormTab();
     } finally {
       busyOff();
     }
@@ -794,6 +794,47 @@
     $('dlOps').innerHTML = S.samLookup.ops.slice(0, 800).map(function (o) {
       return '<option value="' + esc(o.code) + '">' + esc(o.desc + (o.smv ? ' (' + o.smv + 'm)' : '')) + '</option>';
     }).join('');
+  }
+
+  /* ---- Auto-save & Restore In-Progress Work Draft (protects against tab reload / Edge Sleeping Tabs) ---- */
+  var _draftTimer = null;
+  function hasFormData(f) {
+    if (!f) return false;
+    if (C.cleanStr(f.projectName) || C.cleanStr(f.problemStatement) || C.cleanStr(f.beforeDesc) || C.cleanStr(f.afterDesc)) return true;
+    if ((f.videosBefore && f.videosBefore.length) || (f.videosAfter && f.videosAfter.length)) return true;
+    if ((f.imagesBefore && f.imagesBefore.length) || (f.imagesAfter && f.imagesAfter.length)) return true;
+    if (f.gsdAfterCombined && f.gsdAfterCombined.length) return true;
+    if (f.operations && f.operations.some(function (o) {
+      return C.cleanStr(o.opnNo) || C.cleanStr(o.code) || C.cleanStr(o.desc)
+        || (o.gsdBefore && o.gsdBefore.length) || (o.gsdAfter && o.gsdAfter.length);
+    })) return true;
+    return false;
+  }
+  function saveWorkDraft(immediate) {
+    if (_draftTimer) { clearTimeout(_draftTimer); _draftTimer = null; }
+    var doSave = function () {
+      try {
+        if (S.form && hasFormData(S.form)) {
+          localStorage.setItem('kz_work_draft_v1', JSON.stringify(S.form));
+          S._formDirty = true;
+        }
+      } catch (e) {}
+    };
+    if (immediate) doSave();
+    else _draftTimer = setTimeout(doSave, 350);
+  }
+  function clearWorkDraft() {
+    if (_draftTimer) { clearTimeout(_draftTimer); _draftTimer = null; }
+    S._formDirty = false;
+    try { localStorage.removeItem('kz_work_draft_v1'); } catch (e) {}
+  }
+  function loadWorkDraft() {
+    try {
+      var raw = localStorage.getItem('kz_work_draft_v1');
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return hasFormData(parsed) ? parsed : null;
+    } catch (e) { return null; }
   }
 
   /* ---- Empty / Blank Form Factory ---- */
@@ -1254,6 +1295,7 @@
     bindFormEvents();
     renderThumbs('Before', f.imagesBefore);
     renderThumbs('After', f.imagesAfter);
+    saveWorkDraft(true);
   }
 
   function renderDupBoxHtml(dups, reason) {
@@ -1323,6 +1365,7 @@
   }
 
   function refreshFormLiveCalcs() {
+    saveWorkDraft();
     var f = S.form;
     var m = C.calcMetrics(f, S.cfg);
     var strip = $('metricsStrip');
@@ -1351,22 +1394,28 @@
 
   function bindFormEvents() {
     var f = S.form;
-    $('fNewBtn').onclick = function () { S.form = newBlankForm(); renderFormTab(); };
-    $('fProj').oninput = function (e) { f.projectName = e.target.value; };
-    $('fPu').onchange = function (e) { f.pu = e.target.value; };
-    $('fDept').oninput = function (e) { f.department = e.target.value; };
-    $('fType').onchange = function (e) { f.type = e.target.value; };
+    $('fNewBtn').onclick = function () {
+      if (hasFormData(f) && !window.confirm(t('confirmNewForm'))) return;
+      clearWorkDraft();
+      S.form = newBlankForm();
+      renderFormTab();
+    };
+    $('fProj').oninput = function (e) { f.projectName = e.target.value; saveWorkDraft(); };
+    $('fPu').onchange = function (e) { f.pu = e.target.value; saveWorkDraft(); };
+    $('fDept').oninput = function (e) { f.department = e.target.value; saveWorkDraft(); };
+    $('fType').onchange = function (e) { f.type = e.target.value; saveWorkDraft(); };
     $('fKType').onchange = function (e) {
       f.kaizenType = e.target.value;
+      saveWorkDraft();
       if (f.kaizenType === 'Combine OPN' && f.operations.length > 1) { f.gsdMode = 'combine'; renderFormTab(); }
     };
     $('fDate').onchange = function (e) { f.kaizenDate = e.target.value; refreshFormLiveCalcs(); };
-    $('bProd').onchange = function (e) { f.benefits.productivity = e.target.checked; };
-    $('bCost').onchange = function (e) { f.benefits.costSaving = e.target.checked; };
-    $('bOther').onchange = function (e) { f.benefits.others = e.target.checked; };
-    $('fProb').oninput = function (e) { f.problemStatement = e.target.value; };
-    $('fBefDesc').oninput = function (e) { f.beforeDesc = e.target.value; };
-    $('fAftDesc').oninput = function (e) { f.afterDesc = e.target.value; };
+    $('bProd').onchange = function (e) { f.benefits.productivity = e.target.checked; saveWorkDraft(); };
+    $('bCost').onchange = function (e) { f.benefits.costSaving = e.target.checked; saveWorkDraft(); };
+    $('bOther').onchange = function (e) { f.benefits.others = e.target.checked; saveWorkDraft(); };
+    $('fProb').oninput = function (e) { f.problemStatement = e.target.value; saveWorkDraft(); };
+    $('fBefDesc').oninput = function (e) { f.beforeDesc = e.target.value; saveWorkDraft(); };
+    $('fAftDesc').oninput = function (e) { f.afterDesc = e.target.value; saveWorkDraft(); };
     ['Before', 'After'].forEach(function (side) {
       var k = side[0];
       $('btnVid' + k).onclick = async function () {
@@ -1818,6 +1867,7 @@
       if (!C.cleanStr(f.projectName)) { toast(t('errProjectName')); return; }
       f.status = 'DRAFT';
       await saveItem(Object.assign({}, f), 'DRAFT');
+      clearWorkDraft();
       toast(t('savedDraft'));
       renderTabs();
     };
@@ -1836,6 +1886,7 @@
       f.submittedBy = S.user.name;
       f.dupCheckResult = dups.length ? ('Match: ' + dups[0].matchedCode + ' (' + (dups[0].period || dups[0].kpNo) + ')') : 'OK';
       await saveItem(Object.assign({}, f), 'SUBMIT');
+      clearWorkDraft();
       toast(t('submittedOk'));
       S.form = newBlankForm();
       S.tab = 'queue';
@@ -2569,6 +2620,7 @@
   }
 
   async function enterApp() {
+    S._entered = true;
     $('loginModal').hidden = true;
     $('userChip').hidden = false;
     $('bRef').hidden = false;
@@ -2576,7 +2628,9 @@
     if (S.user.role === 'master') S.sumPu = '';
     else S.sumPu = S.user.pu;
     S.qFilter = S.user.role === 'officer' ? 'mine' : 'pending';
-    S.tab = S.user.role === 'officer' ? 'form' : (S.user.role === 'sup' ? 'queue' : 'summary');
+    if (!S.tab || S.tab === 'form') {
+      S.tab = S.user.role === 'officer' ? 'form' : (S.user.role === 'sup' ? 'queue' : 'summary');
+    }
     await loadAllData();
     if (S.prevKzDir && !S.prevKzStats && S.prevKzDir.queryPermission) {
       try {
@@ -2588,7 +2642,16 @@
       // Reload prev folder after loadAllData refreshed S.items
       await loadPrevKaizenFolder(S.prevKzDir);
     }
-    S.form = newBlankForm();
+    if (!S.form || !hasFormData(S.form)) {
+      var restored = loadWorkDraft();
+      if (restored) {
+        S.form = restored;
+        S._formDirty = true;
+        toast(t('draftRestored'));
+      } else {
+        S.form = newBlankForm();
+      }
+    }
     renderRoleBar();
     renderTabs();
     renderMain();
@@ -2740,8 +2803,22 @@
       await enterApp();
     };
 
-    $('bRef').onclick = async function () { await loadAllData(); renderTabs(); renderMain(); toast('Refreshed'); };
-    $('bLogout').onclick = function () { $('loginModal').hidden = false; renderTabs(); };
+    window.addEventListener('beforeunload', function (e) {
+      if (S._formDirty && hasFormData(S.form)) {
+        saveWorkDraft(true);
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    $('bRef').onclick = async function () {
+      saveWorkDraft(true);
+      await loadAllData();
+      renderTabs();
+      renderMain();
+      toast('Refreshed');
+    };
+    $('bLogout').onclick = function () { saveWorkDraft(true); $('loginModal').hidden = false; renderTabs(); };
     $('dClose').onclick = closeDrawer;
     $('scrim').onclick = closeDrawer;
     $('lightbox').onclick = function () { $('lightbox').hidden = true; };
@@ -2760,11 +2837,11 @@
         var savedVidDir = await idb.get('videoDir');
         if (savedVidDir) { S.videoDir = savedVidDir; updateVidLoginLabel(); }
 
-        if (S.user.name && dirGranted) {
-          if (savedSamFh && savedSamFh.queryPermission && (await savedSamFh.queryPermission({ mode: 'read' })) === 'granted') {
+        if (S.user.name && dirGranted && !S._entered) {
+          if (savedSamFh && !S.samWbName && savedSamFh.queryPermission && (await savedSamFh.queryPermission({ mode: 'read' })) === 'granted') {
             await loadSamWorkbookFile(await savedSamFh.getFile());
           }
-          await enterApp();
+          if (!S._entered) await enterApp();
         }
       } else {
         var savedSamFh2 = await idb.get('samFile');
