@@ -37,7 +37,7 @@ def main():
 
 def build_standalone(html, ocr, version):
     """layout-sim/standalone/LayoutSim.html: ONE file to download on its own (OCR engine embedded as text, run only
-    when a picture is pasted; no link to the IE Tools home page or the IE manual)."""
+    when a picture is pasted; no link to the home page or the IE manual)."""
     html, n = re.subn(r'\s*<a id="bHome"[^\n]*?</a>', '', html, count=1)
     if n != 1:
         sys.exit('ERROR: #bHome not found for the standalone file')

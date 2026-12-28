@@ -1,5 +1,8 @@
 # Changelog
 
+## Suite renamed (unreleased)
+- The suite name "Công cụ IE" / "IE Tools" is now **"Hệ thống IED CMVN"** (VI) / **"Process Engineer New Integrated System"** (EN): home page title, header and heading, the home buttons of Layout Sim, Design3D, Kaizen and SAM Saving, the Kaizen and Layout Sim manuals, README, file metadata (Excel / PDF creator). Tool names are unchanged. No version numbers bumped.
+
 ## v7.50 (IBM): IE Tech batch blocks
 - IE Tech: pending prep rows that are the same situation are grouped in a card above the grid (`prepBatchBlocks` in prep.js, `tBatchHtml` / `techBatch` in techui.js): **same layout file** (pair in one Match group made by the same layout file: one button "Xác nhận cùng layout" writes REMOVE + `sameLayout` for every row and remembers each style pair once in `prep/shared`), and **same changeover on several lines** (same running style -> next style: Keep all / Remove all). The list of rows can be opened and each row edited with ✎. A confirm box shows the row count; records are written one after the other, exactly like single clicks (nothing new in the data protocol). Tests `tbatch.js` (4) and `batch_ui.py` (synthetic data; the scan result of the same-layout block is simulated, not read from real layouts).
 

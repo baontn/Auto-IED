@@ -5,7 +5,7 @@ window.KZ_I18N = {
   vi: {
     title: 'Quản lý Kaizen',
     sub: 'Lập phiếu chi tiết Kaizen, Giám sát duyệt & tự động cấp mã KP, tổng hợp PU và Master toàn nhà máy (6 tháng SAH).',
-    home: '← Trang chủ IE Tools',
+    home: '← Trang chủ Hệ thống IED CMVN',
     refresh: '🔄 Làm mới',
     logout: 'Đổi người dùng',
     yourId: 'Mã nhân viên',
@@ -259,7 +259,7 @@ window.KZ_I18N = {
   en: {
     title: 'Kaizen Management',
     sub: 'Officer Kaizen Detail Sheet, Supervisor Approval & auto KP numbering, PU Summary and All-PU Master (6-month SAH).',
-    home: '← IE Tools Home',
+    home: '← Process Engineer New Integrated System',
     refresh: '🔄 Refresh',
     logout: 'Switch User',
     yourId: 'Employee ID',
