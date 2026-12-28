@@ -17,6 +17,8 @@ Weekly process: layouts sit in share folders; `MC_report.xlsx` runs Power Query 
 
 **Privacy rule: no company data in this repo and no network calls in the tools.** Layouts, MC Report, plans, the shared `data` folder (check results) stay on the user's PCs/share. The tools only read/write local folders chosen by the user. Keep `.gitignore` as is. The only external URL is a CDN *fallback* for SheetJS in LC (local copy is first); keep `xlsx.full.min.js` next to `LayoutCheck.html`.
 
+**Suite name (Dec 2026, requested by the user):** the whole set of tools is now called **"Hệ thống IED CMVN"** (Vietnamese UI) / **"Process Engineer New Integrated System"** (English UI); it was "Công cụ IE" / "IE Tools". Used by `index.html` (title, header, h1), the "home" buttons of Layout Sim / Design3D / Kaizen / SAM Saving, the Kaizen and Layout Sim manuals, README. The individual tool names (Layout Check, IE Báo cáo máy, ...) are unchanged. Use these names in new screens.
+
 ## 2. Repository map and commands
 
 ```

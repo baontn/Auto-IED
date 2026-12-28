@@ -56,7 +56,7 @@ window.KZExport = (function () {
     opts = opts || {};
     var C = window.KZCore;
     var wb = new ExcelJS.Workbook();
-    wb.creator = 'IE Tools · Kaizen';
+    wb.creator = 'IED CMVN · Kaizen';
     wb.created = new Date();
 
     /* 1. Policy criteria sheet (referenced by Kaizen Summary Counter check formulas) */

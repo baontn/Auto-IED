@@ -426,9 +426,9 @@ async def main():
         await pg.evaluate("()=>{restoreOp('99',true);ST.seqText=ST.seqText.replace('99=>','');changed()}")
         await pg.click('[data-tab="plan"]')
         if STANDALONE:
-            check(await pg.evaluate("!document.getElementById('bHome') && document.getElementById('bMan').getAttribute('href')=='LayoutSim-manual.html' && !!document.getElementById('lsOcrEmbed')"), 'standalone: no IE Tools link, 📖 opens the manual next to it, OCR embedded')
+            check(await pg.evaluate("!document.getElementById('bHome') && document.getElementById('bMan').getAttribute('href')=='LayoutSim-manual.html' && !!document.getElementById('lsOcrEmbed')"), 'standalone: no home link, 📖 opens the manual next to it, OCR embedded')
         else:
-            check(await pg.get_attribute('#bHome', 'href') == '../index.html', 'button back to the IE Tools home page')
+            check(await pg.get_attribute('#bHome', 'href') == '../index.html', 'button back to the home page')
         if SHOTS: await pg.evaluate('()=>{SEL=[];onSelChange();fitView()}'); await pg.screenshot(path=SHOTS + '/ls-changes.png')
         await pg.click('#wipBar [data-wip="close"]')
         await pg.click('[data-tab="plan"]')

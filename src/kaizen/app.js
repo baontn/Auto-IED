@@ -1,5 +1,5 @@
 /* ============================================================================
- * Kaizen Management Application UI (IE Tools)
+ * Kaizen Management Application UI (Process Engineer New Integrated System)
  * ============================================================================ */
 (function () {
   'use strict';
