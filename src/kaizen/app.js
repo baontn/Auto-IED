@@ -25,6 +25,7 @@
     prevKzStats: null,
     prevFiles: {},
     prevDetailCache: {},
+    videoDir: null,
     samLookup: { styles: [], stylesByKey: {}, ops: [], opsByCode: {}, opsByStyle: {}, machines: C.DEFAULT_CONFIG.defaultMachines.slice() },
     pickStyleVal: '',
     gsdTab: 'all',
@@ -302,29 +303,100 @@
     $('lightbox').hidden = false;
   }
 
-  async function storeMediaVideo(file, itemId, side) {
-    var blobUrl = URL.createObjectURL(file);
-    var safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
-    if (!S.dataDir) {
-      var key = 'local_' + itemId + '_' + side + '_' + safeName;
-      S.mediaUrls[key] = blobUrl;
-      return 'media:' + key;
+  /* ---- Zero-Copy Video Linker & Shared Video Folder Resolver ---- */
+  async function findFileInDir(rootDir, targetName, maxDepth) {
+    if (!rootDir || !targetName) return null;
+    var wanted = targetName.toLowerCase();
+    async function walk(d, depth) {
+      for await (var [fn, h] of d.entries()) {
+        if (h.kind === 'file' && fn.toLowerCase() === wanted) return h;
+        if (h.kind === 'directory' && depth < maxDepth) {
+          var sub = await walk(h, depth + 1);
+          if (sub) return sub;
+        }
+      }
+      return null;
     }
+    try { return await walk(rootDir, 0); } catch (e) { return null; }
+  }
+
+  async function resolveVideoByRelPath(rootDir, relPath) {
+    if (!rootDir || !relPath) return null;
+    var parts = relPath.split('/').filter(Boolean);
+    var cur = rootDir;
     try {
-      var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
-      var mDir = await getSubDir(kzDir, 'media', true);
-      var fname = itemId + '_' + side + '_' + safeName;
-      var fh = await mDir.getFileHandle(fname, { create: true });
-      var w = await fh.createWritable();
-      await w.write(file);
-      await w.close();
-      S.mediaUrls[fname] = blobUrl;
-      return 'media:' + fname;
+      for (var i = 0; i < parts.length - 1; i++) {
+        cur = await cur.getDirectoryHandle(parts[i]);
+      }
+      return await cur.getFileHandle(parts[parts.length - 1]);
     } catch (e) {
-      var fallbackKey = 'local_' + itemId + '_' + side + '_' + safeName;
-      S.mediaUrls[fallbackKey] = blobUrl;
-      return 'media:' + fallbackKey;
+      // Fallback: search by basename in case video was moved to a subfolder
+      return await findFileInDir(rootDir, parts[parts.length - 1], 4);
     }
+  }
+
+  async function linkVideoHandleOrFile(fileHandle, fileObj) {
+    // NEVER copy video bytes into data/kaizen/media/ — only store lightweight path/filename reference!
+    var name = (fileObj && fileObj.name) || (fileHandle && fileHandle.name) || 'video.mp4';
+    var blobUrl = fileObj ? URL.createObjectURL(fileObj) : '';
+    if (S.videoDir && fileHandle && S.videoDir.resolve) {
+      try {
+        var relParts = await S.videoDir.resolve(fileHandle);
+        if (relParts && relParts.length) {
+          var rel = relParts.join('/');
+          if (blobUrl) S.mediaUrls['vdir:' + rel] = blobUrl;
+          return { label: name.replace(/\.[^.]+$/, ''), ref: 'vdir:' + rel };
+        }
+      } catch (e) {}
+    }
+    if (blobUrl) S.mediaUrls['vfile:' + name] = blobUrl;
+    return { label: name.replace(/\.[^.]+$/, ''), ref: 'vfile:' + name };
+  }
+
+  async function resolveVideoUrl(ref) {
+    var v = C.cleanStr(ref);
+    if (!v) return '';
+    if (S.mediaUrls[v]) return S.mediaUrls[v];
+
+    // 1. Legacy media: files (check data/kaizen/media first, then fallback to videoDir by basename)
+    if (v.indexOf('media:') === 0) {
+      var leg = await resolveMediaSrc(v);
+      if (leg) return leg;
+      v = 'vfile:' + v.slice(6);
+    }
+
+    // 2. Ensure videoDir is connected (prompt once if needed)
+    if (v.indexOf('vdir:') === 0 || v.indexOf('vfile:') === 0) {
+      var target = v.slice(v.indexOf(':') + 1);
+      var baseName = target.split('/').pop();
+      if (S.videoDir && S.videoDir.queryPermission) {
+        try {
+          if ((await S.videoDir.queryPermission({ mode: 'read' })) !== 'granted') {
+            await S.videoDir.requestPermission({ mode: 'read' });
+          }
+        } catch (e) {}
+      }
+      if (!S.videoDir && window.showDirectoryPicker) {
+        toast(t('vidNeedDir', { f: baseName }));
+        try {
+          var pickedDir = await window.showDirectoryPicker({ mode: 'read' });
+          S.videoDir = pickedDir;
+          await idb.set('videoDir', pickedDir);
+          updateStatusBar();
+        } catch (e) { return ''; }
+      }
+      if (S.videoDir) {
+        var fh = v.indexOf('vdir:') === 0
+          ? await resolveVideoByRelPath(S.videoDir, target)
+          : await findFileInDir(S.videoDir, baseName, 4);
+        if (fh) {
+          var url = URL.createObjectURL(await fh.getFile());
+          S.mediaUrls[v] = url;
+          return url;
+        }
+      }
+    }
+    return '';
   }
 
   async function openVideoWindow(ref, title) {
@@ -334,11 +406,12 @@
       window.open(v, '_blank', 'noopener');
       return;
     }
-    var src = await resolveMediaSrc(v);
+    busyOn(t('busyLoading'));
+    var src = '';
+    try { src = await resolveVideoUrl(v); } finally { busyOff(); }
     if (!src) {
-      // Fallback: treat as relative/network URL or show code
       if (/^file:|^\\\\|^\//i.test(v)) { window.open(v, '_blank', 'noopener'); return; }
-      toast('Video file not found in connected data/kaizen/media folder: ' + v);
+      toast(t('vidNotFound', { f: v.replace(/^(vdir:|vfile:|media:)/, '') }));
       return;
     }
     var win = window.open('', '_blank', 'width=980,height=640');
@@ -788,7 +861,10 @@
     var prevBadge = S.prevKzStats
       ? ' <span class="tag t-ok">' + esc(t('prevDirLoaded', { f: S.prevKzStats.files, i: S.prevKzStats.items, c: S.prevKzStats.codes })) + '</span>'
       : '';
-    $('statusBar').innerHTML = '<span class="' + dotCls + '"></span><span>' + esc(txt) + '</span>' + samBadge + prevBadge;
+    var vidBadge = S.videoDir
+      ? ' <span class="tag t-info">🎬 ' + esc(S.videoDir.name) + '</span>'
+      : '';
+    $('statusBar').innerHTML = '<span class="' + dotCls + '"></span><span>' + esc(txt) + '</span>' + samBadge + prevBadge + vidBadge;
   }
 
   function renderRoleBar() {
@@ -1218,18 +1294,34 @@
     $('fAftDesc').oninput = function (e) { f.afterDesc = e.target.value; };
     ['Before', 'After'].forEach(function (side) {
       var k = side[0];
-      $('btnVid' + k).onclick = function () { $('inVid' + k).click(); };
+      $('btnVid' + k).onclick = async function () {
+        if (window.showOpenFilePicker) {
+          try {
+            var pickerOpts = {
+              multiple: true,
+              types: [{ description: 'Videos', accept: { 'video/*': ['.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v'] } }]
+            };
+            if (S.videoDir) pickerOpts.startIn = S.videoDir;
+            var handles = await window.showOpenFilePicker(pickerOpts);
+            for (var hi = 0; hi < handles.length; hi++) {
+              var fObj = await handles[hi].getFile();
+              var linked = await linkVideoHandleOrFile(handles[hi], fObj);
+              f['videos' + side].push({ label: linked.label, opn: '', ref: linked.ref });
+            }
+            renderFormTab();
+            return;
+          } catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        $('inVid' + k).click();
+      };
       $('inVid' + k).onchange = async function (e) {
         if (!e.target.files.length) return;
-        busyOn(t('busySaving'));
-        try {
-          for (var vi = 0; vi < e.target.files.length; vi++) {
-            var file = e.target.files[vi];
-            var ref = await storeMediaVideo(file, f.id, side.toLowerCase());
-            f['videos' + side].push({ label: file.name.replace(/\.[^.]+$/, ''), opn: '', ref: ref });
-          }
-          renderFormTab();
-        } finally { busyOff(); }
+        for (var vi = 0; vi < e.target.files.length; vi++) {
+          var file = e.target.files[vi];
+          var linked = await linkVideoHandleOrFile(null, file);
+          f['videos' + side].push({ label: linked.label, opn: '', ref: linked.ref });
+        }
+        renderFormTab();
         e.target.value = '';
       };
       $('btnVidUrl' + k).onclick = function () {
@@ -1711,7 +1803,7 @@
       if (!vids.length) return '';
       return vids.map(function (v, vi) {
         return '<div style="margin-top:6px"><button type="button" class="sm primary" data-vid-open="' + side + ':' + vi + '">🎬 ' + esc(v.label || t('viewVideo' + side)) + '</button>'
-          + ' <span class="small muted">' + esc((v.ref || '').replace(/^media:/, '')) + '</span></div>';
+          + ' <span class="small muted">' + esc((v.ref || '').replace(/^(media:|vdir:|vfile:)/, '')) + '</span></div>';
       }).join('');
     }
     if (it.problemStatement || it.beforeDesc || it.afterDesc || vidsB.length || vidsA.length || (it.imagesBefore && it.imagesBefore.length) || (it.imagesAfter && it.imagesAfter.length) || archImagesB.length || archImagesA.length) {
@@ -2289,6 +2381,7 @@
         applyLang();
         updateSamLoginLabel();
         updatePrevLoginLabel();
+        updateVidLoginLabel();
         $('lgDirTxt').textContent = S.dataDir ? (t('dirPicked') + S.dataDir.name) : t('dirNone');
       };
     });
@@ -2309,6 +2402,13 @@
       else el.textContent = t('prevDirNone');
     }
 
+    function updateVidLoginLabel() {
+      var el = $('lgVidDirTxt');
+      if (!el) return;
+      if (S.videoDir) el.textContent = t('vidDirPicked') + S.videoDir.name;
+      else el.textContent = t('vidDirNone');
+    }
+
     fillPuDropdowns();
     $('lgId').value = S.user.id || '';
     $('lgName').value = S.user.name || '';
@@ -2317,6 +2417,7 @@
     $('lgDirTxt').textContent = t('dirNone');
     updateSamLoginLabel();
     updatePrevLoginLabel();
+    updateVidLoginLabel();
     applyLang();
 
     $('lgDirBtn').onclick = async function () {
@@ -2365,6 +2466,16 @@
       } catch (e) {}
     };
 
+    $('lgVidDirBtn').onclick = async function () {
+      if (!window.showDirectoryPicker) { toast('Chrome/Edge required for folder access.'); return; }
+      try {
+        var dir = await window.showDirectoryPicker({ mode: 'read' });
+        S.videoDir = dir;
+        await idb.set('videoDir', dir);
+        updateVidLoginLabel();
+      } catch (e) {}
+    };
+
     $('lgStart').onclick = async function () {
       var nm = $('lgName').value.trim();
       if (!nm) { $('lgErr').textContent = t('needName'); $('lgErr').hidden = false; return; }
@@ -2383,6 +2494,11 @@
           if ((await S.prevKzDir.requestPermission({ mode: 'read' })) === 'granted') {
             await loadPrevKaizenFolder(S.prevKzDir);
             updatePrevLoginLabel();
+          }
+        }
+        if (S.videoDir && S.videoDir.requestPermission) {
+          if ((await S.videoDir.queryPermission({ mode: 'read' })) !== 'granted') {
+            await S.videoDir.requestPermission({ mode: 'read' });
           }
         }
       } catch (e) {}
@@ -2414,6 +2530,8 @@
         if (savedSamFh) { S.samFileHandle = savedSamFh; updateSamLoginLabel(); }
         var savedPrevDir = await idb.get('prevKzDir');
         if (savedPrevDir) { S.prevKzDir = savedPrevDir; updatePrevLoginLabel(); }
+        var savedVidDir = await idb.get('videoDir');
+        if (savedVidDir) { S.videoDir = savedVidDir; updateVidLoginLabel(); }
 
         if (S.user.name && dirGranted) {
           if (savedSamFh && savedSamFh.queryPermission && (await savedSamFh.queryPermission({ mode: 'read' })) === 'granted') {
@@ -2426,6 +2544,8 @@
         if (savedSamFh2) { S.samFileHandle = savedSamFh2; updateSamLoginLabel(); }
         var savedPrevDir2 = await idb.get('prevKzDir');
         if (savedPrevDir2) { S.prevKzDir = savedPrevDir2; updatePrevLoginLabel(); }
+        var savedVidDir2 = await idb.get('videoDir');
+        if (savedVidDir2) { S.videoDir = savedVidDir2; updateVidLoginLabel(); }
       }
     } catch (err) {
       console.warn('IDB reconnect skipped:', err);
