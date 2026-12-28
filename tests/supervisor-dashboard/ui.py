@@ -43,10 +43,11 @@ def fs(with_short=True):
                      'c.json': {'style': 'LC-F', 'status': 'FAIL', 'pu': 'PU1', 'user': 'Hoa', 'savedAt': iso(2)}, 'd.json': {'style': 'LC-B', 'status': 'PASS', 'pu': 'PU2', 'user': 'Lan', 'savedAt': iso(1)}},
      'variations': {'v.json': {'style': 'LC-F', 'action': 'LAYOUT_TO_FIX', 'at': iso(3), 'by': 'Mai'}},
      'activity': {'2026-12.jsonl': json.dumps({'at': iso(1), 'user': 'Lan', 'action': 'CHECK', 'style': 'LC-B'}) + '\n'},
-     'kaizen': {'config.json': {}, 'items': {
+     'kaizen': {'config.json': {}, 'media': {'truoc.mp4': 'FAKEVIDEO'}, 'items': {
          'k1.json': kz_item('k1', 'APPROVED', 'PU1', 'KP-0001.2026', 'Template cho tui sau', 'Hoa', 10, samB=2.0, samA=1.2, qty=60000, pdn=False, kd=160),
          'k2.json': kz_item('k2', 'APPROVED', 'PU1', 'KP-0002.2026', 'Doi may 2 kim', 'Lan', 25, samB=1.5, samA=1.4, qty=9000, pdn=True, kd=200),
-         'k3.json': kz_item('k3', 'SUBMITTED', 'PU1', '', 'Gop cong doan 12-13', 'Hoa', 5, sub=5),
+         'k3.json': dict(kz_item('k3', 'SUBMITTED', 'PU1', '', 'Gop cong doan 12-13', 'Hoa', 5, sub=5), gsdBlocks=[{'id': 'b0', 'label': 'OPN 12', 'allowance': 1.1, 'before': [{'code': 'OM2H', 'freq': 1, 'desc': 'Lay 2 manh', 'sam': 0.0432}, {'code': 'DP1H', 'freq': 2, 'desc': 'Chuyen BTP', 'sam': 0.0288}], 'after': [{'code': 'OM2H', 'freq': 1, 'desc': 'Lay 2 manh', 'sam': 0.0432}, {'code': 'FSLD', 'freq': 1, 'desc': 'Gap doi', 'sam': 0.0264}]}],
+                       imagesBefore=['data:image/gif;base64,R0lGODlhAQABAAAAACw='], videosBefore=[{'label': 'Truoc', 'ref': 'media:truoc.mp4'}], videosAfter=[{'label': 'Sau', 'ref': 'https://example.invalid/sau.mp4'}, {'label': 'Sau 2', 'ref': 'vdir:2026/sau2.mp4'}]),
          'k4.json': kz_item('k4', 'SUBMITTED', 'PU2', '', 'Giam thao tac gap ong', 'Mai', 1, sub=1),
          'k5.json': kz_item('k5', 'REVISION', 'PU1', '', 'Sua phieu', 'Lan', 3),
          'k6.json': kz_item('k6', 'REJECTED', 'PU2', '', 'Trung ma', 'Mai', 8),
@@ -60,7 +61,7 @@ def mock(f):
     return """
 (function(){ const FS=%s; window.__FS=FS;
  function mk(name,node){ return { kind:'directory', name, async *values(){ for (const k of Object.keys(node)) yield mk2(k,node[k],node); }, async getDirectoryHandle(n,o){ if(!(n in node)&&o&&o.create) node[n]={}; if(!(n in node)||typeof node[n]!=='object'||('kind' in node[n])||node[n].__b64) throw new Error('nf'); return mk(n,node[n]); }, async getFileHandle(n,o){ if(!(n in node)&&o&&o.create) node[n]=''; if(!(n in node)) throw new Error('nf'); return mk2(n,node[n],node); } }; }
- function mk2(n,v,par){ if (v&&v.__b64) return { kind:'file', name:n, async getFile(){ const b=atob(v.__b64); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return { arrayBuffer: async()=>u.buffer, size:u.length }; } }; if (typeof v==='string'||(n.endsWith('.json')&&v&&typeof v==='object'&&!Array.isArray(v)&&!('kind' in v))||(n.endsWith('.jsonl'))) return { kind:'file', name:n, async createWritable(){ let buf=''; return { async write(t){ buf+=t; }, async close(){ par[n]=buf; } }; }, async getFile(){ return { text: async()=> typeof v==='string'?v:JSON.stringify(v), size:1 }; } }; return mk(n,v); }
+ function mk2(n,v,par){ if (v&&v.__b64) return { kind:'file', name:n, async getFile(){ const b=atob(v.__b64); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return { arrayBuffer: async()=>u.buffer, size:u.length }; } }; if (typeof v==='string'||(n.endsWith('.json')&&v&&typeof v==='object'&&!Array.isArray(v)&&!('kind' in v))||(n.endsWith('.jsonl'))) return { kind:'file', name:n, async createWritable(){ let buf=''; return { async write(t){ buf+=t; }, async close(){ par[n]=buf; } }; }, async getFile(){ return new File([typeof v==='string'?v:JSON.stringify(v)], n); } }; return mk(n,v); }
  const dirH=()=>{ const h=mk('data',FS); h.queryPermission=async()=>localStorage.getItem('__perm')||'granted'; h.requestPermission=async()=>{ if(localStorage.getItem('__perm')==='denied') return 'denied'; localStorage.setItem('__perm','granted'); return 'granted'; }; return h; };
  const KV=()=>JSON.parse(localStorage.getItem('__kv')||'{}');
  const req=(v)=>{ const r={result:v}; setTimeout(()=>{ r.onsuccess&&r.onsuccess(); },0); return r; };
@@ -158,6 +159,16 @@ with sync_playwright() as p:
     pg.click('#dclose'); pg.wait_for_timeout(250)
     pg.click('.kpi[data-open="KZ"]'); pg.wait_for_selector('#drawer.on'); pg.click('#drawer [data-dst="SUBMITTED"]'); pg.click('[data-sel="KZ:k3"]'); pg.wait_for_selector('[data-act="KZ:k3:APPROVED"]')
     check('Kaizen detail has Approve / Ask for revision / Reject', pg.locator('[data-act^="KZ:k3:"]').count() == 3)
+    ev = txt(pg, '#dbody')
+    check('detail shows the ACE codes before / after with removed, added counts and the SAM change', 'Mã ACE' in ev and 'OM2H' in ev and 'DP1H' in ev and 'FSLD' in ev and '-1 bỏ' in ev and '+1 thêm' in ev, ev[:600])
+    pg.wait_for_selector('[data-imgs="Before"] img', timeout=3000)
+    check('the photo is shown and the 3 videos are listed (2 After, 1 Before)', pg.locator('[data-imgs="Before"] img').count() == 1 and pg.locator('[data-vid]').count() == 3)
+    pg.click('[data-vid="Before:0"]'); pg.wait_for_selector('#dvid video', timeout=3000)
+    check('a video stored as media: in data\\kaizen\\media plays inside the drawer', pg.get_attribute('#dvid video', 'src').startswith('blob:'))
+    pg.click('[data-vid="After:0"]'); pg.wait_for_selector('#dvid video', timeout=3000)
+    check('a video given as a web link plays from the link', pg.get_attribute('#dvid video', 'src') == 'https://example.invalid/sau.mp4')
+    pg.evaluate("(()=>{ window.showDirectoryPicker = async()=>{ throw new Error('cancel'); }; })()"); pg.click('[data-vid="After:1"]'); pg.wait_for_selector('#dvid .tag', timeout=3000)
+    check('a video kept in the Kaizen video folder asks for that folder once; when not chosen it says which file is missing and how', 'sau2.mp4' in txt(pg, '#dvid') and 'thư mục video' in txt(pg, '#dvid'), txt(pg, '#dvid'))
     pg.fill('#dnote', 'Tot'); pg.click('[data-act="KZ:k3:APPROVED"]'); pg.wait_for_function("(()=>{const o=__FS.kaizen.items['k3.json']; const j=typeof o==='string'?JSON.parse(o):o; return j.status==='APPROVED'})()", timeout=5000); pg.wait_for_timeout(500)
     k3 = pg.evaluate("__FS.kaizen.items['k3.json']"); k3 = json.loads(k3) if isinstance(k3, str) else k3; cnt = pg.evaluate("__FS.kaizen['kp_counter.json']"); cnt = json.loads(cnt) if isinstance(cnt, str) else cnt
     yr = str(now.year); kact = pg.evaluate("Object.values(__FS.kaizen.activity).join('')")

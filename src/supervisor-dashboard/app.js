@@ -167,7 +167,7 @@ function wkSwitch() { return '<div class="dwk"><button data-wk="-1" aria-label="
 function drawer(focus) {
   var on = !!(S.dr && S.d); $('drawer').classList.toggle('on', on); $('scrim').classList.toggle('on', on); if (!on) return;
   var k = S.dr.kind, st = S.dr.st, c = compute(), title = '', body = '';
-  if (S.dr.sel) { var dv = detailView(c); if (dv) { $('dtitle').textContent = dv.title; $('dbody').innerHTML = dv.body; $('dclose').setAttribute('aria-label', t('closeLbl')); if (focus) $('drawer').focus(); return; } S.dr.sel = null; }
+  if (S.dr.sel) { var dv = detailView(c); if (dv) { $('dtitle').textContent = dv.title; $('dbody').innerHTML = dv.body; $('dclose').setAttribute('aria-label', t('closeLbl')); if (focus) $('drawer').focus(); fillEvidence(); return; } S.dr.sel = null; }
   if (k === 'LC' || k === 'SAM') {
     var W = k === 'LC' ? c.lcw : c.samw, ST = k === 'LC' ? LCST : SAMST, order = Object.keys(ST), rows = W.rows.filter(function (r) { return st === 'ALL' || r.status === st; });
     title = t(k === 'LC' ? 'tLc' : 'tSam');
@@ -200,6 +200,69 @@ function drawer(focus) {
   if ($('bCsv')) $('bCsv').onclick = exportCsv; if (focus) $('drawer').focus();
 }
 
+// ---------- Kaizen evidence: ACE code (before / after), photos, videos ----------
+var MEDIA = {};                                                        // blob URLs made while the page is open
+function aceHtml(it) {
+  var blocks = KZCore.getGsdBlocks(it).filter(function (b) { return (b.before && b.before.length) || (b.after && b.after.length); });
+  if (!blocks.length) return '<p class="muted small">' + esc(t('aceNone')) + '</p>';
+  var totB = 0, totA = 0, rem = 0, add = 0, mod = 0, body = [];
+  blocks.forEach(function (blk) {
+    var b = blk.before || [], a = blk.after || [], sb = KZCore.sumGsdSam(b), sa = KZCore.sumGsdSam(a), d = KZCore.diffGsdRows(b, a); totB += sb; totA += sa; rem += d.stats.removed; add += d.stats.added; mod += d.stats.modified;
+    if (blocks.length > 1) body.push('<tr class="dgrp"><td colspan="4">' + esc(blk.label || 'OPN') + ' – ' + sb.toFixed(4) + '</td><td colspan="4">' + esc(blk.label || 'OPN') + ' – ' + sa.toFixed(4) + '</td></tr>');
+    d.rows.forEach(function (row) {
+      var L = row.left, R = row.right, lc = row.kind === 'DEL' || row.kind === 'DEL_ADD' ? 'dd-del' : row.kind === 'MOD' ? 'dd-mod' : L ? '' : 'dd-emp', rc = row.kind === 'ADD' || row.kind === 'DEL_ADD' ? 'dd-add' : row.kind === 'MOD' ? 'dd-mod' : R ? '' : 'dd-emp';
+      body.push('<tr><td class="' + lc + '">' + (L ? '<b>' + esc(L.code) + '</b>' : '') + '</td><td class="n ' + lc + '">' + (L ? esc(L.freq) : '') + '</td><td class="' + lc + '">' + (L ? esc(L.desc) : '') + '</td><td class="n ' + lc + '">' + (L ? esc(L.sam) : '') + '</td>' +
+        '<td class="' + rc + '" style="border-left:2px solid var(--line)">' + (R ? '<b>' + esc(R.code) + '</b>' : '') + '</td><td class="n ' + rc + '">' + (R ? esc(R.freq) : '') + '</td><td class="' + rc + '">' + (R ? esc(R.desc) : '') + '</td><td class="n ' + rc + '">' + (R ? esc(R.sam) : '') + '</td></tr>');
+    });
+  });
+  var dl = Math.round((totA - totB) * 10000) / 10000;
+  return '<div class="small" style="margin:6px 0">' + tag('t-bad', '-' + rem + ' ' + t('aceRem')) + ' ' + tag('t-ok', '+' + add + ' ' + t('aceAdd')) + (mod ? ' ' + tag('t-warn', '~' + mod + ' ' + t('aceMod')) : '') + ' ' + tag(dl <= 0 ? 't-ok' : 't-bad', 'Δ ' + (dl > 0 ? '+' : '') + dl.toFixed(4)) + '</div>' +
+    '<div class="scroll" style="max-height:300px"><table><thead><tr><th colspan="4">' + esc(t('kzBefore')) + ' (' + totB.toFixed(4) + ')</th><th colspan="4" style="border-left:2px solid var(--line)">' + esc(t('kzAfter')) + ' (' + totA.toFixed(4) + ')</th></tr><tr><th>' + esc(t('aceCode')) + '</th><th class="n">F</th><th>' + esc(t('aceDesc')) + '</th><th class="n">SAM</th><th style="border-left:2px solid var(--line)">' + esc(t('aceCode')) + '</th><th class="n">F</th><th>' + esc(t('aceDesc')) + '</th><th class="n">SAM</th></tr></thead><tbody>' + body.join('') + '</tbody></table></div>';
+}
+function evidenceHtml(it) {
+  var h = '<h3>' + esc(t('aceTitle')) + '</h3>' + aceHtml(it) + '<h3>' + esc(t('evTitle')) + '</h3>';
+  ['Before', 'After'].forEach(function (side) {
+    var vids = KZCore.getVideos(it, side), imgs = it['images' + side] || [];
+    h += '<div class="mbx"><b>' + esc(t(side === 'Before' ? 'kzBefore' : 'kzAfter')) + '</b><div class="thumbs" data-imgs="' + side + '">' + (imgs.length ? '<span class="muted small">…</span>' : '<span class="muted small">' + esc(t('noPhoto')) + '</span>') + '</div>' +
+      vids.map(function (v, i) { return '<div style="margin-top:6px"><button class="small" data-vid="' + side + ':' + i + '">🎬 ' + esc(v.label || t('kzVideo')) + '</button> <span class="muted small">' + esc((v.ref || '').replace(/^(media:|vdir:|vfile:)/, '')) + '</span></div>'; }).join('') + '</div>';
+  });
+  return h + '<div id="dvid"></div>';
+}
+async function mediaUrl(ref) {                                          // photo: data URL or data\kaizen\media\<file>
+  if (!ref) return ''; if (ref.indexOf('data:') === 0) return ref; if (ref.indexOf('media:') !== 0) return '';
+  var f = ref.slice(6); if (MEDIA[f]) return MEDIA[f];
+  try { var k = await sub(S.dir, 'kaizen/media'); if (!k) return ''; MEDIA[f] = URL.createObjectURL(await (await k.getFileHandle(f)).getFile()); return MEDIA[f]; } catch (e) { return ''; }
+}
+async function findFile(dir, name, depth) {
+  try { for await (var e of dir.values()) if (e.kind === 'file' && e.name === name) return e; } catch (x) { }
+  if (depth > 0) { try { for await (var d of dir.values()) if (d.kind === 'directory') { var r = await findFile(d, name, depth - 1); if (r) return r; } } catch (x) { } } return null;
+}
+async function videoUrl(ref) {                                          // http(s) link | media:<file> in data\kaizen\media | vdir: / vfile: = file in the video folder the Kaizen tool uses (picked once here)
+  ref = String(ref || '').trim(); if (/^https?:\/\//i.test(ref)) return ref; if (MEDIA[ref]) return MEDIA[ref];
+  var name = ref.replace(/^(media:|vdir:|vfile:)/, '');
+  if (ref.indexOf('media:') === 0) { var u = await mediaUrl(ref); if (u) return u; }
+  var vd = S.videoDir || (S.videoDir = await kvGet('videoDir'));
+  if (vd) { try { if ((await vd.queryPermission({ mode: 'read' })) !== 'granted') await vd.requestPermission({ mode: 'read' }); } catch (e) { } }
+  if (!vd) { try { vd = S.videoDir = await showDirectoryPicker({ id: 'sdVideo', mode: 'read' }); await kvSet('videoDir', vd); } catch (e) { return ''; } }
+  var fh = null;
+  if (ref.indexOf('vdir:') === 0) { try { var cur = vd, parts = name.split('/'); for (var i = 0; i < parts.length - 1; i++) cur = await cur.getDirectoryHandle(parts[i]); fh = await cur.getFileHandle(parts[parts.length - 1]); } catch (e) { fh = null; } }
+  if (!fh) fh = await findFile(vd, name.split('/').pop(), 4);
+  if (!fh) return ''; return (MEDIA[ref] = URL.createObjectURL(await fh.getFile()));
+}
+async function fillEvidence() {
+  var sel = S.dr && S.dr.sel; if (!sel || sel.indexOf('KZ:') !== 0) return; var it = (S.d.kz || []).filter(function (x) { return x.id === sel.slice(3); })[0]; if (!it) return;
+  for (var side of ['Before', 'After']) {
+    var box = document.querySelector('[data-imgs="' + side + '"]'); if (!box) continue; var imgs = it['images' + side] || []; if (!imgs.length) continue; var out = [];
+    for (var r of imgs) { var u = await mediaUrl(r); if (u) out.push('<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt=""></a>'); }
+    box.innerHTML = out.join('') || '<span class="muted small">' + esc(t('noPhoto')) + '</span>';
+  }
+}
+async function playVideo(side, i) {
+  var it = (S.d.kz || []).filter(function (x) { return x.id === S.dr.sel.slice(3); })[0], v = it && KZCore.getVideos(it, side)[i]; if (!v) return;
+  var host = $('dvid'); host.innerHTML = '<p class="muted small">' + esc(t('vidLoading')) + '</p>'; var u = await videoUrl(v.ref);
+  if (!u) { host.innerHTML = '<p class="tag t-warn" style="white-space:normal">' + esc(t('vidNotFound', [String(v.ref || '').replace(/^(media:|vdir:|vfile:)/, '')])) + '</p>'; return; }
+  host.innerHTML = '<div class="small"><b>' + esc(v.label || t('kzVideo')) + '</b> · <a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t('vidOpen')) + '</a></div><video controls autoplay style="width:100%;max-height:360px;background:#000;border-radius:8px" src="' + esc(u) + '"></video>';
+}
 // ---------- decisions: the Supervisor of the Main PU approves from here (the ONLY place this page writes) ----------
 function canDecide(pu) { return SD.puMatch(pu, S.pu); }
 function rvSection(c) {
@@ -222,7 +285,7 @@ function detailView(c) {
     var m = KZCore.calcMetrics(it, Object.assign({}, KZCore.DEFAULT_CONFIG, S.d.kzCfg || {})), emps = (it.employees || []).map(function (e) { return e.name; }).join(', ') || it.createdBy;
     return { title: t('tKz') + ' · ' + (it.projectName || ''), body: back + '<table style="margin:10px 0"><tbody>' + kv(t('kzProject'), it.projectName) + kv(t('puCol'), it.pu) + kv(t('kzBy'), emps) + kv(t('kzType'), it.kaizenType) + kv(t('kzDate'), it.kaizenDate) +
       kv(t('kzProblem'), it.problemStatement) + kv(t('kzBefore'), it.beforeDesc) + kv(t('kzAfter'), it.afterDesc) + kv('SAM ' + t('kzBeforeW'), fmt(m.samBefore, 3)) + kv('SAM ' + t('kzAfterW'), fmt(m.samAfter, 3)) + kv(t('kzPct'), fmt(m.pctProd * 100, 1) + ' %') +
-      kv(t('kzQty'), fmt(m.qty6m)) + kv(t('kzSah'), fmt(m.sahSaving, 1)) + kv(t('kzTier'), m.counterCheck) + '</tbody></table>' + decisionBar('KZ', id, canDecide(it.pu)) };
+      kv(t('kzQty'), fmt(m.qty6m)) + kv(t('kzSah'), fmt(m.sahSaving, 1)) + kv(t('kzTier'), m.counterCheck) + '</tbody></table>' + evidenceHtml(it) + decisionBar('KZ', id, canDecide(it.pu)) };
   }
   var r = (S.d.rev || []).filter(function (x) { return x.styleKey === id; })[0]; if (!r || r.status !== 'PENDING') return null; var sm = r.summary || {};
   var rows = (r.rows || []).filter(function (x) { return x.newSam != null; });
@@ -289,6 +352,7 @@ document.addEventListener('click', function (e) {
   if ((b = e.target.closest('[data-attf]'))) { S.attF = b.dataset.attf; return render(); }
   if ((b = e.target.closest('[data-more]'))) { S.attMore = !S.attMore; return render(); }
   if ((b = e.target.closest('[data-dst]'))) { S.dr.st = b.dataset.dst; return drawer(); }
+  if ((b = e.target.closest('[data-vid]'))) { var vv = b.dataset.vid.split(':'); return playVideo(vv[0], +vv[1]); }
   if ((b = e.target.closest('[data-sel]'))) { S.dr.sel = b.dataset.sel; return drawer(); }
   if (e.target.closest('[data-back]')) { S.dr.sel = null; return drawer(); }
   if ((b = e.target.closest('[data-act]'))) { var a = b.dataset.act.split(':'); return decide(a[0], a.slice(1, -1).join(':'), a[a.length - 1]); }

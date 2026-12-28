@@ -86,6 +86,9 @@ th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;backg
 .drawer header{position:static;display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}.drawer header h2{font-size:16px;margin:0;flex:1}
 .drawer .body{padding:12px 16px;overflow:auto;flex:1}
 .dwk{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.dd-del{background:#ffebe9;color:#82071e}.dd-add{background:#e6ffec;color:#116329}.dd-mod{background:#fff8c5;color:#7a4f01}.dd-emp{background:var(--bg)}.dgrp td{background:var(--sel);color:var(--accent);font-weight:700}
+@media (prefers-color-scheme:dark){.dd-del{background:#3d1418;color:#ffb4b0}.dd-add{background:#12341d;color:#7ee787}.dd-mod{background:#382a0a;color:#f2cc60}}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.thumbs img{height:90px;border-radius:6px;border:1px solid var(--line)}.mbx{margin:8px 0}
 @media(max-width:900px){#ctl{width:100%}}
 </style>
 </head>
@@ -1836,6 +1839,7 @@ var I18N = {
     sevRv: '● {0} đề xuất chờ duyệt', tRvFoot: '{0} đề xuất từ PU khác chờ bạn duyệt', attSamRev: 'SAM Saving {0}: đề xuất từ {1} chờ Main PU duyệt {2} ngày', rvTitle: 'Đề xuất từ PU khác chờ duyệt ({0})', rvHint: 'IE của PU khác gửi mã này để Main PU kiểm tra chéo trước khi xuất file. Duyệt hoặc từ chối tại đây.', rvNone: 'Không có đề xuất SAM Saving nào chờ Main PU duyệt.', rvFrom: 'PU gửi', rvTarget: 'Main PU duyệt', rvBy: 'Người gửi', rvProp: 'Đề xuất', xOp: 'Số TT', opName: 'Thao tác',
     decide: 'Xem & duyệt', view: 'Xem', back: 'Quay lại', btnApprove: 'Duyệt', btnRevise: 'Yêu cầu sửa', btnReject: 'Từ chối', noteLbl: 'Ghi chú (bắt buộc khi yêu cầu sửa hoặc từ chối)', needNote: 'Nhập ghi chú trước khi yêu cầu sửa hoặc từ chối.', noRight: 'Bạn đang xem {0}: chỉ Giám sát của PU chính (hoặc xem "Tất cả PU") mới duyệt được phiếu này.', noWrite: 'Chưa được phép ghi vào thư mục data. Bấm lại và chọn Cho phép.', changed: 'Phiếu này vừa được người khác xử lý hoặc thay đổi. Đã tải lại số liệu.', writeFail: 'Không ghi được: {0}', doneMsg: 'Đã ghi quyết định: {0}.',
     decideNote: 'Đây là chỗ duy nhất trang này ghi vào thư mục data: {0}', writeNote: 'file phiếu (kaizen\\items hoặc sam_saving\\reviews) và dòng nhật ký hoạt động, ghi tên bạn. Cùng nội dung công cụ gốc ghi khi duyệt.', kzType: 'Loại Kaizen', kzDate: 'Ngày Kaizen', kzProblem: 'Vấn đề', kzBefore: 'Trước', kzAfter: 'Sau', kzBeforeW: 'trước', kzAfterW: 'sau', kzPct: 'Tăng năng suất', kzQty: 'SL 6 tháng',
+    aceTitle: 'Mã ACE (trước / sau)', aceNone: 'Phiếu này chưa có bảng mã ACE.', aceRem: 'bỏ', aceAdd: 'thêm', aceMod: 'sửa', aceCode: 'Mã', aceDesc: 'Mô tả', evTitle: 'Ảnh và video', noPhoto: 'Không có ảnh', kzVideo: 'Video', vidLoading: 'Đang mở video…', vidOpen: 'mở cửa sổ riêng', vidNotFound: 'Không tìm thấy video "{0}". Chọn đúng thư mục video của công cụ Kaizen (chọn một lần), hoặc kiểm tra lại đường dẫn.',
     closeLbl: 'Đóng',
     gateTitle: 'Chọn PU để xem', gateHint: 'Danh sách PU lấy từ Linemapping.xlsx trong thư mục data (giống Layout Check). Mã hàng, chuyền và kiểm tra chỉ tính cho PU đã chọn.', gateDir: 'Bước 1: chọn thư mục data dùng chung', gateAll: 'Tất cả PU', gateLast: 'Lần trước', gateNoMap: 'Không tìm thấy Linemapping.xlsx trong thư mục data. Đặt file (cột Line, PU) vào thư mục data rồi bấm Làm mới.', gateNoLib: 'Không nạp được thư viện đọc Excel (layout-check/xlsx.full.min.js cạnh thư mục dashboard).', changePu: 'Đổi PU', puLbl: 'PU: {0}',
     tLc: 'Layout Check', tPrep: 'Máy chuẩn bị', tAct: 'Hành động thiếu máy', tSam: 'SAM Saving', tFail: 'Không đạt', tFlag: '{0} báo Giám sát', tPendIE: 'chờ IE Tech', tOverdue: '{0} quá hạn', tNotConf: 'chưa chốt', tOldest: 'cũ nhất {0} ngày', tCover: 'phủ {0} %', tSoon3: '{0} mã ≤ 3 ngày', tAllGood: 'Ổn',
@@ -1877,6 +1881,7 @@ var I18N = {
     sevRv: '● {0} proposal(s) waiting', tRvFoot: '{0} proposal(s) from other PUs wait for you', attSamRev: 'SAM Saving {0}: proposal from {1} waiting for Main PU approval {2} day(s)', rvTitle: 'Proposals from other PUs waiting ({0})', rvHint: 'An IE of another PU sent this style so the Main PU cross-checks it before export. Approve or reject here.', rvNone: 'No SAM Saving proposal is waiting for Main PU approval.', rvFrom: 'From PU', rvTarget: 'Main PU', rvBy: 'Sent by', rvProp: 'Proposed', xOp: 'Op', opName: 'Operation',
     decide: 'Review & decide', view: 'View', back: 'Back', btnApprove: 'Approve', btnRevise: 'Ask for revision', btnReject: 'Reject', noteLbl: 'Note (required to ask for revision or reject)', needNote: 'Enter a note before asking for revision or rejecting.', noRight: 'You are viewing {0}: only the Supervisor of the main PU (or the "All PUs" view) can decide this one.', noWrite: 'Write permission to the data folder was not granted. Click again and choose Allow.', changed: 'This sheet was just handled or changed by someone else. The numbers were reloaded.', writeFail: 'Could not write: {0}', doneMsg: 'Decision saved: {0}.',
     decideNote: 'This is the only place this page writes to the data folder: {0}', writeNote: 'the sheet file (kaizen\\items or sam_saving\\reviews) and an activity-log line with your name, the same content the original tool writes when approving.', kzType: 'Kaizen type', kzDate: 'Kaizen date', kzProblem: 'Problem', kzBefore: 'Before', kzAfter: 'After', kzBeforeW: 'before', kzAfterW: 'after', kzPct: 'Productivity gain', kzQty: 'Qty 6 months',
+    aceTitle: 'ACE codes (before / after)', aceNone: 'This sheet has no ACE code table.', aceRem: 'removed', aceAdd: 'added', aceMod: 'changed', aceCode: 'Code', aceDesc: 'Description', evTitle: 'Photos and videos', noPhoto: 'No photo', kzVideo: 'Video', vidLoading: 'Opening video…', vidOpen: 'open in its own window', vidNotFound: 'Video "{0}" not found. Choose the video folder used by the Kaizen tool (once), or check the path.',
     closeLbl: 'Close',
     gateTitle: 'Choose a PU to view', gateHint: 'The PU list comes from Linemapping.xlsx in the data folder (same as Layout Check). Styles, lines and checks count for the chosen PU only.', gateDir: 'Step 1: choose the shared data folder', gateAll: 'All PUs', gateLast: 'Last used', gateNoMap: 'Linemapping.xlsx (columns Line, PU) was not found in the data folder. Put it there and press Refresh.', gateNoLib: 'The Excel reader could not be loaded (layout-check/xlsx.full.min.js next to the dashboard folder).', changePu: 'Change PU', puLbl: 'PU: {0}',
     tLc: 'Layout Check', tPrep: 'Prep machines', tAct: 'Shortage actions', tSam: 'SAM Saving', tFail: 'failed', tFlag: '{0} flagged', tPendIE: 'waiting IE Tech', tOverdue: '{0} overdue', tNotConf: 'not confirmed', tOldest: 'oldest {0} days', tCover: 'coverage {0} %', tSoon3: '{0} styles ≤ 3 days', tAllGood: 'OK',
@@ -2072,7 +2077,7 @@ function wkSwitch() { return '<div class="dwk"><button data-wk="-1" aria-label="
 function drawer(focus) {
   var on = !!(S.dr && S.d); $('drawer').classList.toggle('on', on); $('scrim').classList.toggle('on', on); if (!on) return;
   var k = S.dr.kind, st = S.dr.st, c = compute(), title = '', body = '';
-  if (S.dr.sel) { var dv = detailView(c); if (dv) { $('dtitle').textContent = dv.title; $('dbody').innerHTML = dv.body; $('dclose').setAttribute('aria-label', t('closeLbl')); if (focus) $('drawer').focus(); return; } S.dr.sel = null; }
+  if (S.dr.sel) { var dv = detailView(c); if (dv) { $('dtitle').textContent = dv.title; $('dbody').innerHTML = dv.body; $('dclose').setAttribute('aria-label', t('closeLbl')); if (focus) $('drawer').focus(); fillEvidence(); return; } S.dr.sel = null; }
   if (k === 'LC' || k === 'SAM') {
     var W = k === 'LC' ? c.lcw : c.samw, ST = k === 'LC' ? LCST : SAMST, order = Object.keys(ST), rows = W.rows.filter(function (r) { return st === 'ALL' || r.status === st; });
     title = t(k === 'LC' ? 'tLc' : 'tSam');
@@ -2105,6 +2110,69 @@ function drawer(focus) {
   if ($('bCsv')) $('bCsv').onclick = exportCsv; if (focus) $('drawer').focus();
 }
 
+// ---------- Kaizen evidence: ACE code (before / after), photos, videos ----------
+var MEDIA = {};                                                        // blob URLs made while the page is open
+function aceHtml(it) {
+  var blocks = KZCore.getGsdBlocks(it).filter(function (b) { return (b.before && b.before.length) || (b.after && b.after.length); });
+  if (!blocks.length) return '<p class="muted small">' + esc(t('aceNone')) + '</p>';
+  var totB = 0, totA = 0, rem = 0, add = 0, mod = 0, body = [];
+  blocks.forEach(function (blk) {
+    var b = blk.before || [], a = blk.after || [], sb = KZCore.sumGsdSam(b), sa = KZCore.sumGsdSam(a), d = KZCore.diffGsdRows(b, a); totB += sb; totA += sa; rem += d.stats.removed; add += d.stats.added; mod += d.stats.modified;
+    if (blocks.length > 1) body.push('<tr class="dgrp"><td colspan="4">' + esc(blk.label || 'OPN') + ' – ' + sb.toFixed(4) + '</td><td colspan="4">' + esc(blk.label || 'OPN') + ' – ' + sa.toFixed(4) + '</td></tr>');
+    d.rows.forEach(function (row) {
+      var L = row.left, R = row.right, lc = row.kind === 'DEL' || row.kind === 'DEL_ADD' ? 'dd-del' : row.kind === 'MOD' ? 'dd-mod' : L ? '' : 'dd-emp', rc = row.kind === 'ADD' || row.kind === 'DEL_ADD' ? 'dd-add' : row.kind === 'MOD' ? 'dd-mod' : R ? '' : 'dd-emp';
+      body.push('<tr><td class="' + lc + '">' + (L ? '<b>' + esc(L.code) + '</b>' : '') + '</td><td class="n ' + lc + '">' + (L ? esc(L.freq) : '') + '</td><td class="' + lc + '">' + (L ? esc(L.desc) : '') + '</td><td class="n ' + lc + '">' + (L ? esc(L.sam) : '') + '</td>' +
+        '<td class="' + rc + '" style="border-left:2px solid var(--line)">' + (R ? '<b>' + esc(R.code) + '</b>' : '') + '</td><td class="n ' + rc + '">' + (R ? esc(R.freq) : '') + '</td><td class="' + rc + '">' + (R ? esc(R.desc) : '') + '</td><td class="n ' + rc + '">' + (R ? esc(R.sam) : '') + '</td></tr>');
+    });
+  });
+  var dl = Math.round((totA - totB) * 10000) / 10000;
+  return '<div class="small" style="margin:6px 0">' + tag('t-bad', '-' + rem + ' ' + t('aceRem')) + ' ' + tag('t-ok', '+' + add + ' ' + t('aceAdd')) + (mod ? ' ' + tag('t-warn', '~' + mod + ' ' + t('aceMod')) : '') + ' ' + tag(dl <= 0 ? 't-ok' : 't-bad', 'Δ ' + (dl > 0 ? '+' : '') + dl.toFixed(4)) + '</div>' +
+    '<div class="scroll" style="max-height:300px"><table><thead><tr><th colspan="4">' + esc(t('kzBefore')) + ' (' + totB.toFixed(4) + ')</th><th colspan="4" style="border-left:2px solid var(--line)">' + esc(t('kzAfter')) + ' (' + totA.toFixed(4) + ')</th></tr><tr><th>' + esc(t('aceCode')) + '</th><th class="n">F</th><th>' + esc(t('aceDesc')) + '</th><th class="n">SAM</th><th style="border-left:2px solid var(--line)">' + esc(t('aceCode')) + '</th><th class="n">F</th><th>' + esc(t('aceDesc')) + '</th><th class="n">SAM</th></tr></thead><tbody>' + body.join('') + '</tbody></table></div>';
+}
+function evidenceHtml(it) {
+  var h = '<h3>' + esc(t('aceTitle')) + '</h3>' + aceHtml(it) + '<h3>' + esc(t('evTitle')) + '</h3>';
+  ['Before', 'After'].forEach(function (side) {
+    var vids = KZCore.getVideos(it, side), imgs = it['images' + side] || [];
+    h += '<div class="mbx"><b>' + esc(t(side === 'Before' ? 'kzBefore' : 'kzAfter')) + '</b><div class="thumbs" data-imgs="' + side + '">' + (imgs.length ? '<span class="muted small">…</span>' : '<span class="muted small">' + esc(t('noPhoto')) + '</span>') + '</div>' +
+      vids.map(function (v, i) { return '<div style="margin-top:6px"><button class="small" data-vid="' + side + ':' + i + '">🎬 ' + esc(v.label || t('kzVideo')) + '</button> <span class="muted small">' + esc((v.ref || '').replace(/^(media:|vdir:|vfile:)/, '')) + '</span></div>'; }).join('') + '</div>';
+  });
+  return h + '<div id="dvid"></div>';
+}
+async function mediaUrl(ref) {                                          // photo: data URL or data\kaizen\media\<file>
+  if (!ref) return ''; if (ref.indexOf('data:') === 0) return ref; if (ref.indexOf('media:') !== 0) return '';
+  var f = ref.slice(6); if (MEDIA[f]) return MEDIA[f];
+  try { var k = await sub(S.dir, 'kaizen/media'); if (!k) return ''; MEDIA[f] = URL.createObjectURL(await (await k.getFileHandle(f)).getFile()); return MEDIA[f]; } catch (e) { return ''; }
+}
+async function findFile(dir, name, depth) {
+  try { for await (var e of dir.values()) if (e.kind === 'file' && e.name === name) return e; } catch (x) { }
+  if (depth > 0) { try { for await (var d of dir.values()) if (d.kind === 'directory') { var r = await findFile(d, name, depth - 1); if (r) return r; } } catch (x) { } } return null;
+}
+async function videoUrl(ref) {                                          // http(s) link | media:<file> in data\kaizen\media | vdir: / vfile: = file in the video folder the Kaizen tool uses (picked once here)
+  ref = String(ref || '').trim(); if (/^https?:\/\//i.test(ref)) return ref; if (MEDIA[ref]) return MEDIA[ref];
+  var name = ref.replace(/^(media:|vdir:|vfile:)/, '');
+  if (ref.indexOf('media:') === 0) { var u = await mediaUrl(ref); if (u) return u; }
+  var vd = S.videoDir || (S.videoDir = await kvGet('videoDir'));
+  if (vd) { try { if ((await vd.queryPermission({ mode: 'read' })) !== 'granted') await vd.requestPermission({ mode: 'read' }); } catch (e) { } }
+  if (!vd) { try { vd = S.videoDir = await showDirectoryPicker({ id: 'sdVideo', mode: 'read' }); await kvSet('videoDir', vd); } catch (e) { return ''; } }
+  var fh = null;
+  if (ref.indexOf('vdir:') === 0) { try { var cur = vd, parts = name.split('/'); for (var i = 0; i < parts.length - 1; i++) cur = await cur.getDirectoryHandle(parts[i]); fh = await cur.getFileHandle(parts[parts.length - 1]); } catch (e) { fh = null; } }
+  if (!fh) fh = await findFile(vd, name.split('/').pop(), 4);
+  if (!fh) return ''; return (MEDIA[ref] = URL.createObjectURL(await fh.getFile()));
+}
+async function fillEvidence() {
+  var sel = S.dr && S.dr.sel; if (!sel || sel.indexOf('KZ:') !== 0) return; var it = (S.d.kz || []).filter(function (x) { return x.id === sel.slice(3); })[0]; if (!it) return;
+  for (var side of ['Before', 'After']) {
+    var box = document.querySelector('[data-imgs="' + side + '"]'); if (!box) continue; var imgs = it['images' + side] || []; if (!imgs.length) continue; var out = [];
+    for (var r of imgs) { var u = await mediaUrl(r); if (u) out.push('<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt=""></a>'); }
+    box.innerHTML = out.join('') || '<span class="muted small">' + esc(t('noPhoto')) + '</span>';
+  }
+}
+async function playVideo(side, i) {
+  var it = (S.d.kz || []).filter(function (x) { return x.id === S.dr.sel.slice(3); })[0], v = it && KZCore.getVideos(it, side)[i]; if (!v) return;
+  var host = $('dvid'); host.innerHTML = '<p class="muted small">' + esc(t('vidLoading')) + '</p>'; var u = await videoUrl(v.ref);
+  if (!u) { host.innerHTML = '<p class="tag t-warn" style="white-space:normal">' + esc(t('vidNotFound', [String(v.ref || '').replace(/^(media:|vdir:|vfile:)/, '')])) + '</p>'; return; }
+  host.innerHTML = '<div class="small"><b>' + esc(v.label || t('kzVideo')) + '</b> · <a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t('vidOpen')) + '</a></div><video controls autoplay style="width:100%;max-height:360px;background:#000;border-radius:8px" src="' + esc(u) + '"></video>';
+}
 // ---------- decisions: the Supervisor of the Main PU approves from here (the ONLY place this page writes) ----------
 function canDecide(pu) { return SD.puMatch(pu, S.pu); }
 function rvSection(c) {
@@ -2127,7 +2195,7 @@ function detailView(c) {
     var m = KZCore.calcMetrics(it, Object.assign({}, KZCore.DEFAULT_CONFIG, S.d.kzCfg || {})), emps = (it.employees || []).map(function (e) { return e.name; }).join(', ') || it.createdBy;
     return { title: t('tKz') + ' · ' + (it.projectName || ''), body: back + '<table style="margin:10px 0"><tbody>' + kv(t('kzProject'), it.projectName) + kv(t('puCol'), it.pu) + kv(t('kzBy'), emps) + kv(t('kzType'), it.kaizenType) + kv(t('kzDate'), it.kaizenDate) +
       kv(t('kzProblem'), it.problemStatement) + kv(t('kzBefore'), it.beforeDesc) + kv(t('kzAfter'), it.afterDesc) + kv('SAM ' + t('kzBeforeW'), fmt(m.samBefore, 3)) + kv('SAM ' + t('kzAfterW'), fmt(m.samAfter, 3)) + kv(t('kzPct'), fmt(m.pctProd * 100, 1) + ' %') +
-      kv(t('kzQty'), fmt(m.qty6m)) + kv(t('kzSah'), fmt(m.sahSaving, 1)) + kv(t('kzTier'), m.counterCheck) + '</tbody></table>' + decisionBar('KZ', id, canDecide(it.pu)) };
+      kv(t('kzQty'), fmt(m.qty6m)) + kv(t('kzSah'), fmt(m.sahSaving, 1)) + kv(t('kzTier'), m.counterCheck) + '</tbody></table>' + evidenceHtml(it) + decisionBar('KZ', id, canDecide(it.pu)) };
   }
   var r = (S.d.rev || []).filter(function (x) { return x.styleKey === id; })[0]; if (!r || r.status !== 'PENDING') return null; var sm = r.summary || {};
   var rows = (r.rows || []).filter(function (x) { return x.newSam != null; });
@@ -2194,6 +2262,7 @@ document.addEventListener('click', function (e) {
   if ((b = e.target.closest('[data-attf]'))) { S.attF = b.dataset.attf; return render(); }
   if ((b = e.target.closest('[data-more]'))) { S.attMore = !S.attMore; return render(); }
   if ((b = e.target.closest('[data-dst]'))) { S.dr.st = b.dataset.dst; return drawer(); }
+  if ((b = e.target.closest('[data-vid]'))) { var vv = b.dataset.vid.split(':'); return playVideo(vv[0], +vv[1]); }
   if ((b = e.target.closest('[data-sel]'))) { S.dr.sel = b.dataset.sel; return drawer(); }
   if (e.target.closest('[data-back]')) { S.dr.sel = null; return drawer(); }
   if ((b = e.target.closest('[data-act]'))) { var a = b.dataset.act.split(':'); return decide(a[0], a.slice(1, -1).join(':'), a[a.length - 1]); }
