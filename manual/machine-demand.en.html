@@ -1,16 +1,112 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Non C&amp;M Calculation: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Non C&amp;M Calculation V1.10.4: User guide</b><a href="machine-demand.html" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a></header>
-<div class="wrap"><main>
-<section id="intro"><h1>Non C&amp;M Calculation</h1><p class="lead">Calculates the machines needed by the plan from the Data Conso file (replaces the VBA macro CalculateMachinePlan). Runs in Chrome or Edge and sends no data anywhere.</p></section>
-<p><b>Export CSV for Power BI:</b> the <b>Export CSV (Power BI)</b> button writes into the folder you choose: <code>MachineStatus.csv</code> (one row = one machine type + one day: SnapshotAt, Date, MachineCode, Available, Demand, DemandRounded, Remaining, RemainingRounded) and <code>MissingStyles.csv</code>; these two are overwritten each time. Each export also keeps a dated copy in the sub-folder <code>history</code> (e.g. <code>MachineStatus_2026-12-21_1430.csv</code>). Power BI: Get data &gt; Text/CSV for the latest file, or Get data &gt; Folder on <code>history</code> to combine all runs (the SnapshotAt column tells the run). Access can link the CSV. The tool sends nothing over the network.</p><p><b>Per-machine conditions from the file:</b> if the sheet Machine Set up has the columns <b>Operator/Machines</b>, <b>Working hours</b>, <b>Efficiency</b>, <b>Off-time</b>, the tool uses them for each machine type (Efficiency and Off-time written as 0-1 are read as %: 1 = 100 %, 0.2 = 20 %). Priority: value typed in the conditions table &gt; value in the sheet &gt; common field. If Operator/Machines has no numbers and every Working hours value is &le; 5 (as in the current DataConso file: 0.3 / 1 / 2) the Working hours column is read as operators per machine and the working hours come from the common field. The Daily machine status tab and the CSV cover <b>all</b> machine types, independent of the machine selection.</p><p><b>Click a machine row</b> in the Daily machine status table to open the Detail plan of that machine. The Machine types filter lists only machines found in the available list, shown with the cleaned machine name.</p><p><b>Machine name:</b> the Daily machine status table, the Machine Status sheet and the CSV have a Machine name column taken from MachineName of sheet Machine Set up; Chinese characters are removed and the English part is written in Title Case (e.g. <i>Bonding Binding Machine</i>).</p><p><b>Missing styles:</b> styles in the plan with no machine data are listed under the Daily machine status table with their first loading date, nearest first. The exported Excel gets a Missing Styles sheet.</p><p><b>Daily machine status:</b> last tab of the tab bar, like the Daily Machine Status table in Power BI. Rows = machine types, columns = days (month header above), cell = available - demand; negative in red = short; Total row at the bottom. Available comes from the "Machine use for PDN" column of sheet Machine Set up (or the per-machine conditions table). Demand is rounded up to whole machines by default; untick to see decimals. The exported Excel gets a Machine Status sheet (live formulas).</p><p><img src="img/md-status.png" alt="Daily machine status" style="max-width:100%"></p><p>The <b>SAM source</b> column in the Detail plan shows where the SAM comes from (DataSource column of Data Conso): DB1 = MK023, DB3 = MK026, DB2 = Costing.</p><p>The <b>Conditions per machine type</b> table gives every selected machine its own working hours, efficiency, off-time and operators (the fields above are the defaults; edited cells are highlighted). SAM from DB2 (Costing) is reduced before the calculation by the <b>DB2 SAM deduction %</b> field (default 20%, adjustable). Each unit keeps the same chart colour.</p><p>The <b>Combine machines</b> card: pick 2 or more machine types and press <b>Create group</b>; the group button (∑) shows the total demand of the combined machines. The Excel export adds a <code>CB - ...</code> sheet that adds the sheets of each machine.</p><p>The <b>HC by CM</b> button (right of the tab bar) calculates headcount HC = Quantity x SAM / (hours x 60 x efficiency) per CM type, with no machine selection and no operators per machine. No CM selected = all CM. The DB2 SAM deduction still applies.</p><p><b>Operation type</b> (replaces the CM filter, used by both the machine and the HC calculation): B Bonding; C, C2, C4 Cutting; CP Printing; F Packing; F1 Ironing; H, H1 Heat Label; I Inspection; LC Laser Cut; M, M2 Moulding (M2 is Mou Trimming in the HC calculation); PP Pad Print; PUR, PUR1 PUR; S2 Manual Operation; T Strap. For costing: N (Non C&amp;M) operation no. 1-29 Cutting, 98-104 Manual Operation, 105 Inspection, 110 Packing; Y (C&amp;M) 31-97 Sewing, 500-600 Strap.</p><p><b>Available machines vs demand:</b> add a sheet to the Data Conso workbook with the columns <code>MachineCode</code>, <code>Unit</code> (optional) and <code>Available</code>; the tool detects it by itself. You can also type the available number in the <b>Available</b> column of the conditions table of each machine type. The chart gets a red dashed line, the tables get Available / Remaining rows (negative red = short) and a Balance by PU card. Not used in HC mode.</p><p><img src="img/md-avail.png" alt="Available" style="max-width:100%;border:1px solid var(--line);border-radius:8px"></p><section id="shots"><p><img src="img/md-load.png" alt="Load data" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Pick the file, check sheets and columns, press Load data (synthetic demo data)</small></p><p><img src="img/md-day.png" alt="Machines by day" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Machines by day (synthetic demo data)</small></p><p><img src="img/md-week.png" alt="Weekly average" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Weekly average (synthetic demo data)</small></p><p><img src="img/md-detail.png" alt="Detail" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>Plan by style and day; hover a style to see SAM by operation (synthetic demo data)</small></p><p><img src="img/md-hc.png" alt="HC" style="max-width:100%;border:1px solid var(--line);border-radius:8px"><br><small>HC theo CM / HC by CM</small></p></section>
-<section id="use"><h2>1. How to use</h2><ol>
-<li>Refresh the Excel file (Data, Refresh All) and pick it in the tool. The tool preselects the sheet Data Conso (machines, SAM) and the sheet Plan, shows the column names of both sheets at once; check them if needed and press <b>Load data</b>.</li>
-<li>Enter working hours, efficiency %, machine off-time %, operators per machine and the date range.</li>
-<li>Pick one or more machine types. CM and Customer: none selected = all; the machine and CM lists filter each other.</li>
-<li>Use the tabs: Detail plan, Machines by day, Weekly average (Mon-Sat), Monthly average. The buttons above the table show one machine type or the sum of the selected ones.</li>
-<li>Export Excel: one sheet "MP - code" per machine type with the 4 tables; total rows use SUM formulas.</li></ol></section>
-<section id="calc"><h2>2. Calculation</h2>
-<p>Machines = Quantity x (SAM / operators) / (hours x 60) / (efficiency - off-time). The SAM of a style = sum of BaseSAM of its operations with the chosen machine code (and chosen CM). Styles without SAM for that machine are skipped. Weekly and monthly values = mean of the days that have a plan.</p></section>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Non C&amp;M Calculation V1.10.4: User guide</b><a href="machine-demand.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="../index.html">‹ Home</a></header>
+<div class="wrap">
+<nav class="toc"><b>Contents</b>
+<a href="#intro">1. Overview</a>
+<a href="#load">2. Load Data &amp; Conditions</a>
+<a href="#demand">3. Machine Demand &amp; Availability</a>
+<a href="#status">4. Daily Status &amp; Missing Styles</a>
+<a href="#hc-cm">5. HC Mode &amp; Operation Types</a>
+<a href="#powerbi">6. Power BI Dashboard</a>
+<a class="sub" href="#pbi-overview">Total Machine &amp; Max Demand</a>
+<a class="sub" href="#pbi-lacking">Lacking Analysis</a>
+<a class="sub" href="#pbi-demand">Daily Demand &amp; Drill-through</a>
+<a class="sub" href="#pbi-hc">Headcount (HC) Demand</a>
+<a href="#calc">7. Calculation Formulas</a>
+</nav>
+<main>
+<section id="intro"><h1>Non C&amp;M Calculation</h1>
+<p class="lead">Calculates daily machine and headcount (HC) requirements from Data Conso and compares them against available machines to surface shortages early. Runs offline in Chrome or Edge (sends no data anywhere) and includes a companion Power BI dashboard.</p>
+<h2>1. Overview</h2>
+<ul>
+<li><b>Offline Web Tool (<code>MachineDemand.html</code>):</b> opens the Data Conso Excel workbook locally, displays daily/weekly/monthly/style-level demand, supports combined machine groups, exports formula-driven Excel files, and exports CSV snapshots for Power BI.</li>
+<li><b>Power BI Dashboard:</b> connects live to production plan &amp; operation SAM queries, highlights shortages in purple/green by week and day, automatically excludes Sundays, includes search bars on all filters, and integrates Headcount (HC) calculation.</li>
+</ul>
+<div class="note">All screenshots in this guide use <b>simulated demo data</b> (<code>MC-CUT1</code>, <code>MC-MLD1</code>, <code>PU-A/B/C</code>, synthetic styles) and contain no real company data.</div>
+</section>
+
+<section id="load"><h2>2. Load Data &amp; Conditions</h2>
+<ol>
+<li>Refresh the Data Conso workbook (<b>Data → Refresh All</b>), then open it in the tool. The tool auto-detects 3 sheets: <code>Data Conso</code> (operations &amp; SAM), <code>Plan</code> (daily plan), and <code>Machine Set up</code> (available machines &amp; per-machine conditions).</li>
+<li>Verify the auto-matched column names and click <span class="btn">Load data</span>.</li>
+<li><b>Per-machine conditions:</b> read automatically from <code>Machine Set up</code> (<code>Operator/Machines</code>, <code>Working hours</code>, <code>Efficiency</code>, <code>Off-time</code>). Priority: <i>typed value in the conditions table &gt; sheet value &gt; common default field</i>.</li>
+<li><b>DB2 (Costing) SAM deduction:</b> SAM from DB2 is automatically reduced by <b>20%</b> before calculation (adjustable in <b>DB2 SAM deduction %</b>).</li>
+<li><b>Cleaned machine names:</b> Chinese characters in <code>MachineName</code> are stripped and the English name is formatted in Title Case (e.g. <i>Auto Cutting Machine</i>).</li>
+</ol>
+<figure><a href="img/md-load.png"><img src="img/md-load.png" alt="Load data screen" loading="lazy"></a><figcaption>Select the Data Conso workbook, verify sheets and columns, and click <b>Load data</b> (simulated demo data).</figcaption></figure>
+</section>
+
+<section id="demand"><h2>3. Machine Demand &amp; Availability</h2>
+<ul>
+<li><b>Demand views:</b> <b>Detail plan</b> (by style and day; hover any style for operation-level SAM and <b>SAM source</b>: DB1 = MK023, DB3 = MK026, DB2 = Costing), <b>Machines by day</b>, <b>Weekly average (Mon–Sat)</b>, and <b>Monthly average</b>.</li>
+<li><b>Available vs Demand:</b> reads <code>Machine use for PDN</code> from <code>Machine Set up</code> (or manual overrides in the <b>Available</b> column). Charts display a dashed red availability line; tables show <b>Available / Remaining</b> rows (red negatives = shortage) and a <b>Balance by PU</b> card.</li>
+<li><b>Combine machines:</b> select 2 or more machine types and click <span class="btn">Create group</span> to view combined demand (<b>∑</b> button); Excel exports include a <code>CB - ...</code> summary sheet.</li>
+<li><b>Excel export:</b> creates one <code>MP - code</code> sheet per machine with live <code>SUM</code> formulas (max 2 decimals), plus <code>Machine Status</code> and <code>Missing Styles</code> sheets.</li>
+</ul>
+<figure><a href="img/md-day.png"><img src="img/md-day.png" alt="Machines by day" loading="lazy"></a><figcaption>Daily machine demand stacked by PU with the dashed red availability line (simulated demo data).</figcaption></figure>
+<figure><a href="img/md-avail.png"><img src="img/md-avail.png" alt="Available vs demand" loading="lazy"></a><figcaption>Machine availability comparison and per-PU balance (simulated demo data).</figcaption></figure>
+<figure><a href="img/md-week.png"><img src="img/md-week.png" alt="Weekly average" loading="lazy"></a><figcaption>Weekly average demand across Mon–Sat (simulated demo data).</figcaption></figure>
+<figure><a href="img/md-detail.png"><img src="img/md-detail.png" alt="Detail plan by style" loading="lazy"></a><figcaption>Plan by style and day with SAM source; hover a style to inspect operation SAM breakdown (simulated demo data).</figcaption></figure>
+</section>
+
+<section id="status"><h2>4. Daily Machine Status &amp; Missing Styles</h2>
+<ul>
+<li><b>Daily machine status:</b> covers <b>all</b> machines in the availability list as a <i>Machine × Day</i> matrix (cell = <code>Available − Rounded Demand</code>; negative = shortage). Click any machine row to jump straight to its Detail plan.</li>
+<li><b>Missing styles:</b> lists planned styles not found in DB3 / DB1 / DB2, ranked by earliest loading date.</li>
+<li><b>Export CSV (Power BI):</b> writes latest <code>MachineStatus.csv</code> and <code>MissingStyles.csv</code> plus timestamped snapshots inside <code>history/</code>.</li>
+</ul>
+<figure><a href="img/md-status.png"><img src="img/md-status.png" alt="Daily machine status" loading="lazy"></a><figcaption>Daily machine status matrix with Missing Styles ranked below (simulated demo data).</figcaption></figure>
+</section>
+
+<section id="hc-cm"><h2>5. Headcount (HC) Mode &amp; Operation Types</h2>
+<p>Click <span class="btn">HC by CM</span> on the right of the tab bar to calculate headcount (HC), including operations without a machine code (such as Packing, Inspection, and Manual Operation).</p>
+<table>
+<tr><th>CM Code</th><th>Operation Type</th><th>Notes</th></tr>
+<tr><td><code>B</code></td><td>Bonding</td><td></td></tr>
+<tr><td><code>C, C2, C4</code></td><td>Cutting</td><td></td></tr>
+<tr><td><code>CP</code></td><td>Printing</td><td></td></tr>
+<tr><td><code>F</code> / <code>F1</code></td><td>Packing / Ironing</td><td></td></tr>
+<tr><td><code>H, H1</code></td><td>Heat Label</td><td></td></tr>
+<tr><td><code>I</code> / <code>LC</code></td><td>Inspection / Laser Cut</td><td></td></tr>
+<tr><td><code>M</code> / <code>M2</code></td><td>Moulding / Mould Trimming</td><td><code>M2</code> maps to <b>Mould Trimming</b> in HC mode</td></tr>
+<tr><td><code>PP</code> / <code>PUR, PUR1</code></td><td>Pad Print / PUR</td><td></td></tr>
+<tr><td><code>S2</code> / <code>T</code></td><td>Manual Operation / Strap</td><td></td></tr>
+<tr><td><code>N</code> (Costing Non C&amp;M)</td><td>Op 1–29 Cutting; 98–104 Manual Op; 105 Inspection; 110 Packing</td><td>Others: Non C&amp;M - other</td></tr>
+<tr><td><code>Y</code> (Costing C&amp;M)</td><td>Op 31–97 Sewing; 500–600 Strap</td><td>Others: C&amp;M - other</td></tr>
+</table>
+<figure><a href="img/md-hc.png"><img src="img/md-hc.png" alt="HC mode" loading="lazy"></a><figcaption>Headcount (HC) breakdown by operation type in the web tool (simulated demo data).</figcaption></figure>
+</section>
+
+<section id="powerbi"><h2>6. Power BI Dashboard (Non C&amp;M &amp; HC)</h2>
+<p>The Power BI report includes <b>7 pages</b> with shared usability features: <b>Sundays automatically excluded</b>, date pickers <b>auto-starting from today's date</b> on open, <b>Search bars</b> on every dropdown filter, and a cleaned English <b>Machine name</b> filter.</p>
+
+<h3 id="pbi-overview">6.1 Total Machine &amp; Maximum Demand by Months</h3>
+<p>The left table summarizes machine inventory (<code>InHouse</code>, <code>Available</code>, <code>Borrow</code>, <code>Lend</code>, <code>Broken</code>, <code>Testing</code>) with cleaned English names; the right matrix shows peak daily demand per month.</p>
+<figure><a href="img/md-pbi-overview.png"><img src="img/md-pbi-overview.png" alt="Power BI Total Machine and Max Demand" loading="lazy"></a><figcaption>Page 1 — Total Machine inventory and Maximum Demand by Months (simulated demo data).</figcaption></figure>
+
+<h3 id="pbi-lacking">6.2 Lacking Analysis &amp; Daily Machine Status</h3>
+<p>Displays machine availability balance by week (<code>W01, W02...</code> + <b>Max Month</b> subtotal) and by day (Mon–Sat). Consistent status colors across all status pages: <span class="tag" style="background:#D896E8;color:#252423">Purple = Shortage (&lt; 0)</span> and <span class="tag" style="background:#63E6A8;color:#252423">Green = Available (&ge; 0)</span>.</p>
+<figure><a href="img/md-pbi-lacking.png"><img src="img/md-pbi-lacking.png" alt="Power BI Lacking Analysis" loading="lazy"></a><figcaption>Page 2 — Peak Lacking by 03 Months by week and Max Month; purple = shortage, green = available (simulated demo data).</figcaption></figure>
+
+<h3 id="pbi-demand">6.3 Daily Machine Demand &amp; Drill-through Style SAM Detail</h3>
+<p>Click <b>+</b> on any machine to expand demand directly by <b>PU → Line → Style</b>. To inspect style-level quantities and SAM: <b>right-click any machine → Drill through → Style SAM Detail</b> (top matrix shows daily Plan Qty by <code>Unit | Style | SAM | SAM Source</code>; bottom matrix shows <b>Machines Required by PU</b> rounded down to 1 decimal).</p>
+<figure><a href="img/md-pbi-demand.png"><img src="img/md-pbi-demand.png" alt="Power BI Daily Machine Demand" loading="lazy"></a><figcaption>Page 4 — Daily Machine Demand expanded by PU (Sundays excluded, search bars enabled) (simulated demo data).</figcaption></figure>
+
+<h3 id="pbi-hc">6.4 HC Demand (Headcount) &amp; Missing Styles</h3>
+<p>The <b>HC Demand</b> page computes daily headcount grouped by <code>OperationTypeHC → PU → Line → Style</code> using <b>10 hours/day, 90% efficiency</b>, rounded up to whole HC. The <b>Missing Styles</b> page tracks planned styles missing from DB3/DB1/DB2 with earliest loading date and total plan qty.</p>
+<figure><a href="img/md-pbi-hc.png"><img src="img/md-pbi-hc.png" alt="Power BI HC Demand" loading="lazy"></a><figcaption>Page 6 — Daily Headcount (HC) Demand at 10 hrs/day, 90% efficiency, rounded up (simulated demo data).</figcaption></figure>
+</section>
+
+<section id="calc"><h2>7. Calculation Formulas</h2>
+<table>
+<tr><th>Mode</th><th>Formula</th><th>Rounding &amp; Notes</th></tr>
+<tr><td><b>Machine Demand</b></td><td><code>Demand = Qty × (SAM / Operators) / (Hours × 60) / (Efficiency − Off-time)</code></td><td>Daily status / weekly / Power BI rounds up to whole machines (<code>CEILING</code>) per machine × day. <i>Machines Required by PU</i> rounds down to 1 decimal (<code>ROUNDDOWN</code>).</td></tr>
+<tr><td><b>Remaining</b></td><td><code>Remaining = Machine use for PDN − Demand Rounded</code></td><td>Negative = shortage (purple/red). Weekly &amp; monthly totals show worst-case day (<code>MINX</code>).</td></tr>
+<tr><td><b>Headcount (HC)</b></td><td><code>HC = Qty × SAM / (Hours × 60 × Efficiency)</code></td><td>Power BI default: <b>10 hours/day</b>, <b>90% efficiency</b>, 0% off-time, rounded up to whole HC (<code>ROUNDUP</code>).</td></tr>
+<tr><td><b>DB2 Deduction</b></td><td><code>EffectiveSAM = BaseSAM × (1 − 20%)</code></td><td>Applies only to <code>DB2 (Costing)</code>; DB1 (MK023) and DB3 (MK026) use 100% BaseSAM.</td></tr>
+</table>
+<div class="ok">Want to return to the main IE tools portal? Click <a href="../index.html"><b>‹ Home</b></a> in the top-right header.</div>
+</section>
 </main></div></body></html>
