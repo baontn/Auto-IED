@@ -265,37 +265,65 @@ async function reconnect(ask, opts) {
   paintRemember();
 }
 $('bReconnect').onclick = function () { reconnect(true); };
-// ---- Layout Check data folder (read + write) with bounded-concurrency parallel reads + safe cache for immutable folders ----
+// ---- Layout Check data folder (read + write) with bounded-concurrency parallel reads + persistent IndexedDB cache ----
 var JSON_CACHE = {}, JSON_CACHE_ROOT = null;
 function clearJsonCache() { JSON_CACHE = {}; }
-async function readJsonFiles(dir, cacheKey) {
+async function readJsonFiles(dir, cacheKey, verifyMeta) {
   var entries = [], CONC = 16;
   for await (var entry of dir.values()) {
     if (entry.kind === 'file' && /\.json$/i.test(entry.name)) entries.push(entry);
   }
-  if (!entries.length) { if (cacheKey) JSON_CACHE[cacheKey] = {}; return []; }
-  var bag = cacheKey ? (JSON_CACHE[cacheKey] = JSON_CACHE[cacheKey] || {}) : null;
+  var rootName = (JSON_CACHE_ROOT && JSON_CACHE_ROOT.name) || (LCDIR && LCDIR.name) || (window.TS && TS.dir && TS.dir.name) || (window.RS && RS.root && RS.root.name) || 'data';
+  var idbKey = cacheKey ? ('jc1|' + rootName + '|' + cacheKey) : null;
+  if (!entries.length) {
+    if (cacheKey) { JSON_CACHE[cacheKey] = {}; if (idbKey && typeof KV !== 'undefined' && KV && KV.set) KV.set(idbKey, {}).catch(function () { }); }
+    return [];
+  }
+  var bag = null, dirty = false;
+  if (cacheKey) {
+    if (!JSON_CACHE[cacheKey]) {
+      var saved = null;
+      if (idbKey && typeof KV !== 'undefined' && KV && KV.get) { try { saved = await KV.get(idbKey); } catch (e) { saved = null; } }
+      JSON_CACHE[cacheKey] = (saved && typeof saved === 'object') ? saved : {};
+    }
+    bag = JSON_CACHE[cacheKey];
+  }
   var present = {}, toRead = [], out = [];
   for (var i = 0; i < entries.length; i++) {
     var en = entries[i], nm = en.name; present[nm] = 1;
-    if (bag && Object.prototype.hasOwnProperty.call(bag, nm)) { if (bag[nm] !== null) out.push(bag[nm]); }
-    else toRead.push(en);
+    if (!verifyMeta && bag && Object.prototype.hasOwnProperty.call(bag, nm)) {
+      if (bag[nm] !== null) out.push(bag[nm]);
+    } else toRead.push(en);
   }
-  if (bag) Object.keys(bag).forEach(function (k) { if (!present[k]) delete bag[k]; });
+  if (bag) Object.keys(bag).forEach(function (k) { if (!present[k]) { delete bag[k]; dirty = true; } });
   var idx = 0;
   async function worker() {
     while (idx < toRead.length) {
-      var en2 = toRead[idx++];
+      var en2 = toRead[idx++], fn = en2.name;
       try {
-        var obj = JSON.parse(await (await en2.getFile()).text());
-        if (bag) bag[en2.name] = obj;
-        out.push(obj);
-      } catch (e) { if (bag) bag[en2.name] = null; }
+        var f = await en2.getFile();
+        if (verifyMeta && bag) {
+          var c = bag[fn];
+          if (c && c.lm === f.lastModified && c.sz === f.size) { if (c.o !== null) out.push(c.o); continue; }
+          var objV = JSON.parse(await f.text());
+          bag[fn] = { lm: f.lastModified, sz: f.size, o: objV }; dirty = true;
+          out.push(objV);
+        } else {
+          var obj = JSON.parse(await f.text());
+          if (bag) { bag[fn] = obj; dirty = true; }
+          out.push(obj);
+        }
+      } catch (e) {
+        if (bag) { bag[fn] = verifyMeta ? { lm: 0, sz: -1, o: null } : null; dirty = true; }
+      }
     }
   }
   if (toRead.length) {
     var ws = []; for (var k = 0; k < Math.min(CONC, toRead.length); k++) ws.push(worker());
     await Promise.all(ws);
+  }
+  if (dirty && bag && idbKey && typeof KV !== 'undefined' && KV && KV.set) {
+    KV.set(idbKey, bag).catch(function () { });
   }
   return out;
 }
@@ -351,8 +379,8 @@ async function connectLc(d) {
     var dirs = await Promise.all([sub('validations'), sub('variations'), sub('approvals')]);
     var vd = dirs[0], ad = dirs[1], pd = dirs[2];
     var reads = await Promise.all([
-      vd ? readJsonFiles(vd) : Promise.resolve([]),
-      ad ? readJsonFiles(ad) : Promise.resolve([]),
+      vd ? readJsonFiles(vd, 'validations', true) : Promise.resolve([]),
+      ad ? readJsonFiles(ad, 'variations', true) : Promise.resolve([]),
       pd ? readJsonFiles(pd, 'approvals') : Promise.resolve([]),
       (async function () { try { var lf = await (await d.getFileHandle('Linemapping.xlsx')).getFile(); var lw = await readWb(lf); return sheetAoa(lw.Sheets[lw.SheetNames[0]], 3); } catch (e) { return []; } })(),
       loadKeeps(d)
