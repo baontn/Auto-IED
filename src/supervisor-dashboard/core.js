@@ -174,6 +174,26 @@ var SD = (function () {
   function dm(iso) { var m = String(iso || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? m[3] + '/' + m[2] : ''; }
 
 
+
+  // ---- Who may decide for a PU (same idea as SAM Saving "Main PU"): the viewed PU equals the target PU or the same group (PU2 Sport / PU2 Intimate = PU2); All PUs ('') may decide for any ----
+  function puGroup(x) { x = String(x || '').toUpperCase(); var m = x.match(/\bPU\s*(\d)/); return m ? 'PU' + m[1] : ''; }
+  function puMatch(target, viewPu) {
+    if (!viewPu) return true; var a = String(target || '').trim().toUpperCase(), b = String(viewPu).trim().toUpperCase();
+    return !!a && (a === b || (puGroup(a) !== '' && puGroup(a) === puGroup(b)));
+  }
+  // ---- SAM Saving: Main PU cross-check requests (data\sam_saving\reviews\*.json, status PENDING | APPROVED | REJECTED) waiting for the Main PU in view ----
+  function samReviews(reviews, o) {
+    o = o || {}; var now = o.now || Date.now(), out = { pending: [], approved: 0, rejected: 0 };
+    (reviews || []).forEach(function (r) {
+      if (!r || !r.styleKey) return;
+      if (r.status === 'APPROVED') { if (puMatch(r.targetPu, o.pu)) out.approved++; return; }
+      if (r.status === 'REJECTED') { if (puMatch(r.targetPu, o.pu)) out.rejected++; return; }
+      if (r.status !== 'PENDING' || !puMatch(r.targetPu, o.pu)) return;
+      var at = toMs(r.sentAt); out.pending.push({ key: r.styleKey, style: r.style || r.styleKey, fromPu: r.fromPu || '', targetPu: r.targetPu || '', by: r.sentBy || '', at: at, wait: at == null ? 0 : ageDays(at, now), summary: r.summary || {}, rec: r });
+    });
+    out.pending.sort(function (a, b) { return b.wait - a.wait; }); return out;
+  }
+
   // ---- Kaizen (data\kaizen\items\*.json written by the Kaizen tool) ----
   // items = Kaizen records; o.calc = Kaizen core calcMetrics(item, cfg) (KZCore, inlined in the page); o.pu = '' for all PUs; o.from = window start (ms) on the record's last change; o.now
   // counts per status, SAH saved by approved items, approvals waiting (SUBMITTED), the 5-month PDN / 6-month SAM milestones of approved items, top people by SAH
@@ -211,6 +231,7 @@ var SD = (function () {
     if (prep) prep.groups.forEach(function (g) { if (g.status === 'SHORT') { var soon = g.firstShort && g.firstShort <= in3; out.push({ sev: soon ? 'bad' : 'warn', tag: 'short', tool: 'IBM', key: 'attShort', args: [g.group, g.short, dm(g.firstShort) || '?', g.need, g.avail], rank: (soon ? 600 : 400) + g.short }); } });
     var s7 = sam.pending.filter(function (x) { return x.daysLeft > 3 && x.daysLeft <= 7; }).length; if (s7) out.push({ sev: 'warn', tag: 'soon', tool: 'SAM', key: 'attSam7', args: [s7], rank: 300 });
     var l7 = lc.notChecked.filter(function (x) { return x.daysLeft > 3 && x.daysLeft <= 7; }).length; if (l7) out.push({ sev: 'warn', tag: 'soon', tool: 'LC', key: 'attLc7', args: [l7], rank: 290 });
+    (o.rv ? o.rv.pending : []).forEach(function (x) { out.push({ sev: x.wait >= 3 ? 'bad' : 'warn', tag: 'wait', tool: 'SAM', key: 'attSamRev', args: [x.style, x.fromPu || '?', x.wait], rank: 660 + x.wait }); });
     var kz = o.kz;
     if (kz) {
       kz.pending.forEach(function (x) { out.push({ sev: x.wait >= 3 ? 'bad' : 'warn', tag: 'wait', tool: 'KZ', key: 'attKzWait', args: [(x.kpNo ? x.kpNo + ' ' : '') + x.name, x.wait], rank: 650 + x.wait }); });
@@ -228,6 +249,6 @@ var SD = (function () {
       .filter(function (e) { return e.at != null && inWindow(e.at, from); }).sort(function (a, b) { return b.at - a.at; }).slice(0, o.max || 60);
   }
   function csv(rows) { return '\ufeff' + rows.map(function (r) { return r.map(function (c) { var s = String(c == null ? '' : c); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }).join('\r\n') + '\r\n'; }
-  return { K: K, lookupPU: lookupPU, parseLineMap: parseLineMap, puChoices: puChoices, pusOf: pusOf, attention: attention, kaizenSummary: kaizenSummary, lcWeek: lcWeek, samWeek: samWeek, samSavedWeek: samSavedWeek, opsSavedOf: opsSavedOf, prepStatus: prepStatus, addDays: addDays, dm: dm, up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, feed: feed, csv: csv, round: round };
+  return { K: K, lookupPU: lookupPU, parseLineMap: parseLineMap, puChoices: puChoices, pusOf: pusOf, attention: attention, samReviews: samReviews, puMatch: puMatch, kaizenSummary: kaizenSummary, lcWeek: lcWeek, samWeek: samWeek, samSavedWeek: samSavedWeek, opsSavedOf: opsSavedOf, prepStatus: prepStatus, addDays: addDays, dm: dm, up: up, isoDay: isoDay, toMs: toMs, weekStart: weekStart, ageDays: ageDays, latestBy: latestBy, puOfPlanStyle: puOfPlanStyle, samSummary: samSummary, lcSummary: lcSummary, feed: feed, csv: csv, round: round };
 })();
 if (typeof module !== 'undefined') module.exports = SD;

@@ -41,9 +41,10 @@ async function load() {
       readJson(S.dir, 'sam_saving/styles'), readJsonl(S.dir, 'sam_saving/activity', 'SAM'), readOne(S.dir, 'stylePlan.json'),
       (async function () { var s = await sub(S.dir, 'sam_saving'); return (s && await readOne(s, 'style_plan.json')) || await readOne(S.dir, 'style_plan.json'); })(),
       (async function () { var s = await sub(S.dir, 'prep'); return s ? await readOne(s, 'shortage.json') : null; })(),
-      readJson(S.dir, 'kaizen/items'), (async function () { var s = await sub(S.dir, 'kaizen'); return s ? await readOne(s, 'config.json') : null; })()]);
+      readJson(S.dir, 'kaizen/items'), (async function () { var s = await sub(S.dir, 'kaizen'); return s ? await readOne(s, 'config.json') : null; })(),
+      readJson(S.dir, 'sam_saving/reviews')]);
     // plan: Layout Check plan (data\stylePlan.json) and SAM Saving plan (sam_saving\style_plan.json, else the Layout Check one); shortage = prep\shortage.json written by IE Bao cao may
-    S.d = { vals: r[0], vars: r[1], lcAct: r[2], saved: r[3], samAct: r[4], plan: r[5] || r[6] || { styles: {} }, samPlan: r[6] || r[5] || { styles: {} }, shortage: r[7], kz: r[8], kzCfg: r[9], at: Date.now() };
+    S.d = { vals: r[0], vars: r[1], lcAct: r[2], saved: r[3], samAct: r[4], plan: r[5] || r[6] || { styles: {} }, samPlan: r[6] || r[5] || { styles: {} }, shortage: r[7], kz: r[8], kzCfg: r[9], rev: r[10], at: Date.now() };
     S.err = '';
   } catch (e) { S.err = e.message; S.d = null; }
   S.loading = false; render();
@@ -110,8 +111,8 @@ function compute() {
   r.o = o; r.sam = SD.samSummary(d.saved, d.samPlan, o); r.lc = SD.lcSummary(d.vals, d.vars, o);
   r.lcw = SD.lcWeek(d.vals, d.plan, o); r.samw = SD.samWeek(d.saved, d.samPlan, o); r.prep = SD.prepStatus(d.shortage, { pu: pu });
   var kcfg = Object.assign({}, KZCore.DEFAULT_CONFIG, d.kzCfg || {});
-  r.kz = SD.kaizenSummary(d.kz, { pu: pu, from: o.from, now: o.now, calc: function (it) { return KZCore.calcMetrics(it, kcfg); } }); r.kzData = !!(d.kz && d.kz.length);
-  r.at = SD.attention(r.sam, r.lc, r.prep, { max: 500, now: o.now, kz: r.kzData ? r.kz : null });
+  r.kz = SD.kaizenSummary(d.kz, { pu: pu, from: o.from, now: o.now, calc: function (it) { return KZCore.calcMetrics(it, kcfg); } }); r.kzData = !!(d.kz && d.kz.length); r.rv = SD.samReviews(d.rev, { pu: pu, now: o.now });
+  r.at = SD.attention(r.sam, r.lc, r.prep, { max: 500, now: o.now, kz: r.kzData ? r.kz : null, rv: r.rv });
   return r;
 }
 function dashboard() {
@@ -125,7 +126,7 @@ function dashboard() {
     kpi('LC', t('tLc'), f ? sev('t-bad', t('sevAct', [f])) : nc ? sev('t-warn', t('sevNC', [nc])) : sev('t-ok', t('sevOk')), f, t('tFailWeek'), esc(t('tLcSub', [lcw.done, lcw.total])) + (flagged ? ' · ' + esc(t('tFlagAll', [flagged])) : '')) +
     (prep ? kpi('PREP', t('tPrep'), prep.counts.SHORT ? sev('t-bad', t('sevShort', [prep.counts.SHORT])) : prep.counts.TIGHT ? sev('t-warn', t('sevTight', [prep.counts.TIGHT])) : sev('t-ok', t('sevOk')), prep.totalShort, t('tPrepUnit'), esc(t('tPrepSub', [SD.dm(prep.firstShort) || '–', prep.counts.SHORT, prep.groups.length])))
       : kpi('PREP', t('tPrep'), sev('t-info', t('sevNoData')), '–', '', esc(t('tPrepNone')))) +
-    kpi('SAM', t('tSam'), urgent ? sev('t-bad', t('sevD3', [urgent])) : sev('t-ok', t('sevSamOk')), fmt(sam.saving, 1), t('tSamUnit', [fmt(sam.pct, 0)]), esc(t('tSamSub', [samw.counts.SAVED, samw.total]))) +
+    kpi('SAM', t('tSam'), urgent ? sev('t-bad', t('sevD3', [urgent])) : c.rv.pending.length ? sev(c.rv.pending.some(function (x) { return x.wait >= 3; }) ? 't-bad' : 't-warn', t('sevRv', [c.rv.pending.length])) : sev('t-ok', t('sevSamOk')), fmt(sam.saving, 1), t('tSamUnit', [fmt(sam.pct, 0)]), esc(t('tSamSub', [samw.counts.SAVED, samw.total])) + (c.rv.pending.length ? ' · ' + esc(t('tRvFoot', [c.rv.pending.length])) : '')) +
     (c.kzData ? kpi('KZ', t('tKz'), kz.counts.SUBMITTED ? sev(kz.pending.some(function (x) { return x.wait >= 3; }) ? 't-bad' : 't-warn', t('sevKzWait', [kz.counts.SUBMITTED])) : sev('t-ok', t('sevOk')), kz.counts.APPROVED, t('tKzUnit'), esc(t('tKzSub', [fmt(kz.sah, 0), kz.tiers['Token/Quarterly']])))
       : kpi('KZ', t('tKz'), sev('t-info', t('sevNoData')), '–', '', esc(t('tKzNone')))) + '</div>';
   // 2. needs attention + saved per week
@@ -166,16 +167,17 @@ function wkSwitch() { return '<div class="dwk"><button data-wk="-1" aria-label="
 function drawer(focus) {
   var on = !!(S.dr && S.d); $('drawer').classList.toggle('on', on); $('scrim').classList.toggle('on', on); if (!on) return;
   var k = S.dr.kind, st = S.dr.st, c = compute(), title = '', body = '';
+  if (S.dr.sel) { var dv = detailView(c); if (dv) { $('dtitle').textContent = dv.title; $('dbody').innerHTML = dv.body; $('dclose').setAttribute('aria-label', t('closeLbl')); if (focus) $('drawer').focus(); return; } S.dr.sel = null; }
   if (k === 'LC' || k === 'SAM') {
     var W = k === 'LC' ? c.lcw : c.samw, ST = k === 'LC' ? LCST : SAMST, order = Object.keys(ST), rows = W.rows.filter(function (r) { return st === 'ALL' || r.status === st; });
     title = t(k === 'LC' ? 'tLc' : 'tSam');
-    body = wkSwitch() + chipRow([['ALL', t('xAll', [W.total])]].concat(order.map(function (s) { return [s, t(ST[s][0]) + ' ' + W.counts[s]]; })), st, 'data-dst') +
+    body = (k === 'SAM' ? rvSection(c) : '') + wkSwitch() + chipRow([['ALL', t('xAll', [W.total])]].concat(order.map(function (s) { return [s, t(ST[s][0]) + ' ' + W.counts[s]]; })), st, 'data-dst') +
       table([t('style'), t('xLine'), t('first'), t('xStatus'), t(k === 'LC' ? 'xChecked' : 'xSavedBy')], rows.map(function (r) { return [esc(r.style), esc(r.lines), dd(r.first), tag(ST[r.status][1], t(ST[r.status][0])), esc(r.by ? r.by + (k === 'LC' && r.rounds > 1 ? ' · ' + r.rounds : '') + (k === 'SAM' && r.saving != null ? ' · −' + fmt(r.saving, 2) : '') : '–')]; })) + '<p class="muted small">' + esc(t('dWeekNote')) + '</p>';
   } else if (k === 'KZ') {
     var Z = c.kz, KST = { APPROVED: ['kzApproved', 't-ok'], SUBMITTED: ['kzSubmitted', 't-warn'], REVISION: ['kzRevision', 't-mute'], DRAFT: ['kzDraft', 't-mute'], REJECTED: ['kzRejected', 't-bad'] }, zr = Z.rows.filter(function (r) { return st === 'ALL' || r.status === st; });
     title = t('tKz');
     body = chipRow([['ALL', t('xAll', [Z.total])]].concat(Object.keys(KST).map(function (s2) { return [s2, t(KST[s2][0]) + ' ' + Z.counts[s2]]; })), st, 'data-dst') +
-      table([t('kzNo'), t('kzProject'), t('puCol'), t('kzBy'), t('xStatus'), t('kzSah'), t('kzTier'), t('kzWait')], zr.map(function (r) { return [esc(r.kpNo || '–'), esc(r.name), esc(r.pu), esc(r.by), tag(KST[r.status][1], t(KST[r.status][0])), fmt(r.sah, 1), esc(r.tier), r.status === 'SUBMITTED' ? t('kzDays', [r.wait]) : '']; }), [0, 0, 0, 0, 0, 1, 0, 1]) +
+      table([t('kzNo'), t('kzProject'), t('puCol'), t('kzBy'), t('xStatus'), t('kzSah'), t('kzTier'), t('kzWait'), ''], zr.map(function (r) { return [esc(r.kpNo || '–'), esc(r.name), esc(r.pu), esc(r.by), tag(KST[r.status][1], t(KST[r.status][0])), fmt(r.sah, 1), esc(r.tier), r.status === 'SUBMITTED' ? t('kzDays', [r.wait]) : '', r.status === 'SUBMITTED' ? '<button class="small" data-sel="KZ:' + esc(r.id) + '">' + esc(canDecide(r.pu) ? t('decide') : t('view')) + '</button>' : '']; }), [0, 0, 0, 0, 0, 1, 0, 1, 0]) +
       '<h3>' + esc(t('kzMsTitle')) + '</h3>' + (Z.miles.length ? table([t('kzNo'), t('kzProject'), t('puCol'), t('kzMsKind'), t('kzMsDate'), t('left')], Z.miles.map(function (m) { return [esc(m.kpNo || '–'), esc(m.name), esc(m.pu), t(m.kind === 'PDN' ? 'kzMsPdn' : 'kzMsSam'), dd(Date.parse(m.date)), tag(m.days < 0 ? 't-bad' : 't-warn', m.days < 0 ? t('kzLate', [-m.days]) : t('kzDays', [m.days]))]; }), [0, 0, 0, 0, 0, 0]) : '<p class="muted">' + esc(t('kzMsNone')) + '</p>') +
       '<p class="muted small">' + esc(t('kzNote')) + '</p>';
   } else if (k === 'SAVED') {
@@ -196,6 +198,75 @@ function drawer(focus) {
   }
   $('dtitle').textContent = title; $('dbody').innerHTML = body; $('dclose').setAttribute('aria-label', t('closeLbl'));
   if ($('bCsv')) $('bCsv').onclick = exportCsv; if (focus) $('drawer').focus();
+}
+
+// ---------- decisions: the Supervisor of the Main PU approves from here (the ONLY place this page writes) ----------
+function canDecide(pu) { return SD.puMatch(pu, S.pu); }
+function rvSection(c) {
+  var P = c.rv.pending; if (!P.length) return '<p class="muted small">' + esc(t('rvNone')) + '</p>';
+  return '<h3 style="margin-top:0">' + esc(t('rvTitle', [P.length])) + '</h3><p class="muted small">' + esc(t('rvHint')) + '</p>' +
+    table([t('style'), t('rvFrom'), t('rvTarget'), t('rvBy'), t('xSavedAt'), t('kzWait'), ''], P.map(function (x) { return [esc(x.style), esc(x.fromPu), esc(x.targetPu), esc(x.by), dd(x.at), t('kzDays', [x.wait]), '<button class="small" data-sel="RV:' + esc(x.key) + '">' + esc(canDecide(x.targetPu) ? t('decide') : t('view')) + '</button>']; }), [0, 0, 0, 0, 0, 1, 0]) + '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">';
+}
+function kv(a, b) { return '<tr><th style="width:34%">' + esc(a) + '</th><td>' + (b == null || b === '' ? '–' : esc(b)) + '</td></tr>'; }
+function decisionBar(type, id, can, rejectNeedsNote) {
+  if (!can) return '<p class="tag t-warn" style="white-space:normal">' + esc(t('noRight', [S.pu || ''])) + '</p>';
+  return '<label class="small muted" for="dnote">' + esc(t('noteLbl')) + '</label><textarea id="dnote" rows="3" style="width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)"></textarea>' +
+    '<div id="dmsg" class="tag t-bad" hidden style="margin:6px 0;white-space:normal"></div>' +
+    '<div class="mrow" style="margin-top:8px;flex-wrap:wrap"><button class="primary" data-act="' + type + ':' + esc(id) + ':APPROVED">' + esc(t('btnApprove')) + '</button>' +
+    (type === 'KZ' ? '<button data-act="KZ:' + esc(id) + ':REVISION">' + esc(t('btnRevise')) + '</button>' : '') + '<button data-act="' + type + ':' + esc(id) + ':REJECTED">' + esc(t('btnReject')) + '</button></div><p class="muted small">' + esc(t('decideNote', [t('writeNote')])) + '</p>';
+}
+function detailView(c) {
+  var parts = String(S.dr.sel).split(':'), type = parts[0], id = parts.slice(1).join(':'), back = '<button data-back="1">‹ ' + esc(t('back')) + '</button>';
+  if (type === 'KZ') {
+    var it = (S.d.kz || []).filter(function (x) { return x.id === id; })[0]; if (!it || it.status !== 'SUBMITTED') return null;
+    var m = KZCore.calcMetrics(it, Object.assign({}, KZCore.DEFAULT_CONFIG, S.d.kzCfg || {})), emps = (it.employees || []).map(function (e) { return e.name; }).join(', ') || it.createdBy;
+    return { title: t('tKz') + ' · ' + (it.projectName || ''), body: back + '<table style="margin:10px 0"><tbody>' + kv(t('kzProject'), it.projectName) + kv(t('puCol'), it.pu) + kv(t('kzBy'), emps) + kv(t('kzType'), it.kaizenType) + kv(t('kzDate'), it.kaizenDate) +
+      kv(t('kzProblem'), it.problemStatement) + kv(t('kzBefore'), it.beforeDesc) + kv(t('kzAfter'), it.afterDesc) + kv('SAM ' + t('kzBeforeW'), fmt(m.samBefore, 3)) + kv('SAM ' + t('kzAfterW'), fmt(m.samAfter, 3)) + kv(t('kzPct'), fmt(m.pctProd * 100, 1) + ' %') +
+      kv(t('kzQty'), fmt(m.qty6m)) + kv(t('kzSah'), fmt(m.sahSaving, 1)) + kv(t('kzTier'), m.counterCheck) + '</tbody></table>' + decisionBar('KZ', id, canDecide(it.pu)) };
+  }
+  var r = (S.d.rev || []).filter(function (x) { return x.styleKey === id; })[0]; if (!r || r.status !== 'PENDING') return null; var sm = r.summary || {};
+  var rows = (r.rows || []).filter(function (x) { return x.newSam != null; });
+  return { title: t('tSam') + ' · ' + (r.style || id), body: back + '<table style="margin:10px 0"><tbody>' + kv(t('style'), r.style) + kv(t('customer'), r.customer) + kv(t('rvFrom'), r.fromPu) + kv(t('rvTarget'), r.targetPu) + kv(t('rvBy'), r.sentBy) + kv(t('xSavedAt'), dtm(SD.toMs(r.sentAt))) + kv(t('xLine'), r.lines) +
+    kv(t('xVerA'), fmt(sm.totalVerA, 2)) + kv(t('xFinal'), fmt(sm.totalFinal, 2)) + kv(t('xSave'), fmt(sm.totalSaving, 2) + (sm.savingPct != null ? ' (' + fmt(sm.savingPct, 1) + ' %)' : '')) + '</tbody></table>' +
+    (rows.length ? table([t('xOp'), t('opName'), t('xVerA'), t('rvProp'), t('xFinal')], rows.map(function (x) { return [esc(x.opNo), esc(x.opName), fmt(x.verA, 3), fmt(x.proposedSam, 3), fmt(x.newSam, 3)]; }), [0, 0, 1, 1, 1]) : '') + decisionBar('RV', id, canDecide(r.targetPu)) };
+}
+// write access is asked only when the first decision is made (the page opens the folder read-only)
+async function ensureWrite() {
+  try { if ((await S.dir.queryPermission({ mode: 'readwrite' })) === 'granted') return true; return (await S.dir.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { return false; }
+}
+async function subCreate(root, path) { var d = root; for (var p of path.split('/')) d = await d.getDirectoryHandle(p, { create: true }); return d; }
+async function writeText(dir, name, text) { var fh = await dir.getFileHandle(name, { create: true }), w = await fh.createWritable(); await w.write(text); await w.close(); }
+async function appendLine(dir, name, line) { var prev = ''; try { prev = await (await (await dir.getFileHandle(name)).getFile()).text(); } catch (e) { } if (prev && prev.slice(-1) !== '\n') prev += '\n'; await writeText(dir, name, prev + line + '\n'); }
+function dmsg(key, a) { var m = $('dmsg'); if (m) { m.textContent = t(key, a); m.hidden = false; } }
+async function decide(type, id, decision) {
+  var note = ($('dnote') && $('dnote').value || '').trim();
+  if (decision !== 'APPROVED' && !note) return dmsg('needNote');
+  if (!(await ensureWrite())) return dmsg('noWrite');
+  document.querySelectorAll('[data-act]').forEach(function (b) { b.disabled = true; });
+  try {
+    var now = new Date().toISOString(), who = S.user.name;
+    if (type === 'KZ') {
+      var kzDir = await subCreate(S.dir, 'kaizen'), itDir = await subCreate(kzDir, 'items'), cur = await readOne(itDir, id + '.json');
+      if (!cur || cur.status !== 'SUBMITTED') { dmsg('changed'); return load(); }
+      if (!canDecide(cur.pu)) return dmsg('noRight', [S.pu]);
+      if (decision === 'APPROVED' && !cur.kpNo) {
+        var yr = Number((cur.kaizenDate || now).slice(0, 4)) || new Date().getFullYear(), all = await readJson(S.dir, 'kaizen/items'), counter = (await readOne(kzDir, 'kp_counter.json')) || {};
+        var gen = KZCore.nextKpNumber(yr, all, counter); cur.kpNo = gen.kpNo; counter[String(gen.year)] = gen.seq; await writeText(kzDir, 'kp_counter.json', JSON.stringify(counter, null, 2));
+      }
+      cur.status = decision; cur.reviewComment = note; cur.reviewedBy = who; cur.reviewedAt = now; cur.updatedAt = now;
+      await writeText(itDir, id + '.json', JSON.stringify(cur, null, 2));
+      await appendLine(await subCreate(kzDir, 'activity'), now.slice(0, 10) + '.jsonl', JSON.stringify({ at: now, by: who, role: 'sup', pu: cur.pu, action: decision === 'APPROVED' ? 'APPROVE' : decision === 'REVISION' ? 'REVISION' : 'REJECT', id: cur.id, kpNo: cur.kpNo || '', status: decision, via: 'dashboard' }));
+    } else {
+      var ssDir = await subCreate(S.dir, 'sam_saving'), rvDir = await subCreate(ssDir, 'reviews'), fn = id.replace(/[^A-Za-z0-9._-]/g, '_') + '.json', rv = await readOne(rvDir, fn);
+      if (!rv || rv.status !== 'PENDING') { dmsg('changed'); return load(); }
+      if (!canDecide(rv.targetPu)) return dmsg('noRight', [S.pu]);
+      rv.status = decision; rv.reviewedBy = who; rv.reviewedAt = now; rv.reviewNote = note;
+      await writeText(rvDir, fn, JSON.stringify(rv, null, 2));
+      await appendLine(await subCreate(ssDir, 'activity'), now.slice(0, 7) + '.jsonl', JSON.stringify({ at: now, user: who, role: 'Supervisor', action: decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', style: rv.style, detail: rv.fromPu + ' → ' + rv.targetPu + (note ? ' · ' + note : '') + ' (dashboard)' }));
+    }
+    S.dr.sel = null; S.flash = t('doneMsg', [t(decision === 'APPROVED' ? 'btnApprove' : decision === 'REVISION' ? 'btnRevise' : 'btnReject')]); await load(); S.dr = S.dr || null; drawer();
+    if (S.dr) $('dbody').insertAdjacentHTML('afterbegin', '<p class="tag t-ok" style="white-space:normal">' + esc(S.flash) + '</p>');
+  } catch (e) { dmsg('writeFail', [e.message]); document.querySelectorAll('[data-act]').forEach(function (b) { b.disabled = false; }); }
 }
 function exportCsv() { var rows = [[t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')]].concat((S.feedRows || []).map(function (e) { return [new Date(e.at).toISOString(), e.tool, e.by, e.what, e.style, e.detail]; })); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([SD.csv(rows)], { type: 'text/csv' })); a.download = 'supervisor_activity.csv'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }
 
@@ -218,6 +289,9 @@ document.addEventListener('click', function (e) {
   if ((b = e.target.closest('[data-attf]'))) { S.attF = b.dataset.attf; return render(); }
   if ((b = e.target.closest('[data-more]'))) { S.attMore = !S.attMore; return render(); }
   if ((b = e.target.closest('[data-dst]'))) { S.dr.st = b.dataset.dst; return drawer(); }
+  if ((b = e.target.closest('[data-sel]'))) { S.dr.sel = b.dataset.sel; return drawer(); }
+  if (e.target.closest('[data-back]')) { S.dr.sel = null; return drawer(); }
+  if ((b = e.target.closest('[data-act]'))) { var a = b.dataset.act.split(':'); return decide(a[0], a.slice(1, -1).join(':'), a[a.length - 1]); }
   if ((b = e.target.closest('[data-dpu]'))) { S.dpu = b.dataset.dpu; return drawer(); }
   if (e.target.id === 'scrim' || e.target.closest('#dclose')) return closeDrawer();
 });

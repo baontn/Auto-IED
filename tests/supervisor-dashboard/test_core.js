@@ -104,4 +104,14 @@ ok('Kaizen: counts by status, PU / period filters, waiting approval, milestones,
   assert.deepStrictEqual(at.all.filter(x => x.tool === 'KZ').map(x => x.key).sort(), ['attKzPdn', 'attKzWait'].concat(b.miles[1].days < 0 ? ['attKzSam'] : ['attKzSoon']).sort());
   assert.strictEqual(at.all.find(x => x.key === 'attKzWait').sev, 'bad', '5 days waiting = act now'); assert.strictEqual(at.byTool.KZ, at.all.filter(x => x.tool === 'KZ').length);
 });
+ok('SAM Saving reviews: only PENDING ones for the viewed Main PU (group match), oldest first, attention rows', () => {
+  const rv = (k, to, st, d) => ({ styleKey: k, style: k, fromPu: 'PU3', targetPu: to, status: st, sentAt: iso(d), sentBy: 'X' });
+  const list = [rv('A', 'PU1', 'PENDING', 5), rv('B', 'PU2 Sport', 'PENDING', 1), rv('C', 'PU1', 'APPROVED', 2), rv('D', 'PU2 Intimate', 'PENDING', 9), rv('E', 'PU1', 'REJECTED', 1)];
+  const a = SD.samReviews(list, { now: NOW, pu: 'PU2 Sport' });
+  assert.deepStrictEqual(a.pending.map(x => x.key), ['D', 'B'], 'PU2 Sport and PU2 Intimate are one group (as in SAM Saving)');
+  const b = SD.samReviews(list, { now: NOW, pu: 'PU1' }); assert.deepStrictEqual([b.pending.map(x => x.key), b.approved, b.rejected], [['A'], 1, 1]);
+  assert.strictEqual(SD.samReviews(list, { now: NOW, pu: '' }).pending.length, 3, 'All PUs sees every pending one');
+  const at = SD.attention({ pending: [], byWeek: [] }, { fails: [], notChecked: [] }, null, { now: NOW, rv: b });
+  assert.deepStrictEqual(at.all.map(x => [x.key, x.sev, x.tool]), [['attSamRev', 'bad', 'SAM']]); assert.strictEqual(at.byTool.SAM, 1);
+});
 console.log(n, 'passed');
