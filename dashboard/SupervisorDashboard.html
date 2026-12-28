@@ -94,7 +94,7 @@ th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;backg
 </head>
 <body>
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v1.2</span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v1.3</span>
   <div id="ctl"></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span><button id="bRef" data-t="refresh" hidden></button><button id="btnLogout" data-t="logout" hidden></button>
@@ -1976,8 +1976,39 @@ async function kvSet(k, v) { try { var db = await idb(); await new Promise(funct
 async function sub(root, path) { var d = root; try { for (var p of path.split('/')) d = await d.getDirectoryHandle(p); return d; } catch (e) { return null; } }
 async function listFiles(dir, ext) { var out = []; if (!dir) return out; try { for await (var e of dir.values()) if (e.kind === 'file' && e.name.toLowerCase().slice(-ext.length) === ext) out.push(e); } catch (x) { } return out; }
 async function pool(items, fn) { var i = 0, out = []; async function w() { while (i < items.length) { var it = items[i++]; try { var r = await fn(it); if (r != null) out.push(r); } catch (e) { } } } var ws = []; for (var k = 0; k < Math.min(16, items.length); k++) ws.push(w()); await Promise.all(ws); return out; }
-async function readJson(root, path) { var fs = await listFiles(await sub(root, path), '.json'); S.files += fs.length; return pool(fs, async function (f) { return JSON.parse(await (await f.getFile()).text()); }); }
-async function readJsonl(root, path, tool) { var fs = await listFiles(await sub(root, path), '.jsonl'); S.files += fs.length; var all = await pool(fs, async function (f) { var o = []; (await (await f.getFile()).text()).split(/\r?\n/).forEach(function (l) { if (l.trim()) { try { var j = JSON.parse(l); j.tool = tool; o.push(j); } catch (e) { } } }); return o; }); return [].concat.apply([], all); }
+async function readJson(root, path) {
+  var fs = await listFiles(await sub(root, path), '.json'); S.files += fs.length;
+  var ck = 'jc1|' + (root ? root.name : '') + '|' + path;
+  if (!fs.length) { kvSet(ck, {}); return []; }
+  var cache = await kvGet(ck); if (!cache || typeof cache !== 'object') cache = {};
+  var next = {}, dirty = false;
+  var out = await pool(fs, async function (fh) {
+    var f = await fh.getFile(), fn = fh.name, c = cache[fn];
+    if (c && c.lm === f.lastModified && c.sz === f.size) { next[fn] = c; return c.o; }
+    var obj = JSON.parse(await f.text());
+    next[fn] = { lm: f.lastModified, sz: f.size, o: obj }; dirty = true;
+    return obj;
+  });
+  if (dirty || Object.keys(next).length !== Object.keys(cache).length) kvSet(ck, next);
+  return out;
+}
+async function readJsonl(root, path, tool) {
+  var fs = await listFiles(await sub(root, path), '.jsonl'); S.files += fs.length;
+  var ck = 'jlc1|' + (root ? root.name : '') + '|' + path;
+  if (!fs.length) { kvSet(ck, {}); return []; }
+  var cache = await kvGet(ck); if (!cache || typeof cache !== 'object') cache = {};
+  var next = {}, dirty = false;
+  var all = await pool(fs, async function (fh) {
+    var f = await fh.getFile(), fn = fh.name, c = cache[fn];
+    if (c && c.lm === f.lastModified && c.sz === f.size && Array.isArray(c.o)) { next[fn] = c; return c.o; }
+    var o = [];
+    (await f.text()).split(/\r?\n/).forEach(function (l) { if (l.trim()) { try { var j = JSON.parse(l); j.tool = tool; o.push(j); } catch (e) { } } });
+    next[fn] = { lm: f.lastModified, sz: f.size, o: o }; dirty = true;
+    return o;
+  });
+  if (dirty || Object.keys(next).length !== Object.keys(cache).length) kvSet(ck, next);
+  return [].concat.apply([], all);
+}
 async function readOne(root, name) { try { return JSON.parse(await (await (await root.getFileHandle(name)).getFile()).text()); } catch (e) { return null; } }
 
 // PU mapping = Layout Check: Linemapping.xlsx in the data folder (columns Line | PU)

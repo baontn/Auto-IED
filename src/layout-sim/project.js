@@ -99,21 +99,44 @@ function firstRun() {
     $('dlgDir').onclose = next;
   });
 }
-function scanDir() {
-  if (!PROJ.dir) return Promise.resolve();
-  var out = [];
-  return dirPerm(false).then(function () {
-    var it = PROJ.dir.values(), step = function () {
-      return it.next().then(function (r) {
-        if (r.done) return;
-        var h = r.value;
-        if (h.kind !== 'file' || !/\.layout\.json$/i.test(h.name)) return step();
-        return h.getFile().then(function (f) { return f.text().then(function (txt) { var o = {}; try { o = JSON.parse(txt); } catch (e) {} out.push(Object.assign({ name: h.name, handle: h, mtime: f.lastModified }, projSummary(o))); }); }).then(step);
-      });
-    };
-    return step();
-  }).then(function () { out.sort(function (a, b) { return b.mtime - a.mtime; }); PROJ.dirFiles = out; renderProj(); prfReadDir(); })
-    .catch(function (e) { PROJ.dirFiles = []; renderProj(e.message); });
+async function scanDir() {
+  if (!PROJ.dir) return;
+  try {
+    await dirPerm(false);
+    var handles = [], CONC = 16;
+    for await (var h of PROJ.dir.values()) {
+      if (h.kind === 'file' && /\.layout\.json$/i.test(h.name)) handles.push(h);
+    }
+    var ck = 'ls_dir1|' + PROJ.dir.name, cache = {};
+    try { cache = (await kvGet(ck)) || {}; } catch (e) { cache = {}; }
+    var out = new Array(handles.length), next = {}, idx = 0, dirty = false;
+    async function worker() {
+      while (idx < handles.length) {
+        var k = idx++, fh = handles[k], fn = fh.name;
+        try {
+          var f = await fh.getFile(), c = cache[fn];
+          if (c && c.lm === f.lastModified && c.sz === f.size && c.sm) {
+            out[k] = Object.assign({ name: fn, handle: fh, mtime: f.lastModified }, c.sm);
+            next[fn] = c;
+          } else {
+            var o = {}; try { o = JSON.parse(await f.text()); } catch (e) {}
+            var sm = projSummary(o);
+            out[k] = Object.assign({ name: fn, handle: fh, mtime: f.lastModified }, sm);
+            next[fn] = { lm: f.lastModified, sz: f.size, sm: sm }; dirty = true;
+          }
+        } catch (e) {}
+      }
+    }
+    if (handles.length) {
+      var ws = []; for (var w = 0; w < Math.min(CONC, handles.length); w++) ws.push(worker());
+      await Promise.all(ws);
+    }
+    if (dirty || Object.keys(next).length !== Object.keys(cache).length) {
+      kvSet(ck, next).catch(function () {});
+    }
+    PROJ.dirFiles = out.filter(Boolean).sort(function (a, b) { return b.mtime - a.mtime; });
+    renderProj(); prfReadDir();
+  } catch (e) { PROJ.dirFiles = []; renderProj(e && e.message); }
 }
 
 /* ---------- the "Dự án" tab ---------- */

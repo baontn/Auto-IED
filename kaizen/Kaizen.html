@@ -125,7 +125,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 
 <header>
   <h1 data-t="title">Quản lý Kaizen</h1>
-  <span class="tag t-info" id="verTag">v1.7.3</span>
+  <span class="tag t-info" id="verTag">v1.7.4</span>
   <div class="rolebar" id="roleBar" hidden></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span>
@@ -2841,6 +2841,40 @@ window.KZExport = (function () {
     if (!txt) return fallback;
     try { return JSON.parse(txt); } catch (e) { return fallback; }
   }
+  async function readJsonDirCached(dir, cacheKey) {
+    if (!dir) return [];
+    var handles = [], CONC = 16;
+    for await (var entry of dir.values()) {
+      if (entry.kind === 'file' && /\.json$/i.test(entry.name)) handles.push(entry);
+    }
+    var ck = 'jc1|' + (S.dataDir ? S.dataDir.name : '') + '|' + cacheKey;
+    if (!handles.length) { idb.set(ck, {}); return []; }
+    var cache = await idb.get(ck);
+    if (!cache || typeof cache !== 'object') cache = {};
+    var out = [], next = {}, idx = 0, dirty = false;
+    async function worker() {
+      while (idx < handles.length) {
+        var fh = handles[idx++], fn = fh.name;
+        try {
+          var f = await fh.getFile(), c = cache[fn];
+          if (c && c.lm === f.lastModified && c.sz === f.size) {
+            next[fn] = c;
+            if (c.o !== null) out.push(c.o);
+          } else {
+            var obj = JSON.parse(await f.text());
+            next[fn] = { lm: f.lastModified, sz: f.size, o: obj }; dirty = true;
+            out.push(obj);
+          }
+        } catch (e) {
+          next[fn] = { lm: 0, sz: -1, o: null }; dirty = true;
+        }
+      }
+    }
+    var ws = []; for (var k = 0; k < Math.min(CONC, handles.length); k++) ws.push(worker());
+    await Promise.all(ws);
+    if (dirty || Object.keys(next).length !== Object.keys(cache).length) idb.set(ck, next);
+    return out;
+  }
 
   /* ---- LocalStorage fallback (when no data folder picked) ---- */
   function saveLocalState() {
@@ -2873,66 +2907,61 @@ window.KZExport = (function () {
         updateStatusBar();
         return;
       }
-      // 1. Canonical PUs from data/Linemapping.xlsx
-      try {
-        var lmFh = await S.dataDir.getFileHandle('Linemapping.xlsx');
-        var lmBuf = await (await lmFh.getFile()).arrayBuffer();
-        var lmWb = XLSX.read(lmBuf, { type: 'array' });
-        var lmWs = lmWb.Sheets[lmWb.SheetNames[0]];
-        var parsed = C.parseLineMap(XLSX.utils.sheet_to_json(lmWs, { header: 1 }));
-        if (parsed.pus.length) S.pus = parsed.pus;
-      } catch (e) {}
+      var loadLineMap = (async function () {
+        try {
+          var lmFh = await S.dataDir.getFileHandle('Linemapping.xlsx');
+          var lmBuf = await (await lmFh.getFile()).arrayBuffer();
+          var lmWb = XLSX.read(lmBuf, { type: 'array' });
+          var lmWs = lmWb.Sheets[lmWb.SheetNames[0]];
+          var parsed = C.parseLineMap(XLSX.utils.sheet_to_json(lmWs, { header: 1 }));
+          if (parsed.pus.length) S.pus = parsed.pus;
+        } catch (e) {}
+      })();
 
-      // 2. SAM Saving lookup from data/sam_saving/
-      try {
-        var ssDir = await getSubDir(S.dataDir, 'sam_saving', false);
-        var stylePlan = ssDir ? await readJson(ssDir, 'style_plan.json', null) : null;
-        if (!stylePlan) stylePlan = await readJson(S.dataDir, 'style_plan.json', null);
-        var savedStyles = [];
-        var additions = [];
-        if (ssDir) {
-          var stDir = await getSubDir(ssDir, 'styles', false);
-          if (stDir) {
-            for await (var [fn, h] of stDir.entries()) {
-              if (h.kind === 'file' && fn.endsWith('.json')) {
-                var rec = await readJson(stDir, fn, null);
-                if (rec) savedStyles.push(rec);
-              }
-            }
+      var loadSamLookup = (async function () {
+        try {
+          var ssDir = await getSubDir(S.dataDir, 'sam_saving', false);
+          var spRead = ssDir
+            ? readJson(ssDir, 'style_plan.json', null).then(function (sp) { return sp || readJson(S.dataDir, 'style_plan.json', null); })
+            : readJson(S.dataDir, 'style_plan.json', null);
+          var stDir = ssDir ? await getSubDir(ssDir, 'styles', false) : null;
+          var addDir = ssDir ? await getSubDir(ssDir, 'additions', false) : null;
+          var res = await Promise.all([
+            spRead,
+            readJsonDirCached(stDir, 'sam_saving/styles'),
+            readJsonDirCached(addDir, 'sam_saving/additions'),
+            ssDir ? readJson(ssDir, 'library_additions.json', null) : Promise.resolve(null)
+          ]);
+          var stylePlan = res[0], savedStyles = res[1], addRaw = res[2], legAdd = res[3];
+          var additions = [];
+          for (var i = 0; i < addRaw.length; i++) {
+            if (Array.isArray(addRaw[i])) additions = additions.concat(addRaw[i]);
+            else if (addRaw[i]) additions.push(addRaw[i]);
           }
-          var addDir = await getSubDir(ssDir, 'additions', false);
-          if (addDir) {
-            for await (var [fn2, h2] of addDir.entries()) {
-              if (h2.kind === 'file' && fn2.endsWith('.json')) {
-                var aRec = await readJson(addDir, fn2, null);
-                if (Array.isArray(aRec)) additions = additions.concat(aRec);
-                else if (aRec) additions.push(aRec);
-              }
-            }
-          }
-          var legAdd = await readJson(ssDir, 'library_additions.json', null);
           if (Array.isArray(legAdd)) additions = additions.concat(legAdd);
-        }
-        S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions, S.samWbRecords);
-        populateDatalists();
-      } catch (e) {}
+          S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions, S.samWbRecords);
+          populateDatalists();
+        } catch (e) {}
+      })();
 
-      // 3. Kaizen data from data/kaizen/
-      var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
-      S.cfg = Object.assign({}, C.DEFAULT_CONFIG, await readJson(kzDir, 'config.json', {}));
-      S.kpCounter = await readJson(kzDir, 'kp_counter.json', {});
-      S.historyCodes = await readJson(kzDir, 'history_codes.json', []);
+      var loadKaizen = (async function () {
+        var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+        var itemsDir = await getSubDir(kzDir, 'items', true);
+        var res = await Promise.all([
+          readJson(kzDir, 'config.json', {}),
+          readJson(kzDir, 'kp_counter.json', {}),
+          readJson(kzDir, 'history_codes.json', []),
+          readJsonDirCached(itemsDir, 'kaizen/items')
+        ]);
+        S.cfg = Object.assign({}, C.DEFAULT_CONFIG, res[0]);
+        S.kpCounter = res[1];
+        S.historyCodes = res[2];
+        var loaded = res[3].filter(function (item) { return item && item.id; });
+        loaded.sort(function (a, b) { return String(b.updatedAt || b.kaizenDate || '').localeCompare(String(a.updatedAt || a.kaizenDate || '')); });
+        S.items = loaded;
+      })();
 
-      var itemsDir = await getSubDir(kzDir, 'items', true);
-      var loaded = [];
-      for await (var [fn3, h3] of itemsDir.entries()) {
-        if (h3.kind === 'file' && fn3.endsWith('.json')) {
-          var item = await readJson(itemsDir, fn3, null);
-          if (item && item.id) loaded.push(item);
-        }
-      }
-      loaded.sort(function (a, b) { return String(b.updatedAt || b.kaizenDate || '').localeCompare(String(a.updatedAt || a.kaizenDate || '')); });
-      S.items = loaded;
+      await Promise.all([loadLineMap, loadSamLookup, loadKaizen]);
       updateStatusBar();
     } finally {
       busyOff();

@@ -40,8 +40,11 @@ async function pjSave(){
 async function pjOpenDialog(){
   if(!window.showDirectoryPicker){$('fOpen').click();return;}
   var dir=await pjDir();if(!dir)return;
-  var items=[];
-  try{for await(var e of dir.values()){if(e.kind==='file'&&/\.fixture3d\.json$/i.test(e.name)){var f=await e.getFile();items.push({name:e.name,h:e,mod:f.lastModified||0});}}}catch(x){}
+  var handles=[],items=[],CONC=16;
+  try{for await(var e of dir.values()){if(e.kind==='file'&&/\.fixture3d\.json$/i.test(e.name))handles.push(e);}}catch(x){}
+  var idx=0;
+  async function worker(){while(idx<handles.length){var h=handles[idx++];try{var f=await h.getFile();items.push({name:h.name,h:h,mod:f.lastModified||0});}catch(x){}}}
+  if(handles.length){var ws=[];for(var k=0;k<Math.min(CONC,handles.length);k++)ws.push(worker());await Promise.all(ws);}
   items.sort(function(a,b){return b.mod-a.mod;});
   var box=$('pjList');
   box.innerHTML=items.length?items.map(function(it,i){var d=it.mod?new Date(it.mod):null;return '<div class="li" data-pj="'+i+'"><span>'+esc(it.name.replace(/\.fixture3d\.json$/i,''))+'</span><small>'+(d?d.toLocaleDateString()+' '+d.toLocaleTimeString().slice(0,5):'')+'</small></div>';}).join(''):'<div class="muted pad">'+esc(t('pj_empty'))+'</div>';

@@ -426,6 +426,72 @@
       }
     } catch (e) { /* optional */ }
 
+    // Helper: 16x parallel + persistent IndexedDB folder cache (verified by lastModified + size, deleted files pruned)
+    const readDirCached = async (dir, cacheKey, ext, parseFn) => {
+      if (!dir) return [];
+      const handles = [], CONC = 16;
+      for await (const [fn, h] of dir.entries()) {
+        if (h.kind === 'file' && fn.toLowerCase().endsWith(ext)) handles.push(h);
+      }
+      const ck = (ext === '.jsonl' ? 'jlc1|' : 'jc1|') + (S.dataDir ? S.dataDir.name : '') + '|' + cacheKey;
+      if (!handles.length) { idb.set(ck, {}).catch(() => {}); return []; }
+      let cache = null;
+      try { cache = await idb.get(ck); } catch (e) { cache = null; }
+      if (!cache || typeof cache !== 'object') cache = {};
+      const out = [], next = {};
+      let idx = 0, dirty = false;
+      const worker = async () => {
+        while (idx < handles.length) {
+          const fh = handles[idx++], fn = fh.name;
+          try {
+            const f = await fh.getFile(), c = cache[fn];
+            if (c && c.lm === f.lastModified && c.sz === f.size) {
+              next[fn] = c;
+              if (c.o !== null) out.push(c.o);
+            } else {
+              const obj = parseFn(await f.text(), fn);
+              next[fn] = { lm: f.lastModified, sz: f.size, o: obj }; dirty = true;
+              if (obj !== null) out.push(obj);
+            }
+          } catch (e) {
+            console.warn('bad file', cacheKey, fn);
+            next[fn] = { lm: 0, sz: -1, o: null }; dirty = true;
+          }
+        }
+      };
+      const ws = []; for (let k = 0; k < Math.min(CONC, handles.length); k++) ws.push(worker());
+      await Promise.all(ws);
+      if (dirty || Object.keys(next).length !== Object.keys(cache).length) {
+        idb.set(ck, next).catch(() => {});
+      }
+      return out;
+    };
+    const parseJsonSafe = txt => JSON.parse(txt);
+    const parseJsonlSafe = txt => {
+      const arr = [];
+      txt.split(/\r?\n/).forEach(line => {
+        if (line.trim()) { try { arr.push(JSON.parse(line)); } catch (e) {} }
+      });
+      return arr;
+    };
+
+    // 3-7. Read additions, styles, reviews, activity, and kaizen/items in parallel (with IndexedDB cache)
+    const [legacyAddTxt, addDir, stDir, revDir, actDir, kzItemsDir] = await Promise.all([
+      readText(ssDir, 'library_additions.json'),
+      getSubDir('additions'),
+      getSubDir('styles'),
+      getSubDir('reviews'),
+      getSubDir('activity'),
+      S.dataDir.getDirectoryHandle('kaizen').then(d => d.getDirectoryHandle('items')).catch(() => null)
+    ]);
+    const [addFiles, stFiles, revFiles, actChunks, kzItems] = await Promise.all([
+      readDirCached(addDir, 'sam_saving/additions', '.json', parseJsonSafe),
+      readDirCached(stDir, 'sam_saving/styles', '.json', parseJsonSafe),
+      readDirCached(revDir, 'sam_saving/reviews', '.json', parseJsonSafe),
+      readDirCached(actDir, 'sam_saving/activity', '.jsonl', parseJsonlSafe),
+      readDirCached(kzItemsDir, 'kaizen/items', '.json', parseJsonSafe)
+    ]);
+
     // 3. Manual library additions (per-style files in additions/ for zero-overwrite multi-user safety + legacy fallback)
     const addMap = new Map();
     const mergeAdds = arr => {
@@ -442,74 +508,37 @@
         }
       }
     };
-    const legacyAddTxt = await readText(ssDir, 'library_additions.json');
     if (legacyAddTxt) { try { mergeAdds(JSON.parse(legacyAddTxt)); } catch (e) {} }
-    const addDir = await getSubDir('additions');
-    for await (const [fn, h] of addDir.entries()) {
-      if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
-        try { mergeAdds(JSON.parse(await (await h.getFile()).text())); } catch (e) { console.warn('bad addition file', fn); }
-      }
-    }
+    for (const arr of addFiles) mergeAdds(arr);
     S.additions = [...addMap.values()];
 
     // 4. Saved style records
-    const stDir = await getSubDir('styles');
     S.savedStyles = {};
-    for await (const [fn, h] of stDir.entries()) {
-      if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
-        try {
-          const obj = JSON.parse(await (await h.getFile()).text());
-          if (obj && obj.styleKey) {
-            S.savedStyles[obj.styleKey] = obj;
-            if (obj.importedOps && obj.importedOps.length) {
-              S.importedStyles[obj.styleKey] = { style: obj.style, ops: obj.importedOps };
-            }
-          }
-        } catch (e) { console.warn('bad style file', fn); }
+    for (const obj of stFiles) {
+      if (obj && obj.styleKey) {
+        S.savedStyles[obj.styleKey] = obj;
+        if (obj.importedOps && obj.importedOps.length) {
+          S.importedStyles[obj.styleKey] = { style: obj.style, ops: obj.importedOps };
+        }
       }
     }
 
     // 5. Main PU Cross-Check Reviews
-    const revDir = await getSubDir('reviews');
     S.reviews = {};
-    for await (const [fn, h] of revDir.entries()) {
-      if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
-        try {
-          const obj = JSON.parse(await (await h.getFile()).text());
-          if (obj && obj.styleKey) S.reviews[obj.styleKey] = obj;
-        } catch (e) { console.warn('bad review file', fn); }
-      }
+    for (const obj of revFiles) {
+      if (obj && obj.styleKey) S.reviews[obj.styleKey] = obj;
     }
 
     // 6. Activity logs
-    const actDir = await getSubDir('activity');
     S.acts = [];
-    for await (const [fn, h] of actDir.entries()) {
-      if (h.kind === 'file' && fn.toLowerCase().endsWith('.jsonl')) {
-        try {
-          const txt = await (await h.getFile()).text();
-          txt.split(/\r?\n/).forEach(line => {
-            if (line.trim()) {
-              try { S.acts.push(JSON.parse(line)); } catch (e) {}
-            }
-          });
-        } catch (e) {}
-      }
+    for (const chunk of actChunks) {
+      if (Array.isArray(chunk)) for (const item of chunk) S.acts.push(item);
     }
     S.acts.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 
     // 7. Approved Kaizens from shared data/kaizen/items/*.json (read-only lookup)
-    try {
-      const kzDir = await S.dataDir.getDirectoryHandle('kaizen');
-      const kzItemsDir = await kzDir.getDirectoryHandle('items');
-      const kzItems = [];
-      for await (const [fn, h] of kzItemsDir.entries()) {
-        if (h.kind === 'file' && fn.toLowerCase().endsWith('.json')) {
-          try { kzItems.push(JSON.parse(await (await h.getFile()).text())); } catch (e) {}
-        }
-      }
-      indexKaizenItems(kzItems);
-    } catch (e) { S.kaizenMap = {}; }
+    if (kzItemsDir) indexKaizenItems(kzItems);
+    else S.kaizenMap = {};
 
     rebuildLibrary();
   }
