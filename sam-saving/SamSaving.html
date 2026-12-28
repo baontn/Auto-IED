@@ -137,7 +137,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 <!-- ============ LOGIN ============ -->
 <div class="overlay" id="login">
   <div class="modal">
-    <div class="row"><h2 data-i18n="appTitle"></h2><span class="tag t-info">V1.7.1</span><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
+    <div class="row"><h2 data-i18n="appTitle"></h2><span class="tag t-info">V1.7.2</span><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
     <div class="muted small" data-i18n="appSub"></div>
     <label><span data-i18n="yourName"></span><input id="lgName" data-i18n-ph="namePh" autocomplete="name"></label>
     <div><b data-i18n="iAm"></b>
@@ -201,7 +201,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 
 <!-- ============ TOP BAR ============ -->
 <header>
-  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag">V1.7.1</span>
+  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag">V1.7.2</span>
   <nav class="tabs">
     <button data-tab="check" class="on"><span data-i18n="tabCheck"></span></button>
     <button data-tab="library"><span data-i18n="tabLib"></span><span class="cnt" id="libBadge">0</span></button>
@@ -2232,6 +2232,7 @@ const I18N = {
     targetMainPu: 'Target Main PU:',
     btnApproveRev: '✅ Approve Saving',
     btnRejectRev: '❌ Reject',
+    revChanged: '{0}: this proposal was already changed ({1}, {2}). Nothing was saved; the latest version is shown.',
     revSentOk: 'Sent {0} to {1} for Main PU review.',
     revApprovedOk: 'Approved {0}! The requesting PU can now export Excel and save to database.',
     revRejectedOk: 'Rejected {0}. Sent back for revision.',
@@ -2402,6 +2403,7 @@ const I18N = {
     targetMainPu: 'Gửi tới PU chính:',
     btnApproveRev: '✅ Duyệt Saving',
     btnRejectRev: '❌ Từ chối',
+    revChanged: '{0}: đề xuất này đã được thay đổi ({1}, {2}). Chưa ghi gì; màn hình đã hiển thị bản mới nhất.',
     revSentOk: 'Đã gửi mã {0} tới {1} để PU chính kiểm tra duyệt.',
     revApprovedOk: 'Đã duyệt mã {0}! PU thực hiện đã có thể xuất Excel và lưu vào CSDL.',
     revRejectedOk: 'Đã từ chối mã {0} và trả lại để chỉnh sửa.',
@@ -2925,15 +2927,26 @@ const I18N = {
     rebuildLibrary();
   }
 
+  const revSig = r => r ? [r.status, r.sentAt, r.reviewedAt].join('|') : '';
+  // false = the proposal was changed by somebody else after this screen was loaded: nothing is written, the newest version is shown
   async function writeReview(styleKey, revObj) {
-    S.reviews[styleKey] = revObj;
     if (S.localMode || !S.dataDir) {
+      S.reviews[styleKey] = revObj;
       try { localStorage.setItem('ss_local_reviews', JSON.stringify(S.reviews)); } catch (e) {}
-      return;
+      return true;
     }
     const revDir = await getSubDir('reviews');
     const safeFn = styleKey.replace(/[^A-Za-z0-9._-]/g, '_') + '.json';
+    const txt = await readText(revDir, safeFn), disk = txt ? JSON.parse(txt) : null;
+    if (disk && revSig(disk) !== revSig(S.reviews[styleKey])) {
+      S.reviews[styleKey] = disk;
+      toast(t('revChanged', disk.style, disk.status, disk.status === 'PENDING' ? disk.sentBy : disk.reviewedBy), 'warn');
+      updateReviewBadge(); renderReviews(); if (S.sel === styleKey) renderWork();
+      return false;
+    }
     await writeText(revDir, safeFn, JSON.stringify(revObj, null, 2));
+    S.reviews[styleKey] = revObj;
+    return true;
   }
 
   function isUserMainPuFor(targetPu, ownerGroup) {
@@ -3783,7 +3796,7 @@ const I18N = {
           newSam: r.newSam, presetPct: r.presetPct || null, action: r.action, remark: r.remark
         }))
       };
-      await writeReview(S.sel, revObj);
+      if (!(await writeReview(S.sel, revObj))) return;
       await logActivity('SEND_REVIEW', rec.style, `${stylePu} → ${targetPu} · MK023 ${sum.totalVerA} → ${sum.totalFinal} (-${sum.savingPct.toFixed(1)}%)`);
       S.draft.dirty = false;
       toast(t('revSentOk', rec.style, targetPu), 'ok');
@@ -3833,7 +3846,7 @@ const I18N = {
           newSam: r.newSam, presetPct: r.presetPct || null, action: r.action, remark: r.remark
         }))
       };
-      await writeReview(S.sel, updated);
+      if (!(await writeReview(S.sel, updated))) return;
       await logActivity(decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', rec.style,
         `${updated.fromPu} → ${updated.targetPu} (direct)${updated.reviewNote ? ' · ' + updated.reviewNote : ''}`);
       S.draft.dirty = false;
@@ -3862,7 +3875,7 @@ const I18N = {
         reviewedAt: new Date().toISOString(),
         reviewNote: String(note || '').trim()
       });
-      await writeReview(sk, updated);
+      if (!(await writeReview(sk, updated))) return;
       await logActivity(decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', rev.style,
         `${rev.fromPu} → ${rev.targetPu}${updated.reviewNote ? ' · ' + updated.reviewNote : ''}`);
       toast(decision === 'APPROVED' ? t('revApprovedOk', rev.style) : t('revRejectedOk', rev.style), decision === 'APPROVED' ? 'ok' : 'warn');

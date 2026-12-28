@@ -247,29 +247,69 @@
     }
   }
 
-  async function saveItem(item, actionName) {
+  // the record as it is in the shared folder now (null = no file). A read error is thrown: it must never look like "no file".
+  async function diskItem(id) {
+    var kzDir = await S.dataDir.getDirectoryHandle('kaizen', { create: true }), itemsDir = await kzDir.getDirectoryHandle('items', { create: true }), fh;
+    try { fh = await itemsDir.getFileHandle(id + '.json'); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
+    return JSON.parse(await (await fh.getFile()).text());
+  }
+  function takeDisk(disk) {
+    var idx = S.items.findIndex(function (x) { return x.id === disk.id; });
+    if (idx >= 0) S.items[idx] = disk; else S.items.unshift(disk);
+  }
+  // somebody saved this record after it was opened here: nothing is written, the newest version is shown. true = safe to save
+  async function notChanged(item, base, askOverwrite) {
+    if (!S.dataDir) return true;
+    var disk = await diskItem(item.id);
+    if (!disk || String(disk.updatedAt || '') === String(base || '')) return true;
+    var info = { by: disk.reviewedBy && String(disk.reviewedAt || '') >= String(disk.submittedAt || '') ? disk.reviewedBy : (disk.submittedBy || disk.createdBy || '?'), st: t('st' + disk.status) + (disk.kpNo ? ' · ' + disk.kpNo : '') };
+    takeDisk(disk);
+    if (askOverwrite && disk.status !== 'APPROVED' && disk.status !== 'REJECTED' && window.confirm(t('chgAsk', info))) {
+      item.kpNo = disk.kpNo || ''; item.reviewComment = disk.reviewComment || ''; item.reviewedBy = disk.reviewedBy || ''; item.reviewedAt = disk.reviewedAt || '';
+      item.updatedAt = disk.updatedAt || ''; return true;
+    }
+    toast(t('chgOther', info)); return false;
+  }
+  // false = nothing was saved (changed by somebody else, or write error)
+  async function saveItem(item, actionName, opts) {
+    opts = opts || {};
     busyOn(t('busySaving'));
     try {
+      if (S.dataDir) {
+        if (opts.merge) { var d0 = await diskItem(item.id); if (d0 && String(d0.updatedAt || '') >= String(item.updatedAt || '')) { takeDisk(d0); return false; } }
+        else if (!(await notChanged(item, item.updatedAt, opts.ask))) return false;
+      }
       item.updatedAt = new Date().toISOString();
-      var idx = S.items.findIndex(function (x) { return x.id === item.id; });
-      if (idx >= 0) S.items[idx] = item; else S.items.unshift(item);
-
       if (S.dataDir) {
         var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
         var itemsDir = await getSubDir(kzDir, 'items', true);
         await writeText(itemsDir, item.id + '.json', JSON.stringify(item, null, 2));
+        takeDisk(item);
         var actDir = await getSubDir(kzDir, 'activity', true);
         await appendLine(actDir, C.todayIso() + '.jsonl', JSON.stringify({
           at: item.updatedAt, by: S.user.name, role: S.user.role, pu: item.pu,
           action: actionName || 'SAVE', id: item.id, kpNo: item.kpNo || '', status: item.status
         }));
       } else {
+        takeDisk(item);
         saveLocalState();
       }
       updateStatusBar();
+      return true;
+    } catch (e) {
+      console.error(e); toast(t('saveErr', { e: e.message })); return false;
     } finally {
       busyOff();
     }
+  }
+  // a new KP number that nobody else can get (local mode: only this computer)
+  async function newKpNumber(it) {
+    var yr = Number((it.kaizenDate || C.todayIso()).slice(0, 4)) || new Date().getFullYear(), gen;
+    if (S.dataDir) gen = await C.reserveKpNumber(await getSubDir(S.dataDir, 'kaizen', true), yr, it.id, S.user.name, S.items, S.kpCounter);
+    else gen = C.nextKpNumber(yr, S.items, S.kpCounter);
+    if (!(S.kpCounter[String(gen.year)] > gen.seq)) S.kpCounter[String(gen.year)] = gen.seq;
+    await saveMetaFiles(false, false, true);
+    return gen.kpNo;
   }
 
   async function saveMetaFiles(saveCfg, saveHist, saveCnt) {
@@ -277,6 +317,10 @@
       var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
       if (saveCfg) await writeText(kzDir, 'config.json', JSON.stringify(S.cfg, null, 2));
       if (saveHist) await writeText(kzDir, 'history_codes.json', JSON.stringify(S.historyCodes));
+      if (saveCnt) {                                                         // never lower a number another computer already reached
+        var onDisk = await readJson(kzDir, 'kp_counter.json', {});
+        Object.keys(onDisk || {}).forEach(function (y) { if (!(Number(S.kpCounter[y]) >= Number(onDisk[y]))) S.kpCounter[y] = onDisk[y]; });
+      }
       if (saveCnt) await writeText(kzDir, 'kp_counter.json', JSON.stringify(S.kpCounter, null, 2));
     } else {
       saveLocalState();
@@ -1866,7 +1910,9 @@
     $('btnDraft').onclick = async function () {
       if (!C.cleanStr(f.projectName)) { toast(t('errProjectName')); return; }
       f.status = 'DRAFT';
-      await saveItem(Object.assign({}, f), 'DRAFT');
+      var fd = Object.assign({}, f);
+      if (!(await saveItem(fd, 'DRAFT', { ask: true }))) return;
+      f.updatedAt = fd.updatedAt;
       clearWorkDraft();
       toast(t('savedDraft'));
       renderTabs();
@@ -1885,7 +1931,7 @@
       f.submittedAt = new Date().toISOString();
       f.submittedBy = S.user.name;
       f.dupCheckResult = dups.length ? ('Match: ' + dups[0].matchedCode + ' (' + (dups[0].period || dups[0].kpNo) + ')') : 'OK';
-      await saveItem(Object.assign({}, f), 'SUBMIT');
+      if (!(await saveItem(Object.assign({}, f), 'SUBMIT', { ask: true }))) return;
       clearWorkDraft();
       toast(t('submittedOk'));
       S.form = newBlankForm();
@@ -2115,6 +2161,20 @@
       foot.hidden = true;
       foot.innerHTML = '';
     }
+    var twins = (C.kpDuplicates(S.items)[String(it.kpNo || '').trim().toUpperCase()] || []).filter(function (x) { return x.id !== it.id; });
+    if (twins.length && S.items.some(function (x) { return x.id === it.id; })) {
+      var mayFix = (S.user.role === 'sup' || S.user.role === 'pucoord' || S.user.role === 'master') && it.status === 'APPROVED' && (S.user.role === 'master' || it.pu === S.user.pu);
+      $('dBody').insertAdjacentHTML('afterbegin', '<div class="tag t-bad" id="dKpDup" style="display:block;white-space:normal;margin-bottom:10px">' + esc(t('kpDup', { kp: it.kpNo, o: twins.map(function (x) { return x.pu + ' – ' + x.projectName; }).join('; ') }))
+        + (mayFix ? ' <button type="button" class="sm" id="dKpNew">' + esc(t('kpNew')) + '</button>' : '') + '</div>');
+      if (mayFix) $('dKpNew').onclick = async function () {
+        if (!window.confirm(t('kpNewAsk', { kp: it.kpNo }))) return;
+        var n = Object.assign({}, it), okd = false; $('dKpNew').disabled = true; busyOn(t('busySaving'));
+        try { if (await notChanged(n, n.updatedAt)) { n.kpNoOld = it.kpNo; n.kpNo = await newKpNumber(n); okd = await saveItem(n, 'RENUMBER'); } }
+        catch (e) { console.error(e); toast(t('saveErr', { e: e.message })); } finally { busyOff(); }
+        if (okd) toast(t('kpNewOk', { kp: n.kpNo }));
+        closeDrawer(); renderTabs(); renderMain();
+      };
+    }
     $('scrim').classList.add('on');
     $('drawer').classList.add('on');
 
@@ -2165,9 +2225,7 @@
 
     if ($('dBtnReopen')) {
       $('dBtnReopen').onclick = async function () {
-        it.status = 'REVISION';
-        await saveItem(it, 'REOPEN');
-        toast(t('reopenedMsg'));
+        if (await saveItem(Object.assign({}, it, { status: 'REVISION' }), 'REOPEN')) toast(t('reopenedMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -2190,19 +2248,17 @@
 
     if (canApprove) {
       $('dBtnApp').onclick = async function () {
-        var yr = Number((it.kaizenDate || C.todayIso()).slice(0, 4)) || new Date().getFullYear();
-        if (!it.kpNo) {
-          var gen = C.nextKpNumber(yr, S.items, S.kpCounter);
-          it.kpNo = gen.kpNo;
-          S.kpCounter[String(gen.year)] = gen.seq;
-          await saveMetaFiles(false, false, true);
-        }
-        it.status = 'APPROVED';
-        it.reviewComment = $('dRevNote').value.trim();
-        it.reviewedBy = S.user.name;
-        it.reviewedAt = new Date().toISOString();
-        await saveItem(it, 'APPROVE');
-        toast(t('approvedMsg', { kp: it.kpNo }));
+        var note = $('dRevNote').value.trim(), btns = $('dFoot').querySelectorAll('button'), okd = false, n = Object.assign({}, it);
+        [].forEach.call(btns, function (x) { x.disabled = true; });
+        busyOn(t('busySaving'));
+        try {
+          if (await notChanged(n, n.updatedAt)) {
+            if (!n.kpNo) n.kpNo = await newKpNumber(n);
+            n.status = 'APPROVED'; n.reviewComment = note; n.reviewedBy = S.user.name; n.reviewedAt = new Date().toISOString();
+            okd = await saveItem(n, 'APPROVE');
+          }
+        } catch (e) { console.error(e); toast(t('saveErr', { e: e.message })); } finally { busyOff(); }
+        if (okd) toast(t('approvedMsg', { kp: n.kpNo }));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -2210,12 +2266,7 @@
       $('dBtnRev').onclick = async function () {
         var note = $('dRevNote').value.trim();
         if (!note) { toast(t('needReviewNote')); return; }
-        it.status = 'REVISION';
-        it.reviewComment = note;
-        it.reviewedBy = S.user.name;
-        it.reviewedAt = new Date().toISOString();
-        await saveItem(it, 'REVISION');
-        toast(t('revisionMsg'));
+        if (await saveItem(Object.assign({}, it, { status: 'REVISION', reviewComment: note, reviewedBy: S.user.name, reviewedAt: new Date().toISOString() }), 'REVISION')) toast(t('revisionMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -2223,12 +2274,7 @@
       $('dBtnRej').onclick = async function () {
         var note = $('dRevNote').value.trim();
         if (!note) { toast(t('needReviewNote')); return; }
-        it.status = 'REJECTED';
-        it.reviewComment = note;
-        it.reviewedBy = S.user.name;
-        it.reviewedAt = new Date().toISOString();
-        await saveItem(it, 'REJECT');
-        toast(t('rejectedMsg'));
+        if (await saveItem(Object.assign({}, it, { status: 'REJECTED', reviewComment: note, reviewedBy: S.user.name, reviewedAt: new Date().toISOString() }), 'REJECT')) toast(t('rejectedMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -2375,8 +2421,7 @@
           if (!it || !it.id) return;
           var idx = S.items.findIndex(function (x) { return x.id === it.id; });
           if (idx < 0 || String(it.updatedAt || '') > String(S.items[idx].updatedAt || '')) {
-            await saveItem(it, 'MERGE_PACK');
-            added++;
+            if (await saveItem(it, 'MERGE_PACK', { merge: true })) added++;
           }
         });
         toast('Merged ' + (pack.items || []).length + ' records from pack.');
@@ -2392,9 +2437,7 @@
       b.onclick = async function () {
         var it = S.items.find(function (x) { return x.id === b.getAttribute('data-pdn'); });
         if (it) {
-          it.pdnCommunicated = !it.pdnCommunicated;
-          it.pdnCommunicatedAt = it.pdnCommunicated ? new Date().toISOString() : '';
-          await saveItem(it, 'TOGGLE_PDN');
+          await saveItem(Object.assign({}, it, { pdnCommunicated: !it.pdnCommunicated, pdnCommunicatedAt: it.pdnCommunicated ? '' : new Date().toISOString() }), 'TOGGLE_PDN');
           renderSummaryTab();
         }
       };
@@ -2403,9 +2446,7 @@
       b.onclick = async function () {
         var it = S.items.find(function (x) { return x.id === b.getAttribute('data-sam'); });
         if (it) {
-          it.samConverted = !it.samConverted;
-          it.samConvertedAt = it.samConverted ? new Date().toISOString() : '';
-          await saveItem(it, 'TOGGLE_SAM');
+          await saveItem(Object.assign({}, it, { samConverted: !it.samConverted, samConvertedAt: it.samConverted ? '' : new Date().toISOString() }), 'TOGGLE_SAM');
           renderSummaryTab();
         }
       };

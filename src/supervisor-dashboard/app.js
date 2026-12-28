@@ -319,7 +319,9 @@ async function decide(type, id, decision) {
       if (!canDecide(cur.pu)) return dmsg('noRight', [S.pu]);
       if (decision === 'APPROVED' && !cur.kpNo) {
         var yr = Number((cur.kaizenDate || now).slice(0, 4)) || new Date().getFullYear(), all = await readJson(S.dir, 'kaizen/items'), counter = (await readOne(kzDir, 'kp_counter.json')) || {};
-        var gen = KZCore.nextKpNumber(yr, all, counter); cur.kpNo = gen.kpNo; counter[String(gen.year)] = gen.seq; await writeText(kzDir, 'kp_counter.json', JSON.stringify(counter, null, 2));
+        var gen = await KZCore.reserveKpNumber(kzDir, yr, id, who, all, counter), now2 = await readOne(itDir, id + '.json');
+        if (!now2 || now2.status !== 'SUBMITTED' || now2.updatedAt !== cur.updatedAt) { dmsg('changed'); return load(); }      // decided or edited by somebody else meanwhile
+        cur.kpNo = gen.kpNo; counter = (await readOne(kzDir, 'kp_counter.json')) || {}; if (!(counter[String(gen.year)] > gen.seq)) counter[String(gen.year)] = gen.seq; await writeText(kzDir, 'kp_counter.json', JSON.stringify(counter, null, 2));
       }
       cur.status = decision; cur.reviewComment = note; cur.reviewedBy = who; cur.reviewedAt = now; cur.updatedAt = now;
       await writeText(itDir, id + '.json', JSON.stringify(cur, null, 2));

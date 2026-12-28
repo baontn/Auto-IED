@@ -1,5 +1,13 @@
 # Changelog
 
+## Shared folder: no duplicate KP numbers, no lost approvals
+Found by a simulated month of 60 people on one shared folder.
+- **Kaizen v1.7.3:** (1) a KP number is reserved with a claim file `data\\kaizen\\kp\\<year>-<seq>__<id>.json` (`reserveKpNumber` in core.js: read the folder, write the claim, wait 0.8 s, list again, the lowest file name keeps the number); before, every supervisor counted from what the screen loaded in the morning. (2) `saveItem` compares `updatedAt` with the file in the folder and writes nothing when somebody else changed the sheet; waiting / returned sheets may be overwritten after a question, approved / rejected ones never. (3) sheets that already share a number show a warning, the PU supervisor can give one of them a new number (`kpNoOld` keeps the old one).
+- **SAM Saving v1.7.2:** `writeReview` checks the file first: a Main PU decision is not undone by a re-send or a second decision from an old screen.
+- **Supervisor Dashboard v1.2:** uses the same number reservation; Kaizen progress, Kaizen and SAM Saving Main PU approval in the dashboard.
+- Everybody must reload the page once: an open page of the old version still gives numbers the old way.
+- Test `tests/shared-folder/races.py` (turnkey, several browser pages on one folder, Chrome's own file system).
+
 ## Suite renamed (unreleased)
 - The suite name "Công cụ IE" / "IE Tools" is now **"IED Tool Box"** (both languages): home page title, header and heading, the home buttons of Layout Sim, Design3D, Kaizen and SAM Saving, the Kaizen and Layout Sim manuals, README, file metadata (Excel / PDF creator). Tool names are unchanged. No version numbers bumped.
 ## IE Báo cáo máy v7.51

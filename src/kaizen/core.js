@@ -698,6 +698,52 @@
     };
   }
 
+  /* ---- KP number reservation on the shared folder (used by Kaizen and Supervisor Dashboard) ----
+   * A shared folder has no lock. Each approver writes an own small claim file kaizen/kp/<year>-<seq>__<item id>.json, waits, then lists the claims again:
+   * the lowest file name keeps the number, the others remove their claim and take the next one. A claim is also a permanent record that the number is used.
+   * An approver whose list -> write step was slow (more than half of the wait) gives way to every rival, because the rival may already have finished checking. */
+  var KP_WAIT = 800;
+  function parseClaim(fn) {
+    var m = /^(\d{4})-(\d+)__(.+)\.json$/.exec(fn);
+    return m ? { year: Number(m[1]), seq: Number(m[2]), who: m[3], fn: fn } : null;
+  }
+  async function readDirJson(dir) {
+    var hs = [], out = [], i = 0;
+    for await (var en of dir.entries()) if (en[1].kind === 'file' && /\.json$/i.test(en[0])) hs.push(en[1]);
+    async function worker() { while (i < hs.length) { var h = hs[i++]; try { out.push(JSON.parse(await (await h.getFile()).text())); } catch (e) { } } }
+    await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(worker));
+    return out;
+  }
+  async function reserveKpNumber(kzDir, year, itemId, by, floorItems, floorCounter, wait) {
+    var y = Number(year) || new Date().getFullYear(), who = String(itemId).replace(/[^A-Za-z0-9_-]/g, '_'), W = wait == null ? KP_WAIT : wait;
+    var dir = await kzDir.getDirectoryHandle('kp', { create: true }), itemsDir = await kzDir.getDirectoryHandle('items', { create: true });
+    var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    async function claims() { var o = []; for await (var en of dir.entries()) { var c = parseClaim(en[0]); if (c && c.year === y) o.push(c); } return o; }
+    for (var n = 0; n < 12; n++) {
+      var items = await readDirJson(itemsDir), counter = {};
+      try { counter = JSON.parse(await (await (await kzDir.getFileHandle('kp_counter.json')).getFile()).text()) || {}; } catch (e) { }
+      var t0 = Date.now(), cl = await claims();
+      var a = nextKpNumber(y, items, counter).seq, b = nextKpNumber(y, floorItems, floorCounter).seq, seq = Math.max(a, b);
+      cl.forEach(function (c) { if (c.seq >= seq) seq = c.seq + 1; });
+      var fn = y + '-' + pad(seq, 4) + '__' + who + '.json', h = await dir.getFileHandle(fn, { create: true }), w = await h.createWritable();
+      await w.write(JSON.stringify({ kpNo: 'KP-' + pad(seq, 4) + '.' + y, id: itemId, by: by || '', at: new Date().toISOString() })); await w.close();
+      var slow = Date.now() - t0 > W / 2;
+      await sleep(W);
+      var same = (await claims()).filter(function (c) { return c.seq === seq; }).map(function (c) { return c.fn; }).sort();
+      if (same.length <= 1 || (!slow && same[0] === fn)) return { kpNo: 'KP-' + pad(seq, 4) + '.' + y, seq: seq, year: y };
+      try { await dir.removeEntry(fn); } catch (e) { }
+      await sleep(Math.random() * W);
+    }
+    throw new Error('KP number: too many people at the same moment, try again');
+  }
+  // records that carry the same KP number (numbers given twice by older versions)
+  function kpDuplicates(items) {
+    var by = {}, out = {};
+    (items || []).forEach(function (it) { if (it && parseKpSeq(it.kpNo)) (by[cleanStr(it.kpNo).toUpperCase()] = by[cleanStr(it.kpNo).toUpperCase()] || []).push(it); });
+    Object.keys(by).forEach(function (k) { if (by[k].length > 1) out[k] = by[k]; });
+    return out;
+  }
+
   /* ---- Parse SAM Saving Workbook (Data Conso / New Style Ops / IE Saved Library) ---- */
   function parseSamWorkbook(sheetsAoa) {
     var records = [];
@@ -1425,6 +1471,8 @@
     checkDuplicateCodes: checkDuplicateCodes,
     parseKpSeq: parseKpSeq,
     nextKpNumber: nextKpNumber,
+    reserveKpNumber: reserveKpNumber,
+    kpDuplicates: kpDuplicates,
     parseSamWorkbook: parseSamWorkbook,
     buildSamLookup: buildSamLookup,
     collectStyleBreakdown: collectStyleBreakdown,
