@@ -1,5 +1,5 @@
 /* ============================================================================
- * Kaizen Management Application UI (Process Engineer New Integrated System)
+ * Kaizen Management Application UI (IED Tool Box)
  * ============================================================================ */
 (function () {
   'use strict';
