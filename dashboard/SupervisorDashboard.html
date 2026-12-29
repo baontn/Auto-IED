@@ -94,7 +94,7 @@ th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;backg
 </head>
 <body>
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v1.4</span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v1.5</span>
   <div id="ctl"></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span><button id="bRef" data-t="refresh" hidden></button><button id="btnLogout" data-t="logout" hidden></button>
@@ -1969,45 +1969,76 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return n
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
 function isoWeekNo(ms) { var d = new Date(ms); d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var n = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - n); var y0 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); return Math.ceil(((d - y0) / 864e5 + 1) / 7); }
 function wkText(ws) { return t('wkLbl', [isoWeekNo(ws), dd(ws), dd(SD.addDays(ws, 6))]); }
-// remembered folder handle (IndexedDB of this page only)
-function idb() { return new Promise(function (res, rej) { var q = indexedDB.open('supdash', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); }; q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }
+// remembered folder handle & cache (IndexedDB of this page only, single reused connection)
+var _idbP = null;
+function idb() {
+  if (_idbP) return _idbP;
+  _idbP = new Promise(function (res, rej) {
+    var q = indexedDB.open('supdash', 1);
+    q.onupgradeneeded = function () { q.result.createObjectStore('kv'); };
+    q.onsuccess = function () { res(q.result); };
+    q.onerror = function () { _idbP = null; rej(q.error); };
+  });
+  return _idbP;
+}
 async function kvGet(k) { try { var db = await idb(); return await new Promise(function (r) { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { r(q.result); }; q.onerror = function () { r(null); }; }); } catch (e) { return null; } }
 async function kvSet(k, v) { try { var db = await idb(); await new Promise(function (r) { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = r; tx.onerror = r; }); } catch (e) { } }
 async function sub(root, path) { var d = root; try { for (var p of path.split('/')) d = await d.getDirectoryHandle(p); return d; } catch (e) { return null; } }
 async function listFiles(dir, ext) { var out = []; if (!dir) return out; try { for await (var e of dir.values()) if (e.kind === 'file' && e.name.toLowerCase().slice(-ext.length) === ext) out.push(e); } catch (x) { } return out; }
 async function pool(items, fn) { var i = 0, out = []; async function w() { while (i < items.length) { var it = items[i++]; try { var r = await fn(it); if (r != null) out.push(r); } catch (e) { } } } var ws = []; for (var k = 0; k < Math.min(16, items.length); k++) ws.push(w()); await Promise.all(ws); return out; }
-async function readJson(root, path) {
+// immutable=true (append-only timestamped folders like validations/ & variations/): skip SMB getFile() stat completely when filename is already cached
+async function readJson(root, path, immutable) {
   var fs = await listFiles(await sub(root, path), '.json'); S.files += fs.length;
   var ck = 'jc1|' + (root ? root.name : '') + '|' + path;
   if (!fs.length) { kvSet(ck, {}); return []; }
   var cache = await kvGet(ck); if (!cache || typeof cache !== 'object') cache = {};
-  var next = {}, dirty = false;
-  var out = await pool(fs, async function (fh) {
-    var f = await fh.getFile(), fn = fh.name, c = cache[fn];
-    if (c && c.lm === f.lastModified && c.sz === f.size) { next[fn] = c; return c.o; }
-    var obj = JSON.parse(await f.text());
-    next[fn] = { lm: f.lastModified, sz: f.size, o: obj }; dirty = true;
-    return obj;
-  });
+  var next = {}, out = [], toRead = [], dirty = false;
+  for (var i = 0; i < fs.length; i++) {
+    var fh = fs[i], fn = fh.name, c = cache[fn];
+    if (immutable && c && Object.prototype.hasOwnProperty.call(c, 'o')) {
+      next[fn] = c;
+      if (c.o !== null) out.push(c.o);
+    } else toRead.push(fh);
+  }
+  if (toRead.length) {
+    var read = await pool(toRead, async function (fh) {
+      var f = await fh.getFile(), fn = fh.name, c = cache[fn];
+      if (c && c.lm === f.lastModified && c.sz === f.size) { next[fn] = c; return c.o; }
+      var obj = JSON.parse(await f.text());
+      next[fn] = { lm: f.lastModified, sz: f.size, o: obj }; dirty = true;
+      return obj;
+    });
+    for (var j = 0; j < read.length; j++) out.push(read[j]);
+  }
   if (dirty || Object.keys(next).length !== Object.keys(cache).length) kvSet(ck, next);
   return out;
 }
-async function readJsonl(root, path, tool) {
+// freezeBefore: ISO prefix ('YYYY-MM-DD' or 'YYYY-MM'); cached files with an older date prefix never change -> skip SMB getFile() stat
+async function readJsonl(root, path, tool, freezeBefore) {
   var fs = await listFiles(await sub(root, path), '.jsonl'); S.files += fs.length;
   var ck = 'jlc1|' + (root ? root.name : '') + '|' + path;
   if (!fs.length) { kvSet(ck, {}); return []; }
   var cache = await kvGet(ck); if (!cache || typeof cache !== 'object') cache = {};
-  var next = {}, dirty = false;
-  var all = await pool(fs, async function (fh) {
-    var f = await fh.getFile(), fn = fh.name, c = cache[fn];
-    if (c && c.lm === f.lastModified && c.sz === f.size && Array.isArray(c.o)) { next[fn] = c; return c.o; }
-    var o = [];
-    (await f.text()).split(/\r?\n/).forEach(function (l) { if (l.trim()) { try { var j = JSON.parse(l); j.tool = tool; o.push(j); } catch (e) { } } });
-    next[fn] = { lm: f.lastModified, sz: f.size, o: o }; dirty = true;
-    return o;
-  });
+  var next = {}, chunks = [], toRead = [], dirty = false;
+  for (var i = 0; i < fs.length; i++) {
+    var fh = fs[i], fn = fh.name, c = cache[fn];
+    var frozen = freezeBefore && fn.length >= freezeBefore.length && /^\d{4}-\d{2}/.test(fn) && fn.slice(0, freezeBefore.length) < freezeBefore;
+    if (frozen && c && Array.isArray(c.o)) { next[fn] = c; chunks.push(c.o); }
+    else toRead.push(fh);
+  }
+  if (toRead.length) {
+    var read = await pool(toRead, async function (fh) {
+      var f = await fh.getFile(), fn = fh.name, c = cache[fn];
+      if (c && c.lm === f.lastModified && c.sz === f.size && Array.isArray(c.o)) { next[fn] = c; return c.o; }
+      var o = [];
+      (await f.text()).split(/\r?\n/).forEach(function (l) { if (l.trim()) { try { var j = JSON.parse(l); j.tool = tool; o.push(j); } catch (e) { } } });
+      next[fn] = { lm: f.lastModified, sz: f.size, o: o }; dirty = true;
+      return o;
+    });
+    for (var j = 0; j < read.length; j++) chunks.push(read[j]);
+  }
   if (dirty || Object.keys(next).length !== Object.keys(cache).length) kvSet(ck, next);
-  return [].concat.apply([], all);
+  return [].concat.apply([], chunks);
 }
 async function readOne(root, name) { try { return JSON.parse(await (await (await root.getFileHandle(name)).getFile()).text()); } catch (e) { return null; } }
 
@@ -2021,22 +2052,66 @@ async function loadMap() {
     S.map = SD.parseLineMap(rows); if (!Object.keys(S.map).length) S.mapErr = 'gateNoMap';
   } catch (e) { S.mapErr = 'gateNoMap'; }
 }
-async function load() {
+var _loadSeq = 0;
+function snapKey() { return 'snap1|' + (S.dir ? S.dir.name : ''); }
+function saveSnap() {
+  if (!S.dir || !S.d) return;
+  kvSet(snapKey(), {
+    vals: S.d.vals, vars: S.d.vars, saved: S.d.saved, plan: S.d.plan, samPlan: S.d.samPlan,
+    shortage: S.d.shortage, kz: S.d.kz, kzCfg: S.d.kzCfg, rev: S.d.rev,
+    lcAct: (S.d.lcAct || []).slice(0, 120), samAct: (S.d.samAct || []).slice(0, 120),
+    at: S.d.at, files: S.files
+  });
+}
+async function load(forceMap) {
   if (!S.dir) { render(); return; }
-  S.loading = true; S.files = 0; render();
+  var seq = ++_loadSeq;
+  S.loading = true;
+  // Instant cache-first render (stale-while-revalidate): show last snapshot immediately while syncing live files
+  if (!S.d) {
+    var snap = await kvGet(snapKey());
+    if (seq !== _loadSeq) return;
+    if (snap && snap.vals) { S.d = snap; S.files = snap.files || 0; }
+  }
+  render();
   try {
-    await loadMap(); render();
-    var r = await Promise.all([readJson(S.dir, 'validations'), readJson(S.dir, 'variations'), readJsonl(S.dir, 'activity', 'LC'),
-      readJson(S.dir, 'sam_saving/styles'), readJsonl(S.dir, 'sam_saving/activity', 'SAM'), readOne(S.dir, 'stylePlan.json'),
+    S.files = 0;
+    if (forceMap || !S.map) { await loadMap(); if (seq !== _loadSeq) return; render(); }
+    // Phase 1 (Core KPIs, Needs Attention, Flow, Approvals) — render immediately once these finish
+    var r = await Promise.all([
+      readJson(S.dir, 'validations', true),
+      readJson(S.dir, 'variations', true),
+      readJson(S.dir, 'sam_saving/styles', false),
+      readOne(S.dir, 'stylePlan.json'),
       (async function () { var s = await sub(S.dir, 'sam_saving'); return (s && await readOne(s, 'style_plan.json')) || await readOne(S.dir, 'style_plan.json'); })(),
       (async function () { var s = await sub(S.dir, 'prep'); return s ? await readOne(s, 'shortage.json') : null; })(),
-      readJson(S.dir, 'kaizen/items'), (async function () { var s = await sub(S.dir, 'kaizen'); return s ? await readOne(s, 'config.json') : null; })(),
-      readJson(S.dir, 'sam_saving/reviews')]);
-    // plan: Layout Check plan (data\stylePlan.json) and SAM Saving plan (sam_saving\style_plan.json, else the Layout Check one); shortage = prep\shortage.json written by IE Bao cao may
-    S.d = { vals: r[0], vars: r[1], lcAct: r[2], saved: r[3], samAct: r[4], plan: r[5] || r[6] || { styles: {} }, samPlan: r[6] || r[5] || { styles: {} }, shortage: r[7], kz: r[8], kzCfg: r[9], rev: r[10], at: Date.now() };
+      readJson(S.dir, 'kaizen/items', false),
+      (async function () { var s = await sub(S.dir, 'kaizen'); return s ? await readOne(s, 'config.json') : null; })(),
+      readJson(S.dir, 'sam_saving/reviews', false)
+    ]);
+    if (seq !== _loadSeq) return;
+    var prevLcAct = (S.d && S.d.lcAct) || [], prevSamAct = (S.d && S.d.samAct) || [];
+    S.d = { vals: r[0], vars: r[1], lcAct: prevLcAct, saved: r[2], samAct: prevSamAct, plan: r[3] || r[4] || { styles: {} }, samPlan: r[4] || r[3] || { styles: {} }, shortage: r[5], kz: r[6], kzCfg: r[7], rev: r[8], at: Date.now() };
     S.err = '';
-  } catch (e) { S.err = e.message; S.d = null; }
-  S.loading = false; render();
+    S.loading = false;
+    render();
+    saveSnap();
+    // Phase 2 (Activity logs only — non-blocking background refresh for Recent Activity widget & drawer)
+    var yest = SD.isoDay(Date.now() - 864e5), curMo = SD.isoDay(Date.now()).slice(0, 7);
+    Promise.all([
+      readJsonl(S.dir, 'activity', 'LC', yest),
+      readJsonl(S.dir, 'sam_saving/activity', 'SAM', curMo)
+    ]).then(function (ar) {
+      if (seq !== _loadSeq || !S.d) return;
+      S.d.lcAct = ar[0]; S.d.samAct = ar[1];
+      render();
+      saveSnap();
+    }).catch(function () { });
+  } catch (e) {
+    if (seq !== _loadSeq) return;
+    S.err = e.message; if (!S.d) S.d = null;
+    S.loading = false; render();
+  }
 }
 async function chooseDir() {
   var h; try { h = await showDirectoryPicker({ id: 'sdData', mode: 'read' }); } catch (e) { return; }
@@ -2315,6 +2390,7 @@ async function decide(type, id, decision) {
       cur.status = decision; cur.reviewComment = note; cur.reviewedBy = who; cur.reviewedAt = now; cur.updatedAt = now;
       await writeText(itDir, id + '.json', JSON.stringify(cur, null, 2));
       await appendLine(await subCreate(kzDir, 'activity'), now.slice(0, 10) + '.jsonl', JSON.stringify({ at: now, by: who, role: 'sup', pu: cur.pu, action: decision === 'APPROVED' ? 'APPROVE' : decision === 'REVISION' ? 'REVISION' : 'REJECT', id: cur.id, kpNo: cur.kpNo || '', status: decision, via: 'dashboard' }));
+      if (S.d && S.d.kz) { var ki = S.d.kz.findIndex(function (x) { return x && x.id === cur.id; }); if (ki >= 0) S.d.kz[ki] = cur; else S.d.kz.push(cur); }
     } else {
       var ssDir = await subCreate(S.dir, 'sam_saving'), rvDir = await subCreate(ssDir, 'reviews'), fn = id.replace(/[^A-Za-z0-9._-]/g, '_') + '.json', rv = await readOne(rvDir, fn);
       if (!rv || rv.status !== 'PENDING') { dmsg('changed'); return load(); }
@@ -2322,8 +2398,11 @@ async function decide(type, id, decision) {
       rv.status = decision; rv.reviewedBy = who; rv.reviewedAt = now; rv.reviewNote = note;
       await writeText(rvDir, fn, JSON.stringify(rv, null, 2));
       await appendLine(await subCreate(ssDir, 'activity'), now.slice(0, 7) + '.jsonl', JSON.stringify({ at: now, user: who, role: 'Supervisor', action: decision === 'APPROVED' ? 'APPROVE_REVIEW' : 'REJECT_REVIEW', style: rv.style, detail: rv.fromPu + ' → ' + rv.targetPu + (note ? ' · ' + note : '') + ' (dashboard)' }));
+      if (S.d && S.d.rev) { var ri = S.d.rev.findIndex(function (x) { return x && x.styleKey === rv.styleKey; }); if (ri >= 0) S.d.rev[ri] = rv; else S.d.rev.push(rv); }
     }
-    S.dr.sel = null; S.flash = t('doneMsg', [t(decision === 'APPROVED' ? 'btnApprove' : decision === 'REVISION' ? 'btnRevise' : 'btnReject')]); await load(); S.dr = S.dr || null; drawer();
+    S.dr.sel = null; S.flash = t('doneMsg', [t(decision === 'APPROVED' ? 'btnApprove' : decision === 'REVISION' ? 'btnRevise' : 'btnReject')]);
+    if (S.d) { S.d.at = Date.now(); saveSnap(); }
+    render();
     if (S.dr) $('dbody').insertAdjacentHTML('afterbegin', '<p class="tag t-ok" style="white-space:normal">' + esc(S.flash) + '</p>');
   } catch (e) { dmsg('writeFail', [e.message]); document.querySelectorAll('[data-act]').forEach(function (b) { b.disabled = false; }); }
 }
@@ -2333,7 +2412,7 @@ function render() {
   [].forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = t(e.dataset.t); });
   [].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.classList.toggle('on', b.dataset.lang === LANG); });
   var inDash = !!(S.user && S.dir && S.pu !== null); $('bRef').hidden = !inDash; $('btnLogout').hidden = !inDash; $('userChip').hidden = !inDash; $('userChip').textContent = S.user ? '👤 ' + S.user.name : ''; $('ctl').innerHTML = inDash ? ctlHtml() : '';
-  $('msg').innerHTML = S.dir && S.d && !S.loading ? '<span class="dot"></span>' + esc(t('loaded', [S.files, dtm(S.d.at)])) : esc(S.loading ? t('loading') : '');
+  $('msg').innerHTML = S.dir && S.d ? '<span class="dot"></span>' + esc(t('loaded', [S.files, dtm(S.d.at)])) + (S.loading ? ' · ' + esc(t('loading')) : '') : esc(S.loading ? t('loading') : '');
   if (inDash) dashboard(); else $('main').innerHTML = '';
   drawer();
 }
@@ -2361,7 +2440,7 @@ document.addEventListener('keydown', function (e) {
 });
 $('lgDirBtn').onclick = chooseDir; $('lgStart').onclick = startSession; $('btnLogout').onclick = showLogin;
 $('lgName').onkeydown = function (e) { if (e.key === 'Enter') startSession(); };
-$('bRef').onclick = function () { load(); };
+$('bRef').onclick = function () { load(true); };
 [].forEach.call(document.querySelectorAll('.lang [data-lang]'), function (b) { b.onclick = function () { LANG = b.dataset.lang; lsSet('ie_site_lang', LANG); document.documentElement.lang = LANG; render(); paintLogin(); }; });
 S.per = lsGet('sd_per') != null && [0, 7, 30, 90].indexOf(+lsGet('sd_per')) >= 0 ? +lsGet('sd_per') : 30; S.wk = SD.weekStart(Date.now());
 document.documentElement.lang = LANG;
