@@ -203,9 +203,11 @@ var SD = (function () {
     (items || []).forEach(function (it) {
       if (!it || !it.id || !out.counts.hasOwnProperty(it.status)) return;
       if (o.pu && K(it.pu) !== K(o.pu)) return;
-      var at = toMs(it.submittedAt) || toMs(it.updatedAt) || toMs(it.kaizenDate); if (!inWindow(at, o.from == null ? null : o.from) && it.status !== 'SUBMITTED') return;
+      var at = o.byKaizenDate ? (toMs(it.kaizenDate) || toMs(it.submittedAt) || toMs(it.updatedAt)) : (toMs(it.submittedAt) || toMs(it.updatedAt) || toMs(it.kaizenDate));
+      var inWin = inWindow(at, o.from == null ? null : o.from) && (o.to == null || (at != null && at < o.to));
+      if (!inWin && it.status !== 'SUBMITTED') return;
       var m = calc(it) || {}, sah = +m.sahSaving || 0, nm = (it.employees && it.employees[0] && it.employees[0].name) || it.createdBy || '';
-      var row = { id: it.id, kpNo: it.kpNo || '', name: it.projectName || it.title || '', pu: it.pu || '', by: nm, status: it.status, at: at, sah: sah, tier: m.counterCheck || '' };
+      var row = { id: it.id, kpNo: it.kpNo || '', name: it.projectName || it.title || '', pu: it.pu || '', by: nm, status: it.status, at: at, kaizenDate: it.kaizenDate || '', sah: sah, tier: m.counterCheck || '' };
       out.counts[it.status]++; out.total++; out.rows.push(row);
       if (it.status === 'SUBMITTED') { var w = toMs(it.submittedAt) || toMs(it.updatedAt); row.wait = w == null ? 0 : ageDays(w, now); out.pending.push(row); }
       if (it.status !== 'APPROVED') return;
