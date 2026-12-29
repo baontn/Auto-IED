@@ -598,6 +598,41 @@ function shortSummary(bal, days) {
   neg.forEach(function (d) { if (!worst || bal[d] < bal[worst]) worst = d; });
   return { n: neg.length, of: days.length, days: neg, worst: worst, gap: worst ? -bal[worst] : 0, first: neg[0] || null, last: neg[neg.length - 1] || null, sum: neg.reduce(function (s, d) { return s - bal[d]; }, 0) };
 }
+// v7.53: snapshot for Supervisor Dashboard (data/prep/shortage.json)
+// { version:1, at, by, groups:[{ group, need, avail, firstShort, pus:{ 'PU1':{inUse, prepped, idle} } }] }
+function buildShortageSnapshot(models, by, at) {
+  var groups = [];
+  (models || []).forEach(function (x) {
+    if (!x || !x.M || x.M.avail == null) return;
+    var M = x.M, days = M.days || [], avail = +M.avail || 0;
+    var need = 0, peakDay = (x.s && x.s.worst) || '';
+    days.forEach(function (d) {
+      var tot = (M.total && M.total[d]) || 0;
+      if (tot > need || (!peakDay && tot === need)) { need = tot; peakDay = d; }
+    });
+    var pus = {};
+    if (peakDay) {
+      var seen = {}, suf = '|' + peakDay;
+      var scan = function (map) {
+        Object.keys(map || {}).forEach(function (k) {
+          if (k.slice(-suf.length) === suf) seen[k.slice(0, -suf.length)] = 1;
+        });
+      };
+      scan(M.prodPu); scan(M.prepPu);
+      Object.keys(seen).forEach(function (p) {
+        var inUse = (M.prodPu && M.prodPu[p + suf]) || 0;
+        var prepped = (M.prepPu && M.prepPu[p + suf]) || 0;
+        if (!inUse && !prepped) return;
+        var k = String(p || '').trim().toUpperCase();
+        if (!k || k === '?') return;
+        var cur = pus[k] = pus[k] || { inUse: 0, prepped: 0, idle: 0 };
+        cur.inUse += inUse; cur.prepped += prepped;
+      });
+    }
+    groups.push({ group: x.g, need: need, avail: avail, firstShort: (x.s && x.s.first) || '', pus: pus });
+  });
+  return { version: 1, at: at || new Date().toISOString(), by: by || '', groups: groups };
+}
 // actions of the Consolidator (one record per change, latest per id wins)
 var ACTION_TYPES = ['RENT', 'BUY', 'BORROW', 'AREA', 'DELAY', 'OTHER'], ACTION_QTY = ['RENT', 'BUY', 'BORROW', 'AREA', 'OTHER'];     // AREA = take machines back from an area that holds them (MC STATUS: lending, sample room, TRA...)     // DELAY moves a style (line, style, n working days); OTHER carries machines only when qty is given
 function latestActions(list) {

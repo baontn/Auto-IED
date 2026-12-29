@@ -160,9 +160,9 @@ var SD = (function () {
       var need = +g.need || 0, av = +g.avail || 0, spare = av - need, st = need > av ? 'SHORT' : (need > 0 && spare / need * 100 < tp ? 'TIGHT' : 'ENOUGH'), sh = Math.max(0, -spare);
       out.counts[st]++; out.totalShort += sh; if (sh && g.firstShort && (!out.firstShort || g.firstShort < out.firstShort)) out.firstShort = g.firstShort;
       out.groups.push({ group: g.group, need: need, avail: av, short: sh, status: st, firstShort: sh ? (g.firstShort || '') : '' });
-      var pm = g.pus || {}; Object.keys(pm).forEach(function (q) { puSet[q] = 1; });
+      var pm = g.pus || {}; Object.keys(pm).forEach(function (q) { puSet[K(q)] = 1; });
       var use = { group: g.group, inUse: 0, prepped: 0, idle: 0, status: st }, any = false;
-      Object.keys(pm).forEach(function (q) { if (pu && q !== pu) return; any = true; use.inUse += +pm[q].inUse || 0; use.prepped += +pm[q].prepped || 0; use.idle += +pm[q].idle || 0; });
+      Object.keys(pm).forEach(function (q) { if (pu && K(q) !== K(pu)) return; any = true; use.inUse += +pm[q].inUse || 0; use.prepped += +pm[q].prepped || 0; use.idle += +pm[q].idle || 0; });
       if (any) out.puUse.push(use);
     });
     var rank = { SHORT: 0, TIGHT: 1, ENOUGH: 2 };
@@ -202,7 +202,7 @@ var SD = (function () {
     var out = { counts: { APPROVED: 0, SUBMITTED: 0, REVISION: 0, REJECTED: 0, DRAFT: 0 }, total: 0, sah: 0, tiers: { 'Token/Quarterly': 0, Token: 0, Star: 0, '6S': 0 }, pending: [], miles: [], rows: [], top: [] }, per = {};
     (items || []).forEach(function (it) {
       if (!it || !it.id || !out.counts.hasOwnProperty(it.status)) return;
-      if (o.pu && String(it.pu || '') !== o.pu) return;
+      if (o.pu && K(it.pu) !== K(o.pu)) return;
       var at = toMs(it.submittedAt) || toMs(it.updatedAt) || toMs(it.kaizenDate); if (!inWindow(at, o.from == null ? null : o.from) && it.status !== 'SUBMITTED') return;
       var m = calc(it) || {}, sah = +m.sahSaving || 0, nm = (it.employees && it.employees[0] && it.employees[0].name) || it.createdBy || '';
       var row = { id: it.id, kpNo: it.kpNo || '', name: it.projectName || it.title || '', pu: it.pu || '', by: nm, status: it.status, at: at, sah: sah, tier: m.counterCheck || '' };

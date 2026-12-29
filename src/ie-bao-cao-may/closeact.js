@@ -99,6 +99,7 @@ $('pCloseDo').onclick = async function () {
     var rec = { by: me, at: new Date().toISOString(), note: $('pCloseNote').value.trim(), from: $('pFrom').value, weeks: +$('pWeeks').value || 4, groups: d.groups, totals: d.totals,
       perPu: d.per.map(function (o) { return { pu: o.pu, rows: o.rows, pending: o.pending, kept: o.kept, adjusted: o.adjusted, removed: o.removed, openNotices: o.notices, doneBy: o.done ? o.done.by : '', doneAt: o.done ? o.done.at : '' }; }) };
     await tWrite(LCDIR, 'prep/closed', tStamp() + '_' + safeName(me) + '.json', rec); (PS.closed = PS.closed || []).push(rec);
+    if (window.writeShortageSnapshot) await writeShortageSnapshot(LCDIR, me).catch(function () { });
     $('pCloseNote').value = ''; $('closePanel').hidden = true; await paintClosedInfo(); $('pMsg').textContent = t('cSaved');
   } catch (e) { alert(e.message); }
 };

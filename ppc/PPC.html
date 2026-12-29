@@ -532,7 +532,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v1.4</span><span class="sub" data-t="subtitle"></span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v1.5</span><span class="sub" data-t="subtitle"></span>
   <div id="roleSeg" style="margin-left:auto"></div>
   <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
@@ -2389,6 +2389,41 @@ function shortSummary(bal, days) {
   neg.forEach(function (d) { if (!worst || bal[d] < bal[worst]) worst = d; });
   return { n: neg.length, of: days.length, days: neg, worst: worst, gap: worst ? -bal[worst] : 0, first: neg[0] || null, last: neg[neg.length - 1] || null, sum: neg.reduce(function (s, d) { return s - bal[d]; }, 0) };
 }
+// v7.53: snapshot for Supervisor Dashboard (data/prep/shortage.json)
+// { version:1, at, by, groups:[{ group, need, avail, firstShort, pus:{ 'PU1':{inUse, prepped, idle} } }] }
+function buildShortageSnapshot(models, by, at) {
+  var groups = [];
+  (models || []).forEach(function (x) {
+    if (!x || !x.M || x.M.avail == null) return;
+    var M = x.M, days = M.days || [], avail = +M.avail || 0;
+    var need = 0, peakDay = (x.s && x.s.worst) || '';
+    days.forEach(function (d) {
+      var tot = (M.total && M.total[d]) || 0;
+      if (tot > need || (!peakDay && tot === need)) { need = tot; peakDay = d; }
+    });
+    var pus = {};
+    if (peakDay) {
+      var seen = {}, suf = '|' + peakDay;
+      var scan = function (map) {
+        Object.keys(map || {}).forEach(function (k) {
+          if (k.slice(-suf.length) === suf) seen[k.slice(0, -suf.length)] = 1;
+        });
+      };
+      scan(M.prodPu); scan(M.prepPu);
+      Object.keys(seen).forEach(function (p) {
+        var inUse = (M.prodPu && M.prodPu[p + suf]) || 0;
+        var prepped = (M.prepPu && M.prepPu[p + suf]) || 0;
+        if (!inUse && !prepped) return;
+        var k = String(p || '').trim().toUpperCase();
+        if (!k || k === '?') return;
+        var cur = pus[k] = pus[k] || { inUse: 0, prepped: 0, idle: 0 };
+        cur.inUse += inUse; cur.prepped += prepped;
+      });
+    }
+    groups.push({ group: x.g, need: need, avail: avail, firstShort: (x.s && x.s.first) || '', pus: pus });
+  });
+  return { version: 1, at: at || new Date().toISOString(), by: by || '', groups: groups };
+}
 // actions of the Consolidator (one record per change, latest per id wins)
 var ACTION_TYPES = ['RENT', 'BUY', 'BORROW', 'AREA', 'DELAY', 'OTHER'], ACTION_QTY = ['RENT', 'BUY', 'BORROW', 'AREA', 'OTHER'];     // AREA = take machines back from an area that holds them (MC STATUS: lending, sample room, TRA...)     // DELAY moves a style (line, style, n working days); OTHER carries machines only when qty is given
 function latestActions(list) {
@@ -3461,6 +3496,7 @@ async function prepSend() {
   var pl = poolToSend(), lost = []; pl.forEach(function (d) { d.members.forEach(function (g) { if (PS.open.indexOf(g) < 0 && lost.indexOf(g) < 0) lost.push(g); }); });
   $('pMsg2').textContent = t('pSent', [rows.filter(function (x) { return !x.same; }).length]) + (pl.length ? ' · ' + t('poolSent', [pl.length]) : '') + (lost.length ? ' · ' + t('poolLost', [lost.join(', ')]) : '');
   if (window.refreshPrepData) refreshPrepData().catch(function () { });          // the completion tags compare with the proposal just sent
+  if (window.writeShortageSnapshot) writeShortageSnapshot(LCDIR, user, true).catch(function () { });
 }
 async function prepExport() {
   var wb = new ExcelJS.Workbook(), Y = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF5D6' } }, R = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE8E8' } }, T = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
@@ -4875,10 +4911,21 @@ function rsInput(e, cid, edit, commit) {
   rsLive(cid, edit, g);
 }
 function rsRepaint() { if ($('rsC') && !$('rsC').closest('[data-pane]').hidden) rsPaint('rsC', true); if ($('rsS') && !$('supView').hidden) rsPaint('rsS', false); }
+async function writeShortageSnapshot(root, by, reload) {
+  root = root || RS.root || (typeof LCDIR !== 'undefined' ? LCDIR : null);
+  if (!root) return null;
+  if (reload || !TS.props || !TS.props.length) await tLoadAll(root);
+  var snap = buildShortageSnapshot(rsCompute(), by || ($('uName') ? $('uName').value.trim() : ''));
+  if (!snap.groups.length) return snap;
+  await tWrite(root, 'prep', 'shortage.json', snap);
+  return snap;
+}
+window.writeShortageSnapshot = writeShortageSnapshot;
 async function rsWrite(rec) {
   var user = rec.by, name = tStamp() + '_' + String(user).replace(/[^\w\-]+/g, '_') + '_' + String(rec.id).slice(-4) + '.json';
   await tWrite(RS.root, 'prep/actions', name, rec);
   RS.actionsRaw = await pReadDir(RS.root, 'prep/actions'); RS.actions = latestActions(RS.actionsRaw);
+  writeShortageSnapshot(RS.root, user).catch(function () { });
 }
 function rsToggle(sel, k, all) {          // nothing filtered yet: the click selects only that item; afterwards clicks add / remove items; all items selected = no filter
   if (!sel) { var o = {}; o[k] = true; return all.length > 1 ? o : null; }
@@ -4901,7 +4948,7 @@ async function rsClick(e, cid, edit) {
     if (d.rsCpuall != null) { RS.selPU = null; rsPaint(cid, edit); return; }
     if (d.rsView != null) { RS.view = d.rsView; rsPaint(cid, edit); return; }
     if (d.rsExport != null) { rsExport(); return; }
-    if (d.rsRefresh != null) { await rsLoad(RS.root); rsPaint(cid, edit); paintTabs(); return; }
+    if (d.rsRefresh != null) { await rsLoad(RS.root); rsPaint(cid, edit); paintTabs(); if (edit) writeShortageSnapshot(RS.root).catch(function () { }); return; }
     if (!edit) return;
     var user = $('uName').value.trim();
     if (d.rsEdit != null) {
@@ -5802,6 +5849,7 @@ $('pCloseDo').onclick = async function () {
     var rec = { by: me, at: new Date().toISOString(), note: $('pCloseNote').value.trim(), from: $('pFrom').value, weeks: +$('pWeeks').value || 4, groups: d.groups, totals: d.totals,
       perPu: d.per.map(function (o) { return { pu: o.pu, rows: o.rows, pending: o.pending, kept: o.kept, adjusted: o.adjusted, removed: o.removed, openNotices: o.notices, doneBy: o.done ? o.done.by : '', doneAt: o.done ? o.done.at : '' }; }) };
     await tWrite(LCDIR, 'prep/closed', tStamp() + '_' + safeName(me) + '.json', rec); (PS.closed = PS.closed || []).push(rec);
+    if (window.writeShortageSnapshot) await writeShortageSnapshot(LCDIR, me).catch(function () { });
     $('pCloseNote').value = ''; $('closePanel').hidden = true; await paintClosedInfo(); $('pMsg').textContent = t('cSaved');
   } catch (e) { alert(e.message); }
 };

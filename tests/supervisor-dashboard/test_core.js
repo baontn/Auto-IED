@@ -1,4 +1,4 @@
-﻿// Supervisor Dashboard pure logic. Run: node tests/supervisor-dashboard/test_core.js  (synthetic data only)
+// Supervisor Dashboard pure logic. Run: node tests/supervisor-dashboard/test_core.js  (synthetic data only)
 const SD = require('../../src/supervisor-dashboard/core.js'), assert = require('assert');
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS', name); };
 const NOW = Date.UTC(2026, 11, 22, 5), DAY = 864e5, iso = d => new Date(NOW - d * DAY).toISOString(), serial = d => Math.round((NOW + d * DAY) / DAY + 25569);
@@ -113,5 +113,33 @@ ok('SAM Saving reviews: only PENDING ones for the viewed Main PU (group match), 
   assert.strictEqual(SD.samReviews(list, { now: NOW, pu: '' }).pending.length, 3, 'All PUs sees every pending one');
   const at = SD.attention({ pending: [], byWeek: [] }, { fails: [], notChecked: [] }, null, { now: NOW, rv: b });
   assert.deepStrictEqual(at.all.map(x => [x.key, x.sev, x.tool]), [['attSamRev', 'bad', 'SAM']]); assert.strictEqual(at.byTool.SAM, 1);
+});
+ok('Kaizen & Prep PU filter: case-insensitive match for PU2 Intimate / PU2 Sport (Problem 3)', () => {
+  const KZ = require('../../src/kaizen/core.js'), calc = it => KZ.calcMetrics(it, KZ.DEFAULT_CONFIG), day = d => new Date(NOW - d * DAY).toISOString().slice(0, 10);
+  const items = [
+    { id: 'k1', status: 'APPROVED', pu: 'PU2 Intimate', projectName: 'Int1', kpNo: 'KP-1', createdBy: 'An', kaizenDate: day(2), updatedAt: iso(2), samBefore: 2, samAfter: 1, qty6m: 6000 },
+    { id: 'k2', status: 'SUBMITTED', pu: 'PU2 Sport', projectName: 'Spt1', kpNo: '', createdBy: 'Binh', kaizenDate: day(1), submittedAt: iso(1), updatedAt: iso(1), samBefore: 2, samAfter: 1.5, qty6m: 6000 }
+  ];
+  const rInt = SD.kaizenSummary(items, { now: NOW, calc, pu: 'PU2 INTIMATE', from: NOW - 30 * DAY });
+  const rSpt = SD.kaizenSummary(items, { now: NOW, calc, pu: 'PU2 SPORT', from: NOW - 30 * DAY });
+  assert.strictEqual(rInt.counts.APPROVED, 1); assert.strictEqual(rInt.total, 1);
+  assert.strictEqual(rSpt.counts.SUBMITTED, 1); assert.strictEqual(rSpt.total, 1);
+  const ps = SD.prepStatus({ groups: [{ group: 'BT1M', need: 15, avail: 10, firstShort: '2026-12-28', pus: { 'PU2 Sport': { inUse: 8, prepped: 2, idle: 0 } } }] }, { pu: 'PU2 SPORT' });
+  assert.deepStrictEqual(ps.puUse.map(x => [x.group, x.inUse, x.prepped]), [['BT1M', 8, 2]]);
+});
+ok('IBM buildShortageSnapshot feeds SD.prepStatus cleanly (Problem 6)', () => {
+  const fs = require('fs'), vm = require('vm');
+  const ctx = {};
+  vm.runInNewContext(fs.readFileSync('src/ie-bao-cao-may/prep.js', 'utf8'), ctx);
+  const models = [
+    { g: 'BT1M', M: { avail: 18, days: ['2026-12-28', '2026-12-29'], total: { '2026-12-28': 22, '2026-12-29': 16 }, prodPu: { 'PU1|2026-12-28': 10, 'PU2 Sport|2026-12-28': 8 }, prepPu: { 'PU1|2026-12-28': 4 } }, s: { worst: '2026-12-28', first: '2026-12-28', gap: 4 } },
+    { g: 'SN2M', M: { avail: 50, days: ['2026-12-28'], total: { '2026-12-28': 30 }, prodPu: { 'PU1|2026-12-28': 30 }, prepPu: {} }, s: { worst: null, first: null, gap: 0 } }
+  ];
+  const snap = ctx.buildShortageSnapshot(models, 'Consolidator', iso(0));
+  assert.strictEqual(snap.version, 1); assert.strictEqual(snap.groups.length, 2);
+  const st = SD.prepStatus(snap, { pu: 'PU2 SPORT' });
+  assert.deepStrictEqual(st.counts, { ENOUGH: 1, TIGHT: 0, SHORT: 1 });
+  assert.strictEqual(st.totalShort, 4); assert.strictEqual(st.firstShort, '2026-12-28');
+  assert.deepStrictEqual(st.puUse.map(x => [x.group, x.inUse, x.prepped]), [['BT1M', 8, 0]]);
 });
 console.log(n, 'passed');

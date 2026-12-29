@@ -417,10 +417,21 @@ function rsInput(e, cid, edit, commit) {
   rsLive(cid, edit, g);
 }
 function rsRepaint() { if ($('rsC') && !$('rsC').closest('[data-pane]').hidden) rsPaint('rsC', true); if ($('rsS') && !$('supView').hidden) rsPaint('rsS', false); }
+async function writeShortageSnapshot(root, by, reload) {
+  root = root || RS.root || (typeof LCDIR !== 'undefined' ? LCDIR : null);
+  if (!root) return null;
+  if (reload || !TS.props || !TS.props.length) await tLoadAll(root);
+  var snap = buildShortageSnapshot(rsCompute(), by || ($('uName') ? $('uName').value.trim() : ''));
+  if (!snap.groups.length) return snap;
+  await tWrite(root, 'prep', 'shortage.json', snap);
+  return snap;
+}
+window.writeShortageSnapshot = writeShortageSnapshot;
 async function rsWrite(rec) {
   var user = rec.by, name = tStamp() + '_' + String(user).replace(/[^\w\-]+/g, '_') + '_' + String(rec.id).slice(-4) + '.json';
   await tWrite(RS.root, 'prep/actions', name, rec);
   RS.actionsRaw = await pReadDir(RS.root, 'prep/actions'); RS.actions = latestActions(RS.actionsRaw);
+  writeShortageSnapshot(RS.root, user).catch(function () { });
 }
 function rsToggle(sel, k, all) {          // nothing filtered yet: the click selects only that item; afterwards clicks add / remove items; all items selected = no filter
   if (!sel) { var o = {}; o[k] = true; return all.length > 1 ? o : null; }
@@ -443,7 +454,7 @@ async function rsClick(e, cid, edit) {
     if (d.rsCpuall != null) { RS.selPU = null; rsPaint(cid, edit); return; }
     if (d.rsView != null) { RS.view = d.rsView; rsPaint(cid, edit); return; }
     if (d.rsExport != null) { rsExport(); return; }
-    if (d.rsRefresh != null) { await rsLoad(RS.root); rsPaint(cid, edit); paintTabs(); return; }
+    if (d.rsRefresh != null) { await rsLoad(RS.root); rsPaint(cid, edit); paintTabs(); if (edit) writeShortageSnapshot(RS.root).catch(function () { }); return; }
     if (!edit) return;
     var user = $('uName').value.trim();
     if (d.rsEdit != null) {
