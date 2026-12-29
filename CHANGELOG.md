@@ -1,7 +1,7 @@
 # Changelog
 
-## New Year decoration in the banners
-- Home page and all tools: a thin row of string lights at the top of the banner and a small year badge (hover text in VI and EN). Shown from 25 December to 10 January by the PC date, then hidden by itself; the year follows the date. No header gets taller, clicks pass through, not printed, no blinking when Windows animations are off. No version changes.
+## Tết decoration in the banners
+- Home page and all tools: a thin branch with apricot and peach blossoms and small red lanterns at the top of the banner, and a "Tết 2027" badge (hover text in VI and EN). Shown from 25 December to the 10th day of Tết by the PC date, then hidden by itself. Tết dates in Vietnam time for 2027 to 2032 are in the shared file; add later years there. No header gets taller, clicks pass through, not printed, no movement when Windows animations are off. No version changes.
 - One shared block `src/shared/newyear.html`, put into every page by `python3 tools/newyear.py` (`--remove` takes it out), then rebuild the generated tools.
 
 ## Shared folder: no duplicate KP numbers, no lost approvals

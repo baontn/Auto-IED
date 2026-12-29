@@ -220,24 +220,31 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <script>/*__SKETCH__*/</script>
 <script>/*__APP__*/</script>
 <!--NEWYEAR--><style>
-.nyl{position:absolute;left:0;right:0;top:0;height:13px;overflow:hidden;pointer-events:none;z-index:1}
-.nyl svg{display:block}.nyl .a{animation:nyt 2.4s ease-in-out infinite}.nyl .b{animation:nyt 2.4s ease-in-out -1.2s infinite}
-.nyc{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#c8102e;background:#fff4d6;border:1px solid #e8b93c;border-radius:10px;padding:0 7px 0 4px;line-height:18px;white-space:nowrap}
-@keyframes nyt{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){.nyl .a,.nyl .b{animation:none}}
+.nyl{position:absolute;left:0;right:0;top:0;height:15px;overflow:hidden;pointer-events:none;z-index:-1}
+.nyl svg{display:block}.nyl .a{transform-box:fill-box;transform-origin:50% 0;animation:nys 3.6s ease-in-out infinite alternate}
+.nyc{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#ffe08a;background:#c8102e;border:1px solid #e8b93c;border-radius:10px;padding:0 8px 0 4px;line-height:18px;white-space:nowrap}
+@keyframes nys{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@media (prefers-reduced-motion:reduce){.nyl .a{animation:none}}
 @media print{.nyl,.nyc{display:none}}
 </style><script>
-/* New Year decoration in the page banner: string lights + a small year badge, 25 December to 10 January only (PC date). Added by tools/newyear.py */
+/* Tet decoration in the page banner: a branch with apricot + peach blossoms and red lanterns, and a small badge.
+   Shown from 25 December to the 10th day of Tet (PC date). Tet dates in Vietnam time. Added by tools/newyear.py */
 (function(){try{
-var d=new Date(),m=d.getMonth(),n=d.getDate();if(!((m===11&&n>=25)||(m===0&&n<=10)))return;
-var h=document.querySelector('header'),y=d.getFullYear()+(m===11?1:0);if(!h)return;
-if(getComputedStyle(h).position==='static')h.style.position='relative';
-var c=['#ed1c24','#e8b93c','#2f8fe0','#2fa866'],s='',i;
-for(i=0;i<4;i++)s+='<path d="M'+i*40+' 1q20 7 40 0" fill="none" stroke="#8a94a3" stroke-width="1"/><g class="'+(i%2?'a':'b')+'"><rect x="'+(i*40+18.5)+'" y="4" width="3" height="2" fill="#8a94a3"/><ellipse cx="'+(i*40+20)+'" cy="8.6" rx="2.4" ry="3.2" fill="'+c[i]+'"/></g>';
-var l=document.createElement('div');l.className='nyl';if(getComputedStyle(h).zIndex!=='auto')l.style.zIndex=-1; /* behind the buttons */ l.setAttribute('aria-hidden','true');
-l.innerHTML='<svg width="100%" height="13"><defs><pattern id="nyp" width="160" height="13" patternUnits="userSpaceOnUse">'+s+'</pattern></defs><rect width="100%" height="13" fill="url(#nyp)"/></svg>';h.appendChild(l);
-var r='',k;for(k=0;k<8;k++)r+='<path d="M8 5V2" stroke="'+(k%2?'#e8a010':'#ed1c24')+'" stroke-width="1.6" stroke-linecap="round" transform="rotate('+k*45+' 8 8)"/>';
-var b=document.createElement('span');b.className='nyc';b.title='Chúc mừng năm mới '+y+' · Happy New Year '+y;b.innerHTML='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">'+r+'</svg>'+y;
+var T=[[2027,2,6,'Đinh Mùi','Goat'],[2028,1,26,'Mậu Thân','Monkey'],[2029,2,13,'Kỷ Dậu','Rooster'],[2030,2,2,'Canh Tuất','Dog'],[2031,1,23,'Tân Hợi','Pig'],[2032,2,11,'Nhâm Tý','Rat']];
+var d=new Date(),h=document.querySelector('header'),x=null,i,k;if(!h)return;
+for(i=0;i<T.length;i++)if(d>=new Date(T[i][0]-1,11,25)&&d<new Date(T[i][0],T[i][1]-1,T[i][2]+10))x=T[i];if(!x)return;
+if(getComputedStyle(h).position==='static'){h.style.position='relative';h.style.isolation='isolate'}
+function fl(cx,cy,r,c,m){var q='',j;for(j=0;j<5;j++)q+='<circle cx="0" cy="'+(-r*.62)+'" r="'+r*.5+'" transform="rotate('+j*72+')"/>';return '<g transform="translate('+cx+' '+cy+')"><g fill="'+c+'">'+q+'</g><circle r="'+r*.3+'" fill="'+m+'"/></g>'}
+function leaf(cx,cy,a){return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="3.4" ry="1.4" fill="#3f9d5a" transform="rotate('+a+' '+cx+' '+cy+')"/>'}
+var Y='#f7b500',P='#f27a9b',R='#b3261e',G='#fff0b3';
+var s='<path d="M0 3Q30 -1 60 3T120 3T180 3T240 3" fill="none" stroke="#8b5a3c" stroke-width="1.6"/><path d="M22 2l9 6M100 4l10 5M150 2l-8 6M214 4l-9 5" stroke="#8b5a3c" stroke-width="1" fill="none"/>'+
+leaf(14,5,30)+leaf(44,5,-25)+leaf(92,6,35)+leaf(133,5,-30)+leaf(166,5,25)+leaf(224,6,-30)+
+fl(32,8,5,Y,R)+fl(20,4,3.4,Y,R)+fl(110,9,5,P,G)+fl(99,4,3.6,P,G)+fl(141,8,4.6,Y,R)+fl(205,9,5,P,G)+fl(216,4,3.4,P,G)+fl(158,3.6,3.2,Y,R);
+for(i=0;i<2;i++){k=i?181:71;s+='<g class="a"><path d="M'+k+' 1v4" stroke="#8b5a3c" stroke-width=".8"/><ellipse cx="'+k+'" cy="8.6" rx="4.6" ry="3.7" fill="#d9232e"/><path d="M'+(k-2.4)+' 5h4.8M'+(k-2.4)+' 12.2h4.8M'+k+' 5v7" stroke="#f2c230" stroke-width="1"/><path d="M'+k+' 12.4v1.8" stroke="#f2c230" stroke-width="1.2"/></g>'}
+var l=document.createElement('div');l.className='nyl'; /* z-index -1 inside the header: behind titles and buttons */
+l.setAttribute('aria-hidden','true');l.innerHTML='<svg width="100%" height="15"><defs><pattern id="nyp" width="240" height="15" patternUnits="userSpaceOnUse">'+s+'</pattern></defs><rect width="100%" height="15" fill="url(#nyp)"/></svg>';h.appendChild(l);
+var b=document.createElement('span');b.className='nyc';b.title='Chúc mừng năm mới '+x[3]+' '+x[0]+' · Happy Lunar New Year '+x[0]+' (Year of the '+x[4]+')';
+b.innerHTML='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'+fl(7,7.4,7,Y,R)+'</svg>Tết '+x[0];
 var t=h.querySelector('b,h1,strong');if(t&&t.parentNode===h)t.after(b);else h.appendChild(b);
 }catch(e){}})();
 </script><!--/NEWYEAR-->

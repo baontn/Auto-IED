@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Put the New Year banner decoration (src/shared/newyear.html) into the home page and every tool, or take it out.
+"""Put the Tet (Lunar New Year) banner decoration (src/shared/newyear.html) into the home page and every tool, or take it out.
 python3 tools/newyear.py [--remove]   then rebuild the generated tools (tools/build_*.py). Running it again replaces the block."""
 import pathlib, re, sys
 R = pathlib.Path(__file__).resolve().parents[1]
