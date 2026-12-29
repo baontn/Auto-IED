@@ -149,40 +149,6 @@
     if (!txt) return fallback;
     try { return JSON.parse(txt); } catch (e) { return fallback; }
   }
-  async function readJsonDirCached(dir, cacheKey) {
-    if (!dir) return [];
-    var handles = [], CONC = 16;
-    for await (var entry of dir.values()) {
-      if (entry.kind === 'file' && /\.json$/i.test(entry.name)) handles.push(entry);
-    }
-    var ck = 'jc1|' + (S.dataDir ? S.dataDir.name : '') + '|' + cacheKey;
-    if (!handles.length) { idb.set(ck, {}); return []; }
-    var cache = await idb.get(ck);
-    if (!cache || typeof cache !== 'object') cache = {};
-    var out = [], next = {}, idx = 0, dirty = false;
-    async function worker() {
-      while (idx < handles.length) {
-        var fh = handles[idx++], fn = fh.name;
-        try {
-          var f = await fh.getFile(), c = cache[fn];
-          if (c && c.lm === f.lastModified && c.sz === f.size) {
-            next[fn] = c;
-            if (c.o !== null) out.push(c.o);
-          } else {
-            var obj = JSON.parse(await f.text());
-            next[fn] = { lm: f.lastModified, sz: f.size, o: obj }; dirty = true;
-            out.push(obj);
-          }
-        } catch (e) {
-          next[fn] = { lm: 0, sz: -1, o: null }; dirty = true;
-        }
-      }
-    }
-    var ws = []; for (var k = 0; k < Math.min(CONC, handles.length); k++) ws.push(worker());
-    await Promise.all(ws);
-    if (dirty || Object.keys(next).length !== Object.keys(cache).length) idb.set(ck, next);
-    return out;
-  }
 
   /* ---- LocalStorage fallback (when no data folder picked) ---- */
   function saveLocalState() {
@@ -215,137 +181,95 @@
         updateStatusBar();
         return;
       }
-      var loadLineMap = (async function () {
-        try {
-          var lmFh = await S.dataDir.getFileHandle('Linemapping.xlsx');
-          var lmBuf = await (await lmFh.getFile()).arrayBuffer();
-          var lmWb = XLSX.read(lmBuf, { type: 'array' });
-          var lmWs = lmWb.Sheets[lmWb.SheetNames[0]];
-          var parsed = C.parseLineMap(XLSX.utils.sheet_to_json(lmWs, { header: 1 }));
-          if (parsed.pus.length) S.pus = parsed.pus;
-        } catch (e) {}
-      })();
+      // 1. Canonical PUs from data/Linemapping.xlsx
+      try {
+        var lmFh = await S.dataDir.getFileHandle('Linemapping.xlsx');
+        var lmBuf = await (await lmFh.getFile()).arrayBuffer();
+        var lmWb = XLSX.read(lmBuf, { type: 'array' });
+        var lmWs = lmWb.Sheets[lmWb.SheetNames[0]];
+        var parsed = C.parseLineMap(XLSX.utils.sheet_to_json(lmWs, { header: 1 }));
+        if (parsed.pus.length) S.pus = parsed.pus;
+      } catch (e) {}
 
-      var loadSamLookup = (async function () {
-        try {
-          var ssDir = await getSubDir(S.dataDir, 'sam_saving', false);
-          var spRead = ssDir
-            ? readJson(ssDir, 'style_plan.json', null).then(function (sp) { return sp || readJson(S.dataDir, 'style_plan.json', null); })
-            : readJson(S.dataDir, 'style_plan.json', null);
-          var stDir = ssDir ? await getSubDir(ssDir, 'styles', false) : null;
-          var addDir = ssDir ? await getSubDir(ssDir, 'additions', false) : null;
-          var res = await Promise.all([
-            spRead,
-            readJsonDirCached(stDir, 'sam_saving/styles'),
-            readJsonDirCached(addDir, 'sam_saving/additions'),
-            ssDir ? readJson(ssDir, 'library_additions.json', null) : Promise.resolve(null)
-          ]);
-          var stylePlan = res[0], savedStyles = res[1], addRaw = res[2], legAdd = res[3];
-          var additions = [];
-          for (var i = 0; i < addRaw.length; i++) {
-            if (Array.isArray(addRaw[i])) additions = additions.concat(addRaw[i]);
-            else if (addRaw[i]) additions.push(addRaw[i]);
+      // 2. SAM Saving lookup from data/sam_saving/
+      try {
+        var ssDir = await getSubDir(S.dataDir, 'sam_saving', false);
+        var stylePlan = ssDir ? await readJson(ssDir, 'style_plan.json', null) : null;
+        if (!stylePlan) stylePlan = await readJson(S.dataDir, 'style_plan.json', null);
+        var savedStyles = [];
+        var additions = [];
+        if (ssDir) {
+          var stDir = await getSubDir(ssDir, 'styles', false);
+          if (stDir) {
+            for await (var [fn, h] of stDir.entries()) {
+              if (h.kind === 'file' && fn.endsWith('.json')) {
+                var rec = await readJson(stDir, fn, null);
+                if (rec) savedStyles.push(rec);
+              }
+            }
           }
+          var addDir = await getSubDir(ssDir, 'additions', false);
+          if (addDir) {
+            for await (var [fn2, h2] of addDir.entries()) {
+              if (h2.kind === 'file' && fn2.endsWith('.json')) {
+                var aRec = await readJson(addDir, fn2, null);
+                if (Array.isArray(aRec)) additions = additions.concat(aRec);
+                else if (aRec) additions.push(aRec);
+              }
+            }
+          }
+          var legAdd = await readJson(ssDir, 'library_additions.json', null);
           if (Array.isArray(legAdd)) additions = additions.concat(legAdd);
-          S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions, S.samWbRecords);
-          populateDatalists();
-        } catch (e) {}
-      })();
+        }
+        S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions, S.samWbRecords);
+        populateDatalists();
+      } catch (e) {}
 
-      var loadKaizen = (async function () {
-        var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
-        var itemsDir = await getSubDir(kzDir, 'items', true);
-        var res = await Promise.all([
-          readJson(kzDir, 'config.json', {}),
-          readJson(kzDir, 'kp_counter.json', {}),
-          readJson(kzDir, 'history_codes.json', []),
-          readJsonDirCached(itemsDir, 'kaizen/items')
-        ]);
-        S.cfg = Object.assign({}, C.DEFAULT_CONFIG, res[0]);
-        S.kpCounter = res[1];
-        S.historyCodes = res[2];
-        var loaded = res[3].filter(function (item) { return item && item.id; });
-        loaded.sort(function (a, b) { return String(b.updatedAt || b.kaizenDate || '').localeCompare(String(a.updatedAt || a.kaizenDate || '')); });
-        S.items = loaded;
-      })();
+      // 3. Kaizen data from data/kaizen/
+      var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+      S.cfg = Object.assign({}, C.DEFAULT_CONFIG, await readJson(kzDir, 'config.json', {}));
+      S.kpCounter = await readJson(kzDir, 'kp_counter.json', {});
+      S.historyCodes = await readJson(kzDir, 'history_codes.json', []);
 
-      await Promise.all([loadLineMap, loadSamLookup, loadKaizen]);
+      var itemsDir = await getSubDir(kzDir, 'items', true);
+      var loaded = [];
+      for await (var [fn3, h3] of itemsDir.entries()) {
+        if (h3.kind === 'file' && fn3.endsWith('.json')) {
+          var item = await readJson(itemsDir, fn3, null);
+          if (item && item.id) loaded.push(item);
+        }
+      }
+      loaded.sort(function (a, b) { return String(b.updatedAt || b.kaizenDate || '').localeCompare(String(a.updatedAt || a.kaizenDate || '')); });
+      S.items = loaded;
       updateStatusBar();
     } finally {
       busyOff();
     }
   }
 
-  // the record as it is in the shared folder now (null = no file). A read error is thrown: it must never look like "no file".
-  async function diskItem(id) {
-    var kzDir = await S.dataDir.getDirectoryHandle('kaizen', { create: true }), itemsDir = await kzDir.getDirectoryHandle('items', { create: true }), fh;
-    try { fh = await itemsDir.getFileHandle(id + '.json'); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
-    return JSON.parse(await (await fh.getFile()).text());
-  }
-  function takeDisk(disk) {
-    var idx = S.items.findIndex(function (x) { return x.id === disk.id; });
-    if (idx >= 0) S.items[idx] = disk; else S.items.unshift(disk);
-  }
-  // somebody saved this record after it was opened here: nothing is written, the newest version is shown. true = safe to save
-  async function notChanged(item, base, askOverwrite) {
-    if (!S.dataDir) return true;
-    var disk = await diskItem(item.id);
-    if (!disk || String(disk.updatedAt || '') === String(base || '')) return true;
-    var info = { by: disk.reviewedBy && String(disk.reviewedAt || '') >= String(disk.submittedAt || '') ? disk.reviewedBy : (disk.submittedBy || disk.createdBy || '?'), st: t('st' + disk.status) + (disk.kpNo ? ' · ' + disk.kpNo : '') };
-    takeDisk(disk);
-    if (askOverwrite && disk.status !== 'APPROVED' && disk.status !== 'REJECTED' && window.confirm(t('chgAsk', info))) {
-      item.kpNo = disk.kpNo || ''; item.reviewComment = disk.reviewComment || ''; item.reviewedBy = disk.reviewedBy || ''; item.reviewedAt = disk.reviewedAt || '';
-      item.updatedAt = disk.updatedAt || ''; return true;
-    }
-    toast(t('chgOther', info)); return false;
-  }
-  // false = nothing was saved (changed by somebody else, or write error)
-  async function saveItem(item, actionName, opts) {
-    opts = opts || {};
+  async function saveItem(item, actionName) {
     busyOn(t('busySaving'));
     try {
-      if (S.dataDir) {
-        if (opts.merge) { var d0 = await diskItem(item.id); if (d0 && String(d0.updatedAt || '') >= String(item.updatedAt || '')) { takeDisk(d0); return false; } }
-        else if (!(await notChanged(item, item.updatedAt, opts.ask))) return false;
-      }
       item.updatedAt = new Date().toISOString();
+      var idx = S.items.findIndex(function (x) { return x.id === item.id; });
+      if (idx >= 0) S.items[idx] = item; else S.items.unshift(item);
+
       if (S.dataDir) {
         var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
         var itemsDir = await getSubDir(kzDir, 'items', true);
         await writeText(itemsDir, item.id + '.json', JSON.stringify(item, null, 2));
-        takeDisk(item);
         var actDir = await getSubDir(kzDir, 'activity', true);
         await appendLine(actDir, C.todayIso() + '.jsonl', JSON.stringify({
           at: item.updatedAt, by: S.user.name, role: S.user.role, pu: item.pu,
           action: actionName || 'SAVE', id: item.id, kpNo: item.kpNo || '', status: item.status
         }));
       } else {
-        takeDisk(item);
         saveLocalState();
       }
       updateStatusBar();
-      return true;
-    } catch (e) {
-      console.error(e); toast(t('saveErr', { e: e.message })); return false;
     } finally {
       busyOff();
     }
-  }
-  // the sheet in the form was changed by somebody else and is not overwritten: the form is emptied (otherwise the next new Kaizen would still be tied to that sheet)
-  // and the list shows the latest version. After a write error nothing is touched, so the typed text can be saved again.
-  function leaveStale(f) {
-    var now = S.items.find(function (x) { return x.id === f.id; });
-    if (!now || String(now.updatedAt || '') === String(f.updatedAt || '')) return;
-    clearWorkDraft(); S.form = newBlankForm(); S.tab = 'queue'; S.qFilter = 'mine'; renderTabs(); renderMain();
-  }
-  // a new KP number that nobody else can get (local mode: only this computer)
-  async function newKpNumber(it) {
-    var yr = Number((it.kaizenDate || C.todayIso()).slice(0, 4)) || new Date().getFullYear(), gen;
-    if (S.dataDir) gen = await C.reserveKpNumber(await getSubDir(S.dataDir, 'kaizen', true), yr, it.id, S.user.name, S.items, S.kpCounter);
-    else gen = C.nextKpNumber(yr, S.items, S.kpCounter);
-    if (!(S.kpCounter[String(gen.year)] > gen.seq)) S.kpCounter[String(gen.year)] = gen.seq;
-    await saveMetaFiles(false, false, true);
-    return gen.kpNo;
   }
 
   async function saveMetaFiles(saveCfg, saveHist, saveCnt) {
@@ -353,10 +277,6 @@
       var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
       if (saveCfg) await writeText(kzDir, 'config.json', JSON.stringify(S.cfg, null, 2));
       if (saveHist) await writeText(kzDir, 'history_codes.json', JSON.stringify(S.historyCodes));
-      if (saveCnt) {                                                         // never lower a number another computer already reached
-        var onDisk = await readJson(kzDir, 'kp_counter.json', {});
-        Object.keys(onDisk || {}).forEach(function (y) { if (!(Number(S.kpCounter[y]) >= Number(onDisk[y]))) S.kpCounter[y] = onDisk[y]; });
-      }
       if (saveCnt) await writeText(kzDir, 'kp_counter.json', JSON.stringify(S.kpCounter, null, 2));
     } else {
       saveLocalState();
@@ -415,10 +335,21 @@
     }
   }
 
+  function createVideoBlobUrl(fileObj, nameHint) {
+    if (!fileObj) return '';
+    var nm = String((fileObj && fileObj.name) || nameHint || '').toLowerCase();
+    var tp = String((fileObj && fileObj.type) || '').toLowerCase();
+    // Chrome/Edge reject video/quicktime (.mov) even when H.264/AAC — re-wrap as video/mp4 so HTML5 <video> plays it natively
+    if (/\.mov$|\.qt$/.test(nm) || tp === 'video/quicktime' || !tp) {
+      return URL.createObjectURL(new Blob([fileObj], { type: 'video/mp4' }));
+    }
+    return URL.createObjectURL(fileObj);
+  }
+
   async function linkVideoHandleOrFile(fileHandle, fileObj) {
     // NEVER copy video bytes into data/kaizen/media/ — only store lightweight path/filename reference!
     var name = (fileObj && fileObj.name) || (fileHandle && fileHandle.name) || 'video.mp4';
-    var blobUrl = fileObj ? URL.createObjectURL(fileObj) : '';
+    var blobUrl = fileObj ? createVideoBlobUrl(fileObj, name) : '';
     if (S.videoDir && fileHandle && S.videoDir.resolve) {
       try {
         var relParts = await S.videoDir.resolve(fileHandle);
@@ -470,7 +401,8 @@
           ? await resolveVideoByRelPath(S.videoDir, target)
           : await findFileInDir(S.videoDir, baseName, 4);
         if (fh) {
-          var url = URL.createObjectURL(await fh.getFile());
+          var fObj = await fh.getFile();
+          var url = createVideoBlobUrl(fObj, baseName);
           S.mediaUrls[v] = url;
           return url;
         }
@@ -494,12 +426,23 @@
       toast(t('vidNotFound', { f: v.replace(/^(vdir:|vfile:|media:)/, '') }));
       return;
     }
-    var win = window.open('', '_blank', 'width=980,height=640');
+    var fileName = v.replace(/^(vdir:|vfile:|media:)/, '').split('/').pop() || 'kaizen-video.mp4';
+    var isMov = /\.mov$|\.qt$/i.test(fileName);
+    var win = window.open('', '_blank', 'width=980,height=660');
     if (!win) { toast('Popup blocked — please allow popups to open video.'); return; }
-    win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title || 'Kaizen Video')
+    win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title || fileName)
       + '</title><style>body{margin:0;background:#09111e;color:#fff;font:14px Segoe UI,Arial;display:flex;flex-direction:column;height:100vh}'
-      + 'header{padding:10px 16px;background:#0d2140;border-bottom:2px solid #0058a0;font-weight:600}video{flex:1;width:100%;max-height:calc(100vh - 46px);background:#000}</style></head>'
-      + '<body><header>' + esc(title || 'Kaizen Video') + '</header><video controls autoplay src="' + esc(src) + '"></video></body></html>');
+      + 'header{padding:10px 16px;background:#0d2140;border-bottom:2px solid #0058a0;font-weight:600;display:flex;align-items:center;gap:10px}'
+      + 'header a{margin-left:auto;background:#0058a0;color:#fff;text-decoration:none;padding:5px 12px;border-radius:6px;font-size:13px}'
+      + '#warn{display:none;padding:10px 16px;background:#5c3d00;color:#ffe69c;font-size:13px;border-bottom:1px solid #997404}'
+      + 'video{flex:1;width:100%;max-height:calc(100vh - 50px);background:#000}</style></head>'
+      + '<body><header><span>' + esc(title || fileName) + '</span><a href="' + esc(src) + '" download="' + esc(fileName) + '">⬇ Open / Download (' + esc(fileName) + ')</a></header>'
+      + '<div id="warn">⚠️ This <b>' + esc(fileName) + '</b> uses a codec (e.g. iPhone HEVC/H.265) not supported by this browser. Click <b>Open / Download</b> above to play it in Windows Media Player or VLC.</div>'
+      + '<video id="vp" controls autoplay playsinline><source src="' + esc(src) + '" type="video/mp4"><source src="' + esc(src) + '"' + (isMov ? ' type="video/quicktime"' : '') + '></video>'
+      + '<script>var vp=document.getElementById("vp"),w=document.getElementById("warn");'
+      + 'vp.addEventListener("error",function(){w.style.display="block";});'
+      + 'vp.addEventListener("loadedmetadata",function(){if(!vp.videoWidth)w.style.display="block";});'
+      + '<' + '/script></body></html>');
     win.document.close();
   }
 
@@ -1102,8 +1045,11 @@
     html.push('<div class="fld"><label>' + esc(t('fKpNo')) + '</label><input value="' + esc(f.kpNo || t('fKpAuto')) + '" disabled></div>');
     html.push('</div>');
 
+    var puOpts = S.pus.slice();
+    if (S.user.pu && puOpts.indexOf(S.user.pu) < 0) puOpts.unshift(S.user.pu);
+    if (f.pu && puOpts.indexOf(f.pu) < 0) puOpts.unshift(f.pu);
     html.push('<div class="grid4" style="margin-top:10px">');
-    html.push('<div class="fld"><label>' + esc(t('fPu')) + '</label><select id="fPu">' + S.pus.map(function (p) { return '<option' + (p === f.pu ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div>');
+    html.push('<div class="fld"><label>' + esc(t('fPu')) + '</label><select id="fPu">' + puOpts.map(function (p) { return '<option' + (p === f.pu ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div>');
     html.push('<div class="fld"><label>' + esc(t('fDept')) + '</label><input id="fDept" value="' + esc(f.department) + '" list="dlDepts"><datalist id="dlDepts">' + S.cfg.departments.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist></div>');
     html.push('<div class="fld"><label>' + esc(t('fType')) + '</label><select id="fType">' + S.cfg.types.map(function (tp) { return '<option' + (tp === f.type ? ' selected' : '') + '>' + esc(tp) + '</option>'; }).join('') + '</select></div>');
     html.push('<div class="fld"><label>' + esc(t('fKaizenType')) + '</label><select id="fKType">' + S.cfg.kaizenTypes.map(function (kt) { return '<option' + (kt === f.kaizenType ? ' selected' : '') + '>' + esc(kt) + '</option>'; }).join('') + '</select></div>');
@@ -1124,7 +1070,7 @@
       return '<div class="row" style="margin-bottom:6px">'
         + '<input data-ei="' + idx + '" data-ek="id" value="' + esc(e.id) + '" placeholder="' + esc(t('fEmpId')) + '" style="width:140px">'
         + '<input data-ei="' + idx + '" data-ek="name" value="' + esc(e.name) + '" placeholder="' + esc(t('fEmpName')) + '" style="flex:1">'
-        + (f.employees.length > 1 ? '<button type="button" class="bt-x bad" data-rm-emp="' + idx + '">✕</button>' : '')
+        + (f.employees.length > 1 ? '<button type="button" class="sm bad" data-rm-emp="' + idx + '">✕</button>' : '')
         + '</div>';
     }).join('') + '</div></div></div>');
 
@@ -1157,10 +1103,15 @@
       + '<th style="width:210px">' + esc(t('colStyles')) + '</th>'
       + '<th style="width:36px"></th></tr></thead><tbody>');
     (f.operations || []).forEach(function (o, idx) {
+      if (!o.machineAfterManual && o.machineBefore && !o.machineAfter) {
+        o.machineAfter = o.machineBefore;
+      }
       var mAfter = o.machineAfter || '';
       var isOther = mAfter === '__OTHER__';
+      var rowMachList = machList.slice();
+      if (mAfter && !isOther && rowMachList.indexOf(mAfter) < 0) rowMachList.unshift(mAfter);
       var machOpts = '<option value="">—</option>'
-        + machList.map(function (mc) { return '<option value="' + esc(mc) + '"' + (mAfter === mc ? ' selected' : '') + '>' + esc(mc) + '</option>'; }).join('')
+        + rowMachList.map(function (mc) { return '<option value="' + esc(mc) + '"' + (mAfter === mc ? ' selected' : '') + '>' + esc(mc) + '</option>'; }).join('')
         + '<option value="__OTHER__"' + (isOther ? ' selected' : '') + '>' + esc(t('machOther')) + '</option>';
       html.push('<tr>'
         + '<td><input data-oi="' + idx + '" data-ok="opnNo" value="' + esc(o.opnNo) + '" placeholder="34"></td>'
@@ -1171,7 +1122,7 @@
         + (isOther ? '<input data-oi="' + idx + '" data-ok="machineAfterOther" value="' + esc(o.machineAfterOther || '') + '" placeholder="' + esc(t('machOtherPh')) + '" style="margin-top:4px">' : '') + '</td>'
         + '<td><input type="number" step="0.0001" data-oi="' + idx + '" data-ok="smv" value="' + esc(o.smv) + '"></td>'
         + '<td><input data-oi="' + idx + '" data-ok="styles" list="dlStyles" value="' + esc((o.styles || []).join(', ')) + '" placeholder="HMM26-00149-3906(XX)"></td>'
-        + '<td>' + (f.operations.length > 1 ? '<button type="button" class="bt-x bad" data-rm-op="' + idx + '">✕</button>' : '') + '</td>'
+        + '<td>' + (f.operations.length > 1 ? '<button type="button" class="sm bad" data-rm-op="' + idx + '">✕</button>' : '') + '</td>'
         + '</tr>');
     });
     html.push('</tbody></table></div>');
@@ -1188,7 +1139,7 @@
           + '<button type="button" class="sm primary" data-vplay="' + side + ':' + vi + '">' + esc(t('viewVideo')) + '</button>'
           + '<input data-vi="' + side + ':' + vi + ':label" value="' + esc(v.label || '') + '" placeholder="' + esc(t('vidLabelPh')) + '" style="width:135px">'
           + '<input data-vi="' + side + ':' + vi + ':ref" value="' + esc(v.ref || '') + '" placeholder="' + esc(t('vidUrlPh')) + '" style="flex:1;min-width:140px">'
-          + '<button type="button" class="bt-x bad" data-vrm="' + side + ':' + vi + '">✕</button>'
+          + '<button type="button" class="sm bad" data-vrm="' + side + ':' + vi + '">✕</button>'
           + '</div>';
       }).join('');
       return '<div style="margin-top:8px"><div class="row">'
@@ -1267,7 +1218,7 @@
               + '<td class="small">' + esc(r.desc) + '</td>'
               + '<td class="n">' + r.tmu + '</td>'
               + '<td class="n">' + r.sam + '</td>'
-              + '<td><button type="button" class="bt-x bad" data-grm="' + boxId + ':' + ri + '" style="padding:1px 6px" title="Remove">✕</button></td></tr>';
+              + '<td><button type="button" class="sm bad" data-grm="' + boxId + ':' + ri + '" style="padding:1px 6px" title="Remove">✕</button></td></tr>';
           }).join('') + '</tbody></table></div>'
         : '';
       var addBar = '<div class="row" style="margin-top:6px;gap:6px">'
@@ -1368,7 +1319,7 @@
     html.push('<div class="row" style="margin-top:14px">');
     html.push('<button type="button" id="btnDraft">' + esc(t('btnDraft')) + '</button>');
     html.push('<button type="button" class="primary" id="btnSubmit">' + esc(t('btnSubmit')) + '</button>');
-    html.push('<button type="button" class="bt-xl sm" id="btnExpDet">' + esc(t('btnExportDetail')) + '</button>');
+    html.push('<button type="button" class="sm" id="btnExpDet">' + esc(t('btnExportDetail')) + '</button>');
     html.push('</div></div>');
 
     $('main').innerHTML = html.join('');
@@ -1428,7 +1379,7 @@
     for (var i = 0; i < arr.length; i++) {
       var src = await resolveMediaSrc(arr[i]);
       if (src) {
-        parts.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"><button class="bt-x" type="button" data-rm-img="' + side + ':' + i + '">✕</button></div>');
+        parts.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"><button type="button" data-rm-img="' + side + ':' + i + '">✕</button></div>');
       }
     }
     box.innerHTML = parts.join('');
@@ -1625,14 +1576,20 @@
       opRow.code = hit.code || opRow.code;
       opRow.desc = hit.desc || opRow.desc;
       opRow.machineBefore = hit.machine || opRow.machineBefore;
-      if (!opRow.machineAfter && hit.machine) opRow.machineAfter = hit.machine;
+      if (!opRow.machineAfterManual && opRow.machineBefore) opRow.machineAfter = opRow.machineBefore;
       opRow.smv = hit.smv || opRow.smv;
       if (!(opRow.styles || []).length && matchedStyle) opRow.styles = [matchedStyle];
 
       // Sync DOM inputs without losing focus on opnNo
       var setVal = function (k, v) {
         var el = document.querySelector('[data-oi="' + idx + '"][data-ok="' + k + '"]');
-        if (el) el.value = v;
+        if (!el) return;
+        if (el.tagName === 'SELECT' && v && ![].some.call(el.options, function (opt) { return opt.value === v; })) {
+          var newOpt = document.createElement('option');
+          newOpt.value = v; newOpt.textContent = v;
+          el.insertBefore(newOpt, el.options[1] || null);
+        }
+        el.value = v;
       };
       setVal('code', opRow.code);
       setVal('desc', opRow.desc);
@@ -1657,10 +1614,23 @@
           if (sbNow.styles.length > 1) { renderFormTab(); return; }
         } else if (key === 'machineAfter') {
           f.operations[idx].machineAfter = inp.value;
+          f.operations[idx].machineAfterManual = true;
           renderFormTab();
           return;
         } else {
           f.operations[idx][key] = inp.value;
+          if (key === 'machineBefore' && !f.operations[idx].machineAfterManual) {
+            f.operations[idx].machineAfter = inp.value;
+            var maSel = document.querySelector('[data-oi="' + idx + '"][data-ok="machineAfter"]');
+            if (maSel) {
+              if (inp.value && ![].some.call(maSel.options, function (opt) { return opt.value === inp.value; })) {
+                var oEl = document.createElement('option');
+                oEl.value = inp.value; oEl.textContent = inp.value;
+                maSel.insertBefore(oEl, maSel.options[1] || null);
+              }
+              maSel.value = inp.value;
+            }
+          }
           if (key === 'opnNo') {
             autoFillOpByNumber(idx);
           }
@@ -1682,6 +1652,18 @@
                 f.operations[idx].machineBefore = hit.machine;
                 var mEl = document.querySelector('[data-oi="' + idx + '"][data-ok="machineBefore"]');
                 if (mEl) mEl.value = hit.machine;
+                if (!f.operations[idx].machineAfterManual) {
+                  f.operations[idx].machineAfter = hit.machine;
+                  var maSel2 = document.querySelector('[data-oi="' + idx + '"][data-ok="machineAfter"]');
+                  if (maSel2) {
+                    if (![].some.call(maSel2.options, function (opt) { return opt.value === hit.machine; })) {
+                      var oEl2 = document.createElement('option');
+                      oEl2.value = hit.machine; oEl2.textContent = hit.machine;
+                      maSel2.insertBefore(oEl2, maSel2.options[1] || null);
+                    }
+                    maSel2.value = hit.machine;
+                  }
+                }
               }
               if (!f.operations[idx].smv && hit.smv) {
                 f.operations[idx].smv = hit.smv;
@@ -1946,9 +1928,7 @@
     $('btnDraft').onclick = async function () {
       if (!C.cleanStr(f.projectName)) { toast(t('errProjectName')); return; }
       f.status = 'DRAFT';
-      var fd = Object.assign({}, f);
-      if (!(await saveItem(fd, 'DRAFT', { ask: true }))) return leaveStale(f);
-      f.updatedAt = fd.updatedAt;
+      await saveItem(Object.assign({}, f), 'DRAFT');
       clearWorkDraft();
       toast(t('savedDraft'));
       renderTabs();
@@ -1967,7 +1947,7 @@
       f.submittedAt = new Date().toISOString();
       f.submittedBy = S.user.name;
       f.dupCheckResult = dups.length ? ('Match: ' + dups[0].matchedCode + ' (' + (dups[0].period || dups[0].kpNo) + ')') : 'OK';
-      if (!(await saveItem(Object.assign({}, f), 'SUBMIT', { ask: true }))) return leaveStale(f);
+      await saveItem(Object.assign({}, f), 'SUBMIT');
       clearWorkDraft();
       toast(t('submittedOk'));
       S.form = newBlankForm();
@@ -2113,7 +2093,7 @@
       + '<span class="tag t-ok">' + esc(m.counterCheck) + '</span>'
       + '<span class="grow"></span>'
       + '<button class="sm" id="dClone">' + esc(t('btnCloneNew')) + '</button>'
-      + '<button class="bt-xl sm" id="dExpXl">' + esc(t('btnExportDetail')) + '</button>'
+      + '<button class="sm" id="dExpXl">' + esc(t('btnExportDetail')) + '</button>'
       + '<button class="sm" id="dPrint">' + esc(t('btnPrintDetail')) + '</button>'
       + '</div>');
 
@@ -2197,20 +2177,6 @@
       foot.hidden = true;
       foot.innerHTML = '';
     }
-    var twins = (C.kpDuplicates(S.items)[String(it.kpNo || '').trim().toUpperCase()] || []).filter(function (x) { return x.id !== it.id; });
-    if (twins.length && S.items.some(function (x) { return x.id === it.id; })) {
-      var mayFix = (S.user.role === 'sup' || S.user.role === 'pucoord' || S.user.role === 'master') && it.status === 'APPROVED' && (S.user.role === 'master' || it.pu === S.user.pu);
-      $('dBody').insertAdjacentHTML('afterbegin', '<div class="tag t-bad" id="dKpDup" style="display:block;white-space:normal;margin-bottom:10px">' + esc(t('kpDup', { kp: it.kpNo, o: twins.map(function (x) { return x.pu + ' – ' + x.projectName; }).join('; ') }))
-        + (mayFix ? ' <button type="button" class="sm" id="dKpNew">' + esc(t('kpNew')) + '</button>' : '') + '</div>');
-      if (mayFix) $('dKpNew').onclick = async function () {
-        if (!window.confirm(t('kpNewAsk', { kp: it.kpNo }))) return;
-        var n = Object.assign({}, it), okd = false; $('dKpNew').disabled = true; busyOn(t('busySaving'));
-        try { if (await notChanged(n, n.updatedAt)) { n.kpNoOld = it.kpNo; n.kpNo = await newKpNumber(n); okd = await saveItem(n, 'RENUMBER'); } }
-        catch (e) { console.error(e); toast(t('saveErr', { e: e.message })); } finally { busyOff(); }
-        if (okd) toast(t('kpNewOk', { kp: n.kpNo }));
-        closeDrawer(); renderTabs(); renderMain();
-      };
-    }
     $('scrim').classList.add('on');
     $('drawer').classList.add('on');
 
@@ -2261,7 +2227,9 @@
 
     if ($('dBtnReopen')) {
       $('dBtnReopen').onclick = async function () {
-        if (await saveItem(Object.assign({}, it, { status: 'REVISION' }), 'REOPEN')) toast(t('reopenedMsg'));
+        it.status = 'REVISION';
+        await saveItem(it, 'REOPEN');
+        toast(t('reopenedMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -2284,17 +2252,19 @@
 
     if (canApprove) {
       $('dBtnApp').onclick = async function () {
-        var note = $('dRevNote').value.trim(), btns = $('dFoot').querySelectorAll('button'), okd = false, n = Object.assign({}, it);
-        [].forEach.call(btns, function (x) { x.disabled = true; });
-        busyOn(t('busySaving'));
-        try {
-          if (await notChanged(n, n.updatedAt)) {
-            if (!n.kpNo) n.kpNo = await newKpNumber(n);
-            n.status = 'APPROVED'; n.reviewComment = note; n.reviewedBy = S.user.name; n.reviewedAt = new Date().toISOString();
-            okd = await saveItem(n, 'APPROVE');
-          }
-        } catch (e) { console.error(e); toast(t('saveErr', { e: e.message })); } finally { busyOff(); }
-        if (okd) toast(t('approvedMsg', { kp: n.kpNo }));
+        var yr = Number((it.kaizenDate || C.todayIso()).slice(0, 4)) || new Date().getFullYear();
+        if (!it.kpNo) {
+          var gen = C.nextKpNumber(yr, S.items, S.kpCounter);
+          it.kpNo = gen.kpNo;
+          S.kpCounter[String(gen.year)] = gen.seq;
+          await saveMetaFiles(false, false, true);
+        }
+        it.status = 'APPROVED';
+        it.reviewComment = $('dRevNote').value.trim();
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'APPROVE');
+        toast(t('approvedMsg', { kp: it.kpNo }));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -2302,7 +2272,12 @@
       $('dBtnRev').onclick = async function () {
         var note = $('dRevNote').value.trim();
         if (!note) { toast(t('needReviewNote')); return; }
-        if (await saveItem(Object.assign({}, it, { status: 'REVISION', reviewComment: note, reviewedBy: S.user.name, reviewedAt: new Date().toISOString() }), 'REVISION')) toast(t('revisionMsg'));
+        it.status = 'REVISION';
+        it.reviewComment = note;
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'REVISION');
+        toast(t('revisionMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -2310,7 +2285,12 @@
       $('dBtnRej').onclick = async function () {
         var note = $('dRevNote').value.trim();
         if (!note) { toast(t('needReviewNote')); return; }
-        if (await saveItem(Object.assign({}, it, { status: 'REJECTED', reviewComment: note, reviewedBy: S.user.name, reviewedAt: new Date().toISOString() }), 'REJECT')) toast(t('rejectedMsg'));
+        it.status = 'REJECTED';
+        it.reviewComment = note;
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'REJECT');
+        toast(t('rejectedMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -2362,7 +2342,7 @@
       + '<button class="sm ' + (S.sumSub === 'approved' ? 'primary' : '') + '" id="subApp">' + esc(t('sumTabApproved')) + '</button>'
       + '<button class="sm ' + (S.sumSub === 'rejected' ? 'primary' : '') + '" id="subRej">' + esc(t('sumTabRejected')) + '</button>'
       + '<span class="grow"></span>'
-      + '<button class="bt-xl sm " id="btnExpSum">' + esc(t('btnExportExcel')) + '</button>'
+      + '<button class="sm primary" id="btnExpSum">' + esc(t('btnExportExcel')) + '</button>'
       + '<button class="sm" id="btnExpPack">' + esc(t('btnExportPack')) + '</button>'
       + '<button class="sm" id="btnImpPack">' + esc(t('btnImportPack')) + '</button>'
       + '<input type="file" id="inPackFile" accept=".json" hidden>'
@@ -2457,7 +2437,8 @@
           if (!it || !it.id) return;
           var idx = S.items.findIndex(function (x) { return x.id === it.id; });
           if (idx < 0 || String(it.updatedAt || '') > String(S.items[idx].updatedAt || '')) {
-            if (await saveItem(it, 'MERGE_PACK', { merge: true })) added++;
+            await saveItem(it, 'MERGE_PACK');
+            added++;
           }
         });
         toast('Merged ' + (pack.items || []).length + ' records from pack.');
@@ -2473,7 +2454,9 @@
       b.onclick = async function () {
         var it = S.items.find(function (x) { return x.id === b.getAttribute('data-pdn'); });
         if (it) {
-          await saveItem(Object.assign({}, it, { pdnCommunicated: !it.pdnCommunicated, pdnCommunicatedAt: it.pdnCommunicated ? '' : new Date().toISOString() }), 'TOGGLE_PDN');
+          it.pdnCommunicated = !it.pdnCommunicated;
+          it.pdnCommunicatedAt = it.pdnCommunicated ? new Date().toISOString() : '';
+          await saveItem(it, 'TOGGLE_PDN');
           renderSummaryTab();
         }
       };
@@ -2482,7 +2465,9 @@
       b.onclick = async function () {
         var it = S.items.find(function (x) { return x.id === b.getAttribute('data-sam'); });
         if (it) {
-          await saveItem(Object.assign({}, it, { samConverted: !it.samConverted, samConvertedAt: it.samConverted ? '' : new Date().toISOString() }), 'TOGGLE_SAM');
+          it.samConverted = !it.samConverted;
+          it.samConvertedAt = it.samConverted ? new Date().toISOString() : '';
+          await saveItem(it, 'TOGGLE_SAM');
           renderSummaryTab();
         }
       };
@@ -2729,6 +2714,10 @@
         S.form = newBlankForm();
       }
     }
+    if (S.user.pu && S.form && S.form.status === 'DRAFT' && (!hasFormData(S.form) || S._loginPuChosen)) {
+      S.form.pu = S.user.pu;
+      S._loginPuChosen = false;
+    }
     renderRoleBar();
     renderTabs();
     renderMain();
@@ -2876,6 +2865,7 @@
         pu: $('lgPu').value || S.pus[0],
         dept: $('lgDept').value.trim() || 'IED'
       };
+      S._loginPuChosen = true;
       saveUserProfile();
       await enterApp();
     };

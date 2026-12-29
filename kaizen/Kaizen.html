@@ -117,51 +117,6 @@ td.n,th.n{text-align:right;white-space:nowrap}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#091d36;color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;z-index:90;display:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 @media print{header,nav.tabs,#statusBar,.no-print{display:none!important}.drawer{position:static;transform:none;width:100%;box-shadow:none}}
 </style>
-<!--BUTTONS--><style>
-/* Button standard of the IED Tool Box: one look per function in every tool. Edit ONLY src/shared/buttons.css, then run tools/buttons.py and rebuild.
-   primary = main action, save, start | bt-ok/.ok/.okbtn = approve | bt-warn/.warn = ask for revision | bt-bad/.bad/.danger = reject, delete
-   bt-xl = export to Excel / CSV | bt-x = close / remove icon | sm/.small = small | .homebtn = Home | .lang = language | .tabs/.mtabs = tabs */
-:root{--bt-ac:#0058a0;--bt-actx:#fff;--bt-sel:#e3eef8;--bt-ok:#15803d;--bt-oktx:#fff;--bt-warn:#9a6700;--bt-warnbg:#fff8e5;--bt-bad:#c4202b;--bt-badbg:#fdf0f0;--bt-xl:#1d6f42;--bt-xlbg:#eef7f1;--bt-bg:#fff;--bt-line:#d5dae2;--bt-tx:#1b2230}
-@media (prefers-color-scheme:dark){:root{--bt-ac:#5e9fe0;--bt-actx:#04101f;--bt-sel:#15335a;--bt-ok:#5fd37a;--bt-oktx:#06230f;--bt-warn:#e6b84a;--bt-warnbg:#2c220c;--bt-bad:#ff8a84;--bt-badbg:#331719;--bt-xl:#6fcf97;--bt-xlbg:#12291c;--bt-bg:#1a2029;--bt-line:#39424f;--bt-tx:#e6eaf0}}
-button{font:inherit;padding:6px 12px;border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);cursor:pointer}
-button:hover:not(:disabled){border-color:var(--bt-ac)}
-button:disabled{opacity:.4;cursor:not-allowed}
-button:focus-visible,a.homebtn:focus-visible,a.btn:focus-visible{outline:2px solid var(--bt-ac);outline-offset:1px}
-button.sm,button.small{padding:3px 8px;font-size:12px}
-button.primary{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600}
-button.primary:hover:not(:disabled),button.ok:hover:not(:disabled),button.okbtn:hover:not(:disabled){filter:brightness(1.1)}
-button.ok,button.okbtn{background:var(--bt-ok);color:var(--bt-oktx);border-color:var(--bt-ok);font-weight:600}
-button.warn:not(.chipbtn),button.bt-warn{background:var(--bt-bg);color:var(--bt-warn);border-color:var(--bt-warn);font-weight:600}
-button.bad,button.danger,button.bt-bad{background:var(--bt-bg);color:var(--bt-bad);border-color:var(--bt-bad);font-weight:600}
-button.bt-xl{background:var(--bt-bg);color:var(--bt-xl);border-color:var(--bt-xl);font-weight:600}
-button.warn:not(.chipbtn):hover:not(:disabled),button.bt-warn:hover:not(:disabled){background:var(--bt-warnbg);border-color:var(--bt-warn)}
-button.bad:hover:not(:disabled),button.danger:hover:not(:disabled),button.bt-bad:hover:not(:disabled){background:var(--bt-badbg);border-color:var(--bt-bad)}
-button.bt-xl:hover:not(:disabled){background:var(--bt-xlbg);border-color:var(--bt-xl)}
-button.bt-x{padding:0;width:28px;height:28px;line-height:1;font-size:13px;font-weight:400;flex:none;text-align:center}
-.pick{font-weight:400}.pick:hover{border-color:var(--bt-ac)}
-/* page banner: every button 32 px high */
-header>button:not([hidden]),header .user>button:not([hidden]),header .hr>button:not([hidden]),header .row>button:not([hidden]),header .hbtns>button:not([hidden]),header .week>button:not([hidden]),#roleSeg>button:not([hidden]),a.homebtn:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 10px;font-size:13px;line-height:1;white-space:nowrap}
-a.homebtn{border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);font-weight:400;text-decoration:none}
-a.homebtn:hover{border-color:var(--bt-ac);color:var(--bt-tx);text-decoration:none}
-header button.bt-x:not([hidden]){width:32px;padding:0}
-header>.sub{flex:1 1 440px;min-width:0;max-width:800px}header .hbtns{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}header .hbtns .lang,header .hbtns .homebtn{margin-left:0}
-header #bPdf,header #bCad{padding:0 10px;font-size:13px}
-/* language */
-.lang{display:inline-flex;gap:0;border:1px solid var(--bt-line);border-radius:8px;overflow:hidden;background:var(--bt-bg);flex:none}
-.lang button{border:0;border-radius:0;height:30px;min-width:34px;padding:0 8px;font-size:12px;font-weight:600;line-height:1;background:none;color:var(--bt-tx)}
-.lang button:hover:not(.on){background:var(--bt-sel)}
-.lang button.on{background:var(--bt-ac);color:var(--bt-actx);font-weight:600}
-header button.bt-lang{font-size:12px;font-weight:600;min-width:34px;padding:0 8px}
-header select#lang{height:32px;font-size:13px;padding:0 6px}
-/* tabs and choices */
-.tabs button,nav.tabs button,.mtabs button{border:0;border-radius:8px;padding:6px 12px;background:none;color:var(--bt-tx);font-weight:400}
-.tabs button:hover:not(.on),nav.tabs button:hover:not(.on),.mtabs button:hover:not(.on){background:var(--bt-sel)}
-.tabs button.on,nav.tabs button.on,.mtabs button.on{background:var(--bt-sel);color:var(--bt-ac);font-weight:600}
-.seg button.on,.seg button[aria-pressed=true],.pills button.on,.rolebar button.on,#roleSeg button.on{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600;box-shadow:none}
-/* home page */
-a.btn{background:var(--bt-ac);color:var(--bt-actx);border:1px solid var(--bt-ac);border-radius:8px;padding:6px 12px;font-weight:600}
-a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line);font-weight:400}a.btn.sec:hover{border-color:var(--bt-ac)}
-</style><!--/BUTTONS-->
 </head>
 <body>
 <div id="busyBar"></div>
@@ -170,12 +125,12 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
 
 <header>
   <h1 data-t="title">Quản lý Kaizen</h1>
-  <span class="tag t-info" id="verTag">v1.7.5</span>
+  <span class="tag t-info" id="verTag">v1.7.3</span>
   <div class="rolebar" id="roleBar" hidden></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span>
-  <button id="bRef" data-t="refresh" hidden></button>
-  <button id="bLogout" data-t="logout" hidden></button>
+  <button id="bRef" class="sm" data-t="refresh" hidden></button>
+  <button id="bLogout" class="sm" data-t="logout" hidden></button>
   <a class="homebtn" href="../index.html" data-t="home"></a>
   <span class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></span>
 </header>
@@ -221,7 +176,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
 <!-- Review / Detail Drawer -->
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true">
-  <header><h2 id="dTitle"></h2><button class="bt-x" id="dClose">✕</button></header>
+  <header><h2 id="dTitle"></h2><button id="dClose" class="sm">✕</button></header>
   <div class="body" id="dBody"></div>
   <div class="foot no-print" id="dFoot" hidden></div>
 </aside>
@@ -1004,52 +959,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     };
   }
 
-  /* ---- KP number reservation on the shared folder (used by Kaizen and Supervisor Dashboard) ----
-   * A shared folder has no lock. Each approver writes an own small claim file kaizen/kp/<year>-<seq>__<item id>.json, waits, then lists the claims again:
-   * the lowest file name keeps the number, the others remove their claim and take the next one. A claim is also a permanent record that the number is used.
-   * An approver whose list -> write step was slow (more than half of the wait) gives way to every rival, because the rival may already have finished checking. */
-  var KP_WAIT = 800;
-  function parseClaim(fn) {
-    var m = /^(\d{4})-(\d+)__(.+)\.json$/.exec(fn);
-    return m ? { year: Number(m[1]), seq: Number(m[2]), who: m[3], fn: fn } : null;
-  }
-  async function readDirJson(dir) {
-    var hs = [], out = [], i = 0;
-    for await (var en of dir.entries()) if (en[1].kind === 'file' && /\.json$/i.test(en[0])) hs.push(en[1]);
-    async function worker() { while (i < hs.length) { var h = hs[i++]; try { out.push(JSON.parse(await (await h.getFile()).text())); } catch (e) { } } }
-    await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(worker));
-    return out;
-  }
-  async function reserveKpNumber(kzDir, year, itemId, by, floorItems, floorCounter, wait) {
-    var y = Number(year) || new Date().getFullYear(), who = String(itemId).replace(/[^A-Za-z0-9_-]/g, '_'), W = wait == null ? KP_WAIT : wait;
-    var dir = await kzDir.getDirectoryHandle('kp', { create: true }), itemsDir = await kzDir.getDirectoryHandle('items', { create: true });
-    var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-    async function claims() { var o = []; for await (var en of dir.entries()) { var c = parseClaim(en[0]); if (c && c.year === y) o.push(c); } return o; }
-    for (var n = 0; n < 12; n++) {
-      var items = await readDirJson(itemsDir), counter = {};
-      try { counter = JSON.parse(await (await (await kzDir.getFileHandle('kp_counter.json')).getFile()).text()) || {}; } catch (e) { }
-      var t0 = Date.now(), cl = await claims();
-      var a = nextKpNumber(y, items, counter).seq, b = nextKpNumber(y, floorItems, floorCounter).seq, seq = Math.max(a, b);
-      cl.forEach(function (c) { if (c.seq >= seq) seq = c.seq + 1; });
-      var fn = y + '-' + pad(seq, 4) + '__' + who + '.json', h = await dir.getFileHandle(fn, { create: true }), w = await h.createWritable();
-      await w.write(JSON.stringify({ kpNo: 'KP-' + pad(seq, 4) + '.' + y, id: itemId, by: by || '', at: new Date().toISOString() })); await w.close();
-      var slow = Date.now() - t0 > W / 2;
-      await sleep(W);
-      var same = (await claims()).filter(function (c) { return c.seq === seq; }).map(function (c) { return c.fn; }).sort();
-      if (same.length <= 1 || (!slow && same[0] === fn)) return { kpNo: 'KP-' + pad(seq, 4) + '.' + y, seq: seq, year: y };
-      try { await dir.removeEntry(fn); } catch (e) { }
-      await sleep(Math.random() * W);
-    }
-    throw new Error('KP number: too many people at the same moment, try again');
-  }
-  // records that carry the same KP number (numbers given twice by older versions)
-  function kpDuplicates(items) {
-    var by = {}, out = {};
-    (items || []).forEach(function (it) { if (it && parseKpSeq(it.kpNo)) (by[cleanStr(it.kpNo).toUpperCase()] = by[cleanStr(it.kpNo).toUpperCase()] || []).push(it); });
-    Object.keys(by).forEach(function (k) { if (by[k].length > 1) out[k] = by[k]; });
-    return out;
-  }
-
   /* ---- Parse SAM Saving Workbook (Data Conso / New Style Ops / IE Saved Library) ---- */
   function parseSamWorkbook(sheetsAoa) {
     var records = [];
@@ -1777,8 +1686,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     checkDuplicateCodes: checkDuplicateCodes,
     parseKpSeq: parseKpSeq,
     nextKpNumber: nextKpNumber,
-    reserveKpNumber: reserveKpNumber,
-    kpDuplicates: kpDuplicates,
     parseSamWorkbook: parseSamWorkbook,
     buildSamLookup: buildSamLookup,
     collectStyleBreakdown: collectStyleBreakdown,
@@ -1799,8 +1706,8 @@ window.KZ_I18N = {
   vi: {
     title: 'Quản lý Kaizen',
     sub: 'Lập phiếu chi tiết Kaizen, Giám sát duyệt & tự động cấp mã KP, tổng hợp PU và Master toàn nhà máy (6 tháng SAH).',
-    home: '🏠 Trang chủ',
-    refresh: '⟳ Làm mới',
+    home: '← Trang chủ IED Tool Box',
+    refresh: '🔄 Làm mới',
     logout: 'Đổi người dùng',
     yourId: 'Mã nhân viên',
     yourName: 'Họ và tên',
@@ -1985,18 +1892,11 @@ window.KZ_I18N = {
     deletedMsg: 'Đã xóa phiếu nháp.',
     reviewNoteLabel: 'Nhận xét của Giám sát / Lý do từ chối',
     reviewNotePh: 'Nhập lý do khi yêu cầu sửa hoặc từ chối...',
-    chgOther: 'Phiếu này vừa được {by} cập nhật ({st}). Chưa ghi gì; danh sách đã hiển thị bản mới nhất.',
-    chgAsk: 'Phiếu này đã được {by} cập nhật ({st}) sau khi mở trên máy này. Ghi đè bằng nội dung đang nhập?',
-    saveErr: 'Không ghi được: {e}',
-    kpDup: 'Mã {kp} đang trùng với: {o}.',
-    kpNew: 'Cấp mã mới cho phiếu này',
-    kpNewAsk: 'Phiếu này sẽ nhận mã KP mới thay cho {kp}. Tiếp tục?',
-    kpNewOk: 'Đã cấp mã mới {kp}.',
     needReviewNote: 'Vui lòng nhập nhận xét / lý do.',
     approvedMsg: 'Đã duyệt và tự động cấp mã {kp}!',
     revisionMsg: 'Đã trả phiếu về Nhân viên chỉnh sửa.',
     rejectedMsg: 'Đã chuyển phiếu sang danh sách Kaizen Rejects.',
-    btnExportDetail: '⬇ Xuất Excel phiếu chi tiết',
+    btnExportDetail: '📄 Xuất Excel phiếu chi tiết',
     btnPrintDetail: '🖨️ In / Lưu PDF',
     btnCloneNew: '📋 Nhân bản làm Kaizen mới',
     clonedMsg: 'Đã sao chép sang phiếu Kaizen mới để chỉnh sửa.',
@@ -2013,7 +1913,7 @@ window.KZ_I18N = {
     sumSearch: 'Tìm mã KP, tên dự án, nhân viên, mã công đoạn, mã hàng...',
     sumTabApproved: 'Kaizen Summary (Đã duyệt)',
     sumTabRejected: 'Kaizen Rejects (Từ chối)',
-    btnExportExcel: '⬇ Xuất Excel Summary (có công thức)',
+    btnExportExcel: '📥 Xuất Excel Summary (có công thức)',
     btnExportPack: '📦 Xuất gói PU (.json)',
     btnImportPack: '📂 Gộp gói PU (.json)',
     btnMarkPdn: 'Đã báo PDN',
@@ -2076,8 +1976,8 @@ window.KZ_I18N = {
   en: {
     title: 'Kaizen Management',
     sub: 'Officer Kaizen Detail Sheet, Supervisor Approval & auto KP numbering, PU Summary and All-PU Master (6-month SAH).',
-    home: '🏠 Home',
-    refresh: '⟳ Refresh',
+    home: '← IED Tool Box',
+    refresh: '🔄 Refresh',
     logout: 'Switch User',
     yourId: 'Employee ID',
     yourName: 'Full Name',
@@ -2262,18 +2162,11 @@ window.KZ_I18N = {
     deletedMsg: 'Draft deleted.',
     reviewNoteLabel: 'Supervisor Comment / Rejection Reason',
     reviewNotePh: 'Enter reason when requesting revision or rejecting...',
-    chgOther: '{by} has just updated this sheet ({st}). Nothing was saved; the list now shows the latest version.',
-    chgAsk: '{by} updated this sheet ({st}) after it was opened here. Overwrite it with what is typed on this screen?',
-    saveErr: 'Could not save: {e}',
-    kpDup: '{kp} is also used by: {o}.',
-    kpNew: 'Give this sheet a new number',
-    kpNewAsk: 'This sheet will get a new KP number instead of {kp}. Continue?',
-    kpNewOk: 'New number {kp} given.',
     needReviewNote: 'Please enter a comment / reason.',
     approvedMsg: 'Approved and auto-assigned {kp}!',
     revisionMsg: 'Returned to Officer for revision.',
     rejectedMsg: 'Moved to Kaizen Rejects.',
-    btnExportDetail: '⬇ Export Detail Excel',
+    btnExportDetail: '📄 Export Detail Excel',
     btnPrintDetail: '🖨️ Print / Save PDF',
     btnCloneNew: '📋 Clone to New Kaizen',
     clonedMsg: 'Cloned into a new Kaizen draft for editing.',
@@ -2290,7 +2183,7 @@ window.KZ_I18N = {
     sumSearch: 'Search KP No, project name, employee, op code, style...',
     sumTabApproved: 'Kaizen Summary (Approved)',
     sumTabRejected: 'Kaizen Rejects',
-    btnExportExcel: '⬇ Export Summary Excel (live formulas)',
+    btnExportExcel: '📥 Export Summary Excel (live formulas)',
     btnExportPack: '📦 Export PU Pack (.json)',
     btnImportPack: '📂 Merge PU Pack (.json)',
     btnMarkPdn: 'PDN Notified',
@@ -2886,40 +2779,6 @@ window.KZExport = (function () {
     if (!txt) return fallback;
     try { return JSON.parse(txt); } catch (e) { return fallback; }
   }
-  async function readJsonDirCached(dir, cacheKey) {
-    if (!dir) return [];
-    var handles = [], CONC = 16;
-    for await (var entry of dir.values()) {
-      if (entry.kind === 'file' && /\.json$/i.test(entry.name)) handles.push(entry);
-    }
-    var ck = 'jc1|' + (S.dataDir ? S.dataDir.name : '') + '|' + cacheKey;
-    if (!handles.length) { idb.set(ck, {}); return []; }
-    var cache = await idb.get(ck);
-    if (!cache || typeof cache !== 'object') cache = {};
-    var out = [], next = {}, idx = 0, dirty = false;
-    async function worker() {
-      while (idx < handles.length) {
-        var fh = handles[idx++], fn = fh.name;
-        try {
-          var f = await fh.getFile(), c = cache[fn];
-          if (c && c.lm === f.lastModified && c.sz === f.size) {
-            next[fn] = c;
-            if (c.o !== null) out.push(c.o);
-          } else {
-            var obj = JSON.parse(await f.text());
-            next[fn] = { lm: f.lastModified, sz: f.size, o: obj }; dirty = true;
-            out.push(obj);
-          }
-        } catch (e) {
-          next[fn] = { lm: 0, sz: -1, o: null }; dirty = true;
-        }
-      }
-    }
-    var ws = []; for (var k = 0; k < Math.min(CONC, handles.length); k++) ws.push(worker());
-    await Promise.all(ws);
-    if (dirty || Object.keys(next).length !== Object.keys(cache).length) idb.set(ck, next);
-    return out;
-  }
 
   /* ---- LocalStorage fallback (when no data folder picked) ---- */
   function saveLocalState() {
@@ -2952,137 +2811,95 @@ window.KZExport = (function () {
         updateStatusBar();
         return;
       }
-      var loadLineMap = (async function () {
-        try {
-          var lmFh = await S.dataDir.getFileHandle('Linemapping.xlsx');
-          var lmBuf = await (await lmFh.getFile()).arrayBuffer();
-          var lmWb = XLSX.read(lmBuf, { type: 'array' });
-          var lmWs = lmWb.Sheets[lmWb.SheetNames[0]];
-          var parsed = C.parseLineMap(XLSX.utils.sheet_to_json(lmWs, { header: 1 }));
-          if (parsed.pus.length) S.pus = parsed.pus;
-        } catch (e) {}
-      })();
+      // 1. Canonical PUs from data/Linemapping.xlsx
+      try {
+        var lmFh = await S.dataDir.getFileHandle('Linemapping.xlsx');
+        var lmBuf = await (await lmFh.getFile()).arrayBuffer();
+        var lmWb = XLSX.read(lmBuf, { type: 'array' });
+        var lmWs = lmWb.Sheets[lmWb.SheetNames[0]];
+        var parsed = C.parseLineMap(XLSX.utils.sheet_to_json(lmWs, { header: 1 }));
+        if (parsed.pus.length) S.pus = parsed.pus;
+      } catch (e) {}
 
-      var loadSamLookup = (async function () {
-        try {
-          var ssDir = await getSubDir(S.dataDir, 'sam_saving', false);
-          var spRead = ssDir
-            ? readJson(ssDir, 'style_plan.json', null).then(function (sp) { return sp || readJson(S.dataDir, 'style_plan.json', null); })
-            : readJson(S.dataDir, 'style_plan.json', null);
-          var stDir = ssDir ? await getSubDir(ssDir, 'styles', false) : null;
-          var addDir = ssDir ? await getSubDir(ssDir, 'additions', false) : null;
-          var res = await Promise.all([
-            spRead,
-            readJsonDirCached(stDir, 'sam_saving/styles'),
-            readJsonDirCached(addDir, 'sam_saving/additions'),
-            ssDir ? readJson(ssDir, 'library_additions.json', null) : Promise.resolve(null)
-          ]);
-          var stylePlan = res[0], savedStyles = res[1], addRaw = res[2], legAdd = res[3];
-          var additions = [];
-          for (var i = 0; i < addRaw.length; i++) {
-            if (Array.isArray(addRaw[i])) additions = additions.concat(addRaw[i]);
-            else if (addRaw[i]) additions.push(addRaw[i]);
+      // 2. SAM Saving lookup from data/sam_saving/
+      try {
+        var ssDir = await getSubDir(S.dataDir, 'sam_saving', false);
+        var stylePlan = ssDir ? await readJson(ssDir, 'style_plan.json', null) : null;
+        if (!stylePlan) stylePlan = await readJson(S.dataDir, 'style_plan.json', null);
+        var savedStyles = [];
+        var additions = [];
+        if (ssDir) {
+          var stDir = await getSubDir(ssDir, 'styles', false);
+          if (stDir) {
+            for await (var [fn, h] of stDir.entries()) {
+              if (h.kind === 'file' && fn.endsWith('.json')) {
+                var rec = await readJson(stDir, fn, null);
+                if (rec) savedStyles.push(rec);
+              }
+            }
           }
+          var addDir = await getSubDir(ssDir, 'additions', false);
+          if (addDir) {
+            for await (var [fn2, h2] of addDir.entries()) {
+              if (h2.kind === 'file' && fn2.endsWith('.json')) {
+                var aRec = await readJson(addDir, fn2, null);
+                if (Array.isArray(aRec)) additions = additions.concat(aRec);
+                else if (aRec) additions.push(aRec);
+              }
+            }
+          }
+          var legAdd = await readJson(ssDir, 'library_additions.json', null);
           if (Array.isArray(legAdd)) additions = additions.concat(legAdd);
-          S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions, S.samWbRecords);
-          populateDatalists();
-        } catch (e) {}
-      })();
+        }
+        S.samLookup = C.buildSamLookup(stylePlan, savedStyles, additions, S.samWbRecords);
+        populateDatalists();
+      } catch (e) {}
 
-      var loadKaizen = (async function () {
-        var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
-        var itemsDir = await getSubDir(kzDir, 'items', true);
-        var res = await Promise.all([
-          readJson(kzDir, 'config.json', {}),
-          readJson(kzDir, 'kp_counter.json', {}),
-          readJson(kzDir, 'history_codes.json', []),
-          readJsonDirCached(itemsDir, 'kaizen/items')
-        ]);
-        S.cfg = Object.assign({}, C.DEFAULT_CONFIG, res[0]);
-        S.kpCounter = res[1];
-        S.historyCodes = res[2];
-        var loaded = res[3].filter(function (item) { return item && item.id; });
-        loaded.sort(function (a, b) { return String(b.updatedAt || b.kaizenDate || '').localeCompare(String(a.updatedAt || a.kaizenDate || '')); });
-        S.items = loaded;
-      })();
+      // 3. Kaizen data from data/kaizen/
+      var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
+      S.cfg = Object.assign({}, C.DEFAULT_CONFIG, await readJson(kzDir, 'config.json', {}));
+      S.kpCounter = await readJson(kzDir, 'kp_counter.json', {});
+      S.historyCodes = await readJson(kzDir, 'history_codes.json', []);
 
-      await Promise.all([loadLineMap, loadSamLookup, loadKaizen]);
+      var itemsDir = await getSubDir(kzDir, 'items', true);
+      var loaded = [];
+      for await (var [fn3, h3] of itemsDir.entries()) {
+        if (h3.kind === 'file' && fn3.endsWith('.json')) {
+          var item = await readJson(itemsDir, fn3, null);
+          if (item && item.id) loaded.push(item);
+        }
+      }
+      loaded.sort(function (a, b) { return String(b.updatedAt || b.kaizenDate || '').localeCompare(String(a.updatedAt || a.kaizenDate || '')); });
+      S.items = loaded;
       updateStatusBar();
     } finally {
       busyOff();
     }
   }
 
-  // the record as it is in the shared folder now (null = no file). A read error is thrown: it must never look like "no file".
-  async function diskItem(id) {
-    var kzDir = await S.dataDir.getDirectoryHandle('kaizen', { create: true }), itemsDir = await kzDir.getDirectoryHandle('items', { create: true }), fh;
-    try { fh = await itemsDir.getFileHandle(id + '.json'); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
-    return JSON.parse(await (await fh.getFile()).text());
-  }
-  function takeDisk(disk) {
-    var idx = S.items.findIndex(function (x) { return x.id === disk.id; });
-    if (idx >= 0) S.items[idx] = disk; else S.items.unshift(disk);
-  }
-  // somebody saved this record after it was opened here: nothing is written, the newest version is shown. true = safe to save
-  async function notChanged(item, base, askOverwrite) {
-    if (!S.dataDir) return true;
-    var disk = await diskItem(item.id);
-    if (!disk || String(disk.updatedAt || '') === String(base || '')) return true;
-    var info = { by: disk.reviewedBy && String(disk.reviewedAt || '') >= String(disk.submittedAt || '') ? disk.reviewedBy : (disk.submittedBy || disk.createdBy || '?'), st: t('st' + disk.status) + (disk.kpNo ? ' · ' + disk.kpNo : '') };
-    takeDisk(disk);
-    if (askOverwrite && disk.status !== 'APPROVED' && disk.status !== 'REJECTED' && window.confirm(t('chgAsk', info))) {
-      item.kpNo = disk.kpNo || ''; item.reviewComment = disk.reviewComment || ''; item.reviewedBy = disk.reviewedBy || ''; item.reviewedAt = disk.reviewedAt || '';
-      item.updatedAt = disk.updatedAt || ''; return true;
-    }
-    toast(t('chgOther', info)); return false;
-  }
-  // false = nothing was saved (changed by somebody else, or write error)
-  async function saveItem(item, actionName, opts) {
-    opts = opts || {};
+  async function saveItem(item, actionName) {
     busyOn(t('busySaving'));
     try {
-      if (S.dataDir) {
-        if (opts.merge) { var d0 = await diskItem(item.id); if (d0 && String(d0.updatedAt || '') >= String(item.updatedAt || '')) { takeDisk(d0); return false; } }
-        else if (!(await notChanged(item, item.updatedAt, opts.ask))) return false;
-      }
       item.updatedAt = new Date().toISOString();
+      var idx = S.items.findIndex(function (x) { return x.id === item.id; });
+      if (idx >= 0) S.items[idx] = item; else S.items.unshift(item);
+
       if (S.dataDir) {
         var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
         var itemsDir = await getSubDir(kzDir, 'items', true);
         await writeText(itemsDir, item.id + '.json', JSON.stringify(item, null, 2));
-        takeDisk(item);
         var actDir = await getSubDir(kzDir, 'activity', true);
         await appendLine(actDir, C.todayIso() + '.jsonl', JSON.stringify({
           at: item.updatedAt, by: S.user.name, role: S.user.role, pu: item.pu,
           action: actionName || 'SAVE', id: item.id, kpNo: item.kpNo || '', status: item.status
         }));
       } else {
-        takeDisk(item);
         saveLocalState();
       }
       updateStatusBar();
-      return true;
-    } catch (e) {
-      console.error(e); toast(t('saveErr', { e: e.message })); return false;
     } finally {
       busyOff();
     }
-  }
-  // the sheet in the form was changed by somebody else and is not overwritten: the form is emptied (otherwise the next new Kaizen would still be tied to that sheet)
-  // and the list shows the latest version. After a write error nothing is touched, so the typed text can be saved again.
-  function leaveStale(f) {
-    var now = S.items.find(function (x) { return x.id === f.id; });
-    if (!now || String(now.updatedAt || '') === String(f.updatedAt || '')) return;
-    clearWorkDraft(); S.form = newBlankForm(); S.tab = 'queue'; S.qFilter = 'mine'; renderTabs(); renderMain();
-  }
-  // a new KP number that nobody else can get (local mode: only this computer)
-  async function newKpNumber(it) {
-    var yr = Number((it.kaizenDate || C.todayIso()).slice(0, 4)) || new Date().getFullYear(), gen;
-    if (S.dataDir) gen = await C.reserveKpNumber(await getSubDir(S.dataDir, 'kaizen', true), yr, it.id, S.user.name, S.items, S.kpCounter);
-    else gen = C.nextKpNumber(yr, S.items, S.kpCounter);
-    if (!(S.kpCounter[String(gen.year)] > gen.seq)) S.kpCounter[String(gen.year)] = gen.seq;
-    await saveMetaFiles(false, false, true);
-    return gen.kpNo;
   }
 
   async function saveMetaFiles(saveCfg, saveHist, saveCnt) {
@@ -3090,10 +2907,6 @@ window.KZExport = (function () {
       var kzDir = await getSubDir(S.dataDir, 'kaizen', true);
       if (saveCfg) await writeText(kzDir, 'config.json', JSON.stringify(S.cfg, null, 2));
       if (saveHist) await writeText(kzDir, 'history_codes.json', JSON.stringify(S.historyCodes));
-      if (saveCnt) {                                                         // never lower a number another computer already reached
-        var onDisk = await readJson(kzDir, 'kp_counter.json', {});
-        Object.keys(onDisk || {}).forEach(function (y) { if (!(Number(S.kpCounter[y]) >= Number(onDisk[y]))) S.kpCounter[y] = onDisk[y]; });
-      }
       if (saveCnt) await writeText(kzDir, 'kp_counter.json', JSON.stringify(S.kpCounter, null, 2));
     } else {
       saveLocalState();
@@ -3152,10 +2965,21 @@ window.KZExport = (function () {
     }
   }
 
+  function createVideoBlobUrl(fileObj, nameHint) {
+    if (!fileObj) return '';
+    var nm = String((fileObj && fileObj.name) || nameHint || '').toLowerCase();
+    var tp = String((fileObj && fileObj.type) || '').toLowerCase();
+    // Chrome/Edge reject video/quicktime (.mov) even when H.264/AAC — re-wrap as video/mp4 so HTML5 <video> plays it natively
+    if (/\.mov$|\.qt$/.test(nm) || tp === 'video/quicktime' || !tp) {
+      return URL.createObjectURL(new Blob([fileObj], { type: 'video/mp4' }));
+    }
+    return URL.createObjectURL(fileObj);
+  }
+
   async function linkVideoHandleOrFile(fileHandle, fileObj) {
     // NEVER copy video bytes into data/kaizen/media/ — only store lightweight path/filename reference!
     var name = (fileObj && fileObj.name) || (fileHandle && fileHandle.name) || 'video.mp4';
-    var blobUrl = fileObj ? URL.createObjectURL(fileObj) : '';
+    var blobUrl = fileObj ? createVideoBlobUrl(fileObj, name) : '';
     if (S.videoDir && fileHandle && S.videoDir.resolve) {
       try {
         var relParts = await S.videoDir.resolve(fileHandle);
@@ -3207,7 +3031,8 @@ window.KZExport = (function () {
           ? await resolveVideoByRelPath(S.videoDir, target)
           : await findFileInDir(S.videoDir, baseName, 4);
         if (fh) {
-          var url = URL.createObjectURL(await fh.getFile());
+          var fObj = await fh.getFile();
+          var url = createVideoBlobUrl(fObj, baseName);
           S.mediaUrls[v] = url;
           return url;
         }
@@ -3231,12 +3056,23 @@ window.KZExport = (function () {
       toast(t('vidNotFound', { f: v.replace(/^(vdir:|vfile:|media:)/, '') }));
       return;
     }
-    var win = window.open('', '_blank', 'width=980,height=640');
+    var fileName = v.replace(/^(vdir:|vfile:|media:)/, '').split('/').pop() || 'kaizen-video.mp4';
+    var isMov = /\.mov$|\.qt$/i.test(fileName);
+    var win = window.open('', '_blank', 'width=980,height=660');
     if (!win) { toast('Popup blocked — please allow popups to open video.'); return; }
-    win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title || 'Kaizen Video')
+    win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title || fileName)
       + '</title><style>body{margin:0;background:#09111e;color:#fff;font:14px Segoe UI,Arial;display:flex;flex-direction:column;height:100vh}'
-      + 'header{padding:10px 16px;background:#0d2140;border-bottom:2px solid #0058a0;font-weight:600}video{flex:1;width:100%;max-height:calc(100vh - 46px);background:#000}</style></head>'
-      + '<body><header>' + esc(title || 'Kaizen Video') + '</header><video controls autoplay src="' + esc(src) + '"></video></body></html>');
+      + 'header{padding:10px 16px;background:#0d2140;border-bottom:2px solid #0058a0;font-weight:600;display:flex;align-items:center;gap:10px}'
+      + 'header a{margin-left:auto;background:#0058a0;color:#fff;text-decoration:none;padding:5px 12px;border-radius:6px;font-size:13px}'
+      + '#warn{display:none;padding:10px 16px;background:#5c3d00;color:#ffe69c;font-size:13px;border-bottom:1px solid #997404}'
+      + 'video{flex:1;width:100%;max-height:calc(100vh - 50px);background:#000}</style></head>'
+      + '<body><header><span>' + esc(title || fileName) + '</span><a href="' + esc(src) + '" download="' + esc(fileName) + '">⬇ Open / Download (' + esc(fileName) + ')</a></header>'
+      + '<div id="warn">⚠️ This <b>' + esc(fileName) + '</b> uses a codec (e.g. iPhone HEVC/H.265) not supported by this browser. Click <b>Open / Download</b> above to play it in Windows Media Player or VLC.</div>'
+      + '<video id="vp" controls autoplay playsinline><source src="' + esc(src) + '" type="video/mp4"><source src="' + esc(src) + '"' + (isMov ? ' type="video/quicktime"' : '') + '></video>'
+      + '<script>var vp=document.getElementById("vp"),w=document.getElementById("warn");'
+      + 'vp.addEventListener("error",function(){w.style.display="block";});'
+      + 'vp.addEventListener("loadedmetadata",function(){if(!vp.videoWidth)w.style.display="block";});'
+      + '<' + '/script></body></html>');
     win.document.close();
   }
 
@@ -3839,8 +3675,11 @@ window.KZExport = (function () {
     html.push('<div class="fld"><label>' + esc(t('fKpNo')) + '</label><input value="' + esc(f.kpNo || t('fKpAuto')) + '" disabled></div>');
     html.push('</div>');
 
+    var puOpts = S.pus.slice();
+    if (S.user.pu && puOpts.indexOf(S.user.pu) < 0) puOpts.unshift(S.user.pu);
+    if (f.pu && puOpts.indexOf(f.pu) < 0) puOpts.unshift(f.pu);
     html.push('<div class="grid4" style="margin-top:10px">');
-    html.push('<div class="fld"><label>' + esc(t('fPu')) + '</label><select id="fPu">' + S.pus.map(function (p) { return '<option' + (p === f.pu ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div>');
+    html.push('<div class="fld"><label>' + esc(t('fPu')) + '</label><select id="fPu">' + puOpts.map(function (p) { return '<option' + (p === f.pu ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div>');
     html.push('<div class="fld"><label>' + esc(t('fDept')) + '</label><input id="fDept" value="' + esc(f.department) + '" list="dlDepts"><datalist id="dlDepts">' + S.cfg.departments.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist></div>');
     html.push('<div class="fld"><label>' + esc(t('fType')) + '</label><select id="fType">' + S.cfg.types.map(function (tp) { return '<option' + (tp === f.type ? ' selected' : '') + '>' + esc(tp) + '</option>'; }).join('') + '</select></div>');
     html.push('<div class="fld"><label>' + esc(t('fKaizenType')) + '</label><select id="fKType">' + S.cfg.kaizenTypes.map(function (kt) { return '<option' + (kt === f.kaizenType ? ' selected' : '') + '>' + esc(kt) + '</option>'; }).join('') + '</select></div>');
@@ -3861,7 +3700,7 @@ window.KZExport = (function () {
       return '<div class="row" style="margin-bottom:6px">'
         + '<input data-ei="' + idx + '" data-ek="id" value="' + esc(e.id) + '" placeholder="' + esc(t('fEmpId')) + '" style="width:140px">'
         + '<input data-ei="' + idx + '" data-ek="name" value="' + esc(e.name) + '" placeholder="' + esc(t('fEmpName')) + '" style="flex:1">'
-        + (f.employees.length > 1 ? '<button type="button" class="bt-x bad" data-rm-emp="' + idx + '">✕</button>' : '')
+        + (f.employees.length > 1 ? '<button type="button" class="sm bad" data-rm-emp="' + idx + '">✕</button>' : '')
         + '</div>';
     }).join('') + '</div></div></div>');
 
@@ -3894,10 +3733,15 @@ window.KZExport = (function () {
       + '<th style="width:210px">' + esc(t('colStyles')) + '</th>'
       + '<th style="width:36px"></th></tr></thead><tbody>');
     (f.operations || []).forEach(function (o, idx) {
+      if (!o.machineAfterManual && o.machineBefore && !o.machineAfter) {
+        o.machineAfter = o.machineBefore;
+      }
       var mAfter = o.machineAfter || '';
       var isOther = mAfter === '__OTHER__';
+      var rowMachList = machList.slice();
+      if (mAfter && !isOther && rowMachList.indexOf(mAfter) < 0) rowMachList.unshift(mAfter);
       var machOpts = '<option value="">—</option>'
-        + machList.map(function (mc) { return '<option value="' + esc(mc) + '"' + (mAfter === mc ? ' selected' : '') + '>' + esc(mc) + '</option>'; }).join('')
+        + rowMachList.map(function (mc) { return '<option value="' + esc(mc) + '"' + (mAfter === mc ? ' selected' : '') + '>' + esc(mc) + '</option>'; }).join('')
         + '<option value="__OTHER__"' + (isOther ? ' selected' : '') + '>' + esc(t('machOther')) + '</option>';
       html.push('<tr>'
         + '<td><input data-oi="' + idx + '" data-ok="opnNo" value="' + esc(o.opnNo) + '" placeholder="34"></td>'
@@ -3908,7 +3752,7 @@ window.KZExport = (function () {
         + (isOther ? '<input data-oi="' + idx + '" data-ok="machineAfterOther" value="' + esc(o.machineAfterOther || '') + '" placeholder="' + esc(t('machOtherPh')) + '" style="margin-top:4px">' : '') + '</td>'
         + '<td><input type="number" step="0.0001" data-oi="' + idx + '" data-ok="smv" value="' + esc(o.smv) + '"></td>'
         + '<td><input data-oi="' + idx + '" data-ok="styles" list="dlStyles" value="' + esc((o.styles || []).join(', ')) + '" placeholder="HMM26-00149-3906(XX)"></td>'
-        + '<td>' + (f.operations.length > 1 ? '<button type="button" class="bt-x bad" data-rm-op="' + idx + '">✕</button>' : '') + '</td>'
+        + '<td>' + (f.operations.length > 1 ? '<button type="button" class="sm bad" data-rm-op="' + idx + '">✕</button>' : '') + '</td>'
         + '</tr>');
     });
     html.push('</tbody></table></div>');
@@ -3925,7 +3769,7 @@ window.KZExport = (function () {
           + '<button type="button" class="sm primary" data-vplay="' + side + ':' + vi + '">' + esc(t('viewVideo')) + '</button>'
           + '<input data-vi="' + side + ':' + vi + ':label" value="' + esc(v.label || '') + '" placeholder="' + esc(t('vidLabelPh')) + '" style="width:135px">'
           + '<input data-vi="' + side + ':' + vi + ':ref" value="' + esc(v.ref || '') + '" placeholder="' + esc(t('vidUrlPh')) + '" style="flex:1;min-width:140px">'
-          + '<button type="button" class="bt-x bad" data-vrm="' + side + ':' + vi + '">✕</button>'
+          + '<button type="button" class="sm bad" data-vrm="' + side + ':' + vi + '">✕</button>'
           + '</div>';
       }).join('');
       return '<div style="margin-top:8px"><div class="row">'
@@ -4004,7 +3848,7 @@ window.KZExport = (function () {
               + '<td class="small">' + esc(r.desc) + '</td>'
               + '<td class="n">' + r.tmu + '</td>'
               + '<td class="n">' + r.sam + '</td>'
-              + '<td><button type="button" class="bt-x bad" data-grm="' + boxId + ':' + ri + '" style="padding:1px 6px" title="Remove">✕</button></td></tr>';
+              + '<td><button type="button" class="sm bad" data-grm="' + boxId + ':' + ri + '" style="padding:1px 6px" title="Remove">✕</button></td></tr>';
           }).join('') + '</tbody></table></div>'
         : '';
       var addBar = '<div class="row" style="margin-top:6px;gap:6px">'
@@ -4105,7 +3949,7 @@ window.KZExport = (function () {
     html.push('<div class="row" style="margin-top:14px">');
     html.push('<button type="button" id="btnDraft">' + esc(t('btnDraft')) + '</button>');
     html.push('<button type="button" class="primary" id="btnSubmit">' + esc(t('btnSubmit')) + '</button>');
-    html.push('<button type="button" class="bt-xl sm" id="btnExpDet">' + esc(t('btnExportDetail')) + '</button>');
+    html.push('<button type="button" class="sm" id="btnExpDet">' + esc(t('btnExportDetail')) + '</button>');
     html.push('</div></div>');
 
     $('main').innerHTML = html.join('');
@@ -4165,7 +4009,7 @@ window.KZExport = (function () {
     for (var i = 0; i < arr.length; i++) {
       var src = await resolveMediaSrc(arr[i]);
       if (src) {
-        parts.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"><button class="bt-x" type="button" data-rm-img="' + side + ':' + i + '">✕</button></div>');
+        parts.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"><button type="button" data-rm-img="' + side + ':' + i + '">✕</button></div>');
       }
     }
     box.innerHTML = parts.join('');
@@ -4362,14 +4206,20 @@ window.KZExport = (function () {
       opRow.code = hit.code || opRow.code;
       opRow.desc = hit.desc || opRow.desc;
       opRow.machineBefore = hit.machine || opRow.machineBefore;
-      if (!opRow.machineAfter && hit.machine) opRow.machineAfter = hit.machine;
+      if (!opRow.machineAfterManual && opRow.machineBefore) opRow.machineAfter = opRow.machineBefore;
       opRow.smv = hit.smv || opRow.smv;
       if (!(opRow.styles || []).length && matchedStyle) opRow.styles = [matchedStyle];
 
       // Sync DOM inputs without losing focus on opnNo
       var setVal = function (k, v) {
         var el = document.querySelector('[data-oi="' + idx + '"][data-ok="' + k + '"]');
-        if (el) el.value = v;
+        if (!el) return;
+        if (el.tagName === 'SELECT' && v && ![].some.call(el.options, function (opt) { return opt.value === v; })) {
+          var newOpt = document.createElement('option');
+          newOpt.value = v; newOpt.textContent = v;
+          el.insertBefore(newOpt, el.options[1] || null);
+        }
+        el.value = v;
       };
       setVal('code', opRow.code);
       setVal('desc', opRow.desc);
@@ -4394,10 +4244,23 @@ window.KZExport = (function () {
           if (sbNow.styles.length > 1) { renderFormTab(); return; }
         } else if (key === 'machineAfter') {
           f.operations[idx].machineAfter = inp.value;
+          f.operations[idx].machineAfterManual = true;
           renderFormTab();
           return;
         } else {
           f.operations[idx][key] = inp.value;
+          if (key === 'machineBefore' && !f.operations[idx].machineAfterManual) {
+            f.operations[idx].machineAfter = inp.value;
+            var maSel = document.querySelector('[data-oi="' + idx + '"][data-ok="machineAfter"]');
+            if (maSel) {
+              if (inp.value && ![].some.call(maSel.options, function (opt) { return opt.value === inp.value; })) {
+                var oEl = document.createElement('option');
+                oEl.value = inp.value; oEl.textContent = inp.value;
+                maSel.insertBefore(oEl, maSel.options[1] || null);
+              }
+              maSel.value = inp.value;
+            }
+          }
           if (key === 'opnNo') {
             autoFillOpByNumber(idx);
           }
@@ -4419,6 +4282,18 @@ window.KZExport = (function () {
                 f.operations[idx].machineBefore = hit.machine;
                 var mEl = document.querySelector('[data-oi="' + idx + '"][data-ok="machineBefore"]');
                 if (mEl) mEl.value = hit.machine;
+                if (!f.operations[idx].machineAfterManual) {
+                  f.operations[idx].machineAfter = hit.machine;
+                  var maSel2 = document.querySelector('[data-oi="' + idx + '"][data-ok="machineAfter"]');
+                  if (maSel2) {
+                    if (![].some.call(maSel2.options, function (opt) { return opt.value === hit.machine; })) {
+                      var oEl2 = document.createElement('option');
+                      oEl2.value = hit.machine; oEl2.textContent = hit.machine;
+                      maSel2.insertBefore(oEl2, maSel2.options[1] || null);
+                    }
+                    maSel2.value = hit.machine;
+                  }
+                }
               }
               if (!f.operations[idx].smv && hit.smv) {
                 f.operations[idx].smv = hit.smv;
@@ -4683,9 +4558,7 @@ window.KZExport = (function () {
     $('btnDraft').onclick = async function () {
       if (!C.cleanStr(f.projectName)) { toast(t('errProjectName')); return; }
       f.status = 'DRAFT';
-      var fd = Object.assign({}, f);
-      if (!(await saveItem(fd, 'DRAFT', { ask: true }))) return leaveStale(f);
-      f.updatedAt = fd.updatedAt;
+      await saveItem(Object.assign({}, f), 'DRAFT');
       clearWorkDraft();
       toast(t('savedDraft'));
       renderTabs();
@@ -4704,7 +4577,7 @@ window.KZExport = (function () {
       f.submittedAt = new Date().toISOString();
       f.submittedBy = S.user.name;
       f.dupCheckResult = dups.length ? ('Match: ' + dups[0].matchedCode + ' (' + (dups[0].period || dups[0].kpNo) + ')') : 'OK';
-      if (!(await saveItem(Object.assign({}, f), 'SUBMIT', { ask: true }))) return leaveStale(f);
+      await saveItem(Object.assign({}, f), 'SUBMIT');
       clearWorkDraft();
       toast(t('submittedOk'));
       S.form = newBlankForm();
@@ -4850,7 +4723,7 @@ window.KZExport = (function () {
       + '<span class="tag t-ok">' + esc(m.counterCheck) + '</span>'
       + '<span class="grow"></span>'
       + '<button class="sm" id="dClone">' + esc(t('btnCloneNew')) + '</button>'
-      + '<button class="bt-xl sm" id="dExpXl">' + esc(t('btnExportDetail')) + '</button>'
+      + '<button class="sm" id="dExpXl">' + esc(t('btnExportDetail')) + '</button>'
       + '<button class="sm" id="dPrint">' + esc(t('btnPrintDetail')) + '</button>'
       + '</div>');
 
@@ -4934,20 +4807,6 @@ window.KZExport = (function () {
       foot.hidden = true;
       foot.innerHTML = '';
     }
-    var twins = (C.kpDuplicates(S.items)[String(it.kpNo || '').trim().toUpperCase()] || []).filter(function (x) { return x.id !== it.id; });
-    if (twins.length && S.items.some(function (x) { return x.id === it.id; })) {
-      var mayFix = (S.user.role === 'sup' || S.user.role === 'pucoord' || S.user.role === 'master') && it.status === 'APPROVED' && (S.user.role === 'master' || it.pu === S.user.pu);
-      $('dBody').insertAdjacentHTML('afterbegin', '<div class="tag t-bad" id="dKpDup" style="display:block;white-space:normal;margin-bottom:10px">' + esc(t('kpDup', { kp: it.kpNo, o: twins.map(function (x) { return x.pu + ' – ' + x.projectName; }).join('; ') }))
-        + (mayFix ? ' <button type="button" class="sm" id="dKpNew">' + esc(t('kpNew')) + '</button>' : '') + '</div>');
-      if (mayFix) $('dKpNew').onclick = async function () {
-        if (!window.confirm(t('kpNewAsk', { kp: it.kpNo }))) return;
-        var n = Object.assign({}, it), okd = false; $('dKpNew').disabled = true; busyOn(t('busySaving'));
-        try { if (await notChanged(n, n.updatedAt)) { n.kpNoOld = it.kpNo; n.kpNo = await newKpNumber(n); okd = await saveItem(n, 'RENUMBER'); } }
-        catch (e) { console.error(e); toast(t('saveErr', { e: e.message })); } finally { busyOff(); }
-        if (okd) toast(t('kpNewOk', { kp: n.kpNo }));
-        closeDrawer(); renderTabs(); renderMain();
-      };
-    }
     $('scrim').classList.add('on');
     $('drawer').classList.add('on');
 
@@ -4998,7 +4857,9 @@ window.KZExport = (function () {
 
     if ($('dBtnReopen')) {
       $('dBtnReopen').onclick = async function () {
-        if (await saveItem(Object.assign({}, it, { status: 'REVISION' }), 'REOPEN')) toast(t('reopenedMsg'));
+        it.status = 'REVISION';
+        await saveItem(it, 'REOPEN');
+        toast(t('reopenedMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -5021,17 +4882,19 @@ window.KZExport = (function () {
 
     if (canApprove) {
       $('dBtnApp').onclick = async function () {
-        var note = $('dRevNote').value.trim(), btns = $('dFoot').querySelectorAll('button'), okd = false, n = Object.assign({}, it);
-        [].forEach.call(btns, function (x) { x.disabled = true; });
-        busyOn(t('busySaving'));
-        try {
-          if (await notChanged(n, n.updatedAt)) {
-            if (!n.kpNo) n.kpNo = await newKpNumber(n);
-            n.status = 'APPROVED'; n.reviewComment = note; n.reviewedBy = S.user.name; n.reviewedAt = new Date().toISOString();
-            okd = await saveItem(n, 'APPROVE');
-          }
-        } catch (e) { console.error(e); toast(t('saveErr', { e: e.message })); } finally { busyOff(); }
-        if (okd) toast(t('approvedMsg', { kp: n.kpNo }));
+        var yr = Number((it.kaizenDate || C.todayIso()).slice(0, 4)) || new Date().getFullYear();
+        if (!it.kpNo) {
+          var gen = C.nextKpNumber(yr, S.items, S.kpCounter);
+          it.kpNo = gen.kpNo;
+          S.kpCounter[String(gen.year)] = gen.seq;
+          await saveMetaFiles(false, false, true);
+        }
+        it.status = 'APPROVED';
+        it.reviewComment = $('dRevNote').value.trim();
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'APPROVE');
+        toast(t('approvedMsg', { kp: it.kpNo }));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -5039,7 +4902,12 @@ window.KZExport = (function () {
       $('dBtnRev').onclick = async function () {
         var note = $('dRevNote').value.trim();
         if (!note) { toast(t('needReviewNote')); return; }
-        if (await saveItem(Object.assign({}, it, { status: 'REVISION', reviewComment: note, reviewedBy: S.user.name, reviewedAt: new Date().toISOString() }), 'REVISION')) toast(t('revisionMsg'));
+        it.status = 'REVISION';
+        it.reviewComment = note;
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'REVISION');
+        toast(t('revisionMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -5047,7 +4915,12 @@ window.KZExport = (function () {
       $('dBtnRej').onclick = async function () {
         var note = $('dRevNote').value.trim();
         if (!note) { toast(t('needReviewNote')); return; }
-        if (await saveItem(Object.assign({}, it, { status: 'REJECTED', reviewComment: note, reviewedBy: S.user.name, reviewedAt: new Date().toISOString() }), 'REJECT')) toast(t('rejectedMsg'));
+        it.status = 'REJECTED';
+        it.reviewComment = note;
+        it.reviewedBy = S.user.name;
+        it.reviewedAt = new Date().toISOString();
+        await saveItem(it, 'REJECT');
+        toast(t('rejectedMsg'));
         closeDrawer();
         renderTabs();
         renderMain();
@@ -5099,7 +4972,7 @@ window.KZExport = (function () {
       + '<button class="sm ' + (S.sumSub === 'approved' ? 'primary' : '') + '" id="subApp">' + esc(t('sumTabApproved')) + '</button>'
       + '<button class="sm ' + (S.sumSub === 'rejected' ? 'primary' : '') + '" id="subRej">' + esc(t('sumTabRejected')) + '</button>'
       + '<span class="grow"></span>'
-      + '<button class="bt-xl sm " id="btnExpSum">' + esc(t('btnExportExcel')) + '</button>'
+      + '<button class="sm primary" id="btnExpSum">' + esc(t('btnExportExcel')) + '</button>'
       + '<button class="sm" id="btnExpPack">' + esc(t('btnExportPack')) + '</button>'
       + '<button class="sm" id="btnImpPack">' + esc(t('btnImportPack')) + '</button>'
       + '<input type="file" id="inPackFile" accept=".json" hidden>'
@@ -5194,7 +5067,8 @@ window.KZExport = (function () {
           if (!it || !it.id) return;
           var idx = S.items.findIndex(function (x) { return x.id === it.id; });
           if (idx < 0 || String(it.updatedAt || '') > String(S.items[idx].updatedAt || '')) {
-            if (await saveItem(it, 'MERGE_PACK', { merge: true })) added++;
+            await saveItem(it, 'MERGE_PACK');
+            added++;
           }
         });
         toast('Merged ' + (pack.items || []).length + ' records from pack.');
@@ -5210,7 +5084,9 @@ window.KZExport = (function () {
       b.onclick = async function () {
         var it = S.items.find(function (x) { return x.id === b.getAttribute('data-pdn'); });
         if (it) {
-          await saveItem(Object.assign({}, it, { pdnCommunicated: !it.pdnCommunicated, pdnCommunicatedAt: it.pdnCommunicated ? '' : new Date().toISOString() }), 'TOGGLE_PDN');
+          it.pdnCommunicated = !it.pdnCommunicated;
+          it.pdnCommunicatedAt = it.pdnCommunicated ? new Date().toISOString() : '';
+          await saveItem(it, 'TOGGLE_PDN');
           renderSummaryTab();
         }
       };
@@ -5219,7 +5095,9 @@ window.KZExport = (function () {
       b.onclick = async function () {
         var it = S.items.find(function (x) { return x.id === b.getAttribute('data-sam'); });
         if (it) {
-          await saveItem(Object.assign({}, it, { samConverted: !it.samConverted, samConvertedAt: it.samConverted ? '' : new Date().toISOString() }), 'TOGGLE_SAM');
+          it.samConverted = !it.samConverted;
+          it.samConvertedAt = it.samConverted ? new Date().toISOString() : '';
+          await saveItem(it, 'TOGGLE_SAM');
           renderSummaryTab();
         }
       };
@@ -5466,6 +5344,10 @@ window.KZExport = (function () {
         S.form = newBlankForm();
       }
     }
+    if (S.user.pu && S.form && S.form.status === 'DRAFT' && (!hasFormData(S.form) || S._loginPuChosen)) {
+      S.form.pu = S.user.pu;
+      S._loginPuChosen = false;
+    }
     renderRoleBar();
     renderTabs();
     renderMain();
@@ -5613,6 +5495,7 @@ window.KZExport = (function () {
         pu: $('lgPu').value || S.pus[0],
         dept: $('lgDept').value.trim() || 'IED'
       };
+      S._loginPuChosen = true;
       saveUserProfile();
       await enterApp();
     };
@@ -5674,34 +5557,5 @@ window.KZExport = (function () {
 })();
 
 </script>
-<!--NEWYEAR--><style>
-.nyl{position:absolute;right:0;top:0;width:92px;height:42px;z-index:-1}.nyl svg{display:block}
-.nyc{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#ffe08a;background:#c8102e;border:1px solid #e8b93c;border-radius:10px;padding:0 8px 0 4px;line-height:18px;white-space:nowrap}
-@media print{.nyl,.nyc{display:none}}
-</style><script>
-/* Tet decoration: one small blossom branch with a lantern in the top right corner of the page banner, behind the buttons, and a small red badge "Tết <year>" after the title.
-   Shown from 25 December to the 10th day of Tet (PC date). Tet dates in Vietnam time. Added by tools/newyear.py */
-(function(){try{
-var T=[[2027,2,6,'Đinh Mùi','Goat'],[2028,1,26,'Mậu Thân','Monkey'],[2029,2,13,'Kỷ Dậu','Rooster'],[2030,2,2,'Canh Tuất','Dog'],[2031,1,23,'Tân Hợi','Pig'],[2032,2,11,'Nhâm Tý','Rat']];
-var d=new Date(),h=document.querySelector('header'),x=null,i;if(!h)return;
-for(i=0;i<T.length;i++)if(d>=new Date(T[i][0]-1,11,25)&&d<new Date(T[i][0],T[i][1]-1,T[i][2]+10))x=T[i];if(!x)return;
-if(getComputedStyle(h).position==='static'){h.style.position='relative';h.style.isolation='isolate'}
-function fl(cx,cy,r,c,m){var q='',j;for(j=0;j<5;j++)q+='<circle cx="0" cy="'+(-r*.6)+'" r="'+r*.5+'" transform="rotate('+(j*72+cx)+')"/>';return '<g transform="translate('+cx+' '+cy+')"><g fill="'+c+'">'+q+'</g><circle r="'+r*.28+'" fill="'+m+'"/></g>'}
-function lf(cx,cy,a){return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="4.6" ry="1.8" fill="#4aa564" transform="rotate('+a+' '+cx+' '+cy+')"/>'}
-var Y='#f9b90a',P='#f48aa7',R='#c0392b',G='#fff3c4',l=document.createElement('div'),w=h.offsetHeight,p;
-l.className='nyl';l.title='Chúc mừng năm mới '+x[3]+' '+x[0]+' · Happy Lunar New Year '+x[0]+' (Year of the '+x[4]+')';
-l.innerHTML='<svg width="92" height="42" viewBox="0 0 92 42" aria-hidden="true"><g fill="none" stroke="#8b5a3c" stroke-linecap="round"><path d="M92 3C76 4 66 9 50 9S24 14 10 11" stroke-width="2.2"/><path d="M70 7C64 13 60 17 52 20M38 10C33 15 30 18 24 21M84 4C82 12 82 18 78 25" stroke-width="1.4"/></g>'+
-lf(60,5,-15)+lf(45,14,30)+lf(18,8,10)+lf(74,17,60)+lf(31,20,-40)+
-fl(52,20,7,Y,R)+fl(36,8,6,Y,R)+fl(10,11,4.6,P,G)+fl(23,22,6,P,G)+fl(68,8,6.4,P,G)+fl(83,6,5,Y,R)+
-'<path d="M78 25v3" stroke="#8b5a3c"/><ellipse cx="78" cy="32" rx="5.4" ry="4.4" fill="#d9232e"/><path d="M75.2 27.8h5.6M75.2 36.2h5.6M78 28v8" stroke="#f2c230" stroke-width="1.1"/><path d="M78 36.6v4" stroke="#f2c230" stroke-width="1.4"/></svg>';h.appendChild(l);
-var b=document.createElement('span'),t=h.querySelector('b,h1,strong');b.className='nyc';b.title=l.title;b.innerHTML='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'+fl(7,7.4,7,Y,R)+'</svg>Tết '+x[0];
-if(t&&t.parentNode===h)t.after(b);else h.appendChild(b);
-/* fit: the banner must not get taller. Try badge + free corner, badge only, short badge "Tết", no badge; again when the window size changes */
-p=h.style.paddingRight;var y=b.lastChild;
-function fit(){b.style.display='none';h.style.paddingRight=p;w=h.offsetHeight;
-[[1,1],[1,0],[2,1],[2,0],[0,1],[0,0]].some(function(o){b.style.display=o[0]?'':'none';y.nodeValue=o[0]===2?'Tết':'Tết '+x[0];h.style.paddingRight=o[1]?'98px':p;return h.offsetHeight<=w})}
-fit();addEventListener('resize',fit);addEventListener('load',fit);
-}catch(e){}})();
-</script><!--/NEWYEAR-->
 </body>
 </html>
