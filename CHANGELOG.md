@@ -1,5 +1,9 @@
 # Changelog
 
+## New Year decoration in the banners
+- Home page and all tools: a thin row of string lights at the top of the banner and a small year badge (hover text in VI and EN). Shown from 25 December to 10 January by the PC date, then hidden by itself; the year follows the date. No header gets taller, clicks pass through, not printed, no blinking when Windows animations are off. No version changes.
+- One shared block `src/shared/newyear.html`, put into every page by `python3 tools/newyear.py` (`--remove` takes it out), then rebuild the generated tools.
+
 ## Shared folder: no duplicate KP numbers, no lost approvals
 Found by a simulated month of 60 people on one shared folder.
 - **Kaizen v1.7.3:** (1) a KP number is reserved with a claim file `data\\kaizen\\kp\\<year>-<seq>__<id>.json` (`reserveKpNumber` in core.js: read the folder, write the claim, wait 0.8 s, list again, the lowest file name keeps the number); before, every supervisor counted from what the screen loaded in the morning. (2) `saveItem` compares `updatedAt` with the file in the folder and writes nothing when somebody else changed the sheet; waiting / returned sheets may be overwritten after a question, approved / rejected ones never. (3) sheets that already share a number show a warning, the PU supervisor can give one of them a new number (`kpNoOld` keeps the old one).

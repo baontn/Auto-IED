@@ -37,6 +37,8 @@ logo.png icon.png         Crystal logo (copied from the Time Study app) used by 
 manual/                  User manuals in Vietnamese (`*.html`) AND English (`*.en.html`), HTML, hand-written; the home page `index.html` also has a VI/EN switch (localStorage `ie_site_lang`, shared with the manuals). KEEP BOTH LANGUAGES IN SYNC when a manual changes; the screenshots show the Vietnamese UI and are shared with screenshots in manual/img/ (taken from SYNTHETIC demo data by tools/manual_shots/, see its README); linked from index.html
 ```
 
+**New Year banner:** `src/shared/newyear.html` (25 Dec to 10 Jan, by date) is copied between `<!--NEWYEAR-->` markers into index.html, the directly edited tools and every `src/*/tpl.html` by `python3 tools/newyear.py [--remove]`; edit the shared file, never the copies, then rebuild.
+
 Release routine for IBM: edit `src/...` -> bump `src/ie-bao-cao-may/VERSION` -> `python3 tools/build_ie_bao_cao_may.py` -> `node --check` each src JS -> run smoke/regression tests -> update `manual/ie-bao-cao-may.html` AND `manual/ie-bao-cao-may.en.html` (and retake screenshots if the UI changed, `tools/manual_shots/README.md`), `CHANGELOG.md`, `index.html` version tag -> commit/push. For LC: edit the HTML, change the `#verTag` text, update `manual/layout-check.html` AND `manual/layout-check.en.html`, `CHANGELOG.md` and `index.html`.
 
 ## 3. Style of work the user expects
