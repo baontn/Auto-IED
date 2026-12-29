@@ -5216,9 +5216,10 @@ const I18N = {
 </script>
 <!--NEWYEAR--><style>
 .nyl{position:absolute;right:0;top:0;width:92px;height:42px;z-index:-1}.nyl svg{display:block}
-@media print{.nyl{display:none}}
+.nyc{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#ffe08a;background:#c8102e;border:1px solid #e8b93c;border-radius:10px;padding:0 8px 0 4px;line-height:18px;white-space:nowrap}
+@media print{.nyl,.nyc{display:none}}
 </style><script>
-/* Tet decoration: one small blossom branch with a lantern in the top right corner of the page banner, behind the buttons.
+/* Tet decoration: one small blossom branch with a lantern in the top right corner of the page banner, behind the buttons, and a small red badge "Tết <year>" after the title.
    Shown from 25 December to the 10th day of Tet (PC date). Tet dates in Vietnam time. Added by tools/newyear.py */
 (function(){try{
 var T=[[2027,2,6,'Đinh Mùi','Goat'],[2028,1,26,'Mậu Thân','Monkey'],[2029,2,13,'Kỷ Dậu','Rooster'],[2030,2,2,'Canh Tuất','Dog'],[2031,1,23,'Tân Hợi','Pig'],[2032,2,11,'Nhâm Tý','Rat']];
@@ -5233,8 +5234,13 @@ l.innerHTML='<svg width="92" height="42" viewBox="0 0 92 42" aria-hidden="true">
 lf(60,5,-15)+lf(45,14,30)+lf(18,8,10)+lf(74,17,60)+lf(31,20,-40)+
 fl(52,20,7,Y,R)+fl(36,8,6,Y,R)+fl(10,11,4.6,P,G)+fl(23,22,6,P,G)+fl(68,8,6.4,P,G)+fl(83,6,5,Y,R)+
 '<path d="M78 25v3" stroke="#8b5a3c"/><ellipse cx="78" cy="32" rx="5.4" ry="4.4" fill="#d9232e"/><path d="M75.2 27.8h5.6M75.2 36.2h5.6M78 28v8" stroke="#f2c230" stroke-width="1.1"/><path d="M78 36.6v4" stroke="#f2c230" stroke-width="1.4"/></svg>';h.appendChild(l);
-/* keep the corner free when that does not make the banner taller */
-p=h.style.paddingRight;h.style.paddingRight='98px';if(h.offsetHeight>w)h.style.paddingRight=p;
+var b=document.createElement('span'),t=h.querySelector('b,h1,strong');b.className='nyc';b.title=l.title;b.innerHTML='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'+fl(7,7.4,7,Y,R)+'</svg>Tết '+x[0];
+if(t&&t.parentNode===h)t.after(b);else h.appendChild(b);
+/* fit: the banner must not get taller. Try badge + free corner, badge only, short badge "Tết", no badge; again when the window size changes */
+p=h.style.paddingRight;var y=b.lastChild;
+function fit(){b.style.display='none';h.style.paddingRight=p;w=h.offsetHeight;
+[[1,1],[1,0],[2,1],[2,0],[0,1],[0,0]].some(function(o){b.style.display=o[0]?'':'none';y.nodeValue=o[0]===2?'Tết':'Tết '+x[0];h.style.paddingRight=o[1]?'98px':p;return h.offsetHeight<=w})}
+fit();addEventListener('resize',fit);addEventListener('load',fit);
 }catch(e){}})();
 </script><!--/NEWYEAR-->
 </body>
