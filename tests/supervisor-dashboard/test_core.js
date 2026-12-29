@@ -142,4 +142,17 @@ ok('IBM buildShortageSnapshot feeds SD.prepStatus cleanly (Problem 6)', () => {
   assert.strictEqual(st.totalShort, 4); assert.strictEqual(st.firstShort, '2026-12-28');
   assert.deepStrictEqual(st.puUse.map(x => [x.group, x.inUse, x.prepped]), [['BT1M', 8, 0]]);
 });
+ok('Kaizen byKaizenDate: current month vs all year ignores recent import updatedAt', () => {
+  const KZ = require('../../src/kaizen/core.js'), calc = it => KZ.calcMetrics(it, KZ.DEFAULT_CONFIG);
+  const items = [
+    { id: 'm1', status: 'APPROVED', pu: 'PU1', projectName: 'DecKZ', kpNo: 'KP-1', createdBy: 'An', kaizenDate: '2026-12-10', updatedAt: iso(1), samBefore: 2, samAfter: 1, qty6m: 6000 },
+    { id: 'y1', status: 'APPROVED', pu: 'PU1', projectName: 'MayImported', kpNo: 'KP-2', createdBy: 'An', kaizenDate: '2026-05-15', updatedAt: iso(1), samBefore: 2, samAfter: 1, qty6m: 6000 },
+    { id: 'p1', status: 'SUBMITTED', pu: 'PU1', projectName: 'PendingNov', kpNo: '', createdBy: 'An', kaizenDate: '2026-11-28', submittedAt: iso(2), updatedAt: iso(2), samBefore: 2, samAfter: 1, qty6m: 6000 }
+  ];
+  const mo = SD.kaizenSummary(items, { now: NOW, calc, from: Date.UTC(2026, 11, 1), to: Date.UTC(2027, 0, 1), byKaizenDate: true });
+  const yr = SD.kaizenSummary(items, { now: NOW, calc, from: Date.UTC(2026, 0, 1), to: Date.UTC(2027, 0, 1), byKaizenDate: true });
+  assert.strictEqual(mo.counts.APPROVED, 1, 'only December kaizenDate counted in current month');
+  assert.strictEqual(mo.counts.SUBMITTED, 1, 'pending approval still shown');
+  assert.strictEqual(yr.counts.APPROVED, 2, 'all-year tab includes May + December');
+});
 console.log(n, 'passed');
