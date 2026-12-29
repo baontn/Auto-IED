@@ -178,6 +178,8 @@
     const cType = col['TYPE'] ?? 5;
     const cDept = col['DEPARTMENT'] ?? col['DEPT'] ?? 6;
     const cEff = col['MK026 EFF DATE'] ?? col['EFF DATE'] ?? col['EFFDATE'] ?? 9;
+    const cCust = col['CUSTOMER'] ?? col['CUST'] ?? col['CUST_NAME_SHORT'] ?? col['CUSTOMER NAME'] ?? null;
+    const cPu = col['PU'] ?? col['UNIT'] ?? col['PRODUCE UNIT'] ?? col['FACTORY'] ?? null;
 
     // Determine Version A SAM and MK026 SAM columns
     let cVerA = col['VERSION A SAM'] ?? col['ORIGINAL SAM'] ?? null;
@@ -217,6 +219,8 @@
       const mk = round4(num(r[cMK]));
       const effSerial = toSerial(r[cEff]);
       const effDate = effSerial !== null ? fmtIsoDate(effSerial) : '';
+      const customer = cCust !== null ? String(r[cCust] ?? '').trim() : '';
+      const pu = cPu !== null ? normalizePU(r[cPu]) : '';
 
       const rec = {
         style: styleRaw,
@@ -231,7 +235,9 @@
         verA,
         mk,
         effSerial,
-        effDate
+        effDate,
+        customer,
+        pu
       };
       outRows.push(rec);
 
@@ -248,14 +254,64 @@
     };
   }
 
+  function resolveStyleMeta(styleName, recCustomer, recPu, styleInfoMap) {
+    const sk = K(styleName);
+    const info = (sk && styleInfoMap && styleInfoMap[sk]) || null;
+    const customer = String(recCustomer || (info && info.customer) || '').trim();
+    const pusSet = new Set();
+    if (recPu) {
+      const np = normalizePU(recPu);
+      if (np && np !== 'ALL') pusSet.add(np);
+    }
+    if (info) {
+      if (info.pu) {
+        const np = normalizePU(info.pu);
+        if (np && np !== 'ALL') pusSet.add(np);
+      }
+      if (Array.isArray(info.pus)) {
+        for (const p of info.pus) {
+          const np = normalizePU(p);
+          if (np && np !== 'ALL') pusSet.add(np);
+        }
+      }
+    }
+    const pus = [...pusSet];
+    return { customer, pu: pus[0] || '', pus };
+  }
+
+  function mergeOptionIntoList(list, opt) {
+    const k = String(opt.mk) + '|' + K(opt.customer) + '|' + K(opt.pu);
+    const idx = list.findIndex(x => (String(x.mk) + '|' + K(x.customer) + '|' + K(x.pu)) === k);
+    if (idx < 0) {
+      list.push(Object.assign({ styleCount: 1 }, opt));
+      return;
+    }
+    const prev = list[idx];
+    const dNew = opt.effSerial !== null && opt.effSerial !== undefined ? opt.effSerial : -1;
+    const dPrev = prev.effSerial !== null && prev.effSerial !== undefined ? prev.effSerial : -1;
+    const sameStyle = K(prev.sourceStyle) === K(opt.sourceStyle);
+    const nextCount = (prev.styleCount || 1) + (sameStyle ? 0 : 1);
+    if (dNew > dPrev || (dNew === dPrev && opt.mk < prev.mk - 1e-9)) {
+      list[idx] = Object.assign({}, opt, { styleCount: nextCount });
+    } else {
+      prev.styleCount = nextCount;
+      if (Array.isArray(opt.pus) && opt.pus.length) {
+        const mergedPus = new Set([...(prev.pus || []), ...opt.pus]);
+        prev.pus = [...mergedPus];
+        if (!prev.pu && prev.pus.length) prev.pu = prev.pus[0];
+      }
+    }
+  }
+
   // Build Core Library from Data Conso + IE manual additions
   // Rules:
   //   1. Unique GxCode
-  //   2. If 1 code has multiple SAM values, pick the most recent based on MK026 Eff Date
-  //      (tie-breaker on same date: lower MK026 SAM)
+  //   2. If 1 code has multiple SAM values, default picks the most recent based on MK026 Eff Date
+  //      (tie-breaker on same date: lower MK026 SAM), while keeping all valid saving options
+  //      (with Customer & PU metadata) so proposals can prioritize Same Customer -> Same PU -> Other.
   //   3. Filter ONLY where MK026 SAM < Original SAM (Version A)
   //   4. Merge manual IE additions (new codes or newer/improved savings)
-  function buildCoreLibrary(parsedConso, additions) {
+  function buildCoreLibrary(parsedConso, additions, styleInfoMap) {
     const groups = new Map();
     const rows = (parsedConso && parsedConso.rows) ? parsedConso.rows : [];
 
@@ -299,6 +355,41 @@
         }
       }
 
+      const options = [];
+      for (const x of both) {
+        if (!(x.mk < x.verA - 1e-9)) continue;
+        const meta = resolveStyleMeta(x.style, x.customer, x.pu, styleInfoMap);
+        mergeOptionIntoList(options, {
+          code: x.code || codeKey,
+          codeKey,
+          opName: x.opName || opName,
+          machine: x.machine || machine,
+          type: x.type || type,
+          dept: x.dept || dept || mapDepartment(x.type || type),
+          verA: x.verA,
+          mk: x.mk,
+          saving: round4(x.verA - x.mk),
+          savingPct: x.verA > 0 ? round4(((x.verA - x.mk) / x.verA) * 100) : 0,
+          effSerial: x.effSerial,
+          effDate: x.effDate,
+          sourceStyle: x.style,
+          customer: meta.customer,
+          pu: meta.pu,
+          pus: meta.pus,
+          savedDate: x.effDate,
+          savedBy: 'MK026 DB',
+          source: 'Database',
+          remark: ''
+        });
+      }
+      options.sort((a, b) => {
+        const da = a.effSerial !== null && a.effSerial !== undefined ? a.effSerial : -1;
+        const db = b.effSerial !== null && b.effSerial !== undefined ? b.effSerial : -1;
+        if (db !== da) return db - da;
+        return a.mk - b.mk;
+      });
+
+      const bestMeta = resolveStyleMeta(best.style, best.customer, best.pu, styleInfoMap);
       map[codeKey] = {
         code: best.code || codeKey,
         codeKey,
@@ -313,11 +404,15 @@
         effSerial: best.effSerial,
         effDate: best.effDate,
         sourceStyle: best.style,
+        customer: bestMeta.customer,
+        pu: bestMeta.pu,
+        pus: bestMeta.pus,
         savedDate: best.effDate,
         savedBy: 'MK026 DB',
         source: 'Database',
         remark: '',
-        historyCount: both.length
+        historyCount: both.length,
+        options
       };
       dbCoreCount++;
     }
@@ -340,6 +435,8 @@
       // If official MK026 DB has a strictly newer EffDate than this manual saving, MK026 wins
       if (codeKey in latestDbEff && latestDbEff[codeKey] > newDate) continue;
 
+      const srcStyle = String(a.sourceStyle || '').trim();
+      const meta = resolveStyleMeta(srcStyle, a.customer || a.sourceCustomer, a.pu || a.sourcePu, styleInfoMap);
       const entry = {
         code: a.code || codeKey,
         codeKey,
@@ -353,24 +450,41 @@
         savingPct: verA > 0 ? round4(((verA - mk) / verA) * 100) : 0,
         effSerial,
         effDate,
-        sourceStyle: String(a.sourceStyle || '').trim(),
+        sourceStyle: srcStyle,
+        customer: meta.customer,
+        pu: meta.pu,
+        pus: meta.pus,
         savedDate: String(a.savedDate || effDate || '').trim(),
         savedBy: String(a.savedBy || '').trim(),
         source: 'IE Saving',
         remark: String(a.remark || '').trim(),
-        historyCount: 1
+        historyCount: 1,
+        options: []
       };
 
       const prev = map[codeKey];
       if (!prev) {
+        mergeOptionIntoList(entry.options, entry);
         map[codeKey] = entry;
         manualNewCount++;
       } else {
+        const mergedOptions = Array.isArray(prev.options) ? prev.options.slice() : [prev];
+        mergeOptionIntoList(mergedOptions, entry);
+        mergedOptions.sort((x, y) => {
+          const dx = x.effSerial !== null && x.effSerial !== undefined ? x.effSerial : -1;
+          const dy = y.effSerial !== null && y.effSerial !== undefined ? y.effSerial : -1;
+          if (dy !== dx) return dy - dx;
+          return x.mk - y.mk;
+        });
         const prevDate = prev.effSerial !== null ? prev.effSerial : -1;
         if (newDate > prevDate || (newDate === prevDate && mk < prev.mk - 1e-9)) {
           entry.historyCount = (prev.historyCount || 1) + 1;
+          entry.options = mergedOptions;
           map[codeKey] = entry;
           manualOverrideCount++;
+        } else {
+          prev.options = mergedOptions;
+          prev.historyCount = (prev.historyCount || 1) + 1;
         }
       }
     }
@@ -392,6 +506,68 @@
         totalCoreCount: list.length
       }
     };
+  }
+
+  // Rank all saving options for a code by priority:
+  //   1. Same Customer
+  //   2. Same PU
+  //   3. Other (fallback to general library)
+  // Within each tier: newest Eff Date first, then lowest MK026 SAM.
+  function rankLibOptions(libEntry, verA, ctx) {
+    if (!libEntry || verA === null || verA === undefined) return [];
+    const rawList = (Array.isArray(libEntry.options) && libEntry.options.length) ? libEntry.options : [libEntry];
+    const tCust = K(ctx && ctx.customer);
+    const tPus = new Set();
+    if (ctx && ctx.pu) {
+      const np = normalizePU(ctx.pu);
+      if (np && np !== 'ALL') tPus.add(np);
+    }
+    if (ctx && Array.isArray(ctx.pus)) {
+      for (const p of ctx.pus) {
+        const np = normalizePU(p);
+        if (np && np !== 'ALL') tPus.add(np);
+      }
+    }
+
+    const ranked = [];
+    for (const opt of rawList) {
+      if (!opt || opt.mk === null || opt.mk === undefined) continue;
+      if (!(opt.mk < verA - 1e-9)) continue;
+      const oCust = K(opt.customer);
+      const oPus = (Array.isArray(opt.pus) && opt.pus.length ? opt.pus : (opt.pu ? [opt.pu] : []))
+        .map(p => normalizePU(p))
+        .filter(p => p && p !== 'ALL');
+
+      let matchTier = 3;
+      let matchCode = 'OTHER';
+      let matchLabel = 'Other';
+      if (tCust && oCust && tCust === oCust) {
+        matchTier = 1;
+        matchCode = 'SAME_CUST';
+        matchLabel = 'Same Customer';
+      } else if (tPus.size && oPus.some(p => tPus.has(p))) {
+        matchTier = 2;
+        matchCode = 'SAME_PU';
+        matchLabel = 'Same PU';
+      }
+
+      ranked.push(Object.assign({}, opt, {
+        matchTier,
+        matchCode,
+        matchLabel,
+        saving: round4(verA - opt.mk),
+        savingPct: verA > 0 ? round4(((verA - opt.mk) / verA) * 100) : 0
+      }));
+    }
+
+    ranked.sort((a, b) => {
+      if (a.matchTier !== b.matchTier) return a.matchTier - b.matchTier;
+      const da = a.effSerial !== null && a.effSerial !== undefined ? a.effSerial : -1;
+      const db = b.effSerial !== null && b.effSerial !== undefined ? b.effSerial : -1;
+      if (db !== da) return db - da;
+      return a.mk - b.mk;
+    });
+    return ranked;
   }
 
   // Parse Master Plan rows — supports 3 formats:
@@ -892,7 +1068,8 @@
   }
 
   // Compare a style's operations against the Core Library + Standard Saving Rules + saved IE decisions
-  function compareStyleWithLibrary(styleOps, coreLibMap, savedRec) {
+  // ctx (optional): { customer, pu, pus } used to prioritize Same Customer -> Same PU -> Other
+  function compareStyleWithLibrary(styleOps, coreLibMap, savedRec, ctx) {
     const savedByKey = {};
     if (savedRec && Array.isArray(savedRec.ops)) {
       for (const s of savedRec.ops) {
@@ -900,6 +1077,12 @@
         savedByKey[k] = s;
       }
     }
+
+    const targetCtx = {
+      customer: (ctx && ctx.customer) || (savedRec && savedRec.customer) || '',
+      pu: (ctx && ctx.pu) || (savedRec && savedRec.pu) || '',
+      pus: (ctx && Array.isArray(ctx.pus) ? ctx.pus : ((savedRec && Array.isArray(savedRec.pus)) ? savedRec.pus : []))
+    };
 
     const rows = [];
     let totalVerA = 0;
@@ -918,12 +1101,16 @@
       const op = styleOps[i];
       const codeKey = cleanGxCode(op.codeKey || op.code);
       const verA = round4(num(op.verA));
-      const lib = codeKey && coreLibMap ? coreLibMap[codeKey] : null;
+      const baseLib = codeKey && coreLibMap ? coreLibMap[codeKey] : null;
+      const libOptions = baseLib ? rankLibOptions(baseLib, verA, targetCtx) : [];
+      const lib = libOptions.length ? libOptions[0] : baseLib;
       const rowKey = (op.opNo || '') + '|' + codeKey;
       const prev = savedByKey[rowKey] || null;
 
-      const hasLibProposal = !!(lib && verA !== null && lib.mk < verA - 1e-9);
+      const hasLibProposal = libOptions.length > 0;
       const proposedSam = hasLibProposal ? lib.mk : null;
+      const proposedMatchCode = hasLibProposal ? (lib.matchCode || 'OTHER') : '';
+      const proposedMatchLabel = hasLibProposal ? (lib.matchLabel || '') : '';
       const opStyle = op.style || firstStyleName;
       const opGroup = detectGarmentGroup(opStyle, null, op) || styleGarmentGroup;
       const stdRule = matchStandardSavingRule({
@@ -978,9 +1165,12 @@
         verA,
         dbMk: op.mk ?? null,
         hasLibProposal,
-        inLibrary: !!lib,
+        inLibrary: !!baseLib,
         lib,
+        libOptions,
         proposedSam,
+        proposedMatchCode,
+        proposedMatchLabel,
         stdRule,
         potentialSaving,
         action,
@@ -1016,10 +1206,15 @@
   }
 
   // Extract new or improved codes from saved style decisions to add to the Core Library
-  function extractNewLibraryAdditions(styleName, comparedRows, coreLibMap, userName, dateIso) {
+  function extractNewLibraryAdditions(styleName, comparedRows, coreLibMap, userName, dateIso, styleMeta) {
     const out = [];
     const effSerial = toSerial(dateIso) ?? todaySerial();
     const savedDate = dateIso || fmtIsoDate(effSerial);
+    const metaCust = String((styleMeta && styleMeta.customer) || '').trim();
+    const metaPu = normalizePU((styleMeta && styleMeta.pu) || '');
+    const metaPus = (styleMeta && Array.isArray(styleMeta.pus))
+      ? styleMeta.pus.map(p => normalizePU(p)).filter(p => p && p !== 'ALL')
+      : (metaPu && metaPu !== 'ALL' ? [metaPu] : []);
 
     for (const r of comparedRows) {
       if (!r.codeKey || r.verA === null || r.newSam === null) continue;
@@ -1044,6 +1239,9 @@
           savedDate,
           savedBy: userName || '',
           sourceStyle: styleName || '',
+          customer: metaCust,
+          pu: metaPus[0] || '',
+          pus: metaPus,
           remark: r.remark || '',
           source: 'IE Saving',
           reason: isNewCode ? 'NEW_CODE' : 'IMPROVED'
@@ -1126,9 +1324,9 @@
       if (!ops || !ops.length) continue;
 
       const savedRec = savedStyles ? savedStyles[item.key] : null;
-      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style });
       const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
       const cust = item.customer || 'Other';
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style }, { customer: item.customer || '', pu, pus: item.pus || [] });
       const qty = histStyleQty[item.key] !== undefined ? histStyleQty[item.key] : (Number(item.qty) || 0);
 
       let matchedOpsInStyle = 0;
@@ -1368,9 +1566,9 @@
       const ops = getOpsFn(item.key);
       if (!ops || !ops.length) continue;
       const savedRec = savedStyles ? savedStyles[item.key] : null;
-      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style });
       const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
       const cust = item.customer || '';
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style }, { customer: cust, pu, pus: item.pus || [] });
       const qty = (histStyleQty && histStyleQty[item.key] !== undefined) ? histStyleQty[item.key] : (Number(item.qty) || 0);
 
       for (const r of cmp.rows) {
@@ -1634,15 +1832,232 @@
     return { required: false, ownerGroup: 'PU2', reason: '', suggestedTargets: allPus.filter(p => p !== puRaw), defaultTarget: '' };
   }
 
+  // Build ETS Operation Bulletin (款式工序表 / fm_styleGxset1) Excel export matching mk023-OSRS27TRW200.xlsx template
+  // meta: { customer, userName, effDate, nowDate, version }
+  function buildEtsExportSheetData(styleName, rows, meta) {
+    const m = meta || {};
+    const style = String(styleName || '').trim();
+    const customer = String(m.customer || '').trim();
+    const userName = String(m.userName || '').trim();
+    const effDate = String(m.effDate || fmtIsoDate(todaySerial())).trim();
+    const version = String(m.version || 'A').trim();
+    const now = m.nowDate instanceof Date ? m.nowDate : new Date();
+    const dtStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+    const aoa = [];
+    const merges = [];
+    const addMerge = (r1, c1, r2, c2) => merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+
+    // Rows 1-7: Title & style metadata header (0-indexed rows 0-6)
+    aoa.push(['CRYSTAL MARTIN VIETNAM']);
+    addMerge(0, 0, 0, 12); // A1:M1
+    aoa.push(['ETS系统']);
+    addMerge(1, 0, 1, 12); // A2:M2
+    aoa.push([' 款式工序表']);
+    addMerge(2, 0, 2, 12); // A3:M3
+
+    const r4 = new Array(16).fill('');
+    r4[9] = `用  户  ID: ${userName}`;
+    aoa.push(r4);
+    addMerge(3, 9, 3, 11); // J4:L4
+
+    const r5 = new Array(16).fill('');
+    r5[0] = `款号: ${style}`;
+    r5[9] = `生效日期:${effDate}`;
+    aoa.push(r5);
+    addMerge(4, 9, 4, 11); // J5:L5
+
+    const r6 = new Array(16).fill('');
+    r6[0] = `款式描述: ${style}`;
+    r6[9] = `版       本:${version}`;
+    aoa.push(r6);
+    addMerge(5, 0, 5, 2);  // A6:C6
+    addMerge(5, 9, 5, 12); // J6:M6
+
+    const r7 = new Array(16).fill('');
+    r7[0] = `客户: ${customer}`;
+    r7[8] = '日期时间';
+    r7[10] = dtStr;
+    aoa.push(r7);
+    addMerge(6, 8, 6, 9);  // I7:J7
+    addMerge(6, 10, 6, 12); // K7:M7
+
+    // Rows 8-9: Two-row column headers (0-indexed rows 7-8)
+    aoa.push([
+      '工 序 号', '工序代码', '工序名称', '工序类别', '工序等级', 'C&M标志', '机器类型',
+      '大码', '', '小码', '', '目标产量(8H)', '是否更改', '特殊', '备注', '工时分类'
+    ]);
+    aoa.push([
+      '', '', '', '', '', '', '',
+      'SAM', '单价', 'SAM', '单价', '', '', '', '', ''
+    ]);
+    [0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15].forEach(c => addMerge(7, c, 8, c));
+    addMerge(7, 7, 7, 8);  // H8:I8 大码
+    addMerge(7, 9, 7, 10); // J8:K8 小码
+
+    // Row 10: blank spacer row (0-indexed row 9)
+    aoa.push([]);
+
+    // Operation rows (starting at Row 11, 0-indexed row 10)
+    const inferType = r => {
+      const t = String(r.type || '').trim();
+      if (t) return t;
+      const d = K(r.dept);
+      if (d === 'CUTTING') return 'C';
+      if (d === 'QC') return 'I';
+      if (d === 'PACKING') return 'F';
+      if (d === 'STRAPS') return 'T';
+      return 'S';
+    };
+    const deptBucketOf = (type, dept) => {
+      const t = K(type);
+      const d = K(dept);
+      if (t === 'C' || d === 'CUTTING') return 'cutting';
+      if (t === 'F' || t === 'F1' || d === 'PACKING') return 'packing';
+      if (t === 'T' || d === 'STRAPS') return 'straps';
+      if (t === 'S' || t === 'S2' || t === 'I' || d === 'SEWING' || d === 'QC') return 'sewing';
+      if (d.includes('SEAMLESS')) return 'seamless';
+      if (d.includes('HEAT') || d.includes('HOT')) return 'hotfix';
+      return 'sewing';
+    };
+
+    const deptSums = { seamless: 0, cutting: 0, packing: 0, hotfix: 0, sewing: 0, straps: 0 };
+    const machSums = {};
+    let totalSam = 0;
+    let totalCm = 0;
+
+    for (let i = 0; i < (rows || []).length; i++) {
+      const r = rows[i];
+      const finalSam = (r.newSam !== null && r.newSam !== undefined)
+        ? round4(r.newSam)
+        : ((r.verA !== null && r.verA !== undefined) ? round4(r.verA) : 0);
+      const samVal = finalSam !== null ? finalSam : 0;
+      const type = inferType(r);
+      const mach = String(r.machine || '').trim();
+      const tUp = K(type);
+      const grade = tUp === 'S' ? 'C' : (tUp === 'I' ? 'G' : 'H');
+      const isCm = (tUp === 'S') || (tUp === 'C' && mach && !/^(MNHD|ARFM|CBDM)$/i.test(mach));
+      const cmFlag = isCm ? 'Y' : 'N';
+      const target8h = samVal > 0 ? Math.round(480 / samVal) : 0;
+      const opNoNum = (r.opNo !== '' && r.opNo !== null && r.opNo !== undefined && !isNaN(Number(r.opNo)))
+        ? Number(r.opNo)
+        : (r.opNo || (i + 1));
+
+      aoa.push([
+        opNoNum,
+        String(r.code || '').trim(),
+        String(r.opName || '').trim(),
+        type,
+        grade,
+        cmFlag,
+        mach,
+        samVal,
+        0,
+        samVal,
+        0,
+        target8h,
+        'Y',
+        0,
+        String(r.remark || '').trim(),
+        'ACE'
+      ]);
+
+      totalSam += samVal;
+      if (isCm) totalCm += samVal;
+      const bKey = deptBucketOf(type, r.dept);
+      deptSums[bKey] = (deptSums[bKey] || 0) + samVal;
+      if (mach) machSums[mach] = (machSums[mach] || 0) + samVal;
+    }
+
+    totalSam = round4(totalSam);
+    totalCm = round4(totalCm);
+
+    // Footer block matching template rows 56-102
+    const rRem = aoa.length;
+    aoa.push(['备注', style, '', '', '公仔图:']);
+    addMerge(rRem, 1, rRem, 2); // B:C
+
+    const rBig = aoa.length;
+    aoa.push(['大码']);
+    addMerge(rBig, 1, rBig, 4); // B:E
+
+    const rSmall = aoa.length;
+    aoa.push(['小码']);
+    addMerge(rSmall, 1, rSmall, 4); // B:E
+
+    const deptBlocks = [
+      { key: 'seamless', title: '*部门: 无缝' },
+      { key: 'cutting', title: '*部门: 裁床', sign4: { label: '制作:', value: userName } },
+      { key: 'packing', title: '*部门: 包装', sign2: { label: '复审:' } },
+      { key: 'hotfix', title: '*部门: 烫石', sign0: { label: '批核:' } },
+      { key: 'sewing', title: '*部门: 车缝' },
+      { key: 'straps', title: '*部门: 肩带' }
+    ];
+
+    deptBlocks.forEach((blk, idx) => {
+      const sub = round4(deptSums[blk.key] || 0);
+      const row0 = [blk.title];
+      if (blk.sign0) { row0[5] = blk.sign0.label; }
+      aoa.push(row0);
+      aoa.push(['大码 SAM小计:', '', sub]);
+      const row2 = ['小码 SAM小计:', '', sub];
+      if (blk.sign2) { row2[5] = blk.sign2.label; }
+      aoa.push(row2);
+      aoa.push(['大码单价:', '', 0]);
+      const r4Idx = aoa.length;
+      const row4 = ['小码单价:', '', 0];
+      if (blk.sign4) {
+        row4[5] = blk.sign4.label;
+        row4[7] = blk.sign4.value;
+        addMerge(r4Idx, 7, r4Idx, 9); // H:J
+      }
+      aoa.push(row4);
+      if (idx < deptBlocks.length) aoa.push([]);
+    });
+
+    // Grand totals block (总计)
+    aoa.push(['总计']);
+    aoa.push(['大码总 SAM:', '', totalSam]);
+    aoa.push(['小码总 SAM:', '', totalSam]);
+    aoa.push(['大码总 C&M:', '', totalCm]);
+    aoa.push(['小码总 C&M:', '', totalCm]);
+    aoa.push(['大码总单价:', '', 0]);
+    aoa.push(['小码总单价:', '', 0]);
+
+    // Machine SAM summary
+    aoa.push(['机器\n类型', '大码SAM', '小码SAM']);
+    Object.keys(machSums).sort().forEach(mk => {
+      const v = round4(machSums[mk]);
+      aoa.push([mk, v, v]);
+    });
+
+    const cols = [
+      { wch: 7 }, { wch: 17 }, { wch: 36 }, { wch: 9 }, { wch: 9 }, { wch: 9 },
+      { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 12 },
+      { wch: 9 }, { wch: 7 }, { wch: 28 }, { wch: 9 }
+    ];
+
+    const safeStyle = style.replace(/[^A-Za-z0-9._-]+/g, '_') || 'style';
+    return {
+      sheetName: 'fm_styleGxset1',
+      fileName: `mk026-${safeStyle}.xlsx`,
+      aoa,
+      merges,
+      cols,
+      summary: { totalSam, totalCm, opCount: (rows || []).length }
+    };
+  }
+
   return {
     IGNORE_STYLES,
     STANDARD_SAVING_RULES,
     pad, K, cleanGxCode, num, round4,
     toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
     mapDepartment, normalizePU, findHeader,
-    parseDataConso, buildCoreLibrary,
+    parseDataConso, buildCoreLibrary, rankLibOptions,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, extractStyleSuffix2, detectGarmentGroup, matchStandardSavingRule, applyPctDeduct,
-    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows, computeStatusByPU, checkCrossPuRule
+    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows, computeStatusByPU, checkCrossPuRule,
+    buildEtsExportSheetData
   };
 });
