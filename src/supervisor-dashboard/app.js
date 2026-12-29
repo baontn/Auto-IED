@@ -225,7 +225,7 @@ function drawer(focus) {
       table([t('xGroup'), t('xInUse'), t('xPrepped'), t('xIdle')], P.puUse.map(function (g) { return [esc(g.group), g.inUse, g.prepped, g.idle]; }), [0, 1, 1, 1]) + '<p class="muted small">' + esc(t('pNote2')) + '</p>';
   } else {
     title = t('feedTitle'); var fd = SD.feed((S.d.lcAct || []).concat(S.d.samAct || []), { from: from(), max: 80 }); S.feedRows = fd;
-    body = '<div style="margin-bottom:8px"><button id="bCsv">' + esc(t('exportCsv')) + '</button></div>' + table([t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')], fd.map(function (e) { return [dtm(e.at), tag('t-info', e.tool), esc(e.by), esc(e.what), esc(e.style), esc(String(e.detail).slice(0, 120))]; }));
+    body = '<div style="margin-bottom:8px"><button class="bt-xl" id="bCsv">' + esc(t('exportCsv')) + '</button></div>' + table([t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')], fd.map(function (e) { return [dtm(e.at), tag('t-info', e.tool), esc(e.by), esc(e.what), esc(e.style), esc(String(e.detail).slice(0, 120))]; }));
   }
   $('dtitle').textContent = title; $('dbody').innerHTML = body; $('dclose').setAttribute('aria-label', t('closeLbl'));
   if ($('bCsv')) $('bCsv').onclick = exportCsv; if (focus) $('drawer').focus();
@@ -311,8 +311,8 @@ function decisionBar(type, id, can, rejectNeedsNote) {
   if (!can) return '<p class="tag t-warn" style="white-space:normal">' + esc(t('noRight', [S.pu || ''])) + '</p>';
   return '<label class="small muted" for="dnote">' + esc(t('noteLbl')) + '</label><textarea id="dnote" rows="3" style="width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)"></textarea>' +
     '<div id="dmsg" class="tag t-bad" hidden style="margin:6px 0;white-space:normal"></div>' +
-    '<div class="mrow" style="margin-top:8px;flex-wrap:wrap"><button class="primary" data-act="' + type + ':' + esc(id) + ':APPROVED">' + esc(t('btnApprove')) + '</button>' +
-    (type === 'KZ' ? '<button data-act="KZ:' + esc(id) + ':REVISION">' + esc(t('btnRevise')) + '</button>' : '') + '<button data-act="' + type + ':' + esc(id) + ':REJECTED">' + esc(t('btnReject')) + '</button></div><p class="muted small">' + esc(t('decideNote', [t('writeNote')])) + '</p>';
+    '<div class="mrow" style="margin-top:8px;flex-wrap:wrap"><button class="ok" data-act="' + type + ':' + esc(id) + ':APPROVED">' + esc(t('btnApprove')) + '</button>' +
+    (type === 'KZ' ? '<button class="bt-warn" data-act="KZ:' + esc(id) + ':REVISION">' + esc(t('btnRevise')) + '</button>' : '') + '<button class="bt-bad" data-act="' + type + ':' + esc(id) + ':REJECTED">' + esc(t('btnReject')) + '</button></div><p class="muted small">' + esc(t('decideNote', [t('writeNote')])) + '</p>';
 }
 function detailView(c) {
   var parts = String(S.dr.sel).split(':'), type = parts[0], id = parts.slice(1).join(':'), back = '<button data-back="1">‹ ' + esc(t('back')) + '</button>';

@@ -26,7 +26,7 @@ function poolRowsOf(def, ctx) {
 function poolBlock(e, ctx) {
   var def = e.def, P = poolRowsOf(def, ctx), tag = e.follow ? ' <span class="tag t-info">' + esc(t('poolFromCons')) + '</span>' : '';
   var head = '<div class="row"><h3 style="margin:8px 0">🔗 ' + esc(poolName(def)) + tag + '</h3><span class="muted small">' + esc(t('poolNote')) + '</span><span style="margin-left:auto"></span>' +
-    (P.miss ? '' : '<button data-pool-xl="' + esc(e.sid) + '">' + esc(t('poolXl')) + '</button>') + (e.follow ? '' : '<button data-pool-edit="' + esc(def.id) + '">' + esc(t('poolEdit')) + '</button>') + '</div>';
+    (P.miss ? '' : '<button class="bt-xl" data-pool-xl="' + esc(e.sid) + '">' + esc(t('poolXl')) + '</button>') + (e.follow ? '' : '<button data-pool-edit="' + esc(def.id) + '">' + esc(t('poolEdit')) + '</button>') + '</div>';
   if (P.miss) return '<div class="gblock">' + head + '<div class="empty">' + esc(t('poolMissing', [P.miss.join(', ')])) + '</div></div>';
   var days = P.days, R = P.R, models = P.models, td = function (v, neg) { return '<td' + (neg && v < 0 ? ' class="neg"' : '') + '>' + v + '</td>'; };
   var row = function (lbl, f, cls, neg) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l" style="white-space:nowrap' + (cls === 'tot' ? ';font-weight:600' : '') + '">' + esc(lbl) + '</td>' + days.map(function (d) { return td(f(d), neg); }).join('') + '</tr>'; };
@@ -71,7 +71,7 @@ function poolDialog(ctx, id) {
   var allPairs = function () { cover = {}; mem.forEach(function (a) { cover[a] = mem.filter(function (b) { return b !== a; }); }); };
   function draw() {
     var shown = groups.filter(function (g) { return !q || g.toUpperCase().indexOf(q.toUpperCase()) >= 0 || mem.indexOf(g) >= 0; });
-    var h = '<div class="box"><div class="hd"><b style="font-size:16px">' + esc(t('poolTitle')) + '</b><button id="pdX" style="margin-left:auto">✕</button></div><div class="bd">' +
+    var h = '<div class="box"><div class="hd"><b style="font-size:16px">' + esc(t('poolTitle')) + '</b><button class="bt-x" id="pdX" style="margin-left:auto">✕</button></div><div class="bd">' +
       '<p class="muted small" style="margin:0 0 4px">' + esc(t('poolIntro')) + '</p>' +
       '<h4>① ' + esc(t('poolStep1')) + '</h4><div class="row" style="margin-bottom:6px"><input type="text" id="pdQ" placeholder="' + esc(t('poolSearch')) + '" value="' + esc(q) + '" style="min-width:200px"><span class="muted small">' + esc(t('poolSelected')) + ': <b>' + (mem.length ? esc(mem.join(' → ')) : '—') + '</b></span></div>' +
       '<div class="scroll"><div class="pchips">' + shown.map(function (g) { var i = mem.indexOf(g); return '<button class="pchip' + (i >= 0 ? ' on' : '') + '" data-pd-g="' + esc(g) + '">' + (i >= 0 ? '<span class="n">' + (i + 1) + '</span>' : '') + esc(g) + '</button>'; }).join('') + '</div></div>';
@@ -81,7 +81,7 @@ function poolDialog(ctx, id) {
         h += '<div class="lend"><b>' + esc(t('poolBorrow', [g])) + '</b><div class="pchips">' + mem.filter(function (c) { return c !== g; }).map(function (c) { return '<button class="pchip' + ((cover[g] || []).indexOf(c) >= 0 ? ' on' : '') + '" data-pd-c="' + esc(g) + '|' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div></div>';
       });
     }
-    h += '</div><div class="ft"><button class="primary" id="pdSave">' + esc(t('poolSave')) + '</button><button id="pdClose">' + esc(t('poolClose')) + '</button>' + (cur ? '<button id="pdDel" style="margin-left:auto">' + esc(t('poolDelete')) + '</button>' : '') + '<span class="muted small" id="pdMsg" style="margin-left:8px"></span></div></div>';
+    h += '</div><div class="ft"><button class="primary" id="pdSave">' + esc(t('poolSave')) + '</button><button id="pdClose">' + esc(t('poolClose')) + '</button>' + (cur ? '<button class="bt-bad" id="pdDel" style="margin-left:auto">' + esc(t('poolDelete')) + '</button>' : '') + '<span class="muted small" id="pdMsg" style="margin-left:8px"></span></div></div>';
     el.innerHTML = h;
     el.querySelector('#pdX').onclick = el.querySelector('#pdClose').onclick = function () { el.remove(); };
     var qi = el.querySelector('#pdQ'); qi.oninput = function () { q = qi.value; var pos = qi.selectionStart; draw(); var n = el.querySelector('#pdQ'); n.focus(); n.setSelectionRange(pos, pos); };

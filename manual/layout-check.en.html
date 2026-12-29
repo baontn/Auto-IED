@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Layout Check: User guide</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="manual.css"></head><body>
-<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Layout Check V4.5.2: User guide</b><a href="layout-check.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="ie-bao-cao-may.en.html">IE Báo cáo máy ›</a><a href="../index.html">‹ Home</a></header>
+<header><img src="../logo.png" alt="Crystal" onerror="this.remove()"><b>Layout Check V4.5.3: User guide</b><a href="layout-check.html" title="Tiếng Việt" onclick="try{localStorage.setItem('ie_site_lang','vi')}catch(e){}">VI</a><a href="ie-bao-cao-may.en.html">IE Báo cáo máy ›</a><a href="../index.html">‹ Home</a></header>
 <div class="wrap">
 <nav class="toc"><b>Contents</b>
 <a href="#intro">1. Introduction</a>
@@ -129,7 +129,7 @@
 </section>
 
 <section id="follow"><h2>8. Follow-up: Status, Activity log</h2>
-<figure><a href="img/lc-16-status.png"><img src="img/lc-16-status.png" alt="Status" loading="lazy"></a><figcaption>The <b>Status</b> tab (Supervisor): progress of each PU, the number of styles waiting for the Consolidator / IE Tech / IE re-check / over 2 rounds, and the "Now with" column for each style. <b>Export to Excel</b> saves the report.</figcaption></figure>
+<figure><a href="img/lc-16-status.png"><img src="img/lc-16-status.png" alt="Status" loading="lazy"></a><figcaption>The <b>Status</b> tab (Supervisor): progress of each PU, the number of styles waiting for the Consolidator / IE Tech / IE re-check / over 2 rounds, and the "Now with" column for each style. <b>⬇ Export Excel</b> saves the report.</figcaption></figure>
 <figure><a href="img/lc-17-activity.png"><img src="img/lc-17-activity.png" alt="Activity log" loading="lazy"></a><figcaption>The <b>Activity log</b> tab: who did what, when and on which style; filter by person and action.</figcaption></figure>
 <figure><a href="img/lc-18-variation-closed.png"><img src="img/lc-18-variation-closed.png" alt="Closed variations" loading="lazy"></a><figcaption>The <b>Variation log</b> tab with the status filter (Not closed / Closed) to see variations that were handled.</figcaption></figure>
 <p>Styles over 2 rounds: the Supervisor talks to the parties; the Supervisor can perform the actions of the Consolidator and of IE Tech.</p>
@@ -138,7 +138,7 @@
 <section id="rules"><h2>9. Rules to remember</h2>
 <ul>
 <li>Only an IE officer saving Pass/Accept completes a style. The IE Báo cáo máy tool only writes an "Approved" note (it does not count as a check).</li>
-<li>The database <b>merges all dates</b> per machine: each machine code uses the row with that machine's latest date, machines found only on an older date are kept (V4.5.2).</li>
+<li>The database <b>merges all dates</b> per machine: each machine code uses the row with that machine's latest date, machines found only on an older date are kept (V4.5.3).</li>
 <li>A Pass already stored in <code>data\validations</code> is never rewritten.</li>
 <li>A computer using an older Layout Check keeps working (it just does not show the newer labels).</li>
 <li>Do not rename or delete the folders <code>activity</code>, <code>validations</code>, <code>variations</code>, <code>approvals</code> in <code>data</code>.</li></ul>

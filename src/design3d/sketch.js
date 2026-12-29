@@ -46,7 +46,7 @@ function skPanel(){
   h+='<h4>'+esc(t('sk_shapes'))+' ('+SK.shapes.length+')</h4>';
   SK.shapes.forEach(function(s,i){
     var f=function(k,l){return '<label class="f"><span>'+esc(l)+'</span><input type="number" data-sk="'+i+':'+k+'" value="'+s[k]+'" step="0.5"></label>';};
-    h+='<div class="hole"><b>'+(s.t==='rect'?'▭':s.t==='circle'?'◯':'⬠')+' '+(i+1)+'</b><button class="x" data-skb="del:'+i+'" title="'+esc(t('b_del'))+'">✕</button>'+
+    h+='<div class="hole"><b>'+(s.t==='rect'?'▭':s.t==='circle'?'◯':'⬠')+' '+(i+1)+'</b><button class="bt-x x" data-skb="del:'+i+'" title="'+esc(t('b_del'))+'">✕</button>'+
       (s.t==='rect'?'<div class="grid3">'+f('cx','X')+f('cy','Y')+f('w',t('f_w'))+f('h',t('f_hh'))+'</div>':s.t==='circle'?'<div class="grid3">'+f('cx','X')+f('cy','Y')+f('d','Ø')+'</div>':'<div class="tipsm">'+s.pts.length+' '+esc(t('sk_pts'))+'</div>')+'</div>';
   });
   h+='<h4>'+esc(t('sk_extrude'))+'</h4><label class="f wide"><span>'+esc(t('sk_mode'))+'</span><select data-sk="mode"><option value="add"'+(SK.mode==='add'?' selected':'')+'>'+esc(t('sk_add'))+'</option><option value="cut"'+(SK.mode==='cut'?' selected':'')+'>'+esc(t('sk_cut'))+'</option></select></label>';

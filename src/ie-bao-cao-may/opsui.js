@@ -44,7 +44,7 @@ function opxRender() {
   var host = $('opxC'); if (!host) return; var D = opxData(), W = opWeights(), thr = LK.pct / 100;
   var nOps = D.keys.length, selKey = OPX.sel && D.S[OPX.sel] ? OPX.sel : '', puL = function (k) { var p = D.plan[k]; return p ? p.lines.map(function (l) { return puOf(REF.pu || {}, l); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') : ''; };
   var lbl = { action: t('opxAct'), machine: t('opxMach'), spec: t('opxSpec'), size: t('opxSize'), order: t('opxOrder') };
-  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('opxTitle')) + '</h3><span style="margin-left:auto"></span><button class="opxX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('opxTitle')) + '</h3><span style="margin-left:auto"></span><button class="bt-xl opxX">' + esc(t('lkExport')) + '</button></div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + esc(t('opxNote')) + '</div>' +
     (D.nFiles ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoScan')) + '</div>') + (D.nFiles && !nOps ? '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoOps')) + '</div>' : '') +
     '<div class="muted small">' + esc(t('opxCount', [nOps, D.nFiles])) + '</div>' +

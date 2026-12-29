@@ -526,16 +526,62 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
 .conn-foot details{max-width:100%}
 .conn-foot details .slots{margin-top:6px}
 </style>
+<!--BUTTONS--><style>
+/* Button standard of the IED Tool Box: one look per function in every tool. Edit ONLY src/shared/buttons.css, then run tools/buttons.py and rebuild.
+   primary = main action, save, start | bt-ok/.ok/.okbtn = approve | bt-warn/.warn = ask for revision | bt-bad/.bad/.danger = reject, delete
+   bt-xl = export to Excel / CSV | bt-x = close / remove icon | sm/.small = small | .homebtn = Home | .lang = language | .tabs/.mtabs = tabs */
+:root{--bt-ac:#0058a0;--bt-actx:#fff;--bt-sel:#e3eef8;--bt-ok:#15803d;--bt-oktx:#fff;--bt-warn:#9a6700;--bt-warnbg:#fff8e5;--bt-bad:#c4202b;--bt-badbg:#fdf0f0;--bt-xl:#1d6f42;--bt-xlbg:#eef7f1;--bt-bg:#fff;--bt-line:#d5dae2;--bt-tx:#1b2230}
+@media (prefers-color-scheme:dark){:root{--bt-ac:#5e9fe0;--bt-actx:#04101f;--bt-sel:#15335a;--bt-ok:#5fd37a;--bt-oktx:#06230f;--bt-warn:#e6b84a;--bt-warnbg:#2c220c;--bt-bad:#ff8a84;--bt-badbg:#331719;--bt-xl:#6fcf97;--bt-xlbg:#12291c;--bt-bg:#1a2029;--bt-line:#39424f;--bt-tx:#e6eaf0}}
+button{font:inherit;padding:6px 12px;border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--bt-ac)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,a.homebtn:focus-visible,a.btn:focus-visible{outline:2px solid var(--bt-ac);outline-offset:1px}
+button.sm,button.small{padding:3px 8px;font-size:12px}
+button.primary{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600}
+button.primary:hover:not(:disabled),button.ok:hover:not(:disabled),button.okbtn:hover:not(:disabled){filter:brightness(1.1)}
+button.ok,button.okbtn{background:var(--bt-ok);color:var(--bt-oktx);border-color:var(--bt-ok);font-weight:600}
+button.warn:not(.chipbtn),button.bt-warn{background:var(--bt-bg);color:var(--bt-warn);border-color:var(--bt-warn);font-weight:600}
+button.bad,button.danger,button.bt-bad{background:var(--bt-bg);color:var(--bt-bad);border-color:var(--bt-bad);font-weight:600}
+button.bt-xl{background:var(--bt-bg);color:var(--bt-xl);border-color:var(--bt-xl);font-weight:600}
+button.warn:not(.chipbtn):hover:not(:disabled),button.bt-warn:hover:not(:disabled){background:var(--bt-warnbg);border-color:var(--bt-warn)}
+button.bad:hover:not(:disabled),button.danger:hover:not(:disabled),button.bt-bad:hover:not(:disabled){background:var(--bt-badbg);border-color:var(--bt-bad)}
+button.bt-xl:hover:not(:disabled){background:var(--bt-xlbg);border-color:var(--bt-xl)}
+button.bt-x{padding:0;width:28px;height:28px;line-height:1;font-size:13px;font-weight:400;flex:none;text-align:center}
+.pick{font-weight:400}.pick:hover{border-color:var(--bt-ac)}
+/* page banner: every button 32 px high */
+header>button:not([hidden]),header .user>button:not([hidden]),header .hr>button:not([hidden]),header .row>button:not([hidden]),header .hbtns>button:not([hidden]),header .week>button:not([hidden]),#roleSeg>button:not([hidden]),a.homebtn:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 10px;font-size:13px;line-height:1;white-space:nowrap}
+a.homebtn{border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);font-weight:400;text-decoration:none}
+a.homebtn:hover{border-color:var(--bt-ac);color:var(--bt-tx);text-decoration:none}
+header button.bt-x:not([hidden]){width:32px;padding:0}
+header>.sub{flex:1 1 300px;min-width:0}header .hbtns{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}header .hbtns .lang,header .hbtns .homebtn{margin-left:0}
+header #bPdf,header #bCad{padding:0 10px;font-size:13px}
+/* language */
+.lang{display:inline-flex;gap:0;border:1px solid var(--bt-line);border-radius:8px;overflow:hidden;background:var(--bt-bg);flex:none}
+.lang button{border:0;border-radius:0;height:30px;min-width:34px;padding:0 8px;font-size:12px;font-weight:600;line-height:1;background:none;color:var(--bt-tx)}
+.lang button:hover:not(.on){background:var(--bt-sel)}
+.lang button.on{background:var(--bt-ac);color:var(--bt-actx);font-weight:600}
+header button.bt-lang{font-size:12px;font-weight:600;min-width:34px;padding:0 8px}
+header select#lang{height:32px;font-size:13px;padding:0 6px}
+/* tabs and choices */
+.tabs button,nav.tabs button,.mtabs button{border:0;border-radius:8px;padding:6px 12px;background:none;color:var(--bt-tx);font-weight:400}
+.tabs button:hover:not(.on),nav.tabs button:hover:not(.on),.mtabs button:hover:not(.on){background:var(--bt-sel)}
+.tabs button.on,nav.tabs button.on,.mtabs button.on{background:var(--bt-sel);color:var(--bt-ac);font-weight:600}
+.seg button.on,.seg button[aria-pressed=true],.pills button.on,.rolebar button.on,#roleSeg button.on{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600;box-shadow:none}
+/* home page */
+a.btn{background:var(--bt-ac);color:var(--bt-actx);border:1px solid var(--bt-ac);border-radius:8px;padding:6px 12px;font-weight:600}
+a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line);font-weight:400}a.btn.sec:hover{border-color:var(--bt-ac)}
+</style><!--/BUTTONS-->
 </head>
 <body>
 <div id="busyBar" hidden></div><div id="busy" hidden role="status" aria-live="polite"><span class="spin"></span><span id="busyTx"></span></div>
 
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.53</span><span class="sub" data-t="subtitle"></span>
-  <div role="group" aria-label="Role" id="roleSeg" style="margin-left:auto;display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
-  <button id="bRefresh" data-t="hdrRefresh" style="margin-left:8px"></button>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag" title="Version">v7.54</span><span class="sub" data-t="subtitle"></span>
+  <div class="hbtns"><div role="group" aria-label="Role" id="roleSeg" style="display:flex;gap:4px"><button data-role="cons" data-t="roleCons"></button><button data-role="tech" data-t="roleTech"></button><button data-role="sup" data-t="roleSup"></button></div>
+  <button id="bRefresh" data-t="hdrRefresh"></button>
   <a class="homebtn" id="btnHome" href="../index.html" data-t="homeLink"></a>
-  <div class="lang" role="group" aria-label="Language" style="margin-left:8px"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
+  <div class="lang" role="group" aria-label="Language"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
+</div>
 </header>
 <nav class="mtabs" id="mainTabs"><button data-tab="data" data-t="tabData"></button><button data-tab="db" data-t="tabDb"></button><button data-tab="prep" data-t="tabPrep"></button><button data-tab="resid" data-t="tabResid"></button><button data-tab="plan" data-t="tabPlan"></button><button data-tab="like" data-t="tabLike"></button><button data-tab="ops" data-t="tabOps"></button><button data-tab="notice" data-t="tabNotice"></button><button data-tab="activity" data-t="tabAct"></button></nav>
 <main id="techView" hidden>
@@ -604,7 +650,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
   <div class="row"><button class="primary" id="qSave" data-t="eSave"></button><button id="qPlan" data-t="ePlan"></button><button id="qCancel" data-t="eCancel"></button></div>
 </div></div>
 <aside id="tDrawer" hidden>
-  <div class="row"><b id="dTitle"></b><button id="dClose" style="margin-left:auto">✕</button></div>
+  <div class="row"><b id="dTitle"></b><button class="bt-x" id="dClose" style="margin-left:auto">✕</button></div>
   <div id="dInfo" class="small" style="margin:8px 0"></div>
   <div class="dgrid">
     <label data-t="dPrepQty"></label><input type="number" min="0" id="dQty">
@@ -617,7 +663,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
   <div class="muted small" data-t="dHint" style="margin:6px 0 10px"></div>
   <div class="row">
     <button class="primary" id="dKeep" data-t="dSave"></button>
-    <button id="dRemove" data-t="dRemove"></button>
+    <button class="bt-bad" id="dRemove" data-t="dRemove"></button>
     <button id="dSame" data-t="dSame"></button>
   </div>
   <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
@@ -749,7 +795,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
     <div class="setup" style="margin-top:10px">
       <div class="row"><b data-t="srcTitle"></b> <span id="srcInfo" class="small"></span>
       </div>
-      <div class="row small"><span id="srcDiff"></span> <button id="srcShowDiff" data-t="srcShowDiff"></button> <span id="srcMiss"></span> <button id="srcShowMiss" data-t="srcShowMiss"></button> <button id="srcExport" data-t="srcXl"></button></div>
+      <div class="row small"><span id="srcDiff"></span> <button id="srcShowDiff" data-t="srcShowDiff"></button> <span id="srcMiss"></span> <button id="srcShowMiss" data-t="srcShowMiss"></button> <button class="bt-xl" id="srcExport" data-t="srcXl"></button></div>
       <div class="tw" id="srcBox" style="max-height:260px" hidden><table id="srcTable"></table></div>
     </div>
     <div class="row" style="margin:10px 0">
@@ -764,7 +810,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
     <div class="tw" style="max-height:340px"><table id="pRank"></table></div>
     <div class="row" style="margin:10px 0">
       <button class="primary" id="pOpen" data-t="pOpen"></button>
-      <button id="pSaveRules" data-t="pSaveRules"></button>
+      <button class="primary" id="pSaveRules" data-t="pSaveRules"></button>
       <span class="muted small" id="pMsg"></span>
     </div>
     <div id="pDone" class="small" style="margin:6px 0"></div>
@@ -793,7 +839,7 @@ table.rzw td,table.rzw th{white-space:normal!important;overflow-wrap:anywhere;wo
       <label class="small"><span data-t="aTo"></span> <input type="date" id="aTo"></label>
       <select id="aPU" style="width:auto"></select><select id="aBy" style="width:auto"></select><select id="aKind" style="width:auto"></select>
       <input type="text" id="aLines" style="min-width:150px" data-ph="aLinesPh"><input type="text" id="aQ" style="min-width:140px" data-ph="aQPh">
-      <button id="aRefresh">⟳</button><button id="aExport" data-t="aExport"></button>
+      <button class="bt-x" id="aRefresh">⟳</button><button class="bt-xl" id="aExport" data-t="aExport"></button>
     </div>
     <div class="chips" id="aGroups" style="margin-bottom:6px"></div>
     <div class="chips" style="margin-bottom:6px"><button data-av="list" data-t="aViewList"></button><button data-av="group" data-t="aViewGroup"></button><button data-av="line" data-t="aViewLine"></button><span class="muted small" id="aNote" style="margin-left:10px;align-self:center"></span></div>
@@ -832,7 +878,7 @@ var I18N = {
     poolByPu: 'Theo PU (sản xuất / chuẩn bị của từng nhóm máy)', poolPuTotal: 'tổng các nhóm máy trong bộ gộp',
     tDoneStale: 'đã hoàn tất lúc {0}, nhưng đề xuất mới lúc {1} có {2} dòng mới hoặc thay đổi: duyệt rồi bấm Hoàn tất lại', pDoneStale: 'đề xuất mới có {0} dòng mới / thay đổi', pf_repeat: 'cặp mã này chuyển nhiều lần: quyết định áp dụng cho mọi lần',
     noAvailNote: 'Đề xuất này chưa có số máy sẵn có của nhóm {0} (gửi từ phiên bản cũ hoặc MC STATUS thiếu nhóm này). IE Báo cáo máy mở lại phiên bản mới nhất và gửi lại đề xuất.', noAvailNote2: 'Chưa có số máy sẵn có trong đề xuất của: {0}. IE Báo cáo máy gửi lại đề xuất bằng phiên bản mới nhất (hoặc kiểm tra MC STATUS).',
-    tabLike: 'Layout giống nhau', lkTitle: 'Mã hàng có layout giống nhau', lkNote: 'Khớp layout (Match) = cùng một file layout (kết quả quét layout của IE Báo cáo máy) hoặc IE Tech đã xác nhận “cùng layout” khi duyệt chuẩn bị. Có thể khớp layout (Potential Match) = 14 ký tự đầu của mã hàng giống nhau (ví dụ VSS26-00133-2301 và VSS26-00133-2302): khả năng cao giống nhau, chưa được xác nhận. Tương thích (Compatible) = bảng công đoạn của hai layout (hành động, loại máy, thông số ghi chú như sông kim, độ rộng chun, kích thước, thứ tự) đạt điểm từ 70% trở lên; loại sản phẩm trong mã hàng được dùng làm hệ số (xem tab So sánh công đoạn). Đây chỉ là danh sách để xem và xuất Excel; IE Tech không phải làm gì ở đây.', lkNoScan: 'Chưa quét layout (hoặc chưa nạp kết quả quét): chỉ có thể liệt kê nhóm “Có thể khớp layout” theo tên mã hàng.', lkNoPlan: 'Chưa nạp Master plan: không có cột chuyền / ngày bắt đầu và không lọc được theo kế hoạch.', lkKpiMatch: 'nhóm Khớp layout ({0} mã)', lkKpiPot: 'nhóm Có thể khớp layout ({0} mã)', lkAll: 'Tất cả', lkInPlan: 'Chỉ nhóm có mã đang trong kế hoạch', lkSearch: 'Tìm mã hàng / file / 14 ký tự…', lkColLevel: 'Mức', lkColKey: '14 ký tự / nhóm', lkColFirst: 'Ngày đầu trong kế hoạch', lkColFiles: 'File layout', lkColType: 'Loại · OBD', lkColSrc: 'Nguồn', lkColConf: 'IE Tech xác nhận', lkGroupOf: '{0} mã', lkNone: 'Không có nhóm nào.', lkSrc_FILE: 'Cùng file layout', lkSrc_IETECH: 'IE Tech xác nhận', lkExport: 'Xuất Excel',
+    tabLike: 'Layout giống nhau', lkTitle: 'Mã hàng có layout giống nhau', lkNote: 'Khớp layout (Match) = cùng một file layout (kết quả quét layout của IE Báo cáo máy) hoặc IE Tech đã xác nhận “cùng layout” khi duyệt chuẩn bị. Có thể khớp layout (Potential Match) = 14 ký tự đầu của mã hàng giống nhau (ví dụ VSS26-00133-2301 và VSS26-00133-2302): khả năng cao giống nhau, chưa được xác nhận. Tương thích (Compatible) = bảng công đoạn của hai layout (hành động, loại máy, thông số ghi chú như sông kim, độ rộng chun, kích thước, thứ tự) đạt điểm từ 70% trở lên; loại sản phẩm trong mã hàng được dùng làm hệ số (xem tab So sánh công đoạn). Đây chỉ là danh sách để xem và xuất Excel; IE Tech không phải làm gì ở đây.', lkNoScan: 'Chưa quét layout (hoặc chưa nạp kết quả quét): chỉ có thể liệt kê nhóm “Có thể khớp layout” theo tên mã hàng.', lkNoPlan: 'Chưa nạp Master plan: không có cột chuyền / ngày bắt đầu và không lọc được theo kế hoạch.', lkKpiMatch: 'nhóm Khớp layout ({0} mã)', lkKpiPot: 'nhóm Có thể khớp layout ({0} mã)', lkAll: 'Tất cả', lkInPlan: 'Chỉ nhóm có mã đang trong kế hoạch', lkSearch: 'Tìm mã hàng / file / 14 ký tự…', lkColLevel: 'Mức', lkColKey: '14 ký tự / nhóm', lkColFirst: 'Ngày đầu trong kế hoạch', lkColFiles: 'File layout', lkColType: 'Loại · OBD', lkColSrc: 'Nguồn', lkColConf: 'IE Tech xác nhận', lkGroupOf: '{0} mã', lkNone: 'Không có nhóm nào.', lkSrc_FILE: 'Cùng file layout', lkSrc_IETECH: 'IE Tech xác nhận', lkExport: '⬇ Xuất Excel',
     dSimTitle: 'Layout giống nhau (Khớp layout / Có thể khớp layout / Máy tương thích)', dSimNote: 'Tham khảo, không bắt buộc. Lấy từ kết quả quét layout của IE Báo cáo máy, xác nhận “Cùng layout” của IE Tech và tên mã hàng trong đề xuất (14 ký tự đầu giống nhau = Có thể khớp layout; cùng khách hàng và máy trùng từ 70% = Máy tương thích). Bấm tên file để xem layout.', dSimNoScan: 'IE Báo cáo máy chưa lưu kết quả quét layout: chỉ có “Có thể khớp layout” theo tên mã hàng.', dSimNone: 'Không thấy mã nào giống mã của lần chuyển này.', dSimCur: 'mã của dòng này',
     lkKpiCom: 'nhóm Tương thích ({0} mã)', lkPct: 'Tương thích: điểm công đoạn từ', lkNoDb: 'Chưa nạp MACHINE DATABASE: không xét được “Máy tương thích” (khớp máy).', lkColMach: 'Khớp máy / khác biệt', lkAnchor: 'mã gốc của nhóm', lkMore: 'còn {0} mã khác', lvMATCH: 'Khớp layout', lvPOTENTIAL: 'Có thể khớp layout', lvCOMPATIBLE: 'Tương thích',
     lkShow: 'Xem danh sách', lkHide: 'Ẩn danh sách',
@@ -841,22 +887,22 @@ var I18N = {
     gtEMPTY: 'Trống', gtDays: 'ngày', gtAllPu: 'Tất cả PU',
     tabPlan: 'Kế hoạch', gtTitle: 'Kế hoạch theo chuyền', gtNote: 'Mỗi dòng một chuyền, mỗi cột một ngày làm việc. Tên mã hàng chỉ hiện ở ngày mã đó vào chuyền (các ngày sau để trống). Nhãn theo layout của mã bị thay: Khớp layout = Không đổi (xanh lá), Có thể khớp layout (14 ký tự đầu giống nhau) = Lặp lại (xanh dương), Tương thích (bảng công đoạn đạt ngưỡng) = Dễ đổi (cam), còn lại = Mới (hồng). Mã đang chạy ở ngày đầu kế hoạch không có nhãn. Ngày làm việc chưa xếp mã (sau mã đầu tiên của chuyền) tô đỏ = Trống. Dưới bảng là số mã mới vào chuyền và số ngày trống mỗi ngày, cho tất cả PU và cho từng PU.', gtNeed: 'Cần nạp MC Report và Master plan (tab Dữ liệu) để xem kế hoạch.', gtFrom: 'Từ ngày', gtWeeks: 'Số tuần', gtSearch: 'Tìm chuyền / mã hàng…', gtNC: 'Không đổi', gtEASY: 'Dễ đổi', gtNEW: 'Mới', gtRun: 'đang chạy', gtLoad: 'vào chuyền {0}', gtPrev: 'mã trước: {0}', gtSum: 'Số mã mới vào chuyền mỗi ngày', gtTotal: 'Tổng',
     idleRow: 'Chưa xếp mã (Not Set up)', idleEstRow: 'Trong đó số lượng ước tính (tổng {0} máy-ngày)', idleEstQty: 'tổng ước tính (mọi nhóm máy) {0} máy-ngày', idleEstTip: 'Ngày ước tính (Advance B)', idleK_gap: 'Giữa hai mã', idleK_lead: 'Đầu kế hoạch', idleK_trail: 'Cuối kế hoạch',
-    idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
+    idleTitle: 'Khoảng trống chưa xếp mã (Not Set up)', idleSummary: '{0} khoảng trống, {1} đã ước tính', idleExport: '⬇ Xuất Excel', idleFrom: 'Từ', idleTo: 'Đến', idleN: 'Ngày làm việc', idleKind: 'Loại', idleBefore: 'Mã trước', idleAfter: 'Mã sau', idleHow: 'Cách tính', idlePer: 'Máy / ngày',
     idleSrcB: 'Advance B: lấy máy của mã sau', idleSrcA: 'Mã sau chưa có dữ liệu: kéo mã trước', idleSrcDrag: 'Kéo dài mã cuối đến hết kế hoạch', idleNoLead: 'Đầu kế hoạch: bỏ qua', idleNoLong: 'Dài hơn {0} ngày: không điền, Planning quyết định', idleNoOff: 'Không ước tính (đang tắt)', idleNone: 'Không có khoảng trống.', idleAllPU: 'Tất cả PU',
     tFillNote: 'Gồm ước tính cho ngày chưa xếp mã (Advance B, tối đa {0} ngày làm việc). Số màu đỏ ở dòng “Chưa xếp mã” là ước tính.',
     pcPct: '% chuẩn bị theo ngày (D-1, D-2, …)', pcPctTip: 'Tỷ lệ số máy chuẩn bị theo ngày trước ngày vào chuyền: D-1, D-2, D-3… Ví dụ 100, 70, 30. Nhiều ngày hơn số tỷ lệ thì lấy tỷ lệ cuối.', dPctLbl: '% theo ngày',
     busyData: 'Đang tải dữ liệu…', busyExcel: 'Đang đọc file Excel…', busyScan: 'Đang quét layout…', busyXl: 'Đang tạo file Excel…', busySend: 'Đang gửi đề xuất…', busyPrep: 'Đang tính nhu cầu máy…',
-    poolFollow: 'bộ gộp do IE Báo cáo máy quy định (chỉ xem; bạn vẫn tạo được bộ gộp riêng)', poolFromCons: 'IE Báo cáo máy', poolXl: '⬇ Excel', poolStep1: 'Chọn các loại máy dùng thay nhau (số = thứ tự mượn máy)', poolSearch: 'Tìm loại máy…', poolSelected: 'Đã chọn', poolStep2: 'Loại máy nào được mượn máy dư của loại nào', poolAllPairs: 'Mọi cặp', poolNoPairs: 'Bỏ hết', poolOrderHint: 'Bấm loại máy để bật / tắt. Thứ tự mượn theo số ở bước ①.', poolBorrow: '{0} thiếu → mượn máy dư từ:', poolSent: 'đã gửi kèm {0} bộ gộp đang bật', poolLost: 'IE Tech chỉ thấy bộ gộp khi mở chi tiết đủ các loại máy của nó, còn thiếu: {0}', poolShortRow: 'đang thiếu', poolSpareRow: 'máy dư', poolBtn: '🔗 Gộp loại máy', poolTitle: 'Gộp loại máy dùng thay nhau', poolIntro: 'Chọn các loại máy có thể dùng thay nhau (ví dụ máy zigzag có cắt chỉ và zigzag thường). Máy dư của loại này bù cho loại kia đang thiếu: 1 máy = 1 máy, chưa tính SAM tăng thêm. Các loại máy vẫn hiện riêng; bộ gộp chỉ hiện khi bạn bật.',
+    poolFollow: 'bộ gộp do IE Báo cáo máy quy định (chỉ xem; bạn vẫn tạo được bộ gộp riêng)', poolFromCons: 'IE Báo cáo máy', poolXl: '⬇ Xuất Excel', poolStep1: 'Chọn các loại máy dùng thay nhau (số = thứ tự mượn máy)', poolSearch: 'Tìm loại máy…', poolSelected: 'Đã chọn', poolStep2: 'Loại máy nào được mượn máy dư của loại nào', poolAllPairs: 'Mọi cặp', poolNoPairs: 'Bỏ hết', poolOrderHint: 'Bấm loại máy để bật / tắt. Thứ tự mượn theo số ở bước ①.', poolBorrow: '{0} thiếu → mượn máy dư từ:', poolSent: 'đã gửi kèm {0} bộ gộp đang bật', poolLost: 'IE Tech chỉ thấy bộ gộp khi mở chi tiết đủ các loại máy của nó, còn thiếu: {0}', poolShortRow: 'đang thiếu', poolSpareRow: 'máy dư', poolBtn: '🔗 Gộp loại máy', poolTitle: 'Gộp loại máy dùng thay nhau', poolIntro: 'Chọn các loại máy có thể dùng thay nhau (ví dụ máy zigzag có cắt chỉ và zigzag thường). Máy dư của loại này bù cho loại kia đang thiếu: 1 máy = 1 máy, chưa tính SAM tăng thêm. Các loại máy vẫn hiện riêng; bộ gộp chỉ hiện khi bạn bật.',
     poolMembers: 'Loại máy trong bộ gộp', poolCoverCap: 'Ai được dùng thay ai: hàng = loại máy đang thiếu, cột = loại máy cho mượn máy dư (thứ tự cột trái → phải).', poolShort: 'Đang thiếu ↓ / mượn từ →', poolSave: 'Lưu và hiện', poolClose: 'Đóng', poolDelete: 'Xóa bộ gộp', poolEdit: 'Sửa', poolNeed2: 'Chọn ít nhất 2 loại máy.', poolToggleTip: 'Bấm để hiện / ẩn bộ gộp',
     poolRows: 'Loại máy', poolNote: '1 máy = 1 máy; máy dư của loại này bù cho loại thiếu', poolDem: '{0}: nhu cầu (sản xuất + chuẩn bị)', poolAvail: '{0}: máy sẵn có', poolBal: '{0}: còn lại', poolTake: '{0} dùng máy dư của {1}', poolAfter: '{0}: còn lại sau khi gộp', poolTot: 'Tổng còn lại (gộp)', poolShortAfter: 'Còn thiếu sau khi gộp', poolMissing: 'Chưa có dữ liệu của {0} ở màn hình này.',
-    hdrRefresh: '🔄 Làm mới', hdrRefreshNone: 'Chưa có file nào được ghi nhớ. Chọn MC Report / Master plan ở tab Dữ liệu trước.', hdrRefreshDone: '✓ Đã đọc lại các file đã chọn lúc {0}.',
+    hdrRefresh: '⟳ Làm mới', hdrRefreshNone: 'Chưa có file nào được ghi nhớ. Chọn MC Report / Master plan ở tab Dữ liệu trước.', hdrRefreshDone: '✓ Đã đọc lại các file đã chọn lúc {0}.',
     errStrip: 'Lỗi trang (gửi nội dung này cho IE):',
     xlErr: 'Không xuất được file Excel: {0}',
     srcXl: '⬇ Xuất Excel',
     rsExpAll: 'Hiện tất cả mã hàng', rsCollapse: 'Ẩn mã hàng', rsLoadsOn: 'vào chuyền {0}', rsPrepOf: 'chuẩn bị {0}', rsPuxTip: 'Bấm để hiện / ẩn các chuyền và mã hàng của PU',
     rsAtAREA: 'Thu hồi từ khu vực', rsFArea: 'Khu vực (số máy đang giữ)', rsErrArea: 'Chọn khu vực và số máy thu hồi không vượt quá số máy khu vực đang giữ.', rsAreaHdr: 'Khu vực đang giữ máy (đã trừ khỏi "Máy có sẵn")', rsAreaTake: 'Thu hồi',
     rsCardPUs: 'Thiếu theo PU (máy dùng ngày tệ nhất {0}) — bấm vào PU để xem chi tiết', rsPuUse: 'Máy PU dùng ngày tệ nhất', rsPuLines: 'Chuyền và mã hàng của PU ngày {0}', rsPuLine: 'Chuyền', thStyleLbl: 'Mã hàng', rsPuDays: 'Máy PU dùng theo từng ngày thiếu',
-    homeLink: 'Trang chủ', rzHint: 'Kéo để đổi độ rộng cột; bấm đúp để trở về tự động', eDlgTitle: 'Ngày kết thúc của mã đang chạy {0} trên chuyền {1}', eDlgHint: 'Theo kế hoạch: {0}. Chọn ngày trên lịch rồi bấm Lưu, hoặc bấm "Theo kế hoạch" để dùng ngày của kế hoạch.', eSave: 'Lưu', ePlan: 'Theo kế hoạch', eCancel: 'Hủy', pickFilesRem: 'Chọn file Excel… (ghi nhớ)', remFiles: 'File Excel',
+    homeLink: '🏠 Trang chủ', rzHint: 'Kéo để đổi độ rộng cột; bấm đúp để trở về tự động', eDlgTitle: 'Ngày kết thúc của mã đang chạy {0} trên chuyền {1}', eDlgHint: 'Theo kế hoạch: {0}. Chọn ngày trên lịch rồi bấm Lưu, hoặc bấm "Theo kế hoạch" để dùng ngày của kế hoạch.', eSave: '💾 Lưu', ePlan: 'Theo kế hoạch', eCancel: 'Hủy', pickFilesRem: 'Chọn file Excel… (ghi nhớ)', remFiles: 'File Excel',
     rsApplied: 'Đã vào kế hoạch',
     rsActDelayDet: '{0} chuyền {1}: vào chuyền {2} → {3} (+{4} ngày làm việc)', rsActDelayDet0: '{0} chuyền {1} (+{2} ngày làm việc)',
     rsPrevIdle: 'Nhập hoặc chọn để xem kết quả ngay.',
@@ -873,7 +919,7 @@ var I18N = {
     rsActDelayTxt: 'Dời {0} chuyền {1} thêm {2} ngày làm việc',
     rsCardTitle: 'Tổng hợp hành động xử lý thiếu máy', rsCardWait: 'Còn {0} hành động Dự kiến: chốt hoặc hủy hết để tạo thẻ tổng hợp.', rsCardNone: 'Chưa có hành động nào được chốt.', rsCardHint: 'Tạo khi mọi hành động đã chốt. Nhóm máy và PU chưa có hành động ghi "IE kiểm tra thêm" nếu còn thiếu.',
     rsCardByG: 'Theo nhóm máy', rsCardByPU: 'Theo PU', rsCThInit: 'Thiếu ban đầu', rsCThActs: 'Hành động đã chốt', rsCThAfter: 'Còn lại sau hành động', rsCThConc: 'Kết luận', rsCThPU: 'PU', rsCThRel: 'Dùng máy của nhóm đang thiếu (ngày tệ nhất)',
-    rsConcEnough: 'Đủ máy sau hành động', rsConcNoNeed: 'Đủ máy, không cần hành động', rsConcMore: 'IE kiểm tra thêm', rsConcMoreLeft: 'Còn thiếu −{0}: IE kiểm tra thêm', rsConcActs: 'Đã có hành động', rsCNoActPU: 'Không có hành động', rsExport: 'Xuất Excel',
+    rsConcEnough: 'Đủ máy sau hành động', rsConcNoNeed: 'Đủ máy, không cần hành động', rsConcMore: 'IE kiểm tra thêm', rsConcMoreLeft: 'Còn thiếu −{0}: IE kiểm tra thêm', rsConcActs: 'Đã có hành động', rsCNoActPU: 'Không có hành động', rsExport: '⬇ Xuất Excel',
     roleSup: 'Giám sát', tabResid: 'Machine Status', ak_action: 'Hành động thiếu máy',
     rsTitle: 'Machine Status (sau khi IE Tech duyệt)', rsHint: 'Tính từ đề xuất mới nhất của IE Báo cáo máy và quyết định của IE Tech (cùng số liệu với bảng của IE Tech). Chọn nhóm máy và PU, xem chỉ ngày thiếu hoặc cả kế hoạch. Hành động (thuê, mua, mượn, dời kế hoạch…) do IE Báo cáo máy ghi lại và có tác dụng thật lên số liệu khi đã chốt.',
     rsSupHint: 'Màn hình chỉ xem: chọn thư mục data dùng chung để xem thiếu máy còn lại, hành động đã ghi và thử dời kế hoạch.', rsConnected: 'Đã kết nối thư mục {0}', rsNeedConn: 'Chọn thư mục data để xem.', rsNoData: 'Chưa kết nối thư mục data (tab Dữ liệu, mục Layout Check).',
@@ -895,7 +941,7 @@ var I18N = {
     n_keepChanged: 'Layout đã thay đổi sau khi {0} xác nhận giữ dữ liệu hiện tại ({1}): xác nhận đã bị xóa',
     eAsk: 'Ngày kết thúc của mã đang chạy {0} trên chuyền {1} (dd/mm/yyyy). Theo kế hoạch: {2}. Để trống = theo kế hoạch.', eEnd: 'kết thúc {0}', eBtn: 'Sửa ngày kết thúc của mã đang chạy',
     pf_endSet: 'ngày kết thúc mã trước do IE Tech chỉnh', ak_end: 'Đổi ngày kết thúc', aDetailEnd: 'kết thúc {0} → {1}', aDetailEndReset: 'về theo kế hoạch ({0})',
-    tabAct: 'Nhật ký', cBtn: '🔒 Chốt báo cáo…', cTitle: 'Chốt báo cáo chuẩn bị máy', cRefresh: 'Làm mới', cHide: 'Đóng', cDo: '🔒 Chốt báo cáo', cNotePh: 'Ghi chú khi chốt (không bắt buộc)',
+    tabAct: 'Nhật ký', cBtn: '🔒 Chốt báo cáo…', cTitle: 'Chốt báo cáo chuẩn bị máy', cRefresh: '⟳ Làm mới', cHide: 'Đóng', cDo: '🔒 Chốt báo cáo', cNotePh: 'Ghi chú khi chốt (không bắt buộc)',
     cHint: 'Kiểm tra từng PU rồi chốt. Chốt không khóa dữ liệu: nếu IE Tech sửa sau đó, hệ thống báo "có thay đổi sau khi chốt".',
     cThPU: 'PU', cThRows: 'Dòng chuẩn bị', cThPend: 'Chưa duyệt', cThDec: 'Giữ / Chỉnh / Bỏ', cThDone: 'IE Tech hoàn tất', cThNotice: 'Sai lệch chưa xử lý', cNoDone: 'Chưa hoàn tất', cPartial: '(một phần chuyền)',
     cLeft: '{0} chưa duyệt', cTotal: 'Tổng', cNotDoneN: '{0} PU chưa hoàn tất', cOk: 'Tất cả đã duyệt, không còn sai lệch.', cIssues: 'Còn: {0} dòng chưa duyệt · {1} sai lệch chưa xử lý · {2} PU chưa hoàn tất.',
@@ -903,7 +949,7 @@ var I18N = {
     cClosedInfo: 'Đã chốt bởi {0} lúc {1} (còn {2} dòng chưa duyệt, {3} sai lệch chưa xử lý)', cChanged: ' · có {0} thay đổi sau khi chốt', cNeedName: 'Nhập họ tên ở tab Dữ liệu trước khi chốt.',
     cStatusSheet: 'TRẠNG THÁI', cStatus: 'Trạng thái', cStFinal: 'ĐÃ CHỐT', cStChanged: 'Đã chốt nhưng có {0} thay đổi sau khi chốt', cBy: 'Người chốt', cAt: 'Thời điểm', cNoteLbl: 'Ghi chú',
     actHint: 'Lịch sử thao tác chuẩn bị máy theo loại máy và theo chuyền, lấy từ thư mục data: đề xuất, quyết định của IE Tech, báo sai lệch, hoàn tất, chốt.',
-    aFrom: 'Từ ngày', aTo: 'Đến ngày', aAllPU: 'Mọi PU', aAllBy: 'Mọi người', aAllKind: 'Mọi hành động', aLinesPh: 'Chuyền: K | K,J | K05', aQPh: 'Mã hàng / nội dung', aExport: 'Xuất Excel',
+    aFrom: 'Từ ngày', aTo: 'Đến ngày', aAllPU: 'Mọi PU', aAllBy: 'Mọi người', aAllKind: 'Mọi hành động', aLinesPh: 'Chuyền: K | K,J | K05', aQPh: 'Mã hàng / nội dung', aExport: '⬇ Xuất Excel',
     aViewList: 'Chi tiết', aViewGroup: 'Theo loại máy', aViewLine: 'Theo chuyền', aAllGroups: 'Tất cả loại máy', aThTime: 'Thời gian', aThBy: 'Người', aThAct: 'Hành động', aThGroup: 'Loại máy', aThLine: 'Chuyền',
     aThStyle: 'Mã hàng', aThDetail: 'Chi tiết', aThEvents: 'Sự kiện', aThLast: 'Gần nhất', aShown: 'Hiển thị {0} / {1}', aNone: 'Không có hoạt động trong bộ lọc này.',
     qMc: '{0} máy', qBtn: 'Sửa số máy của mã đang chạy', qDlgTitle: 'Số máy của mã {0} đang chạy trên chuyền {1} (nhóm {2})', qDlgHint: 'Theo kế hoạch: {0} máy mỗi ngày. Số mới áp dụng cho mọi ngày chạy của mã này trong nhóm máy đang chọn.', qBad: 'Số máy không hợp lệ.', udBtn: 'Hủy quyết định (về chờ duyệt)', udConfirm: 'Hủy quyết định của IE Tech cho chuyền {0}, mã {1}? Dòng vẫn còn, quay về trạng thái chờ duyệt (ngày vào chuyền giữ nguyên).', ak_undo: 'Hủy quyết định', ak_qty: 'Đổi số máy mã đang chạy', aDetailQty2: 'Kế hoạch {0} → {1} máy', aDetailQtyReset: 'Về số máy theo kế hoạch ({0})',
@@ -932,7 +978,7 @@ var I18N = {
     dOpenEdit: 'Chỉnh số, ngày, mở layout', noPu: 'Chưa có PU (thiếu trong PU LIST)',
     tLayPick: 'Kết nối thư mục layout…', tLayOk: '✓ Thư mục layout: {0}', tGridHint: 'Bấm vào dòng chuẩn bị (màu vàng) để chỉnh số, số theo layout, ngày vào chuyền hoặc mở layout. ✔ = giữ, ✖ = bỏ.',
     dPrepQty: 'Số máy chuẩn bị', dLoad: 'Ngày vào chuyền', dHint: 'Chỉ nhập khi khác: số chuẩn bị đề xuất, số máy theo layout (khác CSDL sẽ tự báo IE Báo cáo máy; số này cũng được dùng cho mã đó trên chuyền từ ngày vào chuyền, không chỉ cho số máy chuẩn bị), ngày vào chuyền thực tế (áp dụng cho mọi loại máy của chuyền và mã này, ví dụ ZZM và ZZF).',
-    dSave: '✔ Lưu', dRemove: '✖ Bỏ chuẩn bị', dSame: 'Cùng layout (bỏ và ghi nhớ)', dOpenLay: '📄 Mở layout', dDownload: 'Tải file để mở bằng Excel',
+    dSave: '💾 Lưu', dRemove: '✖ Bỏ chuẩn bị', dSame: 'Cùng layout (bỏ và ghi nhớ)', dOpenLay: '📄 Mở layout', dDownload: 'Tải file để mở bằng Excel',
     dNoFile: 'Chưa có file layout cho mã hàng này trong lần quét.', dNeedLay: 'Kết nối thư mục layout trước.', dNotFound: 'Không tìm thấy file trong thư mục đã kết nối: {0}',
     dInfoTxt: 'Chuyền {0} · {1} → {2} · vào chuyền {3} · {4}: CSDL {5} máy, tỷ lệ {6}%, đề xuất {7}', tNoProposal: 'Chưa có đề xuất chuẩn bị cho nhóm máy này.',
     pgPuSum: '{0} — {1}', tAll: 'Tất cả PU',
@@ -966,7 +1012,7 @@ var I18N = {
     pgPU: 'PU', pgLine: 'Chuyền', pgStyle: 'Mã hàng', pgProd: 'Sản xuất', pgPrep: 'Chuẩn bị', pgTotal: 'Tổng sử dụng', pgAvail: 'Máy có sẵn', pgBal: 'Còn lại',
     pgPrepOf: '↳ chuẩn bị {0}', pgOnlyPrep: 'Chỉ hiện chuyền có chuẩn bị', pgSummary: '{1} dòng chuẩn bị · {2} chờ IE Tech · {3} bỏ tự động (cùng layout) · ngày thiếu: {4}',
     ps_PENDING: 'Chờ IE Tech', ps_KEPT: 'Đã giữ', ps_ADJUSTED: 'Đã chỉnh', ps_REMOVED: 'Đã bỏ', ps_AUTO_SKIP: 'Cùng layout — bỏ', pf_dateMoved: 'kế hoạch đổi ngày, kiểm tra lại', pf_qtyChanged: 'số máy thay đổi',
-    pSend: 'Gửi IE Tech duyệt chuẩn bị', pExport: 'Xuất Excel', pSent: 'Đã gửi {0} dòng chuẩn bị cho IE Tech (IE Tech mở công cụ này, chọn vai trò IE Tech).', pNeedLc: 'Cần kết nối thư mục data của Layout Check ở bước 1.',
+    pSend: 'Gửi IE Tech duyệt chuẩn bị', pExport: '⬇ Xuất Excel', pSent: 'Đã gửi {0} dòng chuẩn bị cho IE Tech (IE Tech mở công cụ này, chọn vai trò IE Tech).', pNeedLc: 'Cần kết nối thư mục data của Layout Check ở bước 1.',
     pExported: 'Đã xuất {0}.', pNone: 'không',
     n_mdbNotPasted: 'Đã duyệt trong IE Báo cáo máy ({0}, {1}) nhưng database chưa có — kiểm tra đã dán vào Table1 chưa',
     n_waitRecheck: 'Layout Check: CSDL đã khớp sau lần Không đạt ({0}, {1}) — chờ Nhân viên IE kiểm tra lại',
@@ -1023,7 +1069,7 @@ var I18N = {
     conflict: 'Nhiều layout khác nhau — chọn nguồn',
     optLayout: 'Layout', optCosting: 'Costing {0}', optKeep: 'Giữ dữ liệu hiện tại ({0})', optNone: 'Không thêm',
     blockedOpt: '⚠ bị chặn',
-    selected: 'Đã chọn {0} thay đổi', fixes: '{0} dòng trùng sẽ được xóa', save: 'Lưu MACHINE DATABASE',
+    selected: 'Đã chọn {0} thay đổi', fixes: '{0} dòng trùng sẽ được xóa', save: '💾 Lưu MACHINE DATABASE',
     saved: 'Đã lưu {0}: {1} thay đổi, {2} dòng database.',
     nextSteps: 'Bước tiếp theo: mở MC Report, dán sheet MACHINE DATABASE của file vừa lưu vào bảng Table1 (thay toàn bộ), rồi Refresh All. Lưu file này để lần sau chọn làm "file đã lưu lần trước".',
     showing: 'Hiển thị {0} / {1}', rows: '{0} dòng',
@@ -1066,7 +1112,7 @@ var I18N = {
     poolByPu: 'By PU (production / prep of every machine group)', poolPuTotal: 'total of the pooled groups',
     tDoneStale: 'completed at {0}, but the newer proposal of {1} has {2} new or changed rows: review them and complete again', pDoneStale: 'newer proposal: {0} new / changed rows', pf_repeat: 'this style pair changes over several times: the decision applies to every time',
     noAvailNote: 'This proposal has no available-machine number for group {0} (sent by an older version, or MC STATUS has no row for it). IE Báo cáo máy: open the latest version and send the proposal again.', noAvailNote2: 'No available machines in the proposal for: {0}. IE Báo cáo máy: send the proposal again with the latest version (or check MC STATUS).',
-    tabLike: 'Similar layouts', lkTitle: 'Styles with similar layouts', lkNote: 'Match = the same layout file (result of the layout scan of IE Báo cáo máy) or IE Tech confirmed "same layout" while reviewing a changeover. Potential Match = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 and VSS26-00133-2302): a high chance of being similar, not confirmed. Compatible = the operation tables of the two layouts (actions, machine types, specs noted in the remarks such as needle gap and elastic width, size, order) score at least 70%; the product type in the style name is used as a factor (see the Operation match tab). This is only a list to read and export to Excel; IE Tech has nothing to do here.', lkNoScan: 'No layout scan loaded: only Potential Match by style name can be listed.', lkNoPlan: 'No Master plan loaded: no line / first-day columns and no plan filter.', lkKpiMatch: 'Match groups ({0} styles)', lkKpiPot: 'Potential Match groups ({0} styles)', lkAll: 'All', lkInPlan: 'Only groups with a style in the plan', lkSearch: 'Search style / file / 14 characters…', lkColLevel: 'Level', lkColKey: '14 characters / group', lkColFirst: 'First day in plan', lkColFiles: 'Layout files', lkColType: 'Type · OBD', lkColSrc: 'Source', lkColConf: 'Confirmed by IE Tech', lkGroupOf: '{0} styles', lkNone: 'No group.', lkSrc_FILE: 'Same layout file', lkSrc_IETECH: 'IE Tech confirmed', lkExport: 'Export Excel',
+    tabLike: 'Similar layouts', lkTitle: 'Styles with similar layouts', lkNote: 'Match = the same layout file (result of the layout scan of IE Báo cáo máy) or IE Tech confirmed "same layout" while reviewing a changeover. Potential Match = the first 14 characters of the style name are equal (e.g. VSS26-00133-2301 and VSS26-00133-2302): a high chance of being similar, not confirmed. Compatible = the operation tables of the two layouts (actions, machine types, specs noted in the remarks such as needle gap and elastic width, size, order) score at least 70%; the product type in the style name is used as a factor (see the Operation match tab). This is only a list to read and export to Excel; IE Tech has nothing to do here.', lkNoScan: 'No layout scan loaded: only Potential Match by style name can be listed.', lkNoPlan: 'No Master plan loaded: no line / first-day columns and no plan filter.', lkKpiMatch: 'Match groups ({0} styles)', lkKpiPot: 'Potential Match groups ({0} styles)', lkAll: 'All', lkInPlan: 'Only groups with a style in the plan', lkSearch: 'Search style / file / 14 characters…', lkColLevel: 'Level', lkColKey: '14 characters / group', lkColFirst: 'First day in plan', lkColFiles: 'Layout files', lkColType: 'Type · OBD', lkColSrc: 'Source', lkColConf: 'Confirmed by IE Tech', lkGroupOf: '{0} styles', lkNone: 'No group.', lkSrc_FILE: 'Same layout file', lkSrc_IETECH: 'IE Tech confirmed', lkExport: '⬇ Export Excel',
     dSimTitle: 'Similar layouts (Match / Potential Match)', dSimNote: 'A reference, nothing to do. From the layout scan of IE Báo cáo máy, the "Same layout" confirmations of IE Tech and the style names of the proposal (first 14 characters equal = Potential Match). Click a file name to view the layout.', dSimNoScan: 'IE Báo cáo máy has not saved a layout scan: only Potential Match by style name.', dSimNone: 'No similar style found for this changeover.', dSimCur: 'style of this row',
     lkKpiCom: 'Compatible groups ({0} styles)', lkPct: 'Compatible: operation score from', lkNoDb: 'No MACHINE DATABASE loaded: Compatible (machine match) cannot be checked.', lkColMach: 'Machine match / differences', lkAnchor: 'anchor style of the group', lkMore: '{0} more styles', lvMATCH: 'Match', lvPOTENTIAL: 'Potential Match', lvCOMPATIBLE: 'Compatible',
     lkShow: 'Show the list', lkHide: 'Hide the list',
@@ -1075,22 +1121,22 @@ var I18N = {
     gtEMPTY: 'Empty', gtDays: 'days', gtAllPu: 'All PUs',
     tabPlan: 'Plan', gtTitle: 'Plan by line', gtNote: 'One row per line, one column per working day. The style name only shows on the day the style loads (the next days stay empty). Label by the layout of the style it replaces: Match layout = Not change (green), Potential match (first 14 characters equal) = Repeat (blue), Compatible (operation tables reach the threshold) = Easy (orange), otherwise = New (pink). The style already running on the first plan day has no label. Working days with no style set up (after the first style of the line) are red = Empty. Under the board: new styles loading and empty line-days per day, for all PUs and for each PU.', gtNeed: 'Load the MC Report and the Master plan (Data tab) to see the plan.', gtFrom: 'From', gtWeeks: 'Weeks', gtSearch: 'Search line / style…', gtNC: 'Not change', gtEASY: 'Easy', gtNEW: 'New', gtRun: 'running', gtLoad: 'loads {0}', gtPrev: 'previous: {0}', gtSum: 'New styles loading per day', gtTotal: 'Total',
     idleRow: 'Empty (Not Set up)', idleEstRow: 'Of which estimated quantity (total {0} machine-days)', idleEstQty: 'estimated total (all machine groups) {0} machine-days', idleEstTip: 'Estimated day (Advance B)', idleK_gap: 'Between two styles', idleK_lead: 'Start of the plan', idleK_trail: 'End of the plan',
-    idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
+    idleTitle: 'Empty line periods (Not Set up)', idleSummary: '{0} periods, {1} estimated', idleExport: '⬇ Export Excel', idleFrom: 'From', idleTo: 'To', idleN: 'Working days', idleKind: 'Kind', idleBefore: 'Style before', idleAfter: 'Style after', idleHow: 'How counted', idlePer: 'Machines / day',
     idleSrcB: 'Advance B: machines of the next style', idleSrcA: 'Next style has no data: previous style dragged', idleSrcDrag: 'Last style dragged to the end of the plan', idleNoLead: 'Start of the plan: ignored', idleNoLong: 'Longer than {0} days: not filled, Planning decides', idleNoOff: 'Not estimated (switched off)', idleNone: 'No empty periods.', idleAllPU: 'All PUs',
     tFillNote: 'Includes the estimate for the empty days (Advance B, up to {0} working days). Red numbers on the "Empty (Not Set up)" row are estimates.',
     pcPct: 'Prep % by day (D-1, D-2, …)', pcPctTip: 'Share of the prep machines on each day before loading: D-1, D-2, D-3… for example 100, 70, 30. More days than percentages use the last percentage.', dPctLbl: '% by day',
     busyData: 'Loading data…', busyExcel: 'Reading the Excel file…', busyScan: 'Scanning layouts…', busyXl: 'Creating the Excel file…', busySend: 'Sending the proposal…', busyPrep: 'Calculating machine demand…',
-    poolFollow: 'pools set by the Consolidator (view only; you can still build your own)', poolFromCons: 'Consolidator', poolXl: '⬇ Excel', poolStep1: 'Choose the machine types that can replace each other (number = borrowing order)', poolSearch: 'Search machine type…', poolSelected: 'Selected', poolStep2: 'Which machine type may borrow spare machines from which', poolAllPairs: 'All pairs', poolNoPairs: 'None', poolOrderHint: 'Click a machine type to switch it on / off. The borrowing order follows the numbers of step ①.', poolBorrow: '{0} short → borrows spare machines from:', poolSent: '{0} pool(s) that are on were sent with it', poolLost: 'IE Tech sees a pool only when all its machine types are opened in detail, missing: {0}', poolShortRow: 'short', poolSpareRow: 'spare', poolBtn: '🔗 Combine machine types', poolTitle: 'Combine machine types that can replace each other', poolIntro: 'Choose the machine types that can replace each other (for example a zigzag with trimmer and a normal zigzag). Spare machines of one type cover the shortage of another: 1 machine = 1 machine, the extra SAM is not counted yet. Every machine type is still shown separately; a pool is shown only when you switch it on.',
+    poolFollow: 'pools set by the Consolidator (view only; you can still build your own)', poolFromCons: 'Consolidator', poolXl: '⬇ Export Excel', poolStep1: 'Choose the machine types that can replace each other (number = borrowing order)', poolSearch: 'Search machine type…', poolSelected: 'Selected', poolStep2: 'Which machine type may borrow spare machines from which', poolAllPairs: 'All pairs', poolNoPairs: 'None', poolOrderHint: 'Click a machine type to switch it on / off. The borrowing order follows the numbers of step ①.', poolBorrow: '{0} short → borrows spare machines from:', poolSent: '{0} pool(s) that are on were sent with it', poolLost: 'IE Tech sees a pool only when all its machine types are opened in detail, missing: {0}', poolShortRow: 'short', poolSpareRow: 'spare', poolBtn: '🔗 Combine machine types', poolTitle: 'Combine machine types that can replace each other', poolIntro: 'Choose the machine types that can replace each other (for example a zigzag with trimmer and a normal zigzag). Spare machines of one type cover the shortage of another: 1 machine = 1 machine, the extra SAM is not counted yet. Every machine type is still shown separately; a pool is shown only when you switch it on.',
     poolMembers: 'Machine types in the pool', poolCoverCap: 'Who may replace whom: row = machine type that is short, column = machine type that lends spare machines (order left → right).', poolShort: 'Short ↓ / borrows from →', poolSave: 'Save and show', poolClose: 'Close', poolDelete: 'Delete pool', poolEdit: 'Edit', poolNeed2: 'Choose at least 2 machine types.', poolToggleTip: 'Click to show / hide the pool',
     poolRows: 'Machine type', poolNote: '1 machine = 1 machine; spare machines of one type cover the short type', poolDem: '{0}: demand (production + prep)', poolAvail: '{0}: machines available', poolBal: '{0}: remaining', poolTake: '{0} uses spare machines of {1}', poolAfter: '{0}: remaining after combining', poolTot: 'Total remaining (combined)', poolShortAfter: 'Still short after combining', poolMissing: 'No data of {0} on this screen yet.',
-    hdrRefresh: '🔄 Refresh', hdrRefreshNone: 'No file remembered yet. Choose the MC Report / Master plan in the Data tab first.', hdrRefreshDone: '✓ The chosen files were read again at {0}.',
+    hdrRefresh: '⟳ Refresh', hdrRefreshNone: 'No file remembered yet. Choose the MC Report / Master plan in the Data tab first.', hdrRefreshDone: '✓ The chosen files were read again at {0}.',
     errStrip: 'Page error (send this text to the IE team):',
     xlErr: 'Could not export the Excel file: {0}',
     srcXl: '⬇ Export Excel',
     rsExpAll: 'Show all styles', rsCollapse: 'Hide styles', rsLoadsOn: 'loads {0}', rsPrepOf: 'prepare {0}', rsPuxTip: 'Click to show / hide the lines and styles of the PU',
     rsAtAREA: 'Take back from area', rsFArea: 'Area (machines held)', rsErrArea: 'Choose an area and a quantity not above the machines the area holds.', rsAreaHdr: 'Areas holding machines (already taken off "Available")', rsAreaTake: 'Take back',
     rsCardPUs: 'Shortage by PU (machines used on the worst day {0}) — click a PU for details', rsPuUse: 'Machines the PU uses on the worst day', rsPuLines: 'Lines and styles of the PU on {0}', rsPuLine: 'Line', thStyleLbl: 'Style', rsPuDays: 'Machines the PU uses on each short day',
-    homeLink: 'Home', rzHint: 'Drag to resize the column; double-click to reset', eDlgTitle: 'End date of the running style {0} on line {1}', eDlgHint: 'Per plan: {0}. Pick a date on the calendar and press Save, or press "Per plan" to use the plan date.', eSave: 'Save', ePlan: 'Per plan', eCancel: 'Cancel', pickFilesRem: 'Choose Excel files… (remembered)', remFiles: 'Excel files',
+    homeLink: '🏠 Home', rzHint: 'Drag to resize the column; double-click to reset', eDlgTitle: 'End date of the running style {0} on line {1}', eDlgHint: 'Per plan: {0}. Pick a date on the calendar and press Save, or press "Per plan" to use the plan date.', eSave: '💾 Save', ePlan: 'Per plan', eCancel: 'Cancel', pickFilesRem: 'Choose Excel files… (remembered)', remFiles: 'Excel files',
     rsApplied: 'Already in the plan',
     rsActDelayDet: '{0} on line {1}: loading {2} → {3} (+{4} working days)', rsActDelayDet0: '{0} on line {1} (+{2} working days)',
     rsPrevIdle: 'Type or choose to see the result at once.',
@@ -1107,7 +1153,7 @@ var I18N = {
     rsActDelayTxt: 'Delay {0} on line {1} by {2} working days',
     rsCardTitle: 'Summary of the actions against the shortage', rsCardWait: '{0} Planned actions left: confirm or cancel them all to create the summary.', rsCardNone: 'No action confirmed yet.', rsCardHint: 'Created when every action is confirmed. Machine groups and PUs without actions say "IE check further" when still short.',
     rsCardByG: 'By machine group', rsCardByPU: 'By PU', rsCThInit: 'Initial shortage', rsCThActs: 'Confirmed actions', rsCThAfter: 'Left after actions', rsCThConc: 'Conclusion', rsCThPU: 'PU', rsCThRel: 'Uses machines of short groups (worst day)',
-    rsConcEnough: 'Enough after actions', rsConcNoNeed: 'Enough, no action needed', rsConcMore: 'IE check further', rsConcMoreLeft: 'Still short -{0}: IE check further', rsConcActs: 'Has actions', rsCNoActPU: 'No action', rsExport: 'Export Excel',
+    rsConcEnough: 'Enough after actions', rsConcNoNeed: 'Enough, no action needed', rsConcMore: 'IE check further', rsConcMoreLeft: 'Still short -{0}: IE check further', rsConcActs: 'Has actions', rsCNoActPU: 'No action', rsExport: '⬇ Export Excel',
     roleSup: 'Supervisor', tabResid: 'Machine Status', ak_action: 'Shortage action',
     rsTitle: 'Machine Status (after IE Tech review)', rsHint: 'Calculated from the latest proposal of the Consolidator and the IE Tech decisions (same numbers as the IE Tech grid). Choose machine groups and PUs, show only the short days or the whole plan. Actions (rent, buy, borrow, delay plan...) are recorded by the Consolidator and really change the numbers once confirmed.',
     rsSupHint: 'View only: choose the shared data folder to see the remaining shortage, the recorded actions and to try a plan delay.', rsConnected: 'Connected to folder {0}', rsNeedConn: 'Choose the data folder to view.', rsNoData: 'The data folder is not connected (Data tab, Layout Check section).',
@@ -1129,7 +1175,7 @@ var I18N = {
     n_keepChanged: 'The layout changed after {0} confirmed keeping the current data ({1}): the confirmation was cleared',
     eAsk: 'End date of the running style {0} on line {1} (dd/mm/yyyy). Per plan: {2}. Empty = per plan.', eEnd: 'ends {0}', eBtn: 'Edit the end date of the running style',
     pf_endSet: 'end date of the previous style set by IE Tech', ak_end: 'End date changed', aDetailEnd: 'ends {0} → {1}', aDetailEndReset: 'back to plan ({0})',
-    tabAct: 'Activity', cBtn: '🔒 Close report…', cTitle: 'Close the machine prep report', cRefresh: 'Refresh', cHide: 'Close', cDo: '🔒 Close report', cNotePh: 'Note when closing (optional)',
+    tabAct: 'Activity', cBtn: '🔒 Close report…', cTitle: 'Close the machine prep report', cRefresh: '⟳ Refresh', cHide: 'Close', cDo: '🔒 Close report', cNotePh: 'Note when closing (optional)',
     cHint: 'Check each PU, then close. Closing does not lock the data: if IE Tech changes something later, the tool shows "changes after closing".',
     cThPU: 'PU', cThRows: 'Prep rows', cThPend: 'Not reviewed', cThDec: 'Kept / Adjusted / Removed', cThDone: 'IE Tech completed', cThNotice: 'Open notices', cNoDone: 'Not completed', cPartial: '(part of the lines)',
     cLeft: '{0} not reviewed', cTotal: 'Total', cNotDoneN: '{0} PUs not completed', cOk: 'Everything is reviewed, no open notice.', cIssues: 'Left: {0} rows not reviewed · {1} open notices · {2} PUs not completed.',
@@ -1137,7 +1183,7 @@ var I18N = {
     cClosedInfo: 'Closed by {0} at {1} ({2} rows not reviewed, {3} open notices)', cChanged: ' · {0} changes after closing', cNeedName: 'Type your name in the Data tab before closing.',
     cStatusSheet: 'STATUS', cStatus: 'Status', cStFinal: 'CLOSED', cStChanged: 'Closed, but {0} changes after closing', cBy: 'Closed by', cAt: 'Time', cNoteLbl: 'Note',
     actHint: 'History of machine prep actions by machine group and line, read from the data folder: proposals, IE Tech decisions, notices, completions, closing.',
-    aFrom: 'From', aTo: 'To', aAllPU: 'All PUs', aAllBy: 'Everyone', aAllKind: 'All actions', aLinesPh: 'Lines: K | K,J | K05', aQPh: 'Style / text', aExport: 'Export Excel',
+    aFrom: 'From', aTo: 'To', aAllPU: 'All PUs', aAllBy: 'Everyone', aAllKind: 'All actions', aLinesPh: 'Lines: K | K,J | K05', aQPh: 'Style / text', aExport: '⬇ Export Excel',
     aViewList: 'Detail', aViewGroup: 'By machine group', aViewLine: 'By line', aAllGroups: 'All machine groups', aThTime: 'Time', aThBy: 'Person', aThAct: 'Action', aThGroup: 'Machine group', aThLine: 'Line',
     aThStyle: 'Style', aThDetail: 'Detail', aThEvents: 'Events', aThLast: 'Latest', aShown: 'Showing {0} / {1}', aNone: 'No activity for this filter.',
     qMc: '{0} machines', qBtn: 'Edit the machines of the running style', qDlgTitle: 'Machines of the running style {0} on line {1} (group {2})', qDlgHint: 'In the plan: {0} machines per day. The new number applies to every running day of this style in the selected machine group.', qBad: 'Invalid number of machines.', udBtn: 'Discard the decision (back to pending)', udConfirm: 'Discard the IE Tech decision for line {0}, style {1}? The row stays and goes back to pending (the loading date is kept).', ak_undo: 'Decision discarded', ak_qty: 'Machines of running style changed', aDetailQty2: 'Plan {0} → {1} machines', aDetailQtyReset: 'Back to the planned machines ({0})',
@@ -1166,7 +1212,7 @@ var I18N = {
     dOpenEdit: 'Edit quantity, date, open layout', noPu: 'No PU (missing in PU LIST)',
     tLayPick: 'Connect layout folder…', tLayOk: '✓ Layout folder: {0}', tGridHint: 'Click a prep row (yellow) to change the quantity, layout quantity, loading date or open the layout. ✔ = keep, ✖ = remove.',
     dPrepQty: 'Prep quantity', dLoad: 'Loading date', dHint: 'Only enter what differs: prep quantity, machines per layout (a difference from the database notifies the Consolidator; the number is also used for that style on the line from the loading day, not only for the prep), actual loading date (applies to every machine type of this line and style, for example ZZM and ZZF).',
-    dSave: '✔ Save', dRemove: '✖ Remove prep', dSame: 'Same layout (remove and remember)', dOpenLay: '📄 Open layout', dDownload: 'Download to open in Excel',
+    dSave: '💾 Save', dRemove: '✖ Remove prep', dSame: 'Same layout (remove and remember)', dOpenLay: '📄 Open layout', dDownload: 'Download to open in Excel',
     dNoFile: 'No layout file for this style in the scan.', dNeedLay: 'Connect the layout folder first.', dNotFound: 'File not found in the connected folder: {0}',
     dInfoTxt: 'Line {0} · {1} → {2} · loads {3} · {4}: DB {5} machines, ratio {6}%, proposed {7}', tNoProposal: 'No prep proposal for this machine group yet.',
     pgPuSum: '{0} — {1}', tAll: 'All PUs',
@@ -1200,7 +1246,7 @@ var I18N = {
     pgPU: 'PU', pgLine: 'Line', pgStyle: 'Style', pgProd: 'Production', pgPrep: 'Preparation', pgTotal: 'Total use', pgAvail: 'Available', pgBal: 'Balance',
     pgPrepOf: '↳ prep {0}', pgOnlyPrep: 'Only lines with prep', pgSummary: '{1} prep rows · {2} with IE Tech · {3} auto-skipped (same layout) · short days: {4}',
     ps_PENDING: 'With IE Tech', ps_KEPT: 'Kept', ps_ADJUSTED: 'Adjusted', ps_REMOVED: 'Removed', ps_AUTO_SKIP: 'Same layout — skipped', pf_dateMoved: 'plan changed the date, re-check', pf_qtyChanged: 'machine qty changed',
-    pSend: 'Send prep to IE Tech', pExport: 'Export Excel', pSent: '{0} prep rows sent to IE Tech (IE Tech opens this tool and picks the IE Tech role).', pNeedLc: 'Connect the Layout Check data folder in step 1.',
+    pSend: 'Send prep to IE Tech', pExport: '⬇ Export Excel', pSent: '{0} prep rows sent to IE Tech (IE Tech opens this tool and picks the IE Tech role).', pNeedLc: 'Connect the Layout Check data folder in step 1.',
     pExported: 'Exported {0}.', pNone: 'none',
     n_mdbNotPasted: 'Approved in the Consolidator tool ({0}, {1}) but not in the database — check the export was pasted into Table1',
     n_waitRecheck: 'Layout Check: database matches after the Fail ({0}, {1}) — waiting for the IE re-check',
@@ -1257,7 +1303,7 @@ var I18N = {
     conflict: 'Layouts disagree — choose the source',
     optLayout: 'Layout', optCosting: 'Costing {0}', optKeep: 'Keep current ({0})', optNone: 'Do not add',
     blockedOpt: '⚠ blocked',
-    selected: '{0} changes selected', fixes: '{0} duplicates will be removed', save: 'Save MACHINE DATABASE',
+    selected: '{0} changes selected', fixes: '{0} duplicates will be removed', save: '💾 Save MACHINE DATABASE',
     saved: 'Saved {0}: {1} changes, {2} database rows.',
     nextSteps: 'Next: open the MC Report, paste the MACHINE DATABASE sheet of the saved file into Table1 (replace all), then Refresh All. Keep this file and choose it next time as "last saved file".',
     showing: 'Showing {0} of {1}', rows: '{0} rows',
@@ -3459,7 +3505,7 @@ function renderDetail() {
   });
   html += idleCardHtml();
   html += '<div id="pPool"></div>';
-  html += '<div class="row" style="margin-top:10px"><button class="primary" id="pSend">' + esc(t('pSend')) + '</button><button id="pExport">' + esc(t('pExport')) + '</button><span class="muted small" id="pMsg2"></span></div>';
+  html += '<div class="row" style="margin-top:10px"><button class="primary" id="pSend">' + esc(t('pSend')) + '</button><button class="bt-xl" id="pExport">' + esc(t('pExport')) + '</button><span class="muted small" id="pMsg2"></span></div>';
   $('pDetail').innerHTML = html;
   $('pOnly').onchange = function (e) { PS.onlyPrep = e.target.checked; renderDetail(); };
   poolMount($('pPool'), poolCtxPrep()); idleBind();
@@ -3662,7 +3708,7 @@ function idleCardHtml() {
   var tot = I.list.length, filled = I.list.filter(function (r) { return r.src !== 'none'; }).length, estQ = I.list.reduce(function (a, r) { return a + (r.src !== 'none' ? (r.perDay || 0) * r.n : 0); }, 0);
   var h = '<div class="gblock"><div class="row"><h3 style="margin:8px 0">' + esc(t('idleTitle')) + '</h3><span class="muted small">' + esc(t('idleSummary', [tot, filled]) + ' · ' + t('idleEstQty', [estQ])) + '</span><span style="margin-left:auto"></span>' +
     '<select id="pIdlePU"><option value="">' + esc(t('idleAllPU')) + '</option>' + Object.keys(pus).sort().map(function (p) { return '<option value="' + esc(p) + '"' + (p === sel ? ' selected' : '') + '>' + esc(puNameC(p)) + '</option>'; }).join('') + '</select>' +
-    '<button id="pIdleX">' + esc(t('idleExport')) + '</button></div>' +
+    '<button class="bt-xl" id="pIdleX">' + esc(t('idleExport')) + '</button></div>' +
     '<div class="tw" style="max-height:44vh"><table class="pg"><tr><th class="l">PU</th><th class="l">' + esc(t('pgLine')) + '</th><th>' + esc(t('idleFrom')) + '</th><th>' + esc(t('idleTo')) + '</th><th>' + esc(t('idleN')) + '</th><th class="l">' + esc(t('idleKind')) + '</th><th class="l">' + esc(t('idleBefore')) + '</th><th class="l">' + esc(t('idleAfter')) + '</th><th class="l">' + esc(t('idleHow')) + '</th><th>' + esc(t('idlePer')) + '</th></tr>';
   rows.slice(0, 400).forEach(function (r) {
     h += '<tr><td class="l">' + esc(puNameC(puOf(REF.pu || {}, r.line))) + '</td><td class="l"><b>' + esc(r.line) + '</b></td><td>' + pDay(r.from, true) + '</td><td>' + pDay(r.to, true) + '</td><td>' + r.n + '</td><td class="l">' + esc(t('idleK_' + r.kind)) + '</td><td class="l">' + esc(r.A.join(' + ')) + '</td><td class="l">' + esc(r.B.join(' + ')) + '</td><td class="l' + (r.src === 'none' ? ' muted' : '') + '">' + esc(idleHow(r)) + '</td><td>' + (r.perDay || '') + '</td></tr>';
@@ -4027,7 +4073,7 @@ function tBatchHtml(mine) {
   var h = '<div class="card" id="tBatch" data-norz="1" style="margin:0 0 8px"><div class="row"><b>' + esc(t('bTitle')) + '</b><span class="muted small">' + esc(t('bHint')) + '</span></div>';
   TS.blocks.forEach(function (b, i) {
     var id = b.id === 'same' ? 'same' : 'pair:' + b.key, n = b.rows.length, head = b.id === 'same' ? t('bSame', [n]) : t('bPair', [b.from, b.to, n]);
-    h += '<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row"><b>' + esc(head) + '</b>' + (b.id === 'same' ? '<button class="primary" data-ba="same" data-bi="' + i + '">' + esc(t('bDoSame', [n])) + '</button>' : '<button class="primary" data-ba="keep" data-bi="' + i + '">' + esc(t('bDoKeep', [n])) + '</button><button data-ba="remove" data-bi="' + i + '">' + esc(t('bDoRemove', [n])) + '</button>') + '</div>' +
+    h += '<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row"><b>' + esc(head) + '</b>' + (b.id === 'same' ? '<button class="primary" data-ba="same" data-bi="' + i + '">' + esc(t('bDoSame', [n])) + '</button>' : '<button class="primary" data-ba="keep" data-bi="' + i + '">' + esc(t('bDoKeep', [n])) + '</button><button class="bt-bad" data-ba="remove" data-bi="' + i + '">' + esc(t('bDoRemove', [n])) + '</button>') + '</div>' +
       '<details data-bo="' + esc(id) + '"' + (TS.batchOpen[id] ? ' open' : '') + '><summary class="muted small">' + esc(t('bShow', [n])) + (b.id === 'same' && b.files.length ? ' · ' + esc(b.files.join(' · ')) : '') + '</summary><div class="muted small" style="margin:4px 0">' + esc(t('bOpenHint')) + '</div>' +
       '<table class="pg"><tr><th class="l">' + esc(t('pgLine')) + '</th><th class="l">' + esc(t('bThPair')) + '</th><th>' + esc(t('bThQty')) + '</th><th>' + esc(t('bThLoad')) + '</th><th></th></tr>' +
       b.rows.map(function (x) { return '<tr><td class="l">' + esc(x.line) + '</td><td class="l">' + esc(x.from + ' \u2192 ' + x.to) + '</td><td>' + x.prep + '</td><td>' + esc(d2(x.loadActual || x.load)) + '</td><td><button class="qa" data-qe="' + esc(x.key) + '" title="' + esc(t('dOpenEdit')) + '">\u270e</button></td></tr>'; }).join('') + '</table></details></div>';
@@ -4712,7 +4758,7 @@ function rsBlock(X, days, edit) {
   var panel = X.s.gap > 0, f = rsForm(X.g); if (panel) rsDefaults(X, f);
   var pv = panel && f.active ? rsPreview(X, f) : null;                         // instant result appears as soon as the panel is used
   var h = '<div data-rs-blk="' + esc(X.g) + '"><h4 style="margin:14px 0 4px">' + esc(X.g) + ' <span class="muted small">' + esc(t('rsRowAvail')) + ' ' + (X.M.avail == null ? '' : X.M.avail) + ' · ' + esc(t('rsThDays')) + ' ' + X.s.n + '/' + X.s.of + ' · ' + esc(t('rsThWorst')) + ' ' + (X.s.gap ? '−' + X.s.gap : '0') + '</span></h4>';
-  h += '<div class="row" style="margin:0 0 4px"><button class="qa" data-rs-ex="' + esc(X.g) + '">' + esc(t(RS.exp[X.g + '|*'] ? 'rsCollapse' : 'rsExpAll')) + '</button><button class="qa" data-rs-xt="' + esc(X.g) + '" style="margin-left:auto">⬇ ' + esc(t('rsExport')) + '</button></div>';
+  h += '<div class="row" style="margin:0 0 4px"><button class="qa" data-rs-ex="' + esc(X.g) + '">' + esc(t(RS.exp[X.g + '|*'] ? 'rsCollapse' : 'rsExpAll')) + '</button><button class="bt-xl qa" data-rs-xt="' + esc(X.g) + '" style="margin-left:auto">' + esc(t('rsExport')) + '</button></div>';
   h += '<div class="tw" data-rs-tbl="' + esc(X.g) + '" style="max-height:60vh">' + rsTableInner(X, days, edit, pv) + '</div>';
   if (panel) h += '<div class="rsp" data-rs-panel="' + esc(X.g) + '">' + rsPanelHtml(X, edit) + '</div>';
   return h + '</div>';
@@ -4781,7 +4827,7 @@ function rsCardHtml() {
   if (!D.conf) return h + '</div><div class="muted small" style="margin-top:6px">' + esc(t('rsCardNone')) + '</div>';
   if (D.planned) return h + '</div><div class="muted small" style="margin-top:6px">' + esc(t('rsCardWait', [D.planned])) + '</div>';
   var okN = D.groups.filter(function (r) { return !r.more; }).length, moreN = D.groups.length - okN, before = D.groups.reduce(function (s, r) { return s + r.init.sum; }, 0), after = D.groups.reduce(function (s, r) { return s + r.left.sum; }, 0);
-  h += '<span class="muted small">' + esc(t('rsCardMade', [String(D.last).slice(0, 16).replace('T', ' '), D.by.join(', ')])) + '</span><button data-rs-export="1" style="margin-left:auto">' + esc(t('rsExport')) + '</button></div>';
+  h += '<span class="muted small">' + esc(t('rsCardMade', [String(D.last).slice(0, 16).replace('T', ' '), D.by.join(', ')])) + '</span><button class="bt-xl" data-rs-export="1" style="margin-left:auto">' + esc(t('rsExport')) + '</button></div>';
   var kpi = function (cls, big, lab) { return '<div class="sc-kpi ' + cls + '"><b>' + big + '</b><span>' + esc(lab) + '</span></div>'; };
   h += '<div class="sc-kpis">' + kpi('ok', okN + ' / ' + D.groups.length, t('rsKpiOk')) + kpi(moreN ? 'bad' : 'ok', moreN, t('rsKpiMore')) + kpi('', D.conf, t('rsKpiActs')) + kpi(after < before ? 'ok' : 'bad', before + ' → ' + after, t('rsKpiDays')) + '</div>';
   h += '<h4 class="sc-h">' + esc(t('rsCardByG')) + '</h4><div class="sc-grid" data-rs-card="g">' + D.groups.map(function (r) {
@@ -5023,7 +5069,7 @@ function poolRowsOf(def, ctx) {
 function poolBlock(e, ctx) {
   var def = e.def, P = poolRowsOf(def, ctx), tag = e.follow ? ' <span class="tag t-info">' + esc(t('poolFromCons')) + '</span>' : '';
   var head = '<div class="row"><h3 style="margin:8px 0">🔗 ' + esc(poolName(def)) + tag + '</h3><span class="muted small">' + esc(t('poolNote')) + '</span><span style="margin-left:auto"></span>' +
-    (P.miss ? '' : '<button data-pool-xl="' + esc(e.sid) + '">' + esc(t('poolXl')) + '</button>') + (e.follow ? '' : '<button data-pool-edit="' + esc(def.id) + '">' + esc(t('poolEdit')) + '</button>') + '</div>';
+    (P.miss ? '' : '<button class="bt-xl" data-pool-xl="' + esc(e.sid) + '">' + esc(t('poolXl')) + '</button>') + (e.follow ? '' : '<button data-pool-edit="' + esc(def.id) + '">' + esc(t('poolEdit')) + '</button>') + '</div>';
   if (P.miss) return '<div class="gblock">' + head + '<div class="empty">' + esc(t('poolMissing', [P.miss.join(', ')])) + '</div></div>';
   var days = P.days, R = P.R, models = P.models, td = function (v, neg) { return '<td' + (neg && v < 0 ? ' class="neg"' : '') + '>' + v + '</td>'; };
   var row = function (lbl, f, cls, neg) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l" style="white-space:nowrap' + (cls === 'tot' ? ';font-weight:600' : '') + '">' + esc(lbl) + '</td>' + days.map(function (d) { return td(f(d), neg); }).join('') + '</tr>'; };
@@ -5068,7 +5114,7 @@ function poolDialog(ctx, id) {
   var allPairs = function () { cover = {}; mem.forEach(function (a) { cover[a] = mem.filter(function (b) { return b !== a; }); }); };
   function draw() {
     var shown = groups.filter(function (g) { return !q || g.toUpperCase().indexOf(q.toUpperCase()) >= 0 || mem.indexOf(g) >= 0; });
-    var h = '<div class="box"><div class="hd"><b style="font-size:16px">' + esc(t('poolTitle')) + '</b><button id="pdX" style="margin-left:auto">✕</button></div><div class="bd">' +
+    var h = '<div class="box"><div class="hd"><b style="font-size:16px">' + esc(t('poolTitle')) + '</b><button class="bt-x" id="pdX" style="margin-left:auto">✕</button></div><div class="bd">' +
       '<p class="muted small" style="margin:0 0 4px">' + esc(t('poolIntro')) + '</p>' +
       '<h4>① ' + esc(t('poolStep1')) + '</h4><div class="row" style="margin-bottom:6px"><input type="text" id="pdQ" placeholder="' + esc(t('poolSearch')) + '" value="' + esc(q) + '" style="min-width:200px"><span class="muted small">' + esc(t('poolSelected')) + ': <b>' + (mem.length ? esc(mem.join(' → ')) : '—') + '</b></span></div>' +
       '<div class="scroll"><div class="pchips">' + shown.map(function (g) { var i = mem.indexOf(g); return '<button class="pchip' + (i >= 0 ? ' on' : '') + '" data-pd-g="' + esc(g) + '">' + (i >= 0 ? '<span class="n">' + (i + 1) + '</span>' : '') + esc(g) + '</button>'; }).join('') + '</div></div>';
@@ -5078,7 +5124,7 @@ function poolDialog(ctx, id) {
         h += '<div class="lend"><b>' + esc(t('poolBorrow', [g])) + '</b><div class="pchips">' + mem.filter(function (c) { return c !== g; }).map(function (c) { return '<button class="pchip' + ((cover[g] || []).indexOf(c) >= 0 ? ' on' : '') + '" data-pd-c="' + esc(g) + '|' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div></div>';
       });
     }
-    h += '</div><div class="ft"><button class="primary" id="pdSave">' + esc(t('poolSave')) + '</button><button id="pdClose">' + esc(t('poolClose')) + '</button>' + (cur ? '<button id="pdDel" style="margin-left:auto">' + esc(t('poolDelete')) + '</button>' : '') + '<span class="muted small" id="pdMsg" style="margin-left:8px"></span></div></div>';
+    h += '</div><div class="ft"><button class="primary" id="pdSave">' + esc(t('poolSave')) + '</button><button id="pdClose">' + esc(t('poolClose')) + '</button>' + (cur ? '<button class="bt-bad" id="pdDel" style="margin-left:auto">' + esc(t('poolDelete')) + '</button>' : '') + '<span class="muted small" id="pdMsg" style="margin-left:8px"></span></div></div>';
     el.innerHTML = h;
     el.querySelector('#pdX').onclick = el.querySelector('#pdClose').onclick = function () { el.remove(); };
     var qi = el.querySelector('#pdQ'); qi.oninput = function () { q = qi.value; var pos = qi.selectionStart; draw(); var n = el.querySelector('#pdQ'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -5311,7 +5357,7 @@ function lkRender(ctx) {
   ctx = ctx || LKC; if (!ctx) return; LKC = ctx; var host = ctx.host; if (!host) return;
   var all = lkRows(ctx), rows = lkFilter(all, ctx), g = function (L, rs) { return rs.filter(function (r) { return r.level === L && r.firstRow; }).length; }, st = function (L, rs) { return rs.filter(function (r) { return r.level === L; }).length; };
   var nFiles = ctx.files().filter(function (f) { return f.status === 'OK'; }).length, pus = {}; all.forEach(function (r) { lkPuOf(r, ctx).forEach(function (p) { pus[p] = 1; }); });
-  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('lkTitle')) + '</h3><span style="margin-left:auto"></span><button class="lkX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('lkTitle')) + '</h3><span style="margin-left:auto"></span><button class="bt-xl lkX">' + esc(t('lkExport')) + '</button></div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + esc(t('lkNote')) + '</div>' +
     (nFiles ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoScan')) + '</div>') + (ctx.hasPlan ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoPlan')) + '</div>') + (!nFiles || ctx.files().some(function (f) { return (f.units || []).some(function (u) { return u.op && u.op.n; }); }) ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoOps')) + '</div>') +
     '<div class="views" style="margin:6px 0"><button class="v-same" disabled style="opacity:1;cursor:default"><b>' + g('MATCH', all) + '</b>' + esc(t('lkKpiMatch', [st('MATCH', all)])) + '</button><button class="v-issues" disabled style="opacity:1;cursor:default"><b>' + g('POTENTIAL', all) + '</b>' + esc(t('lkKpiPot', [st('POTENTIAL', all)])) + '</button><button class="v-checked" disabled style="opacity:1;cursor:default"><b>' + g('COMPATIBLE', all) + '</b>' + esc(t('lkKpiCom', [st('COMPATIBLE', all)])) + '</button></div>' +
@@ -5392,7 +5438,7 @@ function gtRender() {
   var X = D.X, n = X.days.length, labelW = 170, cw = Math.max(24, Math.floor(((host.clientWidth || 1300) - labelW - 40) / Math.max(n, 1))), q = (GT.q || '').trim().toUpperCase();
   var pus = {}; Object.keys(X.lines).forEach(function (l) { pus[puOf(REF.pu || {}, l)] = 1; });
   var puList = Object.keys(pus).sort(function (a, b) { return (a === '?') - (b === '?') || a.localeCompare(b); });
-  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('gtTitle')) + '</h3><span style="margin-left:auto"></span><button class="gtX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('gtTitle')) + '</h3><span style="margin-left:auto"></span><button class="bt-xl gtX">' + esc(t('lkExport')) + '</button></div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + esc(t('gtNote')) + '</div>' +
     '<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><label class="small">' + esc(t('gtFrom')) + ' <input type="date" class="gtFrom" value="' + gtIso(D.R.from) + '"></label>' +
     '<label class="small">' + esc(t('gtWeeks')) + ' <select class="gtWeeks">' + [2, 4, 6, 8].map(function (w) { return '<option value="' + w + '"' + (w === GT.weeks ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></label>' +
@@ -5522,7 +5568,7 @@ function opxRender() {
   var host = $('opxC'); if (!host) return; var D = opxData(), W = opWeights(), thr = LK.pct / 100;
   var nOps = D.keys.length, selKey = OPX.sel && D.S[OPX.sel] ? OPX.sel : '', puL = function (k) { var p = D.plan[k]; return p ? p.lines.map(function (l) { return puOf(REF.pu || {}, l); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') : ''; };
   var lbl = { action: t('opxAct'), machine: t('opxMach'), spec: t('opxSpec'), size: t('opxSize'), order: t('opxOrder') };
-  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('opxTitle')) + '</h3><span style="margin-left:auto"></span><button class="opxX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('opxTitle')) + '</h3><span style="margin-left:auto"></span><button class="bt-xl opxX">' + esc(t('lkExport')) + '</button></div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + esc(t('opxNote')) + '</div>' +
     (D.nFiles ? '' : '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoScan')) + '</div>') + (D.nFiles && !nOps ? '<div class="st-bad small" style="margin:4px 0">⚠ ' + esc(t('lkNoOps')) + '</div>' : '') +
     '<div class="muted small">' + esc(t('opxCount', [nOps, D.nFiles])) + '</div>' +
@@ -5641,7 +5687,7 @@ function chgRender() {
   var rows = chgRows(), wks = chgWeekList(rows), pus = {}; rows.forEach(function (r) { pus[r.pu] = 1; }); var pl = Object.keys(pus).sort(function (a, b) { return (a === '?') - (b === '?') || a.localeCompare(b); });
   var by = {}; rows.forEach(function (r) { var o = by[r.week + '|' + r.pu] = by[r.week + '|' + r.pu] || { n: 0, nw: 0, up: 0 }; o.n++; if (r.kind === 'NEW') o.nw++; else o.up++; });
   var cell = function (o) { return o ? '<b>' + o.n + '</b><div class="muted small">' + o.nw + ' ' + esc(t('dlogNew')) + ' · ' + o.up + ' ' + esc(t('dlogUpd')) + '</div>' : '<span class="muted">–</span>'; };
-  var h = '<div class="row"><h3 style="margin:4px 0">' + esc(t('dlogTitle')) + '</h3><span style="margin-left:auto"></span><label class="small">' + esc(t('gtWeeks')) + ' <select class="dlogW">' + [4, 8, 13, 26].map(function (w) { return '<option value="' + w + '"' + (w === CHG.weeks ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></label> <button class="dlogX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+  var h = '<div class="row"><h3 style="margin:4px 0">' + esc(t('dlogTitle')) + '</h3><span style="margin-left:auto"></span><label class="small">' + esc(t('gtWeeks')) + ' <select class="dlogW">' + [4, 8, 13, 26].map(function (w) { return '<option value="' + w + '"' + (w === CHG.weeks ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></label> <button class="bt-xl dlogX">' + esc(t('lkExport')) + '</button></div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + esc(t('dlogNote')) + '</div>';
   if (!rows.length) { host.innerHTML = h + '<div class="empty">' + esc(t('dlogNone')) + '</div>'; chgBind(host); return; }
   h += '<div class="tw"><table class="pg"><tr><th class="l">' + esc(t('dlogWeek')) + '</th>' + pl.map(function (p) { return '<th>' + esc(puLbl(p)) + '</th>'; }).join('') + '<th>' + esc(t('gtTotal')) + '</th></tr>' +
@@ -5736,7 +5782,7 @@ async function pbiExport() {
 }
 function pbiRender() {
   var h = $('pbiC'); if (!h) return;
-  h.innerHTML = '<h3>' + esc(t('pbiTitle')) + '</h3><div class="muted small">' + esc(t('pbiNote')) + '</div><div class="row" style="margin:8px 0"><button class="pri" id="pbiGo">' + esc(t('pbiBtn')) + '</button><span class="muted" id="pbiNote">' +
+  h.innerHTML = '<h3>' + esc(t('pbiTitle')) + '</h3><div class="muted small">' + esc(t('pbiNote')) + '</div><div class="row" style="margin:8px 0"><button class="primary" id="pbiGo">' + esc(t('pbiBtn')) + '</button><span class="muted" id="pbiNote">' +
     (PBI.last ? esc(t('pbiDone') + ' ' + PBI.last.sum.join(' · ')) : '') + '</span></div>';
   $('pbiGo').onclick = function () { window.pbiExport().catch(function (e) { $('pbiNote').textContent = e.message; }); };
 }

@@ -92,7 +92,7 @@ function renderProps(){
     if(bb)h+='<div class="kv"><span>'+esc(t('pdf_size'))+'</span><b>'+fmt(bb.x1-bb.x0)+' × '+fmt(bb.y1-bb.y0)+' × '+fmt(bb.z1-Math.min(0,bb.z0))+' mm</b></div><div class="kv"><span>'+esc(t('pdf_weight'))+'</span><b>'+wtText(totals(realParts(ST.parts)))+'</b></div>';
     if(ST.parts.length)h+='<div class="btns"><button data-lkall="1">'+esc(t('lk_all'))+'</button><button data-lkall="0">'+esc(t('lk_none'))+'</button></div>';
     h+='<h3>'+esc(t('rl_title'))+'</h3><div class="tip">'+esc(t('rl_tip'))+'</div>';
-    (ST.meas||[]).forEach(function(m,k){h+='<div class="kv"><span>'+(k+1)+'. ΔX '+fmt(Math.abs(m.b[0]-m.a[0]))+' · ΔY '+fmt(Math.abs(m.b[1]-m.a[1]))+' · ΔZ '+fmt(Math.abs(m.b[2]-m.a[2]))+'</span><b>'+fmt(measLen(m))+' mm <button class="x" data-delm="'+k+'" title="'+esc(t('b_del'))+'">✕</button></b></div>';});
+    (ST.meas||[]).forEach(function(m,k){h+='<div class="kv"><span>'+(k+1)+'. ΔX '+fmt(Math.abs(m.b[0]-m.a[0]))+' · ΔY '+fmt(Math.abs(m.b[1]-m.a[1]))+' · ΔZ '+fmt(Math.abs(m.b[2]-m.a[2]))+'</span><b>'+fmt(measLen(m))+' mm <button class="bt-x x" data-delm="'+k+'" title="'+esc(t('b_del'))+'">✕</button></b></div>';});
     if((ST.meas||[]).length)h+='<div class="btns"><button data-clrm="1">'+esc(t('rl_clear'))+'</button></div>';
     h+='<h3>'+esc(t('ref_title'))+'</h3><label class="chk"><input type="checkbox" data-ref="on"'+(ST.ref.on?' checked':'')+'> '+esc(t('ref_on'))+'</label><div class="tip">'+esc(t('ref_tip'))+'</div>';
     if(ST.ref.on)h+='<div class="row2"><label class="f"><span>'+esc(t('ref_x'))+'</span><input type="number" data-ref="nx" value="'+ST.ref.nx+'"><i>mm</i></label><label class="f"><span>'+esc(t('ref_y'))+'</span><input type="number" data-ref="ny" value="'+ST.ref.ny+'"><i>mm</i></label></div>';
@@ -118,7 +118,7 @@ function renderProps(){
   if(p.kind==='plate'){
     h+='<h4>'+esc(t('f_holes'))+'</h4><div class="tip">'+esc(t('tip_holes'))+'</div>';
     (p.holes||[]).forEach(function(o,i){
-      h+='<div class="hole"><b>H'+(i+1)+'</b> <span>'+esc(t('h_'+o.t))+'</span><button class="x" data-del="'+i+'" title="'+esc(t('b_del'))+'">✕</button><div class="grid3">'+hf(i,'x',o.x,'X')+hf(i,'y',o.y,'Y')+
+      h+='<div class="hole"><b>H'+(i+1)+'</b> <span>'+esc(t('h_'+o.t))+'</span><button class="bt-x x" data-del="'+i+'" title="'+esc(t('b_del'))+'">✕</button><div class="grid3">'+hf(i,'x',o.x,'X')+hf(i,'y',o.y,'Y')+
         (o.t==='round'?hf(i,'a',o.a,'Ø'):hf(i,'a',o.a,o.t==='slot'?t('f_len'):t('f_w')))+(o.t==='round'?'':hf(i,'b',o.b,o.t==='slot'?t('f_wid'):t('f_hh')))+(o.t==='rect'?hf(i,'c',o.c||0,'R'):'')+'</div></div>';
     });
     h+='<div class="btns"><button data-addh="round">+ '+esc(t('h_round'))+'</button><button data-addh="slot">+ '+esc(t('h_slot'))+'</button><button data-addh="rect">+ '+esc(t('h_rect'))+'</button></div>';

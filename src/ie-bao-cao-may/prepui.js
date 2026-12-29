@@ -173,7 +173,7 @@ function renderDetail() {
   });
   html += idleCardHtml();
   html += '<div id="pPool"></div>';
-  html += '<div class="row" style="margin-top:10px"><button class="primary" id="pSend">' + esc(t('pSend')) + '</button><button id="pExport">' + esc(t('pExport')) + '</button><span class="muted small" id="pMsg2"></span></div>';
+  html += '<div class="row" style="margin-top:10px"><button class="primary" id="pSend">' + esc(t('pSend')) + '</button><button class="bt-xl" id="pExport">' + esc(t('pExport')) + '</button><span class="muted small" id="pMsg2"></span></div>';
   $('pDetail').innerHTML = html;
   $('pOnly').onchange = function (e) { PS.onlyPrep = e.target.checked; renderDetail(); };
   poolMount($('pPool'), poolCtxPrep()); idleBind();
@@ -376,7 +376,7 @@ function idleCardHtml() {
   var tot = I.list.length, filled = I.list.filter(function (r) { return r.src !== 'none'; }).length, estQ = I.list.reduce(function (a, r) { return a + (r.src !== 'none' ? (r.perDay || 0) * r.n : 0); }, 0);
   var h = '<div class="gblock"><div class="row"><h3 style="margin:8px 0">' + esc(t('idleTitle')) + '</h3><span class="muted small">' + esc(t('idleSummary', [tot, filled]) + ' · ' + t('idleEstQty', [estQ])) + '</span><span style="margin-left:auto"></span>' +
     '<select id="pIdlePU"><option value="">' + esc(t('idleAllPU')) + '</option>' + Object.keys(pus).sort().map(function (p) { return '<option value="' + esc(p) + '"' + (p === sel ? ' selected' : '') + '>' + esc(puNameC(p)) + '</option>'; }).join('') + '</select>' +
-    '<button id="pIdleX">' + esc(t('idleExport')) + '</button></div>' +
+    '<button class="bt-xl" id="pIdleX">' + esc(t('idleExport')) + '</button></div>' +
     '<div class="tw" style="max-height:44vh"><table class="pg"><tr><th class="l">PU</th><th class="l">' + esc(t('pgLine')) + '</th><th>' + esc(t('idleFrom')) + '</th><th>' + esc(t('idleTo')) + '</th><th>' + esc(t('idleN')) + '</th><th class="l">' + esc(t('idleKind')) + '</th><th class="l">' + esc(t('idleBefore')) + '</th><th class="l">' + esc(t('idleAfter')) + '</th><th class="l">' + esc(t('idleHow')) + '</th><th>' + esc(t('idlePer')) + '</th></tr>';
   rows.slice(0, 400).forEach(function (r) {
     h += '<tr><td class="l">' + esc(puNameC(puOf(REF.pu || {}, r.line))) + '</td><td class="l"><b>' + esc(r.line) + '</b></td><td>' + pDay(r.from, true) + '</td><td>' + pDay(r.to, true) + '</td><td>' + r.n + '</td><td class="l">' + esc(t('idleK_' + r.kind)) + '</td><td class="l">' + esc(r.A.join(' + ')) + '</td><td class="l">' + esc(r.B.join(' + ')) + '</td><td class="l' + (r.src === 'none' ? ' muted' : '') + '">' + esc(idleHow(r)) + '</td><td>' + (r.perDay || '') + '</td></tr>';

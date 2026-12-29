@@ -1012,7 +1012,7 @@
       leftActionHtml = `
         <input id="inDirectRevNote" value="${esc(rev ? rev.reviewNote : '')}" placeholder="Main PU remark (optional for approve, required for reject)…" style="flex:1;min-width:180px">
         <button id="btnDirectApprove" class="okbtn">${esc(t('btnApproveRev'))}</button>
-        ${(rev && rev.status === 'PENDING') ? `<button id="btnDirectReject" style="color:var(--bad);border-color:var(--bad)">${esc(t('btnRejectRev'))}</button>` : ''}`;
+        ${(rev && rev.status === 'PENDING') ? `<button class="bt-bad" id="btnDirectReject">${esc(t('btnRejectRev'))}</button>` : ''}`;
     } else {
       leftActionHtml = `
         <span class="small muted">${esc(t('targetMainPu'))}</span>
@@ -1025,8 +1025,8 @@
     html += `${revBanner}
       <div class="row" style="margin-top:12px;align-items:center">
         ${leftActionHtml}
-        <button id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
-        <button class="okbtn" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
+        <button class="bt-xl" id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
+        <button class="primary" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
       </div>
     </div>`;
 
@@ -1586,7 +1586,7 @@
           ${isUserMainPuFor(r.targetPu, '') ? `
             <input class="rev-note-in" data-sk="${esc(r.styleKey)}" value="${esc(r.reviewNote || '')}" placeholder="Main PU review remark (required when rejecting)…" style="flex:1;min-width:220px">
             <button class="okbtn btn-rev-approve" data-sk="${esc(r.styleKey)}">${esc(t('btnApproveRev'))}</button>
-            <button class="btn-rev-reject" data-sk="${esc(r.styleKey)}" style="color:var(--bad);border-color:var(--bad)">${esc(t('btnRejectRev'))}</button>
+            <button class="bt-bad btn-rev-reject" data-sk="${esc(r.styleKey)}">${esc(t('btnRejectRev'))}</button>
           ` : `<span class="small muted">🔒 Only Main PU (<b>${esc(r.targetPu)}</b>) or Supervisor can approve/reject this request.</span>`}
         </div>
       </div>`;

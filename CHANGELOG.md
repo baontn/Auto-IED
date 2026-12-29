@@ -1,5 +1,9 @@
 # Changelog
 
+## One button standard in all tools (look only, no change of function)
+- LC V4.5.3, IBM v7.54, PPC v1.5.1, SAM Saving V1.7.4, Dashboard v1.4.1, Kaizen v1.7.5, Layout Sim v2.14.1, Design3D v1.8.1, Plan Compare V1.3.1, Non C&M V1.10.5, SQL Data V1.0.1 and the home page share `src/shared/buttons.css` (copied in by `python3 tools/buttons.py`, then rebuild).
+- Same function = same look, icon and words: 🏠 Trang chủ / Home, ⟳ Làm mới / Refresh, VI | EN, ⚙, log out, 💾 Lưu / Save, ⬇ Xuất Excel / Export Excel (green outline), ✅ approve (green), ↩️ ask for revision (amber), ❌ reject and delete (red outline), ✕ close. Banner buttons are 32 px high; main buttons use the Crystal blue; light and dark.
+
 ## Tết decoration in the banners
 - Home page and all tools: one small branch with apricot and peach blossoms and a red lantern in the top right corner of the banner, behind the buttons, and a small red "Tết 2027" badge after the title (hover text in VI and EN). Shown from 25 December to the 10th day of Tết by the PC date, then hidden by itself. Tết dates in Vietnam time for 2027 to 2032 are in the shared file; add later years there. No header gets taller, no movement, not printed. No version changes.
 - One shared block `src/shared/newyear.html`, put into every page by `python3 tools/newyear.py` (`--remove` takes it out), then rebuild the generated tools.

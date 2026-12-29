@@ -124,6 +124,51 @@ details summary{cursor:pointer;color:var(--accent)}
 tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;background:var(--sel)}
 .note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 10px;margin-top:6px}
 </style>
+<!--BUTTONS--><style>
+/* Button standard of the IED Tool Box: one look per function in every tool. Edit ONLY src/shared/buttons.css, then run tools/buttons.py and rebuild.
+   primary = main action, save, start | bt-ok/.ok/.okbtn = approve | bt-warn/.warn = ask for revision | bt-bad/.bad/.danger = reject, delete
+   bt-xl = export to Excel / CSV | bt-x = close / remove icon | sm/.small = small | .homebtn = Home | .lang = language | .tabs/.mtabs = tabs */
+:root{--bt-ac:#0058a0;--bt-actx:#fff;--bt-sel:#e3eef8;--bt-ok:#15803d;--bt-oktx:#fff;--bt-warn:#9a6700;--bt-warnbg:#fff8e5;--bt-bad:#c4202b;--bt-badbg:#fdf0f0;--bt-xl:#1d6f42;--bt-xlbg:#eef7f1;--bt-bg:#fff;--bt-line:#d5dae2;--bt-tx:#1b2230}
+@media (prefers-color-scheme:dark){:root{--bt-ac:#5e9fe0;--bt-actx:#04101f;--bt-sel:#15335a;--bt-ok:#5fd37a;--bt-oktx:#06230f;--bt-warn:#e6b84a;--bt-warnbg:#2c220c;--bt-bad:#ff8a84;--bt-badbg:#331719;--bt-xl:#6fcf97;--bt-xlbg:#12291c;--bt-bg:#1a2029;--bt-line:#39424f;--bt-tx:#e6eaf0}}
+button{font:inherit;padding:6px 12px;border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--bt-ac)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,a.homebtn:focus-visible,a.btn:focus-visible{outline:2px solid var(--bt-ac);outline-offset:1px}
+button.sm,button.small{padding:3px 8px;font-size:12px}
+button.primary{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600}
+button.primary:hover:not(:disabled),button.ok:hover:not(:disabled),button.okbtn:hover:not(:disabled){filter:brightness(1.1)}
+button.ok,button.okbtn{background:var(--bt-ok);color:var(--bt-oktx);border-color:var(--bt-ok);font-weight:600}
+button.warn:not(.chipbtn),button.bt-warn{background:var(--bt-bg);color:var(--bt-warn);border-color:var(--bt-warn);font-weight:600}
+button.bad,button.danger,button.bt-bad{background:var(--bt-bg);color:var(--bt-bad);border-color:var(--bt-bad);font-weight:600}
+button.bt-xl{background:var(--bt-bg);color:var(--bt-xl);border-color:var(--bt-xl);font-weight:600}
+button.warn:not(.chipbtn):hover:not(:disabled),button.bt-warn:hover:not(:disabled){background:var(--bt-warnbg);border-color:var(--bt-warn)}
+button.bad:hover:not(:disabled),button.danger:hover:not(:disabled),button.bt-bad:hover:not(:disabled){background:var(--bt-badbg);border-color:var(--bt-bad)}
+button.bt-xl:hover:not(:disabled){background:var(--bt-xlbg);border-color:var(--bt-xl)}
+button.bt-x{padding:0;width:28px;height:28px;line-height:1;font-size:13px;font-weight:400;flex:none;text-align:center}
+.pick{font-weight:400}.pick:hover{border-color:var(--bt-ac)}
+/* page banner: every button 32 px high */
+header>button:not([hidden]),header .user>button:not([hidden]),header .hr>button:not([hidden]),header .row>button:not([hidden]),header .hbtns>button:not([hidden]),header .week>button:not([hidden]),#roleSeg>button:not([hidden]),a.homebtn:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 10px;font-size:13px;line-height:1;white-space:nowrap}
+a.homebtn{border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);font-weight:400;text-decoration:none}
+a.homebtn:hover{border-color:var(--bt-ac);color:var(--bt-tx);text-decoration:none}
+header button.bt-x:not([hidden]){width:32px;padding:0}
+header>.sub{flex:1 1 300px;min-width:0}header .hbtns{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}header .hbtns .lang,header .hbtns .homebtn{margin-left:0}
+header #bPdf,header #bCad{padding:0 10px;font-size:13px}
+/* language */
+.lang{display:inline-flex;gap:0;border:1px solid var(--bt-line);border-radius:8px;overflow:hidden;background:var(--bt-bg);flex:none}
+.lang button{border:0;border-radius:0;height:30px;min-width:34px;padding:0 8px;font-size:12px;font-weight:600;line-height:1;background:none;color:var(--bt-tx)}
+.lang button:hover:not(.on){background:var(--bt-sel)}
+.lang button.on{background:var(--bt-ac);color:var(--bt-actx);font-weight:600}
+header button.bt-lang{font-size:12px;font-weight:600;min-width:34px;padding:0 8px}
+header select#lang{height:32px;font-size:13px;padding:0 6px}
+/* tabs and choices */
+.tabs button,nav.tabs button,.mtabs button{border:0;border-radius:8px;padding:6px 12px;background:none;color:var(--bt-tx);font-weight:400}
+.tabs button:hover:not(.on),nav.tabs button:hover:not(.on),.mtabs button:hover:not(.on){background:var(--bt-sel)}
+.tabs button.on,nav.tabs button.on,.mtabs button.on{background:var(--bt-sel);color:var(--bt-ac);font-weight:600}
+.seg button.on,.seg button[aria-pressed=true],.pills button.on,.rolebar button.on,#roleSeg button.on{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600;box-shadow:none}
+/* home page */
+a.btn{background:var(--bt-ac);color:var(--bt-actx);border:1px solid var(--bt-ac);border-radius:8px;padding:6px 12px;font-weight:600}
+a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line);font-weight:400}a.btn.sec:hover{border-color:var(--bt-ac)}
+</style><!--/BUTTONS-->
 </head>
 <body>
 
@@ -159,13 +204,13 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
       <div><span id="stLay"></span><button id="stLayBtn" data-i18n="change"></button></div>
     </div>
     <label style="flex-direction:row;align-items:center;font-weight:normal;gap:6px"><input type="checkbox" id="stBase"><span data-i18n="inclBase"></span></label>
-    <button class="primary" id="stClose" data-i18n="close"></button>
+    <button id="stClose" data-i18n="close"></button>
   </div>
 </div>
 
 <!-- ============ TOP BAR ============ -->
 <header>
-  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag" title="Version">V4.5.2</span>
+  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag" title="Version">V4.5.3</span>
   <nav class="tabs">
     <button data-tab="check" data-i18n="tabCheck"></button>
     <button data-tab="variation" data-i18n="tabVar"></button>
@@ -183,7 +228,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <div class="lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
     <button id="btnReload" data-i18n="refresh" data-i18n-title="refreshTip"></button>
     <button id="btnPlan" data-i18n="loadPlan" data-i18n-title="loadPlanTip"></button>
-    <button id="btnSettings" data-i18n-title="settings">⚙</button>
+    <button class="bt-x" id="btnSettings" data-i18n-title="settings">⚙</button>
     <a id="btnHome" class="homebtn" href="../index.html" data-i18n="homeLink" data-i18n-title="homeTip"></a>
     <button id="btnLogout" data-i18n="logout"></button>
   </div>
@@ -205,7 +250,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <div class="list" id="list"></div>
   </aside>
   <div class="work" id="work"></div>
-  <aside id="pdfPane" hidden><div class="ph"><b id="pdfTitle"></b><a id="pdfNew" target="_blank" rel="noopener"></a><button id="pdfClose">✕</button></div><iframe id="pdfFrame" title="PDF"></iframe></aside>
+  <aside id="pdfPane" hidden><div class="ph"><b id="pdfTitle"></b><a id="pdfNew" target="_blank" rel="noopener"></a><button class="bt-x" id="pdfClose">✕</button></div><iframe id="pdfFrame" title="PDF"></iframe></aside>
 </section>
 
 <!-- ============ TAB: VARIATION LOG ============ -->
@@ -217,7 +262,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <select id="vPU"><option value="" data-i18n="allPU"></option></select>
     <input id="vSearch" data-i18n-ph="search" size="18">
     <div class="seg" style="width:220px"><button id="vViewCards" class="on" data-i18n="viewCards"></button><button id="vViewTable" data-i18n="viewTable"></button></div>
-    <button id="btnExpVar" style="margin-left:auto" data-i18n="exportLog"></button>
+    <button class="bt-xl" id="btnExpVar" style="margin-left:auto" data-i18n="exportLog"></button>
   </div>
   <div id="vBody" style="display:flex;flex-direction:column;gap:10px"></div>
 </section>
@@ -231,7 +276,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <select id="fSt"><option value="" data-i18n="allResults"></option><option value="PENDING" data-i18n="PENDING"></option><option value="FAIL" data-i18n="FAIL"></option><option value="PASS" data-i18n="PASS"></option><option value="ACCEPTED" data-i18n="ACCEPTED"></option></select>
     <input id="fSearch" data-i18n-ph="searchStyle" size="18" autocomplete="off">
     <span class="muted" id="stCount"></span>
-    <button id="btnExpStatus" style="margin-left:auto" data-i18n="exportXl"></button>
+    <button class="bt-xl" id="btnExpStatus" style="margin-left:auto" data-i18n="exportXl"></button>
   </div>
   <div class="tablewrap" id="stTable"></div>
 </section>
@@ -244,7 +289,7 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
     <select id="aAct"></select>
     <input id="aSearch" data-i18n-ph="searchStyle" size="18" autocomplete="off">
     <span class="muted" id="aCount"></span>
-    <button id="btnExpAct" style="margin-left:auto" data-i18n="exportXl"></button>
+    <button class="bt-xl" id="btnExpAct" style="margin-left:auto" data-i18n="exportXl"></button>
   </div>
   <div class="tablewrap" id="aTable"></div>
 </section>
@@ -336,7 +381,7 @@ const I18N = {
     planLoaded: 'Plan loaded: {0} – {1}\n{2} styles, {3} new.', unmappedMsg: 'These lines have no PU in {0}:\n{1}\nAdd them, then click ⟳ Refresh.',
     onlySupPlan: 'Only a supervisor can load the plan.', noLayoutSheet: '{0}: no layout sheet found.',
     // status
-    styles: 'Styles', allPU: 'All PU', allResults: 'All results', stylesN: '{0} style(s)', exportXl: 'Export to Excel',
+    styles: 'Styles', allPU: 'All PU', allResults: 'All results', stylesN: '{0} style(s)', exportXl: '⬇ Export Excel',
     pctDone: '{0}% done', checkedThisWeek: 'styles checked this week', openEarlier: '+ {0} still open from earlier weeks',
     kpiLine: '✅ Pass {0} · ⚠ Accepted {1} · ❌ Fail {2} · ⏳ Not checked {3}', openVarsKpi: '🛠 Open variations: {0}', noStyles: 'No styles for this week.',
     thPU: 'PU', thStyle: 'Style', thLoadsFirst: 'Loads first', thWhen: 'When', thCheckedBy: 'Checked by', thSavedAt: 'Saved at', thDiffs: 'Diff.', thComment: 'Comment',
@@ -351,7 +396,7 @@ const I18N = {
     vOpen: 'Open', vStill: 'Updated but still different', vWait: 'Waiting for IE to fix layout', vClosed: 'Closed',
     crDB_FIXED: 'database corrected', crRECHECKED: 're-checked',
     kOpen: 'Open variations', kWait: 'Waiting for layout fix', kClosed: 'Closed', kStyles: 'Styles with open variation',
-    fActive: 'Not closed', fAll: 'All', viewCards: 'By style', viewTable: 'Table', search: 'Search style…', exportLog: 'Export variation log',
+    fActive: 'Not closed', fAll: 'All', viewCards: 'By style', viewTable: 'Table', search: 'Search style…', exportLog: '⬇ Export variation log',
     varNone: '🎉 No variation here — everything is at 0.', remainingN: 'Still to fix: {0}', varZero: '✅ Variation = 0 for this check',
     foundBy: 'Found by {0} on {1}', ieComment: 'IE comment', thDbCheck: 'DB at check', thDbNow: 'DB now', thToFix: 'Still to fix', thStatus: 'Status',
     copyList: '📋 Copy corrected machine list', copyTip: 'Full machine list of this style (layout qty, today\'s date) to paste into the Machine Database',
@@ -360,7 +405,7 @@ const I18N = {
     verifyAllOk: '✅ {0}: all variations closed — variation = 0.', verifySome: '⚠ {0}: {1} variation(s) still different:\n{2}',
     askLayoutNote: 'What must the IE change in the layout?', sentBack: '{0} sent back to IE to fix the layout.',
     thFoundAt: 'Found at', thFoundBy: 'Found by', thType: 'Type', thClosedBy: 'Closed by', thClosedAt: 'Closed at', thLastAction: 'Last action',
-    lineFilter: 'My lines:', allLines: 'All lines', linesN: '{0} lines', pickLines: 'Tick the lines you are in charge of', searchLine: 'Search line… (e.g. J, K)', searchStyle: 'Search style…', homeLink: 'All tools', homeTip: 'Back to the home page with all tools', openIbm: 'Open IE Báo cáo máy', noMatch: 'No style matches the search.', reBtn: '🔍 Open and re-check', reTip: 'Open this style in the check screen (everyone can). Use it when the wrong layout was chosen.', reNote: 'Opened from the Variation log for a re-check. Anyone can save Pass / Accept / Fail here; the new result replaces the earlier check of this style.', reBack: 'Back to the Variation log',
+    lineFilter: 'My lines:', allLines: 'All lines', linesN: '{0} lines', pickLines: 'Tick the lines you are in charge of', searchLine: 'Search line… (e.g. J, K)', searchStyle: 'Search style…', homeLink: '🏠 Home', homeTip: 'Back to the home page with all tools', openIbm: 'Open IE Báo cáo máy', noMatch: 'No style matches the search.', reBtn: '🔍 Open and re-check', reTip: 'Open this style in the check screen (everyone can). Use it when the wrong layout was chosen.', reNote: 'Opened from the Variation log for a re-check. Anyone can save Pass / Accept / Fail here; the new result replaces the earlier check of this style.', reBack: 'Back to the Variation log',
     selectAll: '✓ Tick all shown', selectNone: 'Clear (show all lines)', done: 'Done', toCheckOf: 'To check ({0} of {1})',
     noLinesForPU: 'No line of this PU in the plan.', aSET_LINES: 'Set my lines',
     layoutFolder: 'Layout folder', layoutFolderOpt: 'optional — the big folder where IEs save layouts', notSetOpt: 'not set (optional)',
@@ -438,7 +483,7 @@ const I18N = {
     noPlan: 'Chưa có kế hoạch. Giám sát cần bấm "📥 Tải kế hoạch".', latestLoaded: 'Đã tải dữ liệu mới nhất.', dbReloaded: 'File CSDL máy đã thay đổi ({0}): đã tải lại.', dbBusy: 'Chưa đọc được file CSDL máy (đang mở hoặc đang lưu trong Excel?). Giữ dữ liệu cũ, sẽ kiểm tra lại sau.', reading: 'Đang đọc {0}…',
     planLoaded: 'Đã tải kế hoạch: {0} – {1}\n{2} mã hàng, {3} mã mới.', unmappedMsg: 'Các chuyền sau chưa có PU trong {0}:\n{1}\nBổ sung rồi bấm ⟳ Làm mới.',
     onlySupPlan: 'Chỉ Giám sát được tải kế hoạch.', noLayoutSheet: '{0}: không tìm thấy sheet layout.',
-    styles: 'Mã hàng', allPU: 'Tất cả PU', allResults: 'Tất cả kết quả', stylesN: '{0} mã hàng', exportXl: 'Xuất Excel',
+    styles: 'Mã hàng', allPU: 'Tất cả PU', allResults: 'Tất cả kết quả', stylesN: '{0} mã hàng', exportXl: '⬇ Xuất Excel',
     pctDone: 'Hoàn thành {0}%', checkedThisWeek: 'mã hàng đã kiểm tra trong tuần', openEarlier: '+ {0} mã còn tồn từ tuần trước',
     kpiLine: '✅ Đạt {0} · ⚠ Chấp nhận {1} · ❌ Không đạt {2} · ⏳ Chưa kiểm tra {3}', openVarsKpi: '🛠 Sai lệch chưa đóng: {0}', noStyles: 'Không có mã hàng trong tuần này.',
     thPU: 'PU', thStyle: 'Mã hàng', thLoadsFirst: 'Vào chuyền đầu', thWhen: 'Thời điểm', thCheckedBy: 'Người kiểm tra', thSavedAt: 'Thời gian lưu', thDiffs: 'Sai lệch', thComment: 'Ghi chú',
@@ -451,7 +496,7 @@ const I18N = {
     vOpen: 'Chưa xử lý', vStill: 'Đã cập nhật nhưng vẫn lệch', vWait: 'Chờ IE sửa layout', vClosed: 'Đã đóng',
     crDB_FIXED: 'đã sửa CSDL', crRECHECKED: 'đã kiểm tra lại',
     kOpen: 'Sai lệch chưa xử lý', kWait: 'Chờ sửa layout', kClosed: 'Đã đóng', kStyles: 'Mã hàng còn sai lệch',
-    fActive: 'Chưa đóng', fAll: 'Tất cả', viewCards: 'Theo mã hàng', viewTable: 'Dạng bảng', search: 'Tìm mã hàng…', exportLog: 'Xuất nhật ký sai lệch',
+    fActive: 'Chưa đóng', fAll: 'Tất cả', viewCards: 'Theo mã hàng', viewTable: 'Dạng bảng', search: 'Tìm mã hàng…', exportLog: '⬇ Xuất nhật ký sai lệch',
     varNone: '🎉 Không có sai lệch — tất cả đã về 0.', remainingN: 'Còn phải sửa: {0}', varZero: '✅ Sai lệch = 0 cho lần kiểm tra này',
     foundBy: 'Phát hiện bởi {0} lúc {1}', ieComment: 'Ghi chú của IE', thDbCheck: 'CSDL lúc KT', thDbNow: 'CSDL hiện tại', thToFix: 'Còn lệch', thStatus: 'Trạng thái',
     copyList: '📋 Sao chép danh sách máy đã sửa', copyTip: 'Toàn bộ danh sách máy của mã hàng (SL theo layout, ngày hôm nay) để dán vào CSDL máy',
@@ -460,7 +505,7 @@ const I18N = {
     verifyAllOk: '✅ {0}: tất cả sai lệch đã đóng — sai lệch = 0.', verifySome: '⚠ {0}: còn {1} sai lệch:\n{2}',
     askLayoutNote: 'IE cần sửa gì trên layout?', sentBack: '{0} đã trả lại IE để sửa layout.',
     thFoundAt: 'Ngày phát hiện', thFoundBy: 'Người phát hiện', thType: 'Loại', thClosedBy: 'Người đóng', thClosedAt: 'Ngày đóng', thLastAction: 'Thao tác cuối',
-    lineFilter: 'Chuyền phụ trách:', allLines: 'Tất cả chuyền', linesN: '{0} chuyền', pickLines: 'Chọn các chuyền bạn phụ trách', searchLine: 'Tìm chuyền… (vd: J, K)', searchStyle: 'Tìm mã hàng…', homeLink: 'Trang chủ', homeTip: 'Về trang chủ có tất cả công cụ', openIbm: 'Mở IE Báo cáo máy', noMatch: 'Không có mã hàng nào khớp.', reBtn: '🔍 Mở để kiểm tra lại', reTip: 'Mở mã hàng này ở màn hình kiểm tra (ai cũng mở được). Dùng khi IE chọn nhầm layout.', reNote: 'Mở từ Nhật ký sai lệch để kiểm tra lại. Ai cũng có thể lưu Đạt / Chấp nhận / Không đạt tại đây; kết quả mới thay cho lần kiểm tra trước của mã hàng này.', reBack: 'Về Nhật ký sai lệch',
+    lineFilter: 'Chuyền phụ trách:', allLines: 'Tất cả chuyền', linesN: '{0} chuyền', pickLines: 'Chọn các chuyền bạn phụ trách', searchLine: 'Tìm chuyền… (vd: J, K)', searchStyle: 'Tìm mã hàng…', homeLink: '🏠 Trang chủ', homeTip: 'Về trang chủ có tất cả công cụ', openIbm: 'Mở IE Báo cáo máy', noMatch: 'Không có mã hàng nào khớp.', reBtn: '🔍 Mở để kiểm tra lại', reTip: 'Mở mã hàng này ở màn hình kiểm tra (ai cũng mở được). Dùng khi IE chọn nhầm layout.', reNote: 'Mở từ Nhật ký sai lệch để kiểm tra lại. Ai cũng có thể lưu Đạt / Chấp nhận / Không đạt tại đây; kết quả mới thay cho lần kiểm tra trước của mã hàng này.', reBack: 'Về Nhật ký sai lệch',
     selectAll: '✓ Chọn tất cả đang hiển thị', selectNone: 'Bỏ lọc (hiện tất cả chuyền)', done: 'Xong', toCheckOf: 'Cần kiểm tra ({0}/{1})',
     noLinesForPU: 'Không có chuyền nào của PU này trong kế hoạch.', aSET_LINES: 'Chọn chuyền phụ trách',
     layoutFolder: 'Thư mục layout', layoutFolderOpt: 'không bắt buộc — thư mục chung nơi IE lưu layout', notSetOpt: 'chưa chọn (không bắt buộc)',
@@ -1592,7 +1637,7 @@ function pdfCard(l, i) {
     h += '<table class="pdfrows" style="margin-top:6px"><thead><tr><th>' + t('thMachine') + '</th><th>' + t('thGroup') + '</th><th class="n">' + t('pdfQty') + '</th><th></th></tr></thead><tbody>' +
       l.rows.map((r, k) => { const c = NM(r.m), g = groupOf[c];
         return '<tr><td><b>' + esc(c || r.m) + '</b></td><td>' + (g ? esc(g) : '<span class="tag t-warn">' + t('pdfNoGroup') + '</span>') + '</td><td class="n"><input type="number" min="0" step="1" data-pq="' + i + '|' + k + '" value="' + esc(r.q) + '" style="width:70px"></td>' +
-          '<td><button data-pdel="' + i + '|' + k + '" aria-label="' + esc(t('remove')) + '">✕</button></td></tr>'; }).join('') + '</tbody><tfoot><tr class="tot"><td colspan="2">' + t('pdfTotal', total) + '</td><td></td><td></td></tr></tfoot></table>';
+          '<td><button class="bt-x" data-pdel="' + i + '|' + k + '" aria-label="' + esc(t('remove')) + '">✕</button></td></tr>'; }).join('') + '</tbody><tfoot><tr class="tot"><td colspan="2">' + t('pdfTotal', total) + '</td><td></td><td></td></tr></tfoot></table>';
   } else h += '<div class="muted small" style="margin-top:6px">' + t('pdfEmpty') + '</div>';
   h += '<details style="margin-top:6px"><summary>' + t('pdfPasteTitle') + '</summary><textarea id="pdfPaste" rows="4" style="width:100%;margin-top:4px">' + esc(l.paste) + '</textarea><button data-ppaste="' + i + '" style="margin-top:4px">' + t('pdfPasteBtn') + '</button></details>';
   h += '<label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" data-pconf="' + i + '"' + (l.confirmed ? ' checked' : '') + '><b>' + t('pdfConfirm') + '</b></label></div>';
