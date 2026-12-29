@@ -36,7 +36,7 @@ function gtRender() {
   var X = D.X, n = X.days.length, labelW = 170, cw = Math.max(24, Math.floor(((host.clientWidth || 1300) - labelW - 40) / Math.max(n, 1))), q = (GT.q || '').trim().toUpperCase();
   var pus = {}; Object.keys(X.lines).forEach(function (l) { pus[puOf(REF.pu || {}, l)] = 1; });
   var puList = Object.keys(pus).sort(function (a, b) { return (a === '?') - (b === '?') || a.localeCompare(b); });
-  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('gtTitle')) + '</h3><span style="margin-left:auto"></span><button class="gtX">⬇ ' + esc(t('lkExport')) + '</button></div>' +
+  var h = '<div class="card"><div class="row"><h3 style="margin:4px 0">' + esc(t('gtTitle')) + '</h3><span style="margin-left:auto"></span><button class="bt-xl gtX">' + esc(t('lkExport')) + '</button></div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + esc(t('gtNote')) + '</div>' +
     '<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><label class="small">' + esc(t('gtFrom')) + ' <input type="date" class="gtFrom" value="' + gtIso(D.R.from) + '"></label>' +
     '<label class="small">' + esc(t('gtWeeks')) + ' <select class="gtWeeks">' + [2, 4, 6, 8].map(function (w) { return '<option value="' + w + '"' + (w === GT.weeks ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></label>' +

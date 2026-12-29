@@ -91,10 +91,55 @@ th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;backg
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.thumbs img{height:90px;border-radius:6px;border:1px solid var(--line)}.mbx{margin:8px 0}
 @media(max-width:900px){#ctl{width:100%}}
 </style>
+<!--BUTTONS--><style>
+/* Button standard of the IED Tool Box: one look per function in every tool. Edit ONLY src/shared/buttons.css, then run tools/buttons.py and rebuild.
+   primary = main action, save, start | bt-ok/.ok/.okbtn = approve | bt-warn/.warn = ask for revision | bt-bad/.bad/.danger = reject, delete
+   bt-xl = export to Excel / CSV | bt-x = close / remove icon | sm/.small = small | .homebtn = Home | .lang = language | .tabs/.mtabs = tabs */
+:root{--bt-ac:#0058a0;--bt-actx:#fff;--bt-sel:#e3eef8;--bt-ok:#15803d;--bt-oktx:#fff;--bt-warn:#9a6700;--bt-warnbg:#fff8e5;--bt-bad:#c4202b;--bt-badbg:#fdf0f0;--bt-xl:#1d6f42;--bt-xlbg:#eef7f1;--bt-bg:#fff;--bt-line:#d5dae2;--bt-tx:#1b2230}
+@media (prefers-color-scheme:dark){:root{--bt-ac:#5e9fe0;--bt-actx:#04101f;--bt-sel:#15335a;--bt-ok:#5fd37a;--bt-oktx:#06230f;--bt-warn:#e6b84a;--bt-warnbg:#2c220c;--bt-bad:#ff8a84;--bt-badbg:#331719;--bt-xl:#6fcf97;--bt-xlbg:#12291c;--bt-bg:#1a2029;--bt-line:#39424f;--bt-tx:#e6eaf0}}
+button{font:inherit;padding:6px 12px;border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--bt-ac)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,a.homebtn:focus-visible,a.btn:focus-visible{outline:2px solid var(--bt-ac);outline-offset:1px}
+button.sm,button.small{padding:3px 8px;font-size:12px}
+button.primary{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600}
+button.primary:hover:not(:disabled),button.ok:hover:not(:disabled),button.okbtn:hover:not(:disabled){filter:brightness(1.1)}
+button.ok,button.okbtn{background:var(--bt-ok);color:var(--bt-oktx);border-color:var(--bt-ok);font-weight:600}
+button.warn:not(.chipbtn),button.bt-warn{background:var(--bt-bg);color:var(--bt-warn);border-color:var(--bt-warn);font-weight:600}
+button.bad,button.danger,button.bt-bad{background:var(--bt-bg);color:var(--bt-bad);border-color:var(--bt-bad);font-weight:600}
+button.bt-xl{background:var(--bt-bg);color:var(--bt-xl);border-color:var(--bt-xl);font-weight:600}
+button.warn:not(.chipbtn):hover:not(:disabled),button.bt-warn:hover:not(:disabled){background:var(--bt-warnbg);border-color:var(--bt-warn)}
+button.bad:hover:not(:disabled),button.danger:hover:not(:disabled),button.bt-bad:hover:not(:disabled){background:var(--bt-badbg);border-color:var(--bt-bad)}
+button.bt-xl:hover:not(:disabled){background:var(--bt-xlbg);border-color:var(--bt-xl)}
+button.bt-x{padding:0;width:28px;height:28px;line-height:1;font-size:13px;font-weight:400;flex:none;text-align:center}
+.pick{font-weight:400}.pick:hover{border-color:var(--bt-ac)}
+/* page banner: every button 32 px high */
+header>button:not([hidden]),header .user>button:not([hidden]),header .hr>button:not([hidden]),header .row>button:not([hidden]),header .hbtns>button:not([hidden]),header .week>button:not([hidden]),#roleSeg>button:not([hidden]),a.homebtn:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 10px;font-size:13px;line-height:1;white-space:nowrap}
+a.homebtn{border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);font-weight:400;text-decoration:none}
+a.homebtn:hover{border-color:var(--bt-ac);color:var(--bt-tx);text-decoration:none}
+header button.bt-x:not([hidden]){width:32px;padding:0}
+header>.sub{flex:1 1 440px;min-width:0;max-width:800px}header .hbtns{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}header .hbtns .lang,header .hbtns .homebtn{margin-left:0}
+header #bPdf,header #bCad{padding:0 10px;font-size:13px}
+/* language */
+.lang{display:inline-flex;gap:0;border:1px solid var(--bt-line);border-radius:8px;overflow:hidden;background:var(--bt-bg);flex:none}
+.lang button{border:0;border-radius:0;height:30px;min-width:34px;padding:0 8px;font-size:12px;font-weight:600;line-height:1;background:none;color:var(--bt-tx)}
+.lang button:hover:not(.on){background:var(--bt-sel)}
+.lang button.on{background:var(--bt-ac);color:var(--bt-actx);font-weight:600}
+header button.bt-lang{font-size:12px;font-weight:600;min-width:34px;padding:0 8px}
+header select#lang{height:32px;font-size:13px;padding:0 6px}
+/* tabs and choices */
+.tabs button,nav.tabs button,.mtabs button{border:0;border-radius:8px;padding:6px 12px;background:none;color:var(--bt-tx);font-weight:400}
+.tabs button:hover:not(.on),nav.tabs button:hover:not(.on),.mtabs button:hover:not(.on){background:var(--bt-sel)}
+.tabs button.on,nav.tabs button.on,.mtabs button.on{background:var(--bt-sel);color:var(--bt-ac);font-weight:600}
+.seg button.on,.seg button[aria-pressed=true],.pills button.on,.rolebar button.on,#roleSeg button.on{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600;box-shadow:none}
+/* home page */
+a.btn{background:var(--bt-ac);color:var(--bt-actx);border:1px solid var(--bt-ac);border-radius:8px;padding:6px 12px;font-weight:600}
+a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line);font-weight:400}a.btn.sec:hover{border-color:var(--bt-ac)}
+</style><!--/BUTTONS-->
 </head>
 <body>
 <header>
-  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v1.4</span>
+  <h1 data-t="title"></h1><span class="tag t-info" id="verTag">v1.4.1</span>
   <div id="ctl"></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span><button id="bRef" data-t="refresh" hidden></button><button id="btnLogout" data-t="logout" hidden></button>
@@ -119,7 +164,7 @@ th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;backg
 </div>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle" tabindex="-1">
-  <header><h2 id="dtitle"></h2><button id="dclose" aria-label="Close">✕</button></header>
+  <header><h2 id="dtitle"></h2><button class="bt-x" id="dclose" aria-label="Close">✕</button></header>
   <div class="body" id="dbody"></div>
 </aside>
 <script>
@@ -1885,7 +1930,7 @@ var I18N = {
     kzApproved: 'Đã duyệt', kzSubmitted: 'Chờ duyệt', kzRevision: 'Sửa lại / nháp', kzDraft: 'Nháp', kzRejected: 'Từ chối', kzNo: 'Số KP', kzProject: 'Dự án', kzBy: 'Người lập', kzSah: 'SAH', kzTier: 'Loại', kzWait: 'Chờ', kzDays: '{0} ngày', kzLate: 'quá {0} ngày',
     kzMsTitle: 'Mốc sắp tới (Báo PDN +5 tháng, Đổi SAM +6 tháng)', kzMsKind: 'Mốc', kzMsDate: 'Hạn', kzMsPdn: 'Báo PDN', kzMsSam: 'Đổi SAM mới', kzMsNone: 'Không có mốc nào trong 45 ngày tới.', kzNote: 'Đọc từ data\\kaizen\\items (do công cụ Quản lý Kaizen ghi). Số phiếu theo ngày cập nhật gần nhất trong khoảng thời gian đã chọn; phiếu chờ duyệt luôn được tính.',
     sevRv: '● {0} đề xuất chờ duyệt', tRvFoot: '{0} đề xuất từ PU khác chờ bạn duyệt', attSamRev: 'SAM Saving {0}: đề xuất từ {1} chờ Main PU duyệt {2} ngày', rvTitle: 'Đề xuất từ PU khác chờ duyệt ({0})', rvHint: 'IE của PU khác gửi mã này để Main PU kiểm tra chéo trước khi xuất file. Duyệt hoặc từ chối tại đây.', rvNone: 'Không có đề xuất SAM Saving nào chờ Main PU duyệt.', rvFrom: 'PU gửi', rvTarget: 'Main PU duyệt', rvBy: 'Người gửi', rvProp: 'Đề xuất', xOp: 'Số TT', opName: 'Thao tác',
-    decide: 'Xem & duyệt', view: 'Xem', back: 'Quay lại', btnApprove: 'Duyệt', btnRevise: 'Yêu cầu sửa', btnReject: 'Từ chối', noteLbl: 'Ghi chú (bắt buộc khi yêu cầu sửa hoặc từ chối)', needNote: 'Nhập ghi chú trước khi yêu cầu sửa hoặc từ chối.', noRight: 'Bạn đang xem {0}: chỉ Giám sát của PU chính (hoặc xem "Tất cả PU") mới duyệt được phiếu này.', noWrite: 'Chưa được phép ghi vào thư mục data. Bấm lại và chọn Cho phép.', changed: 'Phiếu này vừa được người khác xử lý hoặc thay đổi. Đã tải lại số liệu.', writeFail: 'Không ghi được: {0}', doneMsg: 'Đã ghi quyết định: {0}.',
+    decide: 'Xem & duyệt', view: 'Xem', back: 'Quay lại', btnApprove: '✅ Duyệt', btnRevise: '↩️ Yêu cầu sửa', btnReject: '❌ Từ chối', noteLbl: 'Ghi chú (bắt buộc khi yêu cầu sửa hoặc từ chối)', needNote: 'Nhập ghi chú trước khi yêu cầu sửa hoặc từ chối.', noRight: 'Bạn đang xem {0}: chỉ Giám sát của PU chính (hoặc xem "Tất cả PU") mới duyệt được phiếu này.', noWrite: 'Chưa được phép ghi vào thư mục data. Bấm lại và chọn Cho phép.', changed: 'Phiếu này vừa được người khác xử lý hoặc thay đổi. Đã tải lại số liệu.', writeFail: 'Không ghi được: {0}', doneMsg: 'Đã ghi quyết định: {0}.',
     decideNote: 'Đây là chỗ duy nhất trang này ghi vào thư mục data: {0}', writeNote: 'file phiếu (kaizen\\items hoặc sam_saving\\reviews) và dòng nhật ký hoạt động, ghi tên bạn. Cùng nội dung công cụ gốc ghi khi duyệt.', kzType: 'Loại Kaizen', kzDate: 'Ngày Kaizen', kzProblem: 'Vấn đề', kzBefore: 'Trước', kzAfter: 'Sau', kzBeforeW: 'trước', kzAfterW: 'sau', kzPct: 'Tăng năng suất', kzQty: 'SL 6 tháng',
     vidPath: 'Video này lưu bằng đường dẫn (ổ mạng hoặc ổ đĩa), trình duyệt không tự đọc được từ trang này. Sao chép đường dẫn vào Windows Explorer, hoặc bấm liên kết (chỉ chạy khi mở bảng điều khiển trực tiếp từ file).', aceTitle: 'Mã ACE (trước / sau)', aceNone: 'Phiếu này chưa có bảng mã ACE.', aceRem: 'bỏ', aceAdd: 'thêm', aceMod: 'sửa', aceCode: 'Mã', aceDesc: 'Mô tả', evTitle: 'Ảnh và video', noPhoto: 'Không có ảnh', kzVideo: 'Video', vidLoading: 'Đang mở video…', vidOpen: 'mở cửa sổ riêng', vidNotFound: 'Không tìm thấy video "{0}". Chọn đúng thư mục video của công cụ Kaizen (chọn một lần), hoặc kiểm tra lại đường dẫn.',
     closeLbl: 'Đóng',
@@ -1897,7 +1942,7 @@ var I18N = {
     weekTitle: 'Tuần này', wkSam: 'Mã đã Saving theo tuần', wkLc: 'Số lần kiểm layout theo tuần', whoTitle: 'Ai làm gì', whoRow: '{0} Saving · {1} kiểm',
     flowTitle: 'Dòng công việc', stNotChecked: 'Chưa kiểm', stFail: 'Không đạt', stAcc: 'Chấp nhận', stPass: 'Đạt', stWait: 'Chờ IE Tech', stKept: 'Giữ', stAdj: 'Điều chỉnh', stRem: 'Bỏ', stSaved: 'Đã Saving', stD3: '≤ 3 ngày', stD7: '4–7 ngày', stD14: '8–14 ngày', flowDone: '{0} % đã xong', flowDecided: '{0} % đã quyết định',
     detailTitle: 'Chi tiết',
-    title: 'Bảng điều khiển Giám sát', sub: 'Tiến độ Layout Check, IE Báo cáo máy và SAM Saving. Đọc thư mục data; chỉ ghi khi Giám sát bấm Duyệt / Từ chối.', home: 'Trang chủ', connect: 'Chọn thư mục data', refresh: '⟳ Làm mới', pu: 'PU', allPu: 'Tất cả PU', period: 'Thời gian', d7: '7 ngày', d30: '30 ngày', d90: '90 ngày', all: 'Tất cả',
+    title: 'Bảng điều khiển Giám sát', sub: 'Tiến độ Layout Check, IE Báo cáo máy và SAM Saving. Đọc thư mục data; chỉ ghi khi Giám sát bấm Duyệt / Từ chối.', home: '🏠 Trang chủ', connect: 'Chọn thư mục data', refresh: '⟳ Làm mới', pu: 'PU', allPu: 'Tất cả PU', period: 'Thời gian', d7: '7 ngày', d30: '30 ngày', d90: '90 ngày', all: 'Tất cả',
     needDir: 'Chọn thư mục data dùng chung (cùng thư mục của Layout Check, IE Báo cáo máy và SAM Saving).', loading: 'Đang đọc…', loaded: 'Đã đọc {0} file lúc {1}', noPerm: 'Cần cấp quyền đọc thư mục: bấm "Chọn thư mục data".', err: 'Lỗi: {0}', empty: 'Chưa có dữ liệu',
     ovTitle: 'Tổng quan', ovSam: 'SAM đã tiết kiệm (IE lưu)', ovFail: 'Layout Check: Không đạt', ovPend: 'Prep chờ IE Tech', ovOver: 'Prep quá hạn', ovAct: 'Hành động thiếu máy chưa chốt', ovCost: 'Mã sắp lên chuyền chưa Saving',
     samTitle: 'SAM Saving', samNote: 'Chỉ gồm mã do IE lưu trong công cụ SAM Saving. Mã đã có MK026 nằm trong file Excel trung tâm (xlsm), không có trong thư mục data, nên xem ở tab Dashboard của SAM Saving.',
@@ -1927,7 +1972,7 @@ var I18N = {
     kzApproved: 'Approved', kzSubmitted: 'Waiting approval', kzRevision: 'Revision / draft', kzDraft: 'Draft', kzRejected: 'Rejected', kzNo: 'KP no.', kzProject: 'Project', kzBy: 'Author', kzSah: 'SAH', kzTier: 'Tier', kzWait: 'Waiting', kzDays: '{0} d', kzLate: '{0} d late',
     kzMsTitle: 'Coming milestones (PDN notice +5 months, SAM conversion +6 months)', kzMsKind: 'Milestone', kzMsDate: 'Due', kzMsPdn: 'PDN notice', kzMsSam: 'New SAM conversion', kzMsNone: 'No milestone in the next 45 days.', kzNote: 'Read from data\\kaizen\\items (written by the Kaizen Management tool). Sheets are counted by their last change inside the chosen period; sheets waiting for approval are always counted.',
     sevRv: '● {0} proposal(s) waiting', tRvFoot: '{0} proposal(s) from other PUs wait for you', attSamRev: 'SAM Saving {0}: proposal from {1} waiting for Main PU approval {2} day(s)', rvTitle: 'Proposals from other PUs waiting ({0})', rvHint: 'An IE of another PU sent this style so the Main PU cross-checks it before export. Approve or reject here.', rvNone: 'No SAM Saving proposal is waiting for Main PU approval.', rvFrom: 'From PU', rvTarget: 'Main PU', rvBy: 'Sent by', rvProp: 'Proposed', xOp: 'Op', opName: 'Operation',
-    decide: 'Review & decide', view: 'View', back: 'Back', btnApprove: 'Approve', btnRevise: 'Ask for revision', btnReject: 'Reject', noteLbl: 'Note (required to ask for revision or reject)', needNote: 'Enter a note before asking for revision or rejecting.', noRight: 'You are viewing {0}: only the Supervisor of the main PU (or the "All PUs" view) can decide this one.', noWrite: 'Write permission to the data folder was not granted. Click again and choose Allow.', changed: 'This sheet was just handled or changed by someone else. The numbers were reloaded.', writeFail: 'Could not write: {0}', doneMsg: 'Decision saved: {0}.',
+    decide: 'Review & decide', view: 'View', back: 'Back', btnApprove: '✅ Approve', btnRevise: '↩️ Ask for revision', btnReject: '❌ Reject', noteLbl: 'Note (required to ask for revision or reject)', needNote: 'Enter a note before asking for revision or rejecting.', noRight: 'You are viewing {0}: only the Supervisor of the main PU (or the "All PUs" view) can decide this one.', noWrite: 'Write permission to the data folder was not granted. Click again and choose Allow.', changed: 'This sheet was just handled or changed by someone else. The numbers were reloaded.', writeFail: 'Could not write: {0}', doneMsg: 'Decision saved: {0}.',
     decideNote: 'This is the only place this page writes to the data folder: {0}', writeNote: 'the sheet file (kaizen\\items or sam_saving\\reviews) and an activity-log line with your name, the same content the original tool writes when approving.', kzType: 'Kaizen type', kzDate: 'Kaizen date', kzProblem: 'Problem', kzBefore: 'Before', kzAfter: 'After', kzBeforeW: 'before', kzAfterW: 'after', kzPct: 'Productivity gain', kzQty: 'Qty 6 months',
     vidPath: 'This video is stored as a path (network or disk drive); the browser cannot read it from this page. Copy the path into Windows Explorer, or use the link (works only when the dashboard is opened directly from the file).', aceTitle: 'ACE codes (before / after)', aceNone: 'This sheet has no ACE code table.', aceRem: 'removed', aceAdd: 'added', aceMod: 'changed', aceCode: 'Code', aceDesc: 'Description', evTitle: 'Photos and videos', noPhoto: 'No photo', kzVideo: 'Video', vidLoading: 'Opening video…', vidOpen: 'open in its own window', vidNotFound: 'Video "{0}" not found. Choose the video folder used by the Kaizen tool (once), or check the path.',
     closeLbl: 'Close',
@@ -1939,7 +1984,7 @@ var I18N = {
     weekTitle: 'This week', wkSam: 'Styles saved per week', wkLc: 'Layout checks per week', whoTitle: 'Who did what', whoRow: '{0} saves · {1} checks',
     flowTitle: 'Work flow', stNotChecked: 'Not checked', stFail: 'Fail', stAcc: 'Accepted', stPass: 'Pass', stWait: 'Waiting IE Tech', stKept: 'Kept', stAdj: 'Adjusted', stRem: 'Removed', stSaved: 'Saved', stD3: '≤ 3 days', stD7: '4–7 days', stD14: '8–14 days', flowDone: '{0} % done', flowDecided: '{0} % decided',
     detailTitle: 'Details',
-    title: 'Supervisor Dashboard', sub: 'Progress of Layout Check, IE Báo cáo máy and SAM Saving. Reads the data folder; writes only when the Supervisor approves or rejects.', home: 'Home', connect: 'Choose data folder', refresh: '⟳ Refresh', pu: 'PU', allPu: 'All PUs', period: 'Period', d7: '7 days', d30: '30 days', d90: '90 days', all: 'All',
+    title: 'Supervisor Dashboard', sub: 'Progress of Layout Check, IE Báo cáo máy and SAM Saving. Reads the data folder; writes only when the Supervisor approves or rejects.', home: '🏠 Home', connect: 'Choose data folder', refresh: '⟳ Refresh', pu: 'PU', allPu: 'All PUs', period: 'Period', d7: '7 days', d30: '30 days', d90: '90 days', all: 'All',
     needDir: 'Choose the shared data folder (the same folder used by Layout Check, IE Báo cáo máy and SAM Saving).', loading: 'Reading…', loaded: 'Read {0} files at {1}', noPerm: 'Read permission is needed: press "Choose data folder".', err: 'Error: {0}', empty: 'No data yet',
     ovTitle: 'Overview', ovSam: 'SAM saved (by IE)', ovFail: 'Layout Check: Fail', ovPend: 'Prep waiting for IE Tech', ovOver: 'Prep overdue', ovAct: 'Shortage actions not confirmed', ovCost: 'Styles loading soon without Saving',
     samTitle: 'SAM Saving', samNote: 'Only styles saved by an IE in the SAM Saving tool. Styles already on MK026 live in the central Excel file (xlsm), not in the data folder, so see the Dashboard tab of SAM Saving for them.',
@@ -2183,7 +2228,7 @@ function drawer(focus) {
       table([t('xGroup'), t('xInUse'), t('xPrepped'), t('xIdle')], P.puUse.map(function (g) { return [esc(g.group), g.inUse, g.prepped, g.idle]; }), [0, 1, 1, 1]) + '<p class="muted small">' + esc(t('pNote2')) + '</p>';
   } else {
     title = t('feedTitle'); var fd = SD.feed((S.d.lcAct || []).concat(S.d.samAct || []), { from: from(), max: 80 }); S.feedRows = fd;
-    body = '<div style="margin-bottom:8px"><button id="bCsv">' + esc(t('exportCsv')) + '</button></div>' + table([t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')], fd.map(function (e) { return [dtm(e.at), tag('t-info', e.tool), esc(e.by), esc(e.what), esc(e.style), esc(String(e.detail).slice(0, 120))]; }));
+    body = '<div style="margin-bottom:8px"><button class="bt-xl" id="bCsv">' + esc(t('exportCsv')) + '</button></div>' + table([t('at'), t('tool'), t('by'), t('what'), t('style'), t('detail')], fd.map(function (e) { return [dtm(e.at), tag('t-info', e.tool), esc(e.by), esc(e.what), esc(e.style), esc(String(e.detail).slice(0, 120))]; }));
   }
   $('dtitle').textContent = title; $('dbody').innerHTML = body; $('dclose').setAttribute('aria-label', t('closeLbl'));
   if ($('bCsv')) $('bCsv').onclick = exportCsv; if (focus) $('drawer').focus();
@@ -2269,8 +2314,8 @@ function decisionBar(type, id, can, rejectNeedsNote) {
   if (!can) return '<p class="tag t-warn" style="white-space:normal">' + esc(t('noRight', [S.pu || ''])) + '</p>';
   return '<label class="small muted" for="dnote">' + esc(t('noteLbl')) + '</label><textarea id="dnote" rows="3" style="width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)"></textarea>' +
     '<div id="dmsg" class="tag t-bad" hidden style="margin:6px 0;white-space:normal"></div>' +
-    '<div class="mrow" style="margin-top:8px;flex-wrap:wrap"><button class="primary" data-act="' + type + ':' + esc(id) + ':APPROVED">' + esc(t('btnApprove')) + '</button>' +
-    (type === 'KZ' ? '<button data-act="KZ:' + esc(id) + ':REVISION">' + esc(t('btnRevise')) + '</button>' : '') + '<button data-act="' + type + ':' + esc(id) + ':REJECTED">' + esc(t('btnReject')) + '</button></div><p class="muted small">' + esc(t('decideNote', [t('writeNote')])) + '</p>';
+    '<div class="mrow" style="margin-top:8px;flex-wrap:wrap"><button class="ok" data-act="' + type + ':' + esc(id) + ':APPROVED">' + esc(t('btnApprove')) + '</button>' +
+    (type === 'KZ' ? '<button class="bt-warn" data-act="KZ:' + esc(id) + ':REVISION">' + esc(t('btnRevise')) + '</button>' : '') + '<button class="bt-bad" data-act="' + type + ':' + esc(id) + ':REJECTED">' + esc(t('btnReject')) + '</button></div><p class="muted small">' + esc(t('decideNote', [t('writeNote')])) + '</p>';
 }
 function detailView(c) {
   var parts = String(S.dr.sel).split(':'), type = parts[0], id = parts.slice(1).join(':'), back = '<button data-back="1">‹ ' + esc(t('back')) + '</button>';
@@ -2374,5 +2419,34 @@ document.documentElement.lang = LANG;
 })();
 
 </script>
+<!--NEWYEAR--><style>
+.nyl{position:absolute;right:0;top:0;width:92px;height:42px;z-index:-1}.nyl svg{display:block}
+.nyc{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#ffe08a;background:#c8102e;border:1px solid #e8b93c;border-radius:10px;padding:0 8px 0 4px;line-height:18px;white-space:nowrap}
+@media print{.nyl,.nyc{display:none}}
+</style><script>
+/* Tet decoration: one small blossom branch with a lantern in the top right corner of the page banner, behind the buttons, and a small red badge "Tết <year>" after the title.
+   Shown from 25 December to the 10th day of Tet (PC date). Tet dates in Vietnam time. Added by tools/newyear.py */
+(function(){try{
+var T=[[2027,2,6,'Đinh Mùi','Goat'],[2028,1,26,'Mậu Thân','Monkey'],[2029,2,13,'Kỷ Dậu','Rooster'],[2030,2,2,'Canh Tuất','Dog'],[2031,1,23,'Tân Hợi','Pig'],[2032,2,11,'Nhâm Tý','Rat']];
+var d=new Date(),h=document.querySelector('header'),x=null,i;if(!h)return;
+for(i=0;i<T.length;i++)if(d>=new Date(T[i][0]-1,11,25)&&d<new Date(T[i][0],T[i][1]-1,T[i][2]+10))x=T[i];if(!x)return;
+if(getComputedStyle(h).position==='static'){h.style.position='relative';h.style.isolation='isolate'}
+function fl(cx,cy,r,c,m){var q='',j;for(j=0;j<5;j++)q+='<circle cx="0" cy="'+(-r*.6)+'" r="'+r*.5+'" transform="rotate('+(j*72+cx)+')"/>';return '<g transform="translate('+cx+' '+cy+')"><g fill="'+c+'">'+q+'</g><circle r="'+r*.28+'" fill="'+m+'"/></g>'}
+function lf(cx,cy,a){return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="4.6" ry="1.8" fill="#4aa564" transform="rotate('+a+' '+cx+' '+cy+')"/>'}
+var Y='#f9b90a',P='#f48aa7',R='#c0392b',G='#fff3c4',l=document.createElement('div'),w=h.offsetHeight,p;
+l.className='nyl';l.title='Chúc mừng năm mới '+x[3]+' '+x[0]+' · Happy Lunar New Year '+x[0]+' (Year of the '+x[4]+')';
+l.innerHTML='<svg width="92" height="42" viewBox="0 0 92 42" aria-hidden="true"><g fill="none" stroke="#8b5a3c" stroke-linecap="round"><path d="M92 3C76 4 66 9 50 9S24 14 10 11" stroke-width="2.2"/><path d="M70 7C64 13 60 17 52 20M38 10C33 15 30 18 24 21M84 4C82 12 82 18 78 25" stroke-width="1.4"/></g>'+
+lf(60,5,-15)+lf(45,14,30)+lf(18,8,10)+lf(74,17,60)+lf(31,20,-40)+
+fl(52,20,7,Y,R)+fl(36,8,6,Y,R)+fl(10,11,4.6,P,G)+fl(23,22,6,P,G)+fl(68,8,6.4,P,G)+fl(83,6,5,Y,R)+
+'<path d="M78 25v3" stroke="#8b5a3c"/><ellipse cx="78" cy="32" rx="5.4" ry="4.4" fill="#d9232e"/><path d="M75.2 27.8h5.6M75.2 36.2h5.6M78 28v8" stroke="#f2c230" stroke-width="1.1"/><path d="M78 36.6v4" stroke="#f2c230" stroke-width="1.4"/></svg>';h.appendChild(l);
+var b=document.createElement('span'),t=h.querySelector('b,h1,strong');b.className='nyc';b.title=l.title;b.innerHTML='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'+fl(7,7.4,7,Y,R)+'</svg>Tết '+x[0];
+if(t&&t.parentNode===h)t.after(b);else h.appendChild(b);
+/* fit: the banner must not get taller. Try badge + free corner, badge only, short badge "Tết", no badge; again when the window size changes */
+p=h.style.paddingRight;var y=b.lastChild;
+function fit(){b.style.display='none';h.style.paddingRight=p;w=h.offsetHeight;
+[[1,1],[1,0],[2,1],[2,0],[0,1],[0,0]].some(function(o){b.style.display=o[0]?'':'none';y.nodeValue=o[0]===2?'Tết':'Tết '+x[0];h.style.paddingRight=o[1]?'98px':p;return h.offsetHeight<=w})}
+fit();addEventListener('resize',fit);addEventListener('load',fit);
+}catch(e){}})();
+</script><!--/NEWYEAR-->
 </body>
 </html>

@@ -50,7 +50,7 @@ async function pbiExport() {
 }
 function pbiRender() {
   var h = $('pbiC'); if (!h) return;
-  h.innerHTML = '<h3>' + esc(t('pbiTitle')) + '</h3><div class="muted small">' + esc(t('pbiNote')) + '</div><div class="row" style="margin:8px 0"><button class="pri" id="pbiGo">' + esc(t('pbiBtn')) + '</button><span class="muted" id="pbiNote">' +
+  h.innerHTML = '<h3>' + esc(t('pbiTitle')) + '</h3><div class="muted small">' + esc(t('pbiNote')) + '</div><div class="row" style="margin:8px 0"><button class="primary" id="pbiGo">' + esc(t('pbiBtn')) + '</button><span class="muted" id="pbiNote">' +
     (PBI.last ? esc(t('pbiDone') + ' ' + PBI.last.sum.join(' · ')) : '') + '</span></div>';
   $('pbiGo').onclick = function () { window.pbiExport().catch(function (e) { $('pbiNote').textContent = e.message; }); };
 }

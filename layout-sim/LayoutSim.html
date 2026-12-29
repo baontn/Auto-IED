@@ -120,17 +120,62 @@ button.chipbtn.warn{background:var(--warnbg);color:var(--warn)}
 body.opmode #plan [data-id]{cursor:pointer!important}
 kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:11px;background:var(--bg)}
 </style>
+<!--BUTTONS--><style>
+/* Button standard of the IED Tool Box: one look per function in every tool. Edit ONLY src/shared/buttons.css, then run tools/buttons.py and rebuild.
+   primary = main action, save, start | bt-ok/.ok/.okbtn = approve | bt-warn/.warn = ask for revision | bt-bad/.bad/.danger = reject, delete
+   bt-xl = export to Excel / CSV | bt-x = close / remove icon | sm/.small = small | .homebtn = Home | .lang = language | .tabs/.mtabs = tabs */
+:root{--bt-ac:#0058a0;--bt-actx:#fff;--bt-sel:#e3eef8;--bt-ok:#15803d;--bt-oktx:#fff;--bt-warn:#9a6700;--bt-warnbg:#fff8e5;--bt-bad:#c4202b;--bt-badbg:#fdf0f0;--bt-xl:#1d6f42;--bt-xlbg:#eef7f1;--bt-bg:#fff;--bt-line:#d5dae2;--bt-tx:#1b2230}
+@media (prefers-color-scheme:dark){:root{--bt-ac:#5e9fe0;--bt-actx:#04101f;--bt-sel:#15335a;--bt-ok:#5fd37a;--bt-oktx:#06230f;--bt-warn:#e6b84a;--bt-warnbg:#2c220c;--bt-bad:#ff8a84;--bt-badbg:#331719;--bt-xl:#6fcf97;--bt-xlbg:#12291c;--bt-bg:#1a2029;--bt-line:#39424f;--bt-tx:#e6eaf0}}
+button{font:inherit;padding:6px 12px;border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--bt-ac)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,a.homebtn:focus-visible,a.btn:focus-visible{outline:2px solid var(--bt-ac);outline-offset:1px}
+button.sm,button.small{padding:3px 8px;font-size:12px}
+button.primary{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600}
+button.primary:hover:not(:disabled),button.ok:hover:not(:disabled),button.okbtn:hover:not(:disabled){filter:brightness(1.1)}
+button.ok,button.okbtn{background:var(--bt-ok);color:var(--bt-oktx);border-color:var(--bt-ok);font-weight:600}
+button.warn:not(.chipbtn),button.bt-warn{background:var(--bt-bg);color:var(--bt-warn);border-color:var(--bt-warn);font-weight:600}
+button.bad,button.danger,button.bt-bad{background:var(--bt-bg);color:var(--bt-bad);border-color:var(--bt-bad);font-weight:600}
+button.bt-xl{background:var(--bt-bg);color:var(--bt-xl);border-color:var(--bt-xl);font-weight:600}
+button.warn:not(.chipbtn):hover:not(:disabled),button.bt-warn:hover:not(:disabled){background:var(--bt-warnbg);border-color:var(--bt-warn)}
+button.bad:hover:not(:disabled),button.danger:hover:not(:disabled),button.bt-bad:hover:not(:disabled){background:var(--bt-badbg);border-color:var(--bt-bad)}
+button.bt-xl:hover:not(:disabled){background:var(--bt-xlbg);border-color:var(--bt-xl)}
+button.bt-x{padding:0;width:28px;height:28px;line-height:1;font-size:13px;font-weight:400;flex:none;text-align:center}
+.pick{font-weight:400}.pick:hover{border-color:var(--bt-ac)}
+/* page banner: every button 32 px high */
+header>button:not([hidden]),header .user>button:not([hidden]),header .hr>button:not([hidden]),header .row>button:not([hidden]),header .hbtns>button:not([hidden]),header .week>button:not([hidden]),#roleSeg>button:not([hidden]),a.homebtn:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 10px;font-size:13px;line-height:1;white-space:nowrap}
+a.homebtn{border:1px solid var(--bt-line);border-radius:8px;background:var(--bt-bg);color:var(--bt-tx);font-weight:400;text-decoration:none}
+a.homebtn:hover{border-color:var(--bt-ac);color:var(--bt-tx);text-decoration:none}
+header button.bt-x:not([hidden]){width:32px;padding:0}
+header>.sub{flex:1 1 440px;min-width:0;max-width:800px}header .hbtns{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}header .hbtns .lang,header .hbtns .homebtn{margin-left:0}
+header #bPdf,header #bCad{padding:0 10px;font-size:13px}
+/* language */
+.lang{display:inline-flex;gap:0;border:1px solid var(--bt-line);border-radius:8px;overflow:hidden;background:var(--bt-bg);flex:none}
+.lang button{border:0;border-radius:0;height:30px;min-width:34px;padding:0 8px;font-size:12px;font-weight:600;line-height:1;background:none;color:var(--bt-tx)}
+.lang button:hover:not(.on){background:var(--bt-sel)}
+.lang button.on{background:var(--bt-ac);color:var(--bt-actx);font-weight:600}
+header button.bt-lang{font-size:12px;font-weight:600;min-width:34px;padding:0 8px}
+header select#lang{height:32px;font-size:13px;padding:0 6px}
+/* tabs and choices */
+.tabs button,nav.tabs button,.mtabs button{border:0;border-radius:8px;padding:6px 12px;background:none;color:var(--bt-tx);font-weight:400}
+.tabs button:hover:not(.on),nav.tabs button:hover:not(.on),.mtabs button:hover:not(.on){background:var(--bt-sel)}
+.tabs button.on,nav.tabs button.on,.mtabs button.on{background:var(--bt-sel);color:var(--bt-ac);font-weight:600}
+.seg button.on,.seg button[aria-pressed=true],.pills button.on,.rolebar button.on,#roleSeg button.on{background:var(--bt-ac);color:var(--bt-actx);border-color:var(--bt-ac);font-weight:600;box-shadow:none}
+/* home page */
+a.btn{background:var(--bt-ac);color:var(--bt-actx);border:1px solid var(--bt-ac);border-radius:8px;padding:6px 12px;font-weight:600}
+a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line);font-weight:400}a.btn.sec:hover{border-color:var(--bt-ac)}
+</style><!--/BUTTONS-->
 </head>
 <body>
 <header>
-  <a id="bHome" class="homebtn" href="../index.html" data-t="bHome" data-tt="bHomeTip">← IED Tool Box</a>
-  <h1 data-t="appTitle">Mô phỏng bố trí chuyền</h1><span class="tag t-info">v2.14</span>
+  <a id="bHome" class="homebtn" href="../index.html" data-t="bHome" data-tt="bHomeTip">🏠 Trang chủ</a>
+  <h1 data-t="appTitle">Mô phỏng bố trí chuyền</h1><span class="tag t-info">v2.14.1</span>
   <nav class="tabs"><button data-tab="proj" data-t="tabProj">🏠 Dự án</button><button data-tab="plan" class="on" data-t="tabPlan">Mặt bằng 2D</button><button data-tab="3d" data-t="tab3d">3D</button><button data-tab="sim" data-t="tabSim">⏱ Mô phỏng WIP</button><button data-tab="lib" data-t="tabLib">Thư viện máy</button></nav>
   <div class="hr">
-    <button id="bNew" data-t="bNew">Mới</button><button id="bOpen" data-t="bOpen">Mở…</button><button id="bSave" class="primary" data-t="bSave" data-tt="bSaveTip">Lưu</button>
+    <button id="bNew" data-t="bNew">Mới</button><button id="bOpen" data-t="bOpen">Mở…</button><button id="bSave" class="primary" data-t="bSave" data-tt="bSaveTip">💾 Lưu</button>
     <button id="prfChip" class="chipbtn" data-tt="prfChipTip"></button><button id="libChip" class="chipbtn"></button>
     <a id="bMan" class="homebtn" href="../manual/layout-sim.html" target="_blank" data-tt="bManTip">📖</a>
-    <button id="bSide" data-tt="bSideTip">◨</button>
+    <button class="bt-x" id="bSide" data-tt="bSideTip">◨</button>
     <select id="lang" aria-label="Language"><option value="vi">VI</option><option value="en">EN</option></select>
   </div>
 </header>
@@ -143,7 +188,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
       <input id="addCode" list="codeList" style="width:90px" data-tp="addCodePh" placeholder="Mã máy"><button id="bAddMc" data-t="bAddMc" data-tt="bAddMcTip">+ Máy</button><button id="bAddOp" data-t="bAddOp" data-tt="bAddOpTip">+ Máy theo công đoạn</button>
       <select id="addObj"><option value="input" data-t="obInput">Bàn đầu vào</option><option value="qc" data-t="obQc">Bàn QC</option><option value="table" data-t="obTable">Bàn</option><option value="pillar" data-t="obPillar">Cột</option><option value="trolley" data-t="obTrolley">Xe đẩy</option><option value="box" data-t="obBox">Vật cản</option></select><button id="bAddObj" data-t="bAddObj">+ Thêm</button>
       <span class="sep"></span>
-      <button id="bUndo" data-tt="bUndoTip" title="Ctrl+Z">↶</button><button id="bRedo" data-tt="bRedoTip" title="Ctrl+Y">↷</button>
+      <button class="bt-x" id="bUndo" data-tt="bUndoTip" title="Ctrl+Z">↶</button><button class="bt-x" id="bRedo" data-tt="bRedoTip" title="Ctrl+Y">↷</button>
       <button id="bFit" data-t="bFit">Vừa màn hình</button>
       <button id="bStandAll" data-t="bStandAll" data-tt="bStandAllTip">🧍↔🪑 Tất cả đứng / ngồi</button>
       <label><input type="checkbox" id="optFlow"><span data-t="optFlow">Đường đi</span></label>
@@ -210,7 +255,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
       <div id="prfOut"><b data-t="prfTitle">Đăng nhập IE</b> <span class="muted small" data-t="prfHelp">Thiết lập thông số chuyền một lần; lần sau chỉ cần đăng nhập và bấm "Dự án mới".</span>
         <div class="row" style="gap:6px;margin-top:6px"><input id="prfName" list="prfNames" data-tp="prfNamePh" placeholder="Tên IE" autocomplete="off" style="width:200px"><datalist id="prfNames"></datalist><button id="prfLogin" class="primary" data-t="prfLogin">Đăng nhập</button></div></div>
       <div id="prfIn" style="display:none">👤 <b id="prfWho"></b> · <span data-t="prfLineL">Chuyền</span> <select id="prfLine"></select>
-        <button id="prfEdit" data-t="prfEdit">⚙ Sửa thông số chuyền…</button><button id="prfAdd" data-t="prfAdd">➕ Thêm chuyền…</button><button id="prfDel" class="danger" data-t="prfDel">✕</button><button id="prfLogout" data-t="prfLogout">Đăng xuất</button>
+        <button id="prfEdit" data-t="prfEdit">⚙ Sửa thông số chuyền…</button><button id="prfAdd" data-t="prfAdd">➕ Thêm chuyền…</button><button id="prfDel" class="bt-x danger" data-t="prfDel">✕</button><button id="prfLogout" data-t="prfLogout">Đăng xuất</button>
         <div id="prfLineInfo" class="small" style="margin-top:4px"></div></div>
     </div>
     <div id="pjStartInfo" class="small"></div>
@@ -261,12 +306,12 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   <div class="card"><h3 data-t="mapTitle">Model máy → mã máy (IE Tech xác nhận)</h3>
     <div class="muted small" data-t="mapHelp">Gợi ý tự động theo tên và model. Một model có thể dùng cho nhiều mã (ví dụ máy trần đè mặt phẳng = 2CSM, 3CSM, 2ILM… tùy cách cài đặt): chọn mã thường dùng, các mã khác ghi ở cột gợi ý. Đánh dấu "Đã xác nhận" sau khi kiểm tra. Xuất Excel để gửi, nhập lại file đã sửa.</div>
     <div class="btns"><input id="mapQ" data-tp="search" placeholder="Tìm…"><select id="mapF"><option value="all" data-t="mapAll">Tất cả</option><option value="todo" data-t="mapTodo">Chưa xác nhận</option><option value="ok" data-t="mapDone">Đã xác nhận</option><option value="none" data-t="mapNone">Chưa có mã</option><option value="line" data-t="mapLine">Máy trên chuyền</option></select>
-      <button id="bMapExp" data-t="bMapExp">Xuất Excel</button><button id="bMapImp" data-t="bMapImp">Nhập Excel…</button><span id="mapCount" class="muted small"></span></div>
+      <button class="bt-xl" id="bMapExp" data-t="bMapExp">⬇ Xuất Excel</button><button id="bMapImp" data-t="bMapImp">Nhập Excel…</button><span id="mapCount" class="muted small"></span></div>
     <div class="scroll" style="margin-top:6px"><table><thead><tr><th data-t="thMName">Tên máy</th><th data-t="thBrand">Hãng</th><th data-t="thModel">Model</th><th class="n" data-t="thQty">SL</th><th data-t="thSug">Gợi ý</th><th data-t="thCode">Mã</th><th data-t="thOk">Xác nhận</th></tr></thead><tbody id="mapTb"></tbody></table></div>
   </div>
 </div>
 
-<dialog id="dlgPaste"><div class="dh"><span data-t="pasteTitle">Dán layout từ Excel</span><button data-close>✕</button></div>
+<dialog id="dlgPaste"><div class="dh"><span data-t="pasteTitle">Dán layout từ Excel</span><button class="bt-x" data-close>✕</button></div>
   <div class="db">
     <div class="muted small" data-t="pasteHelp">Trong Excel, chọn vùng layout (các hình hoặc các ô có mã máy và số công đoạn), Ctrl+C, rồi Ctrl+V vào cửa sổ này. Hình (shape) hoặc ảnh chụp màn hình được đọc bằng nhận dạng chữ (OCR) ngay trên máy. Hàng số nằm phía nào của hàng mã máy thì người vận hành ngồi phía đó (có thể đổi từng hàng).</div>
     <div class="btns" style="margin-top:6px"><button id="bXlOpen" class="primary" data-t="bXlOpen">📂 Mở file layout Excel (đọc chính xác các hình)…</button><span class="muted small" data-t="xlHelp">Đọc trực tiếp các hình mã máy / công đoạn và trình tự "=>" trong file .xlsx/.xlsm, không cần nhận dạng chữ.</span></div>
@@ -285,7 +330,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
     <button data-close data-t="cancel">Hủy</button><button id="pasteGo" class="primary" data-t="pasteGo" disabled>Đưa vào mặt bằng</button>
   </div>
 </dialog>
-<dialog id="dlgLine"><div class="dh"><span data-t="lsTitle">Thiết lập chuyền</span><button data-close>✕</button></div>
+<dialog id="dlgLine"><div class="dh"><span data-t="lsTitle">Thiết lập chuyền</span><button class="bt-x" data-close>✕</button></div>
   <div class="db">
     <div class="muted small" data-t="lsHelp">Nhập chiều dài chuyền bằng số máy chuẩn đặt nối nhau (mỗi máy chuẩn 107 cm). Chương trình tạo bàn giữa dài bằng số máy × 107 cm; hai hàng máy đặt hai bên bàn giữa khi dán layout. Mốc 0 m là đầu bàn giữa (chuyền nhánh cũng bắt đầu tại 0 m); khu đầu vào nằm phía trước, rộng bằng chuyền.</div>
     <div class="grid3" style="margin-top:8px">
@@ -319,13 +364,13 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   </div>
   <div class="df"><button data-close data-t="cancel">Hủy</button><button id="lsOk" class="primary" data-t="apply">Áp dụng</button></div>
 </dialog>
-<dialog id="dlgSeq"><div class="dh"><span data-t="seqDlgTitle">Trình tự công đoạn</span><button data-close>✕</button></div>
+<dialog id="dlgSeq"><div class="dh"><span data-t="seqDlgTitle">Trình tự công đoạn</span><button class="bt-x" data-close>✕</button></div>
   <div class="db"><div class="muted small" data-t="seqHelp">Mỗi dòng một cụm: tên cụm rồi các công đoạn nối bằng =>. Cuối mỗi cụm phụ được đưa vào công đoạn đầu của cụm lắp ráp (dòng có QC / PACKING hoặc tên "lắp ráp"). Một công đoạn có nhiều máy: bán thành phẩm đi tới máy gần nhất.</div>
   <textarea id="seqTxt" spellcheck="false" style="width:100%;height:150px;font-family:Consolas,monospace;font-size:12px" placeholder="Cụm tim: 31=>33=>34=>35=>36=>38=>40&#10;Cụm bát áo: 41=>43=>45=>46=>47=>49=>51&#10;Cụm lắp ráp: 66=>67=>68=>70=>72=>74=>76=>77=>79=>80=>81=>97=>QC=>PACKING"></textarea>
   <div id="seqPrev" class="small" style="margin-top:6px"></div></div>
   <div class="df"><button data-close data-t="cancel">Hủy</button><button id="seqOk" class="primary" data-t="apply">Áp dụng</button></div>
 </dialog>
-<dialog id="dlgOp"><div class="dh"><span data-t="opDlgTitle">Công đoạn: thêm máy hoặc bỏ công đoạn</span><button data-close>✕</button></div>
+<dialog id="dlgOp"><div class="dh"><span data-t="opDlgTitle">Công đoạn: thêm máy hoặc bỏ công đoạn</span><button class="bt-x" data-close>✕</button></div>
   <div class="db"><div class="row" style="gap:10px;flex-wrap:wrap">
     <label class="f"><span data-t="opDlgOp">Công đoạn</span><input id="odOp" list="opList" style="width:110px" autocomplete="off"></label>
     <label class="f"><span data-t="opDlgQty">Số máy thêm</span><input id="odQty" type="number" min="1" max="20" value="1" style="width:70px"></label>
@@ -339,7 +384,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   <div class="db"><p data-t="dirHelp">Chọn thư mục (trên máy hoặc thư mục chung) để lưu các dự án layout. Chương trình ghi nhớ thư mục này: mỗi lần bấm "Lưu" file được ghi thẳng vào đó, không phải tải xuống.</p><div id="dirName" class="small muted"></div></div>
   <div class="df"><button id="dirLater" data-t="dirLater">Để sau</button><button id="dirPick" class="primary" data-t="dirPick">📁 Chọn thư mục…</button></div>
 </dialog>
-<dialog id="dlgErg"><div class="dh"><span data-t="ergTitle">Công thái học và khoảng cách</span><button data-close>✕</button></div>
+<dialog id="dlgErg"><div class="dh"><span data-t="ergTitle">Công thái học và khoảng cách</span><button class="bt-x" data-close>✕</button></div>
   <div class="db"><div class="muted small" data-t="ergHelp">Vùng người vận hành được vẽ phía trước mỗi máy và kiểm tra chồng lấn. Giá trị mặc định là đề xuất; IE chỉnh theo tiêu chuẩn nhà máy.</div><div id="ergBody"></div></div>
   <div class="df"><button id="ergReset" data-t="ergReset">Về mặc định</button><button data-close data-t="cancel">Hủy</button><button id="ergOk" class="primary" data-t="apply">Áp dụng</button></div>
 </dialog>
@@ -425,7 +470,7 @@ var I18N = {
     bArr: '👥 Theo CN sắp xếp trong file', bArrTip: 'Đặt người vận hành trên mặt bằng theo cột "Arrange. Optr / CN sắp xếp" của file layout: ô gộp nhiều công đoạn = các công đoạn đó do chung người làm; các công đoạn 0.5 người được ghép với nhau đến đủ 1 người',
     arrDone: 'Người vận hành theo CN sắp xếp trong file ({0} người): {1} máy làm chung người, {2} máy không có người riêng.', arrNone: 'File layout không có cột "Arrange. Optr / CN sắp xếp" (mở lại file layout Excel).',
     simArr: 'CN sắp xếp (file)', simArrTip: 'Số người sắp xếp trong file layout (cột Arrange. Optr / CN sắp xếp)', simArrGrp: 'Ô gộp: các công đoạn {0} do chung người làm',
-    bHome: '← IED Tool Box', bHomeTip: 'Về trang chủ IED Tool Box (mặt bằng đang làm được giữ trong trình duyệt)',
+    bHome: '🏠 Trang chủ', bHomeTip: 'Về trang chủ IED Tool Box (mặt bằng đang làm được giữ trong trình duyệt)',
     bAddOp: '+ Máy theo công đoạn', bAddOpTip: 'Nhập số công đoạn: chương trình lấy đúng loại máy của công đoạn đó trong layout; cũng dùng để bỏ công đoạn', bAddMcTip: 'Nhập mã máy, hoặc số công đoạn để thêm máy của công đoạn đó',
     bWip2d: '⏱ Mô phỏng WIP', bWip2dTip: 'Chạy mô phỏng WIP ngay trên mặt bằng; khi thanh kết quả đang mở, mỗi lần sửa mặt bằng sẽ tự chạy lại',
     opDlgTitle: 'Công đoạn: thêm máy hoặc bỏ công đoạn', opDlgOp: 'Công đoạn', opDlgQty: 'Số máy thêm', opDlgCode: 'Mã máy', opDlgHelp: 'Nhập số công đoạn (ví dụ 45).',
@@ -489,7 +534,7 @@ var I18N = {
     altSetup: 'đổi cài đặt', moreModels: '+{0} model khác, tổng {1} máy', noModels: 'chưa có model nào gán mã này (xem tab Thư viện máy)', noRegister: 'chưa đọc danh sách máy (Sewing Name / brand / model)', libChip: '{0} mã · {1} model', libChipNone: 'Chưa có thư viện máy', pasteLibNeed: 'Chưa có thư viện máy trên trình duyệt này: chọn file Excel thư viện để đọc đúng mã và kích thước.', fHasOp: 'Có người vận hành riêng', bOpToggle: 'Bật/tắt người', noOpMark: '(không người)',
     ttRotL: 'Xoay trái 90° (Shift+R)', ttRotR: 'Xoay phải 90° (R)', ttFlip: 'Quay đầu 180° (F)', ttOp: 'Người vận hành (W): 1 máy = bật/tắt; nhiều máy = 1 người cho các máy đó', ttDel: 'Xóa (Delete)',
     appTitle: 'Mô phỏng bố trí chuyền', tabPlan: 'Mặt bằng 2D', tab3d: '3D', tabLib: 'Thư viện máy',
-    bNew: 'Mới', bOpen: 'Mở…', bSave: 'Lưu', bSaveTip: 'Lưu layout thành file .layout.json (Ctrl+S)',
+    bNew: 'Mới', bOpen: 'Mở…', bSave: '💾 Lưu', bSaveTip: 'Lưu layout thành file .layout.json (Ctrl+S)',
     libNeed: 'Chưa có thư viện máy: chọn file Excel thư viện máy (sheet Machine_Needle có cột Machine_Code, Dimension).', bLib: 'Chọn file Excel thư viện…',
     bPaste: '📋 Dán layout', bPasteTip: 'Dán vùng layout đã sao chép từ Excel', addCodePh: 'Mã máy / CĐ', bAddMc: '+ Máy',
     obInput: 'Bàn đầu vào', obQc: 'Bàn QC', obTable: 'Bàn', obPillar: 'Cột', obTrolley: 'Xe đẩy', obBox: 'Vật cản', bAddObj: '+ Thêm',
@@ -516,7 +561,7 @@ var I18N = {
     codesTitle: 'Mã máy và kích thước', codesHelp: 'Kích thước trong file là dài × rộng bàn máy (chưa gồm người và ghế). Nhập ô "Kích thước dùng" để sửa riêng trên máy này. Kiểu 3D chọn hình dáng máy.',
     search: 'Tìm…', thCode: 'Mã', thName: 'Tên', thDimFile: 'Kích thước file', thDimUse: 'Kích thước dùng (cm)', thFam: 'Kiểu 3D', thModels: 'Model thực tế', thUsed: 'Trên layout', custom: 'tự thêm',
     mapTitle: 'Model máy → mã máy (IE Tech xác nhận)', mapHelp: 'Gợi ý tự động theo tên và model. Một model có thể dùng cho nhiều mã (ví dụ máy trần đè mặt phẳng = 2CSM, 3CSM, 2ILM… tùy cách cài đặt): chọn mã thường dùng, các mã khác ghi ở cột gợi ý. Đánh dấu "Đã xác nhận" sau khi kiểm tra. Xuất Excel để gửi, nhập lại file đã sửa.',
-    mapAll: 'Tất cả', mapTodo: 'Chưa xác nhận', mapDone: 'Đã xác nhận', mapNone: 'Chưa có mã', mapLine: 'Máy trên chuyền', bMapExp: 'Xuất Excel', bMapImp: 'Nhập Excel…',
+    mapAll: 'Tất cả', mapTodo: 'Chưa xác nhận', mapDone: 'Đã xác nhận', mapNone: 'Chưa có mã', mapLine: 'Máy trên chuyền', bMapExp: '⬇ Xuất Excel', bMapImp: 'Nhập Excel…',
     thMName: 'Tên máy', thBrand: 'Hãng', thModel: 'Model', thQty: 'SL', thSug: 'Gợi ý', thOk: 'Xác nhận', mapOk: 'Đã xác nhận', mapCount: '{0} model · {1} máy',
     mapAttach: 'Phụ kiện gắn máy (không chiếm chỗ)', mapNoLine: 'Không dùng trên chuyền may', mapImported: 'Đã nhập {0} dòng ({1} model mới).',
     pasteTitle: 'Dán layout từ Excel', pasteHelp: 'Trong Excel, chọn vùng layout (các hình hoặc các ô có mã máy và số công đoạn), Ctrl+C, rồi Ctrl+V vào cửa sổ này. Hình (shape) hoặc ảnh chụp màn hình được đọc bằng nhận dạng chữ (OCR) ngay trên máy. Hàng số nằm phía nào của hàng mã máy thì người vận hành ngồi phía đó (có thể đổi từng hàng).',
@@ -585,7 +630,7 @@ var I18N = {
     bArr: '👥 As arranged in the file', bArrTip: 'Set the operators on the plan from the column "Arrange. Optr / CN sắp xếp" of the layout file: a cell merged over several operations = done by the same people; operations of 0.5 person are joined until one full person',
     arrDone: 'Operators as arranged in the file ({0} people): {1} machines run by a shared operator, {2} machines without own operator.', arrNone: 'The layout file has no column "Arrange. Optr / CN sắp xếp" (open the layout Excel file again).',
     simArr: 'Arranged (file)', simArrTip: 'People arranged in the layout file (column Arrange. Optr / CN sắp xếp)', simArrGrp: 'Merged cell: operations {0} done by the same people',
-    bHome: '← IED Tool Box', bHomeTip: 'Back to the home page of IED Tool Box (the current plan is kept in this browser)',
+    bHome: '🏠 Home', bHomeTip: 'Back to the home page of IED Tool Box (the current plan is kept in this browser)',
     bAddOp: '+ Machine by operation', bAddOpTip: 'Type an operation number: the machine type of that operation in the layout is used; also removes an operation', bAddMcTip: 'Type a machine code, or an operation number to add that operation\'s machine',
     bWip2d: '⏱ WIP simulation', bWip2dTip: 'Run the WIP simulation on the plan; while the result bar is open it runs again after every change',
     opDlgTitle: 'Operation: add machines or remove the operation', opDlgOp: 'Operation', opDlgQty: 'Machines to add', opDlgCode: 'Machine code', opDlgHelp: 'Type an operation number (e.g. 45).',
@@ -649,7 +694,7 @@ var I18N = {
     altSetup: 'other set-up', moreModels: '+{0} more models, {1} machines in total', noModels: 'no model mapped to this code yet (see Machine library tab)', noRegister: 'machine list (Sewing Name / brand / model) not read', libChip: '{0} codes · {1} models', libChipNone: 'No machine library', pasteLibNeed: 'No machine library in this browser: choose the library Excel to read codes and sizes correctly.', fHasOp: 'Own operator', bOpToggle: 'Operator on/off', noOpMark: '(no operator)',
     ttRotL: 'Turn left 90° (Shift+R)', ttRotR: 'Turn right 90° (R)', ttFlip: 'Turn around 180° (F)', ttOp: 'Operator (W): one machine = on/off; several = one operator for all of them', ttDel: 'Delete (Delete)',
     appTitle: 'Line layout simulator', tabPlan: '2D plan', tab3d: '3D', tabLib: 'Machine library',
-    bNew: 'New', bOpen: 'Open…', bSave: 'Save', bSaveTip: 'Save the layout as a .layout.json file (Ctrl+S)',
+    bNew: 'New', bOpen: 'Open…', bSave: '💾 Save', bSaveTip: 'Save the layout as a .layout.json file (Ctrl+S)',
     libNeed: 'No machine library yet: choose the machine library Excel file (sheet Machine_Needle with Machine_Code, Dimension).', bLib: 'Choose library Excel…',
     bPaste: '📋 Paste layout', bPasteTip: 'Paste a layout range copied from Excel', addCodePh: 'Code / op.', bAddMc: '+ Machine',
     obInput: 'Input table', obQc: 'QC table', obTable: 'Table', obPillar: 'Pillar', obTrolley: 'Trolley', obBox: 'Obstacle', bAddObj: '+ Add',
@@ -676,7 +721,7 @@ var I18N = {
     codesTitle: 'Machine codes and sizes', codesHelp: 'Sizes in the file are table length × width (operator and chair not included). Type in "Size used" to override on this computer. The 3D type sets the machine shape.',
     search: 'Search…', thCode: 'Code', thName: 'Name', thDimFile: 'Size in file', thDimUse: 'Size used (cm)', thFam: '3D type', thModels: 'Real models', thUsed: 'On layout', custom: 'added',
     mapTitle: 'Machine model → code (IE Tech confirms)', mapHelp: 'Automatic suggestion from name and model. One model can serve several codes (e.g. a flat bed coverstitch = 2CSM, 3CSM, 2ILM… depending on set-up): choose the usual code, the others are shown as suggestions. Tick "Confirmed" after checking. Export to Excel to share, import the corrected file back.',
-    mapAll: 'All', mapTodo: 'Not confirmed', mapDone: 'Confirmed', mapNone: 'No code', mapLine: 'Line machines', bMapExp: 'Export Excel', bMapImp: 'Import Excel…',
+    mapAll: 'All', mapTodo: 'Not confirmed', mapDone: 'Confirmed', mapNone: 'No code', mapLine: 'Line machines', bMapExp: '⬇ Export Excel', bMapImp: 'Import Excel…',
     thMName: 'Machine name', thBrand: 'Brand', thModel: 'Model', thQty: 'Qty', thSug: 'Suggested', thOk: 'Confirm', mapOk: 'Confirmed', mapCount: '{0} models · {1} machines',
     mapAttach: 'Attachment (no floor space)', mapNoLine: 'Not used on sewing lines', mapImported: 'Imported {0} rows ({1} new models).',
     pasteTitle: 'Paste a layout from Excel', pasteHelp: 'In Excel select the layout (the shapes or the cells with machine codes and operation numbers), Ctrl+C, then Ctrl+V in this window. Shapes or a screenshot are read with text recognition (OCR) on this computer. The operator sits on the side of the code row where the numbers are (can be changed per row).',
@@ -3402,7 +3447,7 @@ function renderProj(err) {
   $('pjDirName').textContent = PROJ.dir ? PROJ.dir.name : t('projNoDir');
   function row(o, kind, k) {
     return '<tr><td><b>' + esc(o.style || '—') + '</b><div class="small muted">' + esc(o.name || '') + '</div></td><td>' + esc(o.line || '') + '</td><td class="n">' + (o.n || 0) + '</td><td class="small">' + esc(fmtDate(o.savedAt || o.mtime)) + '</td>' +
-      '<td style="white-space:nowrap"><button data-open="' + kind + ':' + k + '">' + esc(t('projOpen')) + '</button>' + (kind === 'r' ? ' <button class="danger" data-del="' + esc(o.id) + '">✕</button>' : '') + '</td></tr>';
+      '<td style="white-space:nowrap"><button data-open="' + kind + ':' + k + '">' + esc(t('projOpen')) + '</button>' + (kind === 'r' ? ' <button class="bt-x danger" data-del="' + esc(o.id) + '">✕</button>' : '') + '</td></tr>';
   }
   var head = '<tr><th>' + esc(t('pjStyle')) + '</th><th>' + esc(t('lnName')) + '</th><th class="n">' + esc(t('projMc')) + '</th><th>' + esc(t('projDate')) + '</th><th></th></tr>';
   $('pjDirList').innerHTML = err ? '<div class="t-warn tagline">' + esc(err) + '</div>' : PROJ.dir ? (PROJ.dirFiles.length ? '<table>' + head + PROJ.dirFiles.map(function (o, k) { return row(o, 'd', k); }).join('') + '</table>' : '<div class="muted small">' + esc(t('projDirEmpty')) + '</div>') : '';
@@ -4104,7 +4149,7 @@ function quickWip() {
   simDefaults();
   var p = simParams(), prev = SIMR ? SIMR.outH : WIPBAR.last;
   var B = simBalance(p.eff);
-  if (!B.rows.some(function (r) { return r.sam > 0 && r.people > 0; })) { $('wipBar').style.display = TAB === 'plan' ? '' : 'none'; $('wipBar').innerHTML = '<span>' + esc(t('wipNoSam')) + '</span><button data-wip="more">' + esc(t('wipMore')) + '</button><button data-wip="close">✕</button>'; return; }
+  if (!B.rows.some(function (r) { return r.sam > 0 && r.people > 0; })) { $('wipBar').style.display = TAB === 'plan' ? '' : 'none'; $('wipBar').innerHTML = '<span>' + esc(t('wipNoSam')) + '</span><button data-wip="more">' + esc(t('wipMore')) + '</button><button class="bt-x" data-wip="close">✕</button>'; return; }
   simRun(p); OPT.wip = true; $('optWip').checked = true;
   var r = SIMR, top = r.rows.filter(function (x) { return (x.wipEnd || 0) + (x.feedEnd || 0) > 0; }).sort(function (a, b) { return ((b.wipEnd || 0) + (b.feedEnd || 0)) - ((a.wipEnd || 0) + (a.feedEnd || 0)); })[0];
   var tot = r.rows.reduce(function (a, x) { return a + (x.wipEnd || 0) + (x.feedEnd || 0); }, 0), out = Math.round(r.outH);
@@ -4116,7 +4161,7 @@ function quickWip() {
     ' · ' + esc(t('wipEff', [Math.round(r.lineEff * 100), r.people])) + ' · ' + esc(t('wipTot', [tot])) +
     (top ? ' · ' + esc(t('wipTop')) + ' <button class="link" data-wip="op" data-op="' + esc(top.op) + '">' + esc(top.op) + '</button> (' + ((top.wipEnd || 0) + (top.feedEnd || 0)) + ')' : '') +
     (r.noOper.length ? ' · <span class="t-warn">' + esc(t('wipNoOp', [r.noOper.join(', ')])) + '</span>' : '') +
-    ' <span class="muted small">' + esc(t('wipLive')) + '</span><span style="flex:1"></span><button data-wip="more">' + esc(t('wipMore')) + '</button><button data-wip="close" title="' + esc(t('wipClose')) + '">✕</button>';
+    ' <span class="muted small">' + esc(t('wipLive')) + '</span><span style="flex:1"></span><button data-wip="more">' + esc(t('wipMore')) + '</button><button class="bt-x" data-wip="close" title="' + esc(t('wipClose')) + '">✕</button>';
   render2d();
 }
 function wipSoon() { if (!WIPBAR.on) return; clearTimeout(WIPBAR.timer); WIPBAR.timer = setTimeout(quickWip, 250); }
@@ -4684,5 +4729,34 @@ function startApp() {
 }
 </script>
 <script>startApp();</script>
+<!--NEWYEAR--><style>
+.nyl{position:absolute;right:0;top:0;width:92px;height:42px;z-index:-1}.nyl svg{display:block}
+.nyc{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#ffe08a;background:#c8102e;border:1px solid #e8b93c;border-radius:10px;padding:0 8px 0 4px;line-height:18px;white-space:nowrap}
+@media print{.nyl,.nyc{display:none}}
+</style><script>
+/* Tet decoration: one small blossom branch with a lantern in the top right corner of the page banner, behind the buttons, and a small red badge "Tết <year>" after the title.
+   Shown from 25 December to the 10th day of Tet (PC date). Tet dates in Vietnam time. Added by tools/newyear.py */
+(function(){try{
+var T=[[2027,2,6,'Đinh Mùi','Goat'],[2028,1,26,'Mậu Thân','Monkey'],[2029,2,13,'Kỷ Dậu','Rooster'],[2030,2,2,'Canh Tuất','Dog'],[2031,1,23,'Tân Hợi','Pig'],[2032,2,11,'Nhâm Tý','Rat']];
+var d=new Date(),h=document.querySelector('header'),x=null,i;if(!h)return;
+for(i=0;i<T.length;i++)if(d>=new Date(T[i][0]-1,11,25)&&d<new Date(T[i][0],T[i][1]-1,T[i][2]+10))x=T[i];if(!x)return;
+if(getComputedStyle(h).position==='static'){h.style.position='relative';h.style.isolation='isolate'}
+function fl(cx,cy,r,c,m){var q='',j;for(j=0;j<5;j++)q+='<circle cx="0" cy="'+(-r*.6)+'" r="'+r*.5+'" transform="rotate('+(j*72+cx)+')"/>';return '<g transform="translate('+cx+' '+cy+')"><g fill="'+c+'">'+q+'</g><circle r="'+r*.28+'" fill="'+m+'"/></g>'}
+function lf(cx,cy,a){return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="4.6" ry="1.8" fill="#4aa564" transform="rotate('+a+' '+cx+' '+cy+')"/>'}
+var Y='#f9b90a',P='#f48aa7',R='#c0392b',G='#fff3c4',l=document.createElement('div'),w=h.offsetHeight,p;
+l.className='nyl';l.title='Chúc mừng năm mới '+x[3]+' '+x[0]+' · Happy Lunar New Year '+x[0]+' (Year of the '+x[4]+')';
+l.innerHTML='<svg width="92" height="42" viewBox="0 0 92 42" aria-hidden="true"><g fill="none" stroke="#8b5a3c" stroke-linecap="round"><path d="M92 3C76 4 66 9 50 9S24 14 10 11" stroke-width="2.2"/><path d="M70 7C64 13 60 17 52 20M38 10C33 15 30 18 24 21M84 4C82 12 82 18 78 25" stroke-width="1.4"/></g>'+
+lf(60,5,-15)+lf(45,14,30)+lf(18,8,10)+lf(74,17,60)+lf(31,20,-40)+
+fl(52,20,7,Y,R)+fl(36,8,6,Y,R)+fl(10,11,4.6,P,G)+fl(23,22,6,P,G)+fl(68,8,6.4,P,G)+fl(83,6,5,Y,R)+
+'<path d="M78 25v3" stroke="#8b5a3c"/><ellipse cx="78" cy="32" rx="5.4" ry="4.4" fill="#d9232e"/><path d="M75.2 27.8h5.6M75.2 36.2h5.6M78 28v8" stroke="#f2c230" stroke-width="1.1"/><path d="M78 36.6v4" stroke="#f2c230" stroke-width="1.4"/></svg>';h.appendChild(l);
+var b=document.createElement('span'),t=h.querySelector('b,h1,strong');b.className='nyc';b.title=l.title;b.innerHTML='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'+fl(7,7.4,7,Y,R)+'</svg>Tết '+x[0];
+if(t&&t.parentNode===h)t.after(b);else h.appendChild(b);
+/* fit: the banner must not get taller. Try badge + free corner, badge only, short badge "Tết", no badge; again when the window size changes */
+p=h.style.paddingRight;var y=b.lastChild;
+function fit(){b.style.display='none';h.style.paddingRight=p;w=h.offsetHeight;
+[[1,1],[1,0],[2,1],[2,0],[0,1],[0,0]].some(function(o){b.style.display=o[0]?'':'none';y.nodeValue=o[0]===2?'Tết':'Tết '+x[0];h.style.paddingRight=o[1]?'98px':p;return h.offsetHeight<=w})}
+fit();addEventListener('resize',fit);addEventListener('load',fit);
+}catch(e){}})();
+</script><!--/NEWYEAR-->
 </body>
 </html>

@@ -17,7 +17,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(**CHROME)
     print('--- Mai: Home link, resizable columns, remembered files')
     mai = IBM(br, 'Mai'); mai.open(at(1, 8, 30)); pg = mai.pg
-    check('header has a Home link to ../index.html', pg.get_attribute('#btnHome', 'href') == '../index.html' and pg.inner_text('#btnHome').strip() == 'Trang chủ')
+    check('header has a Home link to ../index.html', pg.get_attribute('#btnHome', 'href') == '../index.html' and pg.inner_text('#btnHome').strip() == '🏠 Trang chủ')
     # in-memory KV (real handles cannot be cloned from the mock) + pickers that return mock handles for MC report + plan
     pg.evaluate("""([mc, plan]) => {
       window.__kv = {}; KV.get = async k => window.__kv[k]; KV.set = async (k, v) => { window.__kv[k] = v; };

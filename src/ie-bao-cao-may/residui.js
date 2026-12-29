@@ -224,7 +224,7 @@ function rsBlock(X, days, edit) {
   var panel = X.s.gap > 0, f = rsForm(X.g); if (panel) rsDefaults(X, f);
   var pv = panel && f.active ? rsPreview(X, f) : null;                         // instant result appears as soon as the panel is used
   var h = '<div data-rs-blk="' + esc(X.g) + '"><h4 style="margin:14px 0 4px">' + esc(X.g) + ' <span class="muted small">' + esc(t('rsRowAvail')) + ' ' + (X.M.avail == null ? '' : X.M.avail) + ' · ' + esc(t('rsThDays')) + ' ' + X.s.n + '/' + X.s.of + ' · ' + esc(t('rsThWorst')) + ' ' + (X.s.gap ? '−' + X.s.gap : '0') + '</span></h4>';
-  h += '<div class="row" style="margin:0 0 4px"><button class="qa" data-rs-ex="' + esc(X.g) + '">' + esc(t(RS.exp[X.g + '|*'] ? 'rsCollapse' : 'rsExpAll')) + '</button><button class="qa" data-rs-xt="' + esc(X.g) + '" style="margin-left:auto">⬇ ' + esc(t('rsExport')) + '</button></div>';
+  h += '<div class="row" style="margin:0 0 4px"><button class="qa" data-rs-ex="' + esc(X.g) + '">' + esc(t(RS.exp[X.g + '|*'] ? 'rsCollapse' : 'rsExpAll')) + '</button><button class="bt-xl qa" data-rs-xt="' + esc(X.g) + '" style="margin-left:auto">' + esc(t('rsExport')) + '</button></div>';
   h += '<div class="tw" data-rs-tbl="' + esc(X.g) + '" style="max-height:60vh">' + rsTableInner(X, days, edit, pv) + '</div>';
   if (panel) h += '<div class="rsp" data-rs-panel="' + esc(X.g) + '">' + rsPanelHtml(X, edit) + '</div>';
   return h + '</div>';
@@ -293,7 +293,7 @@ function rsCardHtml() {
   if (!D.conf) return h + '</div><div class="muted small" style="margin-top:6px">' + esc(t('rsCardNone')) + '</div>';
   if (D.planned) return h + '</div><div class="muted small" style="margin-top:6px">' + esc(t('rsCardWait', [D.planned])) + '</div>';
   var okN = D.groups.filter(function (r) { return !r.more; }).length, moreN = D.groups.length - okN, before = D.groups.reduce(function (s, r) { return s + r.init.sum; }, 0), after = D.groups.reduce(function (s, r) { return s + r.left.sum; }, 0);
-  h += '<span class="muted small">' + esc(t('rsCardMade', [String(D.last).slice(0, 16).replace('T', ' '), D.by.join(', ')])) + '</span><button data-rs-export="1" style="margin-left:auto">' + esc(t('rsExport')) + '</button></div>';
+  h += '<span class="muted small">' + esc(t('rsCardMade', [String(D.last).slice(0, 16).replace('T', ' '), D.by.join(', ')])) + '</span><button class="bt-xl" data-rs-export="1" style="margin-left:auto">' + esc(t('rsExport')) + '</button></div>';
   var kpi = function (cls, big, lab) { return '<div class="sc-kpi ' + cls + '"><b>' + big + '</b><span>' + esc(lab) + '</span></div>'; };
   h += '<div class="sc-kpis">' + kpi('ok', okN + ' / ' + D.groups.length, t('rsKpiOk')) + kpi(moreN ? 'bad' : 'ok', moreN, t('rsKpiMore')) + kpi('', D.conf, t('rsKpiActs')) + kpi(after < before ? 'ok' : 'bad', before + ' → ' + after, t('rsKpiDays')) + '</div>';
   h += '<h4 class="sc-h">' + esc(t('rsCardByG')) + '</h4><div class="sc-grid" data-rs-card="g">' + D.groups.map(function (r) {

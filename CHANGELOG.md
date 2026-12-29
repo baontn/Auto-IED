@@ -1,5 +1,13 @@
 # Changelog
 
+## One button standard in all tools (look only, no change of function)
+- LC V4.5.3, IBM v7.54, PPC v1.5.1, SAM Saving V1.7.4, Dashboard v1.4.1, Kaizen v1.7.5, Layout Sim v2.14.1, Design3D v1.8.1, Plan Compare V1.3.1, Non C&M V1.10.5, SQL Data V1.0.1 and the home page share `src/shared/buttons.css` (copied in by `python3 tools/buttons.py`, then rebuild).
+- Same function = same look, icon and words: 🏠 Trang chủ / Home, ⟳ Làm mới / Refresh, VI | EN, ⚙, log out, 💾 Lưu / Save, ⬇ Xuất Excel / Export Excel (green outline), ✅ approve (green), ↩️ ask for revision (amber), ❌ reject and delete (red outline), ✕ close. Banner buttons are 32 px high; main buttons use the Crystal blue; light and dark.
+
+## Tết decoration in the banners
+- Home page and all tools: one small branch with apricot and peach blossoms and a red lantern in the top right corner of the banner, behind the buttons, and a small red "Tết 2027" badge after the title (hover text in VI and EN). Shown from 25 December to the 10th day of Tết by the PC date, then hidden by itself. Tết dates in Vietnam time for 2027 to 2032 are in the shared file; add later years there. No header gets taller, no movement, not printed. No version changes.
+- One shared block `src/shared/newyear.html`, put into every page by `python3 tools/newyear.py` (`--remove` takes it out), then rebuild the generated tools.
+
 ## Shared folder: no duplicate KP numbers, no lost approvals
 Found by a simulated month of 60 people on one shared folder.
 - **Kaizen v1.7.3:** (1) a KP number is reserved with a claim file `data\\kaizen\\kp\\<year>-<seq>__<id>.json` (`reserveKpNumber` in core.js: read the folder, write the claim, wait 0.8 s, list again, the lowest file name keeps the number); before, every supervisor counted from what the screen loaded in the morning. (2) `saveItem` compares `updatedAt` with the file in the folder and writes nothing when somebody else changed the sheet; waiting / returned sheets may be overwritten after a question, approved / rejected ones never. (3) sheets that already share a number show a warning, the PU supervisor can give one of them a new number (`kpNoOld` keeps the old one).

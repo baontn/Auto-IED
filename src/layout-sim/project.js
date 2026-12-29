@@ -151,7 +151,7 @@ function renderProj(err) {
   $('pjDirName').textContent = PROJ.dir ? PROJ.dir.name : t('projNoDir');
   function row(o, kind, k) {
     return '<tr><td><b>' + esc(o.style || '—') + '</b><div class="small muted">' + esc(o.name || '') + '</div></td><td>' + esc(o.line || '') + '</td><td class="n">' + (o.n || 0) + '</td><td class="small">' + esc(fmtDate(o.savedAt || o.mtime)) + '</td>' +
-      '<td style="white-space:nowrap"><button data-open="' + kind + ':' + k + '">' + esc(t('projOpen')) + '</button>' + (kind === 'r' ? ' <button class="danger" data-del="' + esc(o.id) + '">✕</button>' : '') + '</td></tr>';
+      '<td style="white-space:nowrap"><button data-open="' + kind + ':' + k + '">' + esc(t('projOpen')) + '</button>' + (kind === 'r' ? ' <button class="bt-x danger" data-del="' + esc(o.id) + '">✕</button>' : '') + '</td></tr>';
   }
   var head = '<tr><th>' + esc(t('pjStyle')) + '</th><th>' + esc(t('lnName')) + '</th><th class="n">' + esc(t('projMc')) + '</th><th>' + esc(t('projDate')) + '</th><th></th></tr>';
   $('pjDirList').innerHTML = err ? '<div class="t-warn tagline">' + esc(err) + '</div>' : PROJ.dir ? (PROJ.dirFiles.length ? '<table>' + head + PROJ.dirFiles.map(function (o, k) { return row(o, 'd', k); }).join('') + '</table>' : '<div class="muted small">' + esc(t('projDirEmpty')) + '</div>') : '';

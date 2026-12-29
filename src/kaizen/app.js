@@ -1124,7 +1124,7 @@
       return '<div class="row" style="margin-bottom:6px">'
         + '<input data-ei="' + idx + '" data-ek="id" value="' + esc(e.id) + '" placeholder="' + esc(t('fEmpId')) + '" style="width:140px">'
         + '<input data-ei="' + idx + '" data-ek="name" value="' + esc(e.name) + '" placeholder="' + esc(t('fEmpName')) + '" style="flex:1">'
-        + (f.employees.length > 1 ? '<button type="button" class="sm bad" data-rm-emp="' + idx + '">✕</button>' : '')
+        + (f.employees.length > 1 ? '<button type="button" class="bt-x bad" data-rm-emp="' + idx + '">✕</button>' : '')
         + '</div>';
     }).join('') + '</div></div></div>');
 
@@ -1171,7 +1171,7 @@
         + (isOther ? '<input data-oi="' + idx + '" data-ok="machineAfterOther" value="' + esc(o.machineAfterOther || '') + '" placeholder="' + esc(t('machOtherPh')) + '" style="margin-top:4px">' : '') + '</td>'
         + '<td><input type="number" step="0.0001" data-oi="' + idx + '" data-ok="smv" value="' + esc(o.smv) + '"></td>'
         + '<td><input data-oi="' + idx + '" data-ok="styles" list="dlStyles" value="' + esc((o.styles || []).join(', ')) + '" placeholder="HMM26-00149-3906(XX)"></td>'
-        + '<td>' + (f.operations.length > 1 ? '<button type="button" class="sm bad" data-rm-op="' + idx + '">✕</button>' : '') + '</td>'
+        + '<td>' + (f.operations.length > 1 ? '<button type="button" class="bt-x bad" data-rm-op="' + idx + '">✕</button>' : '') + '</td>'
         + '</tr>');
     });
     html.push('</tbody></table></div>');
@@ -1188,7 +1188,7 @@
           + '<button type="button" class="sm primary" data-vplay="' + side + ':' + vi + '">' + esc(t('viewVideo')) + '</button>'
           + '<input data-vi="' + side + ':' + vi + ':label" value="' + esc(v.label || '') + '" placeholder="' + esc(t('vidLabelPh')) + '" style="width:135px">'
           + '<input data-vi="' + side + ':' + vi + ':ref" value="' + esc(v.ref || '') + '" placeholder="' + esc(t('vidUrlPh')) + '" style="flex:1;min-width:140px">'
-          + '<button type="button" class="sm bad" data-vrm="' + side + ':' + vi + '">✕</button>'
+          + '<button type="button" class="bt-x bad" data-vrm="' + side + ':' + vi + '">✕</button>'
           + '</div>';
       }).join('');
       return '<div style="margin-top:8px"><div class="row">'
@@ -1267,7 +1267,7 @@
               + '<td class="small">' + esc(r.desc) + '</td>'
               + '<td class="n">' + r.tmu + '</td>'
               + '<td class="n">' + r.sam + '</td>'
-              + '<td><button type="button" class="sm bad" data-grm="' + boxId + ':' + ri + '" style="padding:1px 6px" title="Remove">✕</button></td></tr>';
+              + '<td><button type="button" class="bt-x bad" data-grm="' + boxId + ':' + ri + '" style="padding:1px 6px" title="Remove">✕</button></td></tr>';
           }).join('') + '</tbody></table></div>'
         : '';
       var addBar = '<div class="row" style="margin-top:6px;gap:6px">'
@@ -1368,7 +1368,7 @@
     html.push('<div class="row" style="margin-top:14px">');
     html.push('<button type="button" id="btnDraft">' + esc(t('btnDraft')) + '</button>');
     html.push('<button type="button" class="primary" id="btnSubmit">' + esc(t('btnSubmit')) + '</button>');
-    html.push('<button type="button" class="sm" id="btnExpDet">' + esc(t('btnExportDetail')) + '</button>');
+    html.push('<button type="button" class="bt-xl sm" id="btnExpDet">' + esc(t('btnExportDetail')) + '</button>');
     html.push('</div></div>');
 
     $('main').innerHTML = html.join('');
@@ -1428,7 +1428,7 @@
     for (var i = 0; i < arr.length; i++) {
       var src = await resolveMediaSrc(arr[i]);
       if (src) {
-        parts.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"><button type="button" data-rm-img="' + side + ':' + i + '">✕</button></div>');
+        parts.push('<div class="thumb"><img src="' + esc(src) + '" data-zoom="' + esc(src) + '"><button class="bt-x" type="button" data-rm-img="' + side + ':' + i + '">✕</button></div>');
       }
     }
     box.innerHTML = parts.join('');
@@ -2113,7 +2113,7 @@
       + '<span class="tag t-ok">' + esc(m.counterCheck) + '</span>'
       + '<span class="grow"></span>'
       + '<button class="sm" id="dClone">' + esc(t('btnCloneNew')) + '</button>'
-      + '<button class="sm" id="dExpXl">' + esc(t('btnExportDetail')) + '</button>'
+      + '<button class="bt-xl sm" id="dExpXl">' + esc(t('btnExportDetail')) + '</button>'
       + '<button class="sm" id="dPrint">' + esc(t('btnPrintDetail')) + '</button>'
       + '</div>');
 
@@ -2362,7 +2362,7 @@
       + '<button class="sm ' + (S.sumSub === 'approved' ? 'primary' : '') + '" id="subApp">' + esc(t('sumTabApproved')) + '</button>'
       + '<button class="sm ' + (S.sumSub === 'rejected' ? 'primary' : '') + '" id="subRej">' + esc(t('sumTabRejected')) + '</button>'
       + '<span class="grow"></span>'
-      + '<button class="sm primary" id="btnExpSum">' + esc(t('btnExportExcel')) + '</button>'
+      + '<button class="bt-xl sm " id="btnExpSum">' + esc(t('btnExportExcel')) + '</button>'
       + '<button class="sm" id="btnExpPack">' + esc(t('btnExportPack')) + '</button>'
       + '<button class="sm" id="btnImpPack">' + esc(t('btnImportPack')) + '</button>'
       + '<input type="file" id="inPackFile" accept=".json" hidden>'

@@ -207,7 +207,7 @@ function quickWip() {
   simDefaults();
   var p = simParams(), prev = SIMR ? SIMR.outH : WIPBAR.last;
   var B = simBalance(p.eff);
-  if (!B.rows.some(function (r) { return r.sam > 0 && r.people > 0; })) { $('wipBar').style.display = TAB === 'plan' ? '' : 'none'; $('wipBar').innerHTML = '<span>' + esc(t('wipNoSam')) + '</span><button data-wip="more">' + esc(t('wipMore')) + '</button><button data-wip="close">✕</button>'; return; }
+  if (!B.rows.some(function (r) { return r.sam > 0 && r.people > 0; })) { $('wipBar').style.display = TAB === 'plan' ? '' : 'none'; $('wipBar').innerHTML = '<span>' + esc(t('wipNoSam')) + '</span><button data-wip="more">' + esc(t('wipMore')) + '</button><button class="bt-x" data-wip="close">✕</button>'; return; }
   simRun(p); OPT.wip = true; $('optWip').checked = true;
   var r = SIMR, top = r.rows.filter(function (x) { return (x.wipEnd || 0) + (x.feedEnd || 0) > 0; }).sort(function (a, b) { return ((b.wipEnd || 0) + (b.feedEnd || 0)) - ((a.wipEnd || 0) + (a.feedEnd || 0)); })[0];
   var tot = r.rows.reduce(function (a, x) { return a + (x.wipEnd || 0) + (x.feedEnd || 0); }, 0), out = Math.round(r.outH);
@@ -219,7 +219,7 @@ function quickWip() {
     ' · ' + esc(t('wipEff', [Math.round(r.lineEff * 100), r.people])) + ' · ' + esc(t('wipTot', [tot])) +
     (top ? ' · ' + esc(t('wipTop')) + ' <button class="link" data-wip="op" data-op="' + esc(top.op) + '">' + esc(top.op) + '</button> (' + ((top.wipEnd || 0) + (top.feedEnd || 0)) + ')' : '') +
     (r.noOper.length ? ' · <span class="t-warn">' + esc(t('wipNoOp', [r.noOper.join(', ')])) + '</span>' : '') +
-    ' <span class="muted small">' + esc(t('wipLive')) + '</span><span style="flex:1"></span><button data-wip="more">' + esc(t('wipMore')) + '</button><button data-wip="close" title="' + esc(t('wipClose')) + '">✕</button>';
+    ' <span class="muted small">' + esc(t('wipLive')) + '</span><span style="flex:1"></span><button data-wip="more">' + esc(t('wipMore')) + '</button><button class="bt-x" data-wip="close" title="' + esc(t('wipClose')) + '">✕</button>';
   render2d();
 }
 function wipSoon() { if (!WIPBAR.on) return; clearTimeout(WIPBAR.timer); WIPBAR.timer = setTimeout(quickWip, 250); }

@@ -277,6 +277,7 @@ async def main():
         check(await pg.evaluate("()=>isLocked(centerTable())"), 'central table locked by default')
         check(await pg.evaluate("()=>modelsOfCode('1SLM').length>0 && modelsOfCode('1SLA').some(m=>m.isAlt)"), 'real models also listed for codes they can be set up as (1SLA)')
         mid = await pg.evaluate("()=>ST.items.find(i=>i.kind=='mc'&&i.op=='33').id")
+        await pg.wait_for_timeout(300)   # hiding / showing the side panel redraws the plan: wait, or the machine is replaced while it is measured
         bb = await pg.locator('[data-id="%s"] rect' % mid).last.bounding_box(); await pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2)
         check(await pg.is_visible('#selTools'), 'click on a machine shows the turn buttons')
         r0 = await pg.evaluate('(id)=>itemById(id).rot', mid); await pg.click('#selTools [data-cmd="rotR"]')
