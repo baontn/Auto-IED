@@ -33,10 +33,11 @@ window.KZExport = (function () {
   function stylesStr(it) {
     var arr = [];
     var seen = {};
-    (it.styles || []).forEach(function (s) { if (s && !seen[s]) { seen[s] = true; arr.push(s); } });
+    (it.styles || []).forEach(function (s) { if (s && !seen[s.toUpperCase()]) { seen[s.toUpperCase()] = true; arr.push(s); } });
     (it.operations || []).forEach(function (o) {
-      (o.styles || []).forEach(function (s) { if (s && !seen[s]) { seen[s] = true; arr.push(s); } });
+      (o.styles || []).forEach(function (s) { if (s && !seen[s.toUpperCase()]) { seen[s.toUpperCase()] = true; arr.push(s); } });
     });
+    (it.similarStyles || []).forEach(function (s) { if (s && !seen[s.toUpperCase()]) { seen[s.toUpperCase()] = true; arr.push(s); } });
     return arr.join('\n');
   }
 

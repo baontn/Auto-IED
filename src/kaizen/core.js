@@ -880,32 +880,107 @@
     };
   }
 
-  /* ---- Multi-Style Qty Breakdown & Auto-Sum ---- */
-  function collectStyleBreakdown(operations, savedStyleQtys, stylesByKey) {
+  /* ---- Multi-Style Qty Breakdown & Auto-Sum (Primary + Similar Styles) ---- */
+  function collectStyleBreakdown(operations, savedStyleQtys, stylesByKey, similarStyles) {
     var seen = {};
     var list = [];
-    (operations || []).forEach(function (o) {
-      (o.styles || []).forEach(function (raw) {
-        var st = cleanStr(raw);
-        if (!st) return;
-        var k = st.toUpperCase();
-        if (seen[k]) return;
-        seen[k] = true;
-        var hit = stylesByKey && stylesByKey[k];
-        var hasManual = savedStyleQtys && savedStyleQtys[k] !== undefined && savedStyleQtys[k] !== '';
-        var qty = hasManual ? Math.max(0, Math.round(num(savedStyleQtys[k]))) : (hit && hit.qty > 0 ? Math.round(hit.qty) : 0);
-        list.push({
-          key: k,
-          style: st,
-          qty: qty,
-          fromPlan: !!(hit && hit.qty > 0),
-          planQty: hit && hit.qty > 0 ? Math.round(hit.qty) : 0
-        });
+    function pushStyle(raw, isSimilar) {
+      var st = cleanStr(raw);
+      if (!st) return;
+      var k = st.toUpperCase();
+      if (seen[k]) return;
+      seen[k] = true;
+      var hit = stylesByKey && stylesByKey[k];
+      var hasManual = savedStyleQtys && savedStyleQtys[k] !== undefined && savedStyleQtys[k] !== '';
+      var qty = hasManual ? Math.max(0, Math.round(num(savedStyleQtys[k]))) : (hit && hit.qty > 0 ? Math.round(hit.qty) : 0);
+      list.push({
+        key: k,
+        style: st,
+        qty: qty,
+        isSimilar: !!isSimilar,
+        fromPlan: !!(hit && hit.qty > 0),
+        planQty: hit && hit.qty > 0 ? Math.round(hit.qty) : 0
       });
+    }
+    (operations || []).forEach(function (o) {
+      (o.styles || []).forEach(function (raw) { pushStyle(raw, false); });
     });
+    (similarStyles || []).forEach(function (raw) { pushStyle(raw, true); });
     var totalQty = 0;
     list.forEach(function (x) { totalQty += x.qty; });
     return { styles: list, totalQty: totalQty };
+  }
+
+  /* ---- Suggest Similar Styles that can apply the same Kaizen (same Op Code or Style Family) ---- */
+  function findSimilarStyles(operations, existingKeys, samLookup) {
+    if (!samLookup) return [];
+    var existing = {};
+    (existingKeys || []).forEach(function (k) { if (k) existing[cleanStr(k).toUpperCase()] = true; });
+    var opCodes = {};
+    var prefixes = [];
+    (operations || []).forEach(function (o) {
+      var nc = normOpCode(o.code);
+      if (nc) opCodes[nc] = true;
+      (o.styles || []).forEach(function (st) {
+        var s = cleanStr(st).toUpperCase();
+        var m = s.match(/^([A-Z0-9]+-[A-Z0-9]{2,5})/);
+        if (m && prefixes.indexOf(m[1]) < 0) prefixes.push(m[1]);
+      });
+    });
+    var hasOpCodes = Object.keys(opCodes).length > 0;
+    var hits = [];
+    var seen = {};
+    var stylesByKey = samLookup.stylesByKey || {};
+    var opsByStyle = samLookup.opsByStyle || {};
+
+    // 1. Styles sharing at least one exact Operation Code
+    if (hasOpCodes) {
+      Object.keys(opsByStyle).forEach(function (sk) {
+        if (existing[sk] || seen[sk]) return;
+        var ops = opsByStyle[sk] || [];
+        var matched = '';
+        for (var i = 0; i < ops.length; i++) {
+          var nc = normOpCode(ops[i].code);
+          if (nc && opCodes[nc]) { matched = ops[i].code; break; }
+        }
+        if (matched) {
+          seen[sk] = true;
+          var info = stylesByKey[sk];
+          hits.push({
+            style: (info && info.style) || sk,
+            qty: (info && info.qty > 0) ? Math.round(info.qty) : 0,
+            reason: 'sameOp',
+            matchedCode: matched
+          });
+        }
+      });
+    }
+
+    // 2. Styles in same style family prefix (from stylesByKey)
+    if (prefixes.length) {
+      Object.keys(stylesByKey).forEach(function (sk) {
+        if (existing[sk] || seen[sk]) return;
+        for (var p = 0; p < prefixes.length; p++) {
+          if (sk.indexOf(prefixes[p]) === 0) {
+            seen[sk] = true;
+            var info = stylesByKey[sk];
+            hits.push({
+              style: (info && info.style) || sk,
+              qty: (info && info.qty > 0) ? Math.round(info.qty) : 0,
+              reason: 'family',
+              matchedCode: prefixes[p]
+            });
+            break;
+          }
+        }
+      });
+    }
+
+    hits.sort(function (a, b) {
+      if (a.reason !== b.reason) return a.reason === 'sameOp' ? -1 : 1;
+      return b.qty - a.qty;
+    });
+    return hits.slice(0, 15);
   }
 
   /* ---- Normalize Multi-Operation GSD Blocks (supports Combine-into-1-After & Separate modes) ---- */
@@ -1476,6 +1551,7 @@
     parseSamWorkbook: parseSamWorkbook,
     buildSamLookup: buildSamLookup,
     collectStyleBreakdown: collectStyleBreakdown,
+    findSimilarStyles: findSimilarStyles,
     getGsdBlocks: getGsdBlocks,
     getVideos: getVideos,
     isDetailSheetName: isDetailSheetName,

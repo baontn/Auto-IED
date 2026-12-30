@@ -170,7 +170,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
 
 <header>
   <h1 data-t="title">Quản lý Kaizen</h1>
-  <span class="tag t-info" id="verTag">v1.7.3</span>
+  <span class="tag t-info" id="verTag">v1.8.0</span>
   <div class="rolebar" id="roleBar" hidden></div>
   <span class="grow"></span>
   <span class="uchip" id="userChip" hidden></span>
@@ -1186,32 +1186,107 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     };
   }
 
-  /* ---- Multi-Style Qty Breakdown & Auto-Sum ---- */
-  function collectStyleBreakdown(operations, savedStyleQtys, stylesByKey) {
+  /* ---- Multi-Style Qty Breakdown & Auto-Sum (Primary + Similar Styles) ---- */
+  function collectStyleBreakdown(operations, savedStyleQtys, stylesByKey, similarStyles) {
     var seen = {};
     var list = [];
-    (operations || []).forEach(function (o) {
-      (o.styles || []).forEach(function (raw) {
-        var st = cleanStr(raw);
-        if (!st) return;
-        var k = st.toUpperCase();
-        if (seen[k]) return;
-        seen[k] = true;
-        var hit = stylesByKey && stylesByKey[k];
-        var hasManual = savedStyleQtys && savedStyleQtys[k] !== undefined && savedStyleQtys[k] !== '';
-        var qty = hasManual ? Math.max(0, Math.round(num(savedStyleQtys[k]))) : (hit && hit.qty > 0 ? Math.round(hit.qty) : 0);
-        list.push({
-          key: k,
-          style: st,
-          qty: qty,
-          fromPlan: !!(hit && hit.qty > 0),
-          planQty: hit && hit.qty > 0 ? Math.round(hit.qty) : 0
-        });
+    function pushStyle(raw, isSimilar) {
+      var st = cleanStr(raw);
+      if (!st) return;
+      var k = st.toUpperCase();
+      if (seen[k]) return;
+      seen[k] = true;
+      var hit = stylesByKey && stylesByKey[k];
+      var hasManual = savedStyleQtys && savedStyleQtys[k] !== undefined && savedStyleQtys[k] !== '';
+      var qty = hasManual ? Math.max(0, Math.round(num(savedStyleQtys[k]))) : (hit && hit.qty > 0 ? Math.round(hit.qty) : 0);
+      list.push({
+        key: k,
+        style: st,
+        qty: qty,
+        isSimilar: !!isSimilar,
+        fromPlan: !!(hit && hit.qty > 0),
+        planQty: hit && hit.qty > 0 ? Math.round(hit.qty) : 0
       });
+    }
+    (operations || []).forEach(function (o) {
+      (o.styles || []).forEach(function (raw) { pushStyle(raw, false); });
     });
+    (similarStyles || []).forEach(function (raw) { pushStyle(raw, true); });
     var totalQty = 0;
     list.forEach(function (x) { totalQty += x.qty; });
     return { styles: list, totalQty: totalQty };
+  }
+
+  /* ---- Suggest Similar Styles that can apply the same Kaizen (same Op Code or Style Family) ---- */
+  function findSimilarStyles(operations, existingKeys, samLookup) {
+    if (!samLookup) return [];
+    var existing = {};
+    (existingKeys || []).forEach(function (k) { if (k) existing[cleanStr(k).toUpperCase()] = true; });
+    var opCodes = {};
+    var prefixes = [];
+    (operations || []).forEach(function (o) {
+      var nc = normOpCode(o.code);
+      if (nc) opCodes[nc] = true;
+      (o.styles || []).forEach(function (st) {
+        var s = cleanStr(st).toUpperCase();
+        var m = s.match(/^([A-Z0-9]+-[A-Z0-9]{2,5})/);
+        if (m && prefixes.indexOf(m[1]) < 0) prefixes.push(m[1]);
+      });
+    });
+    var hasOpCodes = Object.keys(opCodes).length > 0;
+    var hits = [];
+    var seen = {};
+    var stylesByKey = samLookup.stylesByKey || {};
+    var opsByStyle = samLookup.opsByStyle || {};
+
+    // 1. Styles sharing at least one exact Operation Code
+    if (hasOpCodes) {
+      Object.keys(opsByStyle).forEach(function (sk) {
+        if (existing[sk] || seen[sk]) return;
+        var ops = opsByStyle[sk] || [];
+        var matched = '';
+        for (var i = 0; i < ops.length; i++) {
+          var nc = normOpCode(ops[i].code);
+          if (nc && opCodes[nc]) { matched = ops[i].code; break; }
+        }
+        if (matched) {
+          seen[sk] = true;
+          var info = stylesByKey[sk];
+          hits.push({
+            style: (info && info.style) || sk,
+            qty: (info && info.qty > 0) ? Math.round(info.qty) : 0,
+            reason: 'sameOp',
+            matchedCode: matched
+          });
+        }
+      });
+    }
+
+    // 2. Styles in same style family prefix (from stylesByKey)
+    if (prefixes.length) {
+      Object.keys(stylesByKey).forEach(function (sk) {
+        if (existing[sk] || seen[sk]) return;
+        for (var p = 0; p < prefixes.length; p++) {
+          if (sk.indexOf(prefixes[p]) === 0) {
+            seen[sk] = true;
+            var info = stylesByKey[sk];
+            hits.push({
+              style: (info && info.style) || sk,
+              qty: (info && info.qty > 0) ? Math.round(info.qty) : 0,
+              reason: 'family',
+              matchedCode: prefixes[p]
+            });
+            break;
+          }
+        }
+      });
+    }
+
+    hits.sort(function (a, b) {
+      if (a.reason !== b.reason) return a.reason === 'sameOp' ? -1 : 1;
+      return b.qty - a.qty;
+    });
+    return hits.slice(0, 15);
   }
 
   /* ---- Normalize Multi-Operation GSD Blocks (supports Combine-into-1-After & Separate modes) ---- */
@@ -1782,6 +1857,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     parseSamWorkbook: parseSamWorkbook,
     buildSamLookup: buildSamLookup,
     collectStyleBreakdown: collectStyleBreakdown,
+    findSimilarStyles: findSimilarStyles,
     getGsdBlocks: getGsdBlocks,
     getVideos: getVideos,
     isDetailSheetName: isDetailSheetName,
@@ -1911,6 +1987,15 @@ window.KZ_I18N = {
     styleQtyFromPlan: '✓ Tự động từ SAM Saving Plan',
     styleQtyManual: '⚠ Nhập tay (chưa có trong Plan)',
     styleQtyTotal: 'Tổng Sản lượng 6 tháng:',
+    simStylesTitle: 'Mã hàng tương tự có thể áp dụng cùng Kaizen (tự cộng sản lượng)',
+    simStylesPh: 'Chọn hoặc gõ thêm mã hàng tương tự (VD: HMM26-00149...)...',
+    simStylesAdd: '+ Thêm mã hàng tương tự',
+    simStylesSuggest: 'Gợi ý mã hàng tương tự từ Data Conso:',
+    simStylesAddAll: '+ Thêm tất cả cùng CĐ ({n})',
+    simTagPrimary: 'Chính',
+    simTagSimilar: 'Tương tự',
+    simReasonOp: 'cùng mã CĐ',
+    simReasonFam: 'cùng dòng hàng',
     gsdDiffTitle: 'So sánh mã ACE (Đỏ = Bỏ đi · Xanh = Thêm mới · Vàng = Thay đổi)',
     gsdRemoved: 'Bỏ',
     gsdAdded: 'Thêm',
@@ -2188,6 +2273,15 @@ window.KZ_I18N = {
     styleQtyFromPlan: '✓ Auto from SAM Saving Plan',
     styleQtyManual: '⚠ Manual entry (not in Plan)',
     styleQtyTotal: 'Total Qty 6 Months:',
+    simStylesTitle: 'Similar Styles that can apply this same Kaizen (auto-adds 6M Qty)',
+    simStylesPh: 'Pick or type a similar style (e.g. HMM26-00149...)...',
+    simStylesAdd: '+ Add Similar Style',
+    simStylesSuggest: 'Suggested similar styles from Data Conso:',
+    simStylesAddAll: '+ Add all same-op ({n})',
+    simTagPrimary: 'Primary',
+    simTagSimilar: 'Similar',
+    simReasonOp: 'same op',
+    simReasonFam: 'same family',
     gsdDiffTitle: 'ACE Code Diff (Red = Removed · Green = Added · Yellow = Modified)',
     gsdRemoved: 'Removed',
     gsdAdded: 'Added',
@@ -2387,10 +2481,11 @@ window.KZExport = (function () {
   function stylesStr(it) {
     var arr = [];
     var seen = {};
-    (it.styles || []).forEach(function (s) { if (s && !seen[s]) { seen[s] = true; arr.push(s); } });
+    (it.styles || []).forEach(function (s) { if (s && !seen[s.toUpperCase()]) { seen[s.toUpperCase()] = true; arr.push(s); } });
     (it.operations || []).forEach(function (o) {
-      (o.styles || []).forEach(function (s) { if (s && !seen[s]) { seen[s] = true; arr.push(s); } });
+      (o.styles || []).forEach(function (s) { if (s && !seen[s.toUpperCase()]) { seen[s.toUpperCase()] = true; arr.push(s); } });
     });
+    (it.similarStyles || []).forEach(function (s) { if (s && !seen[s.toUpperCase()]) { seen[s.toUpperCase()] = true; arr.push(s); } });
     return arr.join('\n');
   }
 
@@ -3613,6 +3708,7 @@ window.KZExport = (function () {
       benefits: { productivity: true, costSaving: true, others: false },
       operations: [{ opnNo: '', code: '', desc: '', machineBefore: '', machineAfter: '', machineAfterOther: '', smv: '', styles: [], gsdBefore: [], gsdAfter: [], bundlingBefore: '', bundlingAfter: '' }],
       styles: [],
+      similarStyles: [],
       styleQtys: {},
       problemStatement: '',
       beforeDesc: '',
@@ -3759,9 +3855,11 @@ window.KZExport = (function () {
       if (!Array.isArray(o.gsdAfter)) o.gsdAfter = (f.gsdBlocks && f.gsdBlocks[oi] && f.gsdBlocks[oi].after) || (oi === 0 && f.gsdAfter) || [];
     });
     if (!f.styleQtys) f.styleQtys = {};
+    if (!Array.isArray(f.similarStyles)) f.similarStyles = [];
     var machList = (S.samLookup.machines && S.samLookup.machines.length) ? S.samLookup.machines : C.DEFAULT_CONFIG.defaultMachines;
-    var sb = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey);
+    var sb = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey, f.similarStyles);
     if (sb.styles.length && sb.totalQty > 0 && !f.qtyManualOverride) f.qty6m = sb.totalQty;
+    var simSuggestions = C.findSimilarStyles(f.operations, sb.styles.map(function (x) { return x.key; }), S.samLookup);
     var m = C.calcMetrics(f, S.cfg);
     var opCodes = (f.operations || []).map(function (o) { return o.code; }).filter(Boolean);
     var dups = C.checkDuplicateCodes(opCodes, f.id, S.items, S.historyCodes);
@@ -4033,17 +4131,43 @@ window.KZExport = (function () {
     }
     html.push(renderGsdBlocksDiffHtml(C.getGsdBlocks(f)) + '</div>');
 
-    // Section 5: Multi-Style Qty Breakdown + 6-Month Impact & Actions
+    // Section 5: Similar Styles + Multi-Style Qty Breakdown + 6-Month Impact & Actions
     html.push('<div class="card"><h2>' + esc(t('secImpact')) + '</h2>');
-    if (sb.styles.length > 1) {
-      html.push('<div style="margin-bottom:12px"><div class="small muted" style="font-weight:600;margin-bottom:4px">' + esc(t('styleQtyTitle')) + '</div>'
-        + '<table><thead><tr><th>' + esc(t('colStyle')) + '</th><th>Source</th><th class="n" style="width:150px">' + esc(t('fQty6m')) + '</th></tr></thead><tbody>'
-        + sb.styles.map(function (st) {
-          return '<tr><td><b>' + esc(st.style) + '</b></td><td><span class="tag ' + (st.fromPlan ? 't-ok' : 't-warn') + '">' + esc(st.fromPlan ? t('styleQtyFromPlan') : t('styleQtyManual')) + '</span></td>'
-            + '<td class="n"><input type="number" step="1" data-sq="' + esc(st.key) + '" value="' + st.qty + '" style="width:130px;text-align:right"></td></tr>';
-        }).join('') + '</tbody></table>'
-        + '<div class="sum-bar"><span><b>' + sb.styles.length + '</b> styles</span><span class="grow"></span><span>' + esc(t('styleQtyTotal')) + ' <b style="font-size:16px;color:var(--accent)">' + sb.totalQty.toLocaleString() + '</b></span></div></div>');
+
+    // Similar Styles panel (add styles that can apply the same Kaizen -> auto-sums 6M Qty)
+    var sameOpSugg = simSuggestions.filter(function (s) { return s.reason === 'sameOp'; });
+    html.push('<div class="mbox" style="margin-bottom:12px">');
+    html.push('<div class="row" style="margin-bottom:6px;flex-wrap:wrap">'
+      + '<b class="small" style="color:var(--accent)">' + esc(t('simStylesTitle')) + '</b>'
+      + '<span class="grow"></span>'
+      + (sameOpSugg.length > 1 ? ('<button type="button" class="sm primary" id="btnAddAllSimOp">' + esc(t('simStylesAddAll', { n: sameOpSugg.length })) + '</button>') : '')
+      + '</div>');
+    html.push('<div class="row" style="gap:6px">'
+      + '<input id="inSimStyle" list="dlStyles" placeholder="' + esc(t('simStylesPh')) + '" style="flex:1;min-width:200px">'
+      + '<button type="button" class="sm primary" id="btnAddSimStyle">' + esc(t('simStylesAdd')) + '</button>'
+      + '</div>');
+    if (simSuggestions.length) {
+      html.push('<div class="small muted" style="margin-top:8px;margin-bottom:4px">' + esc(t('simStylesSuggest')) + '</div>');
+      html.push('<div class="row" style="flex-wrap:wrap;gap:6px">'
+        + simSuggestions.map(function (s) {
+          var qLbl = s.qty > 0 ? (' · ' + s.qty.toLocaleString()) : '';
+          var rLbl = s.reason === 'sameOp' ? t('simReasonOp') : t('simReasonFam');
+          return '<button type="button" class="sm" data-add-sim="' + esc(s.style) + '" title="' + esc(s.matchedCode) + '">+ ' + esc(s.style) + esc(qLbl) + ' <span class="muted">(' + esc(rLbl) + ')</span></button>';
+        }).join('') + '</div>');
     }
+    if (sb.styles.length > 1 || (f.similarStyles && f.similarStyles.length)) {
+      html.push('<div style="margin-top:10px"><div class="small muted" style="font-weight:600;margin-bottom:4px">' + esc(t('styleQtyTitle')) + '</div>'
+        + '<table><thead><tr><th>' + esc(t('colStyle')) + '</th><th style="width:92px">Type</th><th>Source</th><th class="n" style="width:150px">' + esc(t('fQty6m')) + '</th><th style="width:34px"></th></tr></thead><tbody>'
+        + sb.styles.map(function (st) {
+          return '<tr><td><b>' + esc(st.style) + '</b></td>'
+            + '<td><span class="tag ' + (st.isSimilar ? 't-info' : 't-mute') + '">' + esc(st.isSimilar ? t('simTagSimilar') : t('simTagPrimary')) + '</span></td>'
+            + '<td><span class="tag ' + (st.fromPlan ? 't-ok' : 't-warn') + '">' + esc(st.fromPlan ? t('styleQtyFromPlan') : t('styleQtyManual')) + '</span></td>'
+            + '<td class="n"><input type="number" step="1" data-sq="' + esc(st.key) + '" value="' + st.qty + '" style="width:130px;text-align:right"></td>'
+            + '<td>' + (st.isSimilar ? '<button type="button" class="sm bad" data-rm-sim="' + esc(st.key) + '" style="padding:1px 6px">✕</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table>'
+        + '<div class="sum-bar"><span><b>' + sb.styles.length + '</b> styles</span><span class="grow"></span><span>' + esc(t('styleQtyTotal')) + ' <b id="simTotalQtyTxt" style="font-size:16px;color:var(--accent)">' + sb.totalQty.toLocaleString() + '</b></span></div></div>');
+    }
+    html.push('</div>');
     html.push('<div class="grid4">');
     html.push('<div class="fld"><label>' + esc(t('fSamBefore')) + '</label><input type="number" step="0.0001" id="fSamB" value="' + esc(f.samBefore) + '" placeholder="' + m.samBefore + '"></div>');
     html.push('<div class="fld"><label>' + esc(t('fSamAfter')) + '</label><input type="number" step="0.0001" id="fSamA" value="' + esc(f.samAfter) + '" placeholder="' + m.samAfter + '"></div>');
@@ -4244,14 +4368,70 @@ window.KZExport = (function () {
     $('fSamB').oninput = function (e) { f.samBefore = e.target.value; refreshFormLiveCalcs(); };
     $('fSamA').oninput = function (e) { f.samAfter = e.target.value; refreshFormLiveCalcs(); };
     $('fQty').oninput = function (e) { f.qty6m = e.target.value; f.qtyManualOverride = true; refreshFormLiveCalcs(); };
+    function addSimilarStyleName(rawSt) {
+      var st = C.cleanStr(rawSt);
+      if (!st) return;
+      if (!Array.isArray(f.similarStyles)) f.similarStyles = [];
+      var k = st.toUpperCase();
+      var already = false;
+      (f.operations || []).forEach(function (o) {
+        (o.styles || []).forEach(function (x) { if (C.cleanStr(x).toUpperCase() === k) already = true; });
+      });
+      f.similarStyles.forEach(function (x) { if (C.cleanStr(x).toUpperCase() === k) already = true; });
+      if (!already) f.similarStyles.push(st);
+      f.qtyManualOverride = false;
+      var sbNow = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey, f.similarStyles);
+      f.qty6m = sbNow.totalQty;
+      renderFormTab();
+    }
+    if ($('btnAddSimStyle')) {
+      $('btnAddSimStyle').onclick = function () {
+        var inp = $('inSimStyle');
+        if (!inp || !inp.value.trim()) return;
+        inp.value.split(/[,;\n]+/).map(C.cleanStr).filter(Boolean).forEach(function (st) {
+          addSimilarStyleName(st);
+        });
+      };
+    }
+    if ($('inSimStyle')) {
+      $('inSimStyle').onkeydown = function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); $('btnAddSimStyle').click(); }
+      };
+    }
+    [].forEach.call(document.querySelectorAll('[data-add-sim]'), function (b) {
+      b.onclick = function () { addSimilarStyleName(b.getAttribute('data-add-sim')); };
+    });
+    if ($('btnAddAllSimOp')) {
+      $('btnAddAllSimOp').onclick = function () {
+        var curSb = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey, f.similarStyles);
+        var suggs = C.findSimilarStyles(f.operations, curSb.styles.map(function (x) { return x.key; }), S.samLookup)
+          .filter(function (s) { return s.reason === 'sameOp'; });
+        suggs.forEach(function (s) { f.similarStyles.push(s.style); });
+        f.qtyManualOverride = false;
+        var sbNow = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey, f.similarStyles);
+        f.qty6m = sbNow.totalQty;
+        renderFormTab();
+      };
+    }
+    [].forEach.call(document.querySelectorAll('[data-rm-sim]'), function (b) {
+      b.onclick = function () {
+        var rk = b.getAttribute('data-rm-sim');
+        f.similarStyles = (f.similarStyles || []).filter(function (x) { return C.cleanStr(x).toUpperCase() !== rk; });
+        f.qtyManualOverride = false;
+        var sbNow = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey, f.similarStyles);
+        f.qty6m = sbNow.totalQty;
+        renderFormTab();
+      };
+    });
     [].forEach.call(document.querySelectorAll('[data-sq]'), function (inp) {
       inp.oninput = function () {
         var k = inp.getAttribute('data-sq');
         f.styleQtys[k] = C.num(inp.value);
         f.qtyManualOverride = false;
-        var sb2 = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey);
+        var sb2 = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey, f.similarStyles);
         f.qty6m = sb2.totalQty;
         $('fQty').value = sb2.totalQty;
+        if ($('simTotalQtyTxt')) $('simTotalQtyTxt').textContent = sb2.totalQty.toLocaleString();
         refreshFormLiveCalcs();
       };
     });
@@ -4346,7 +4526,7 @@ window.KZExport = (function () {
           f.operations[idx].styles = inp.value.split(/[,;\n]+/).map(C.cleanStr).filter(Boolean);
           if (f.operations[idx].opnNo && !f.operations[idx].code) autoFillOpByNumber(idx);
           f.qtyManualOverride = false;
-          var sbNow = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey);
+          var sbNow = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey, f.similarStyles);
           if (sbNow.totalQty > 0) { f.qty6m = sbNow.totalQty; $('fQty').value = sbNow.totalQty; }
           if (sbNow.styles.length > 1) { renderFormTab(); return; }
         } else if (key === 'machineAfter') {
@@ -4662,8 +4842,13 @@ window.KZExport = (function () {
       };
     });
 
+    function syncAllStylesToForm() {
+      var sbAll = C.collectStyleBreakdown(f.operations, f.styleQtys, S.samLookup.stylesByKey, f.similarStyles);
+      f.styles = sbAll.styles.map(function (x) { return x.style; });
+    }
     $('btnDraft').onclick = async function () {
       if (!C.cleanStr(f.projectName)) { toast(t('errProjectName')); return; }
+      syncAllStylesToForm();
       f.status = 'DRAFT';
       await saveItem(Object.assign({}, f), 'DRAFT');
       clearWorkDraft();
@@ -4680,6 +4865,7 @@ window.KZExport = (function () {
         if ($('fDupReason')) $('fDupReason').focus();
         return;
       }
+      syncAllStylesToForm();
       f.status = 'SUBMITTED';
       f.submittedAt = new Date().toISOString();
       f.submittedBy = S.user.name;
@@ -4873,6 +5059,14 @@ window.KZExport = (function () {
         var machStr = (o.machineBefore || ma) ? ((o.machineBefore || '—') + ' → ' + (ma || '—')) : '—';
         return '<tr><td>' + esc(o.opnNo) + '</td><td><b>' + esc(o.code) + '</b></td><td>' + esc(o.desc) + '</td><td class="small">' + esc(machStr) + '</td><td class="n">' + esc(o.smv) + '</td><td>' + esc((o.styles || []).join(', ')) + '</td></tr>';
       }).join('') + '</tbody></table>');
+    if (it.similarStyles && it.similarStyles.length) {
+      var dSb = C.collectStyleBreakdown(it.operations, it.styleQtys, S.samLookup.stylesByKey, it.similarStyles);
+      parts.push('<div class="small" style="margin-top:6px"><b>' + esc(t('simStylesTitle')) + ':</b> '
+        + it.similarStyles.map(function (st) {
+          var hit = dSb.styles.find(function (x) { return x.key === C.cleanStr(st).toUpperCase(); });
+          return '<span class="tag t-info">' + esc(st) + (hit && hit.qty > 0 ? (' · ' + hit.qty.toLocaleString()) : '') + '</span>';
+        }).join(' ') + '</div>');
+    }
 
     var vidsB = C.getVideos(it, 'Before');
     var vidsA = C.getVideos(it, 'After');

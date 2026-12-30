@@ -121,4 +121,26 @@ assert.strictEqual(aceTot.rawSam, 0.4624);
 assert.strictEqual(aceTot.bundling, 0.02);
 assert.strictEqual(aceTot.totalSam, 0.5548);
 
+// 10. Similar Styles & Auto-Sum 6M Qty (v1.8.0)
+var simLookup = {
+  stylesByKey: {
+    'ST-A': { style: 'ST-A', qty: 10000 },
+    'ST-B': { style: 'ST-B', qty: 15000 },
+    'ST-C': { style: 'ST-C', qty: 8000 }
+  },
+  opsByStyle: {
+    'ST-A': [{ code: 'OP_X' }],
+    'ST-B': [{ code: 'OP_X' }],
+    'ST-C': [{ code: 'OP_Y' }]
+  }
+};
+var simSugg = C.findSimilarStyles([{ code: 'OP_X', styles: ['ST-A'] }], ['ST-A'], simLookup);
+assert.strictEqual(simSugg[0].style, 'ST-B');
+assert.strictEqual(simSugg[0].reason, 'sameOp');
+var simSb = C.collectStyleBreakdown([{ code: 'OP_X', styles: ['ST-A'] }], {}, simLookup.stylesByKey, ['ST-B', 'ST-C']);
+assert.strictEqual(simSb.styles.length, 3);
+assert.strictEqual(simSb.totalQty, 33000);
+assert.strictEqual(simSb.styles[0].isSimilar, false);
+assert.strictEqual(simSb.styles[1].isSimilar, true);
+
 console.log('ALL KZCore unit tests passed!');
