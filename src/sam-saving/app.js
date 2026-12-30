@@ -884,8 +884,22 @@
     renderWork();
   }
 
+  function calcSmallFinal(r) {
+    const bigOrig = r.verA;
+    const smallOrig = (r.smallSam !== null && r.smallSam !== undefined) ? r.smallSam : null;
+    if (smallOrig === null) return r.newSam !== null ? r.newSam : bigOrig;
+    if (r.newSam === null || r.newSam === undefined) return smallOrig;
+    if (bigOrig !== null && bigOrig > 0) return C.round4(smallOrig * (r.newSam / bigOrig));
+    return r.newSam;
+  }
+
+  function hasSmallDiffRow(r) {
+    return r && r.smallSam !== null && r.smallSam !== undefined && r.verA !== null && r.verA !== undefined && Math.abs(r.smallSam - r.verA) > 1e-6;
+  }
+
   function computeDraftSummary(rows) {
-    let totalVerA = 0, totalFinal = 0, inLib = 0, stdRule = 0, kaizen = 0, need = 0, applied = 0, manual = 0;
+    let totalVerA = 0, totalFinal = 0, totalSmallVerA = 0, totalSmallFinal = 0, smallDiffOps = 0;
+    let inLib = 0, stdRule = 0, kaizen = 0, need = 0, applied = 0, manual = 0;
     for (const r of rows) {
       if (S.kaizenMap[C.cleanGxCode(r.code)]) kaizen++;
       if (r.hasLibProposal) inLib++;
@@ -896,14 +910,39 @@
       if (r.verA !== null) totalVerA += r.verA;
       const eff = r.newSam !== null ? r.newSam : r.verA;
       if (eff !== null) totalFinal += eff;
+      const sOrig = (r.smallSam !== null && r.smallSam !== undefined) ? r.smallSam : r.verA;
+      if (sOrig !== null) totalSmallVerA += sOrig;
+      const sEff = calcSmallFinal(r);
+      if (sEff !== null) totalSmallFinal += sEff;
+      if (hasSmallDiffRow(r)) smallDiffOps++;
       if (r.action === 'APPLY_LIB') applied++;
       if ((r.action === 'MANUAL_SAVING' || r.action === 'STD_RULE' || r.action === 'PCT_DEDUCT' || r.action === 'KAIZEN') && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
     }
     totalVerA = C.round4(totalVerA);
     totalFinal = C.round4(totalFinal);
+    totalSmallVerA = C.round4(totalSmallVerA);
+    totalSmallFinal = C.round4(totalSmallFinal);
     const totalSaving = C.round4(totalVerA - totalFinal);
+    const totalSmallSaving = C.round4(totalSmallVerA - totalSmallFinal);
     const savingPct = totalVerA > 0 ? C.round4((totalSaving / totalVerA) * 100) : 0;
-    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, stdRule, kaizen, need, applied, manual };
+    const hasSmallDiff = smallDiffOps > 0 || Math.abs(totalSmallVerA - totalVerA) > 1e-6;
+    return {
+      totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct,
+      totalSmallVerA, totalSmallFinal, totalSmallSaving, smallDiffOps, hasSmallDiff,
+      inLib, stdRule, kaizen, need, applied, manual
+    };
+  }
+
+  function renderKpisHtml(sum) {
+    const sOrigSub = sum.hasSmallDiff ? `<div class="small" style="color:var(--info);margin-top:2px">Small: <b>${fmtN(sum.totalSmallVerA, 3)}</b> (${sum.smallDiffOps} op diff)</div>` : '';
+    const sFinSub = sum.hasSmallDiff ? `<div class="small" style="color:var(--info);margin-top:2px">Small: <b>${fmtN(sum.totalSmallFinal, 3)}</b></div>` : '';
+    const sSavSub = sum.hasSmallDiff ? `<div class="small" style="color:var(--ok);margin-top:2px">Small: <b>${sum.totalSmallSaving > 0 ? '-' : ''}${fmtN(sum.totalSmallSaving, 3)}</b></div>` : '';
+    return `
+      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}${sum.hasSmallDiff ? ' (Big)' : ''}</div><div class="big">${fmtN(sum.totalVerA, 3)}</div>${sOrigSub}</div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiFinal'))}${sum.hasSmallDiff ? ' (Big)' : ''}</div><div class="big">${fmtN(sum.totalFinal, 3)}</div>${sFinSub}</div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">${sum.totalSaving > 0 ? '-' : ''}${fmtN(sum.totalSaving, 3)} <span class="small">(${fmtPct(sum.savingPct)})</span></div>${sSavSub}</div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiInLib'))}</div><div class="big" style="color:var(--info)">${sum.inLib} / ${sum.totalOps}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiNeed'))}</div><div class="big" style="color:var(--warn)">${sum.need}</div></div>`;
   }
 
   function renderWork() {
@@ -950,13 +989,7 @@
     const sum = computeDraftSummary(S.draft.rows);
     const depts = [...new Set(S.draft.rows.map(r => r.dept).filter(Boolean))].sort();
 
-    html += `<div class="kpis" id="styleKpis">
-      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}</div><div class="big">${fmtN(sum.totalVerA, 3)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiFinal'))}</div><div class="big">${fmtN(sum.totalFinal, 3)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">${sum.totalSaving > 0 ? '-' : ''}${fmtN(sum.totalSaving, 3)} <span class="small">(${fmtPct(sum.savingPct)})</span></div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiInLib'))}</div><div class="big" style="color:var(--info)">${sum.inLib} / ${sum.totalOps}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiNeed'))}</div><div class="big" style="color:var(--warn)">${sum.need}</div></div>
-    </div>`;
+    html += `<div class="kpis" id="styleKpis">${renderKpisHtml(sum)}</div>`;
 
     html += `<div class="card">
       <h3><span class="num">2</span>${esc(t('tabCheck'))} <span class="muted small">(${esc(src.source)} · ${sum.totalOps} ops)</span></h3>
@@ -1163,15 +1196,23 @@
       const pctStyle = hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : 'color:var(--muted)');
       const balText = savBal !== null ? (savBal < 0 ? '-' : '') + fmtN(Math.abs(savBal), 4) : '—';
       const balStyle = hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : '');
+      const diffSmall = hasSmallDiffRow(r);
+      const smallOrigHtml = diffSmall
+        ? `<div class="small" style="color:var(--info);font-weight:600" title="Small Size SAM (MK023)">S: ${fmtN(r.smallSam, 4)}</div>`
+        : '';
+      const smallSavedVal = diffSmall ? calcSmallFinal(r) : null;
+      const smallSavedHtml = diffSmall
+        ? `<div class="small small-sam-live" style="color:${r.newSam !== null ? 'var(--ok)' : 'var(--muted)'};font-weight:${r.newSam !== null ? '600' : '400'};margin-top:2px" title="Small Size SAM after saving (proportional)">S: ${fmtN(smallSavedVal, 4)}</div>`
+        : '';
       return `<tr class="${rowCls}" data-idx="${r.idx}">
         <td>${esc(r.opNo)}</td>
         <td><b>${esc(r.code)}</b></td>
         <td>${esc(r.opName)}</td>
         <td class="small">${esc(r.machine)}</td>
         <td class="small">${esc(r.dept)}</td>
-        <td class="n">${fmtN(r.verA, 4)}</td>
+        <td class="n">${fmtN(r.verA, 4)}${smallOrigHtml}</td>
         <td>${propHtml}</td>
-        <td class="n"><input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${ph}"></td>
+        <td class="n"><input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${ph}">${smallSavedHtml}</td>
         <td class="n"><span class="pct-wrap">
           <span class="pct-val" style="${pctStyle}">${pctText}</span>
           <select class="pct-sel" data-idx="${r.idx}" title="Pre-set % saving">
@@ -1202,12 +1243,7 @@
     const sum = computeDraftSummary(S.draft.rows);
     const k = $('styleKpis');
     if (!k) return;
-    k.innerHTML = `
-      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}</div><div class="big">${fmtN(sum.totalVerA, 3)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiFinal'))}</div><div class="big">${fmtN(sum.totalFinal, 3)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">${sum.totalSaving > 0 ? '-' : ''}${fmtN(sum.totalSaving, 3)} <span class="small">(${fmtPct(sum.savingPct)})</span></div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiInLib'))}</div><div class="big" style="color:var(--info)">${sum.inLib} / ${sum.totalOps}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiNeed'))}</div><div class="big" style="color:var(--warn)">${sum.need}</div></div>`;
+    k.innerHTML = renderKpisHtml(sum);
   }
 
   function bindWorkTableEvents() {
@@ -1514,6 +1550,12 @@
         savCell.textContent = d !== null ? (d < 0 ? '-' : '') + fmtN(Math.abs(d), 4) : '—';
         savCell.style.color = hasSav ? 'var(--ok)' : (isBad ? 'var(--bad)' : '');
         savCell.style.fontWeight = hasSav ? '600' : '';
+        const smLive = tr.querySelector('.small-sam-live');
+        if (smLive) {
+          smLive.textContent = 'S: ' + fmtN(calcSmallFinal(r), 4);
+          smLive.style.color = r.newSam !== null ? 'var(--ok)' : 'var(--muted)';
+          smLive.style.fontWeight = r.newSam !== null ? '600' : '400';
+        }
         updateStyleKpisLive();
       };
     });
