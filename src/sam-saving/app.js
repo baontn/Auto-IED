@@ -297,8 +297,41 @@
     toast(t('dbLoaded', S.conso.styleCount, S.coreLib.stats.totalCoreCount) + extra, 'ok');
   }
 
+  function buildStyleInfoMap() {
+    const info = {};
+    const add = (skRaw, customer, puList) => {
+      const sk = C.K(skRaw);
+      if (!sk) return;
+      if (!info[sk]) info[sk] = { customer: '', pu: '', pus: [] };
+      const cust = String(customer || '').trim();
+      if (cust && !info[sk].customer) info[sk].customer = cust;
+      const set = new Set(info[sk].pus);
+      for (const p of (puList || [])) {
+        const np = C.normalizePU(p);
+        if (np && np !== 'ALL') set.add(np);
+      }
+      info[sk].pus = [...set];
+      info[sk].pu = info[sk].pus[0] || '';
+    };
+    for (const [sk, r] of Object.entries((S.sp && S.sp.styles) || {})) {
+      add(sk, r.customer, pusOfStyle(r));
+    }
+    for (const dayMap of Object.values((S.dailyHistory && S.dailyHistory.days) || {})) {
+      for (const rec of Object.values(dayMap || {})) {
+        add(rec.sk || rec.style, rec.customer, rec.pu ? [rec.pu] : []);
+      }
+    }
+    for (const [sk, rec] of Object.entries(S.savedStyles || {})) {
+      add(sk, rec.customer, rec.pus || (rec.pu ? [rec.pu] : []));
+    }
+    for (const [sk, rev] of Object.entries(S.reviews || {})) {
+      add(sk, rev.customer, rev.fromPu ? [rev.fromPu] : []);
+    }
+    return info;
+  }
+
   function rebuildLibrary() {
-    S.coreLib = C.buildCoreLibrary(S.conso, S.additions);
+    S.coreLib = C.buildCoreLibrary(S.conso, S.additions, buildStyleInfoMap());
     $('libBadge').textContent = S.coreLib.stats.totalCoreCount;
   }
 
@@ -655,7 +688,9 @@
   }
 
   function getStyleStatus(styleKey) {
-    if (S.savedStyles[styleKey] && S.savedStyles[styleKey].savedAt) return 'SAVED';
+    const rec = S.savedStyles[styleKey];
+    if (rec && rec.savedAt && !rec.isDraft) return 'SAVED';
+    if (rec && rec.isDraft) return 'DRAFT';
     const src = getStyleOps(styleKey);
     return src.ops.length > 0 ? 'READY' : 'NEED_LOAD';
   }
@@ -675,7 +710,7 @@
       const nsMeta = S.newStylesMeta[sk] || null;
       let cmp = null;
       if (src.ops.length) {
-        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk] || { style: r.style });
+        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk] || { style: r.style }, { customer: r.customer || '', pu: pus[0] || '', pus });
       }
       out.push({
         key: sk,
@@ -799,12 +834,14 @@
       const kzPill = kzCount ? ` <span class="tag t-ok">🌱 ${kzCount} KZ</span>` : '';
       const badge = it.status === 'SAVED'
         ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
-        : it.status === 'READY'
-          ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
-          : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
+        : it.status === 'DRAFT'
+          ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))}</span>`
+          : it.status === 'READY'
+            ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
+            : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
       const srcTag = it.dataSource ? `<span class="small muted"> · ${esc(it.dataSource)}</span>` : '';
-      const savTxt = it.status === 'SAVED' && it.totalSaving > 0
-        ? `<span class="tag t-ok">-${fmtN(it.totalSaving, 3)}</span>`
+      const savTxt = (it.status === 'SAVED' || it.status === 'DRAFT') && it.totalSaving > 0
+        ? `<span class="tag ${it.status === 'SAVED' ? 't-ok' : 't-warn'}">-${fmtN(it.totalSaving, 3)}</span>`
         : (it.potentialSaving > 0 ? `<span class="muted small">pot. -${fmtN(it.potentialSaving, 3)}</span>` : '');
       return `<div class="item${S.sel === it.key ? ' on' : ''}" data-sk="${esc(it.key)}">
         <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span><span>${badge}${kzPill}</span></div>
@@ -826,16 +863,20 @@
     if (src.ops.length) {
       const rev = S.reviews[sk];
       const recObj = S.sp.styles[sk];
-      const seedSaved = S.savedStyles[sk] || (rev && rev.rows ? { style: recObj ? recObj.style : '', ops: rev.rows } : (recObj ? { style: recObj.style } : null));
-      const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, seedSaved);
-      if (rev && rev.rows && !S.savedStyles[sk]) {
-        const revByKey = new Map(rev.rows.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
+      const saved = S.savedStyles[sk] || null;
+      const pus = recObj ? pusOfStyle(recObj) : [];
+      const styleCtx = { customer: (recObj && recObj.customer) || (rev && rev.customer) || '', pu: pus[0] || '', pus };
+      const seedSaved = saved || (rev && rev.rows ? { style: recObj ? recObj.style : '', ops: rev.rows } : (recObj ? { style: recObj.style } : null));
+      const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, seedSaved, styleCtx);
+      const srcRowsForPct = (saved && saved.ops) || (rev && rev.rows) || null;
+      if (srcRowsForPct) {
+        const pctByKey = new Map(srcRowsForPct.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
         cmp.rows.forEach(r => {
-          const hit = revByKey.get((r.opNo || '') + '|' + C.cleanGxCode(r.codeKey || r.code));
+          const hit = pctByKey.get((r.opNo || '') + '|' + C.cleanGxCode(r.codeKey || r.code));
           if (hit && hit.presetPct) r.presetPct = hit.presetPct;
         });
       }
-      S.draft = { styleKey: sk, rows: cmp.rows, dirty: false };
+      S.draft = { styleKey: sk, rows: cmp.rows, dirty: false, loadedStamp: (saved && (saved.savedAt || saved.draftAt)) || '' };
     } else {
       S.draft = null;
     }
@@ -883,7 +924,7 @@
           <div class="muted small">${esc(t('firstDateCol'))}: <b>${esc(C.fmtDate(rec.firstDate))}</b> · ${esc(t('linesCol'))}: <b>${esc((rec.firstLines || []).join(', '))}</b>${rec.customer ? ' · ' + esc(rec.customer) : ''}${rec.qty ? ' · Qty ' + rec.qty.toLocaleString() : ''}</div>
         </div>
         <div class="row">
-          ${saved && saved.savedAt ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>` : ''}
+          ${saved && saved.savedAt && !saved.isDraft ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>` : (saved && saved.isDraft ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))} · ${esc(saved.draftBy || saved.savedBy)} (${esc(dtFmt(saved.draftAt || saved.savedAt))})</span>` : '')}
           <button class="sm" id="btnCopyOneVba">${esc(t('copyStyleVba'))}</button>
           <button class="sm" id="btnShowVba">${esc(t('showVba'))}</button>
           <button class="sm" id="btnImpStyle">${esc(t('importStyle'))}</button>
@@ -1026,6 +1067,7 @@
       <div class="row" style="margin-top:12px;align-items:center">
         ${leftActionHtml}
         <button class="bt-xl" id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
+        <button id="btnSaveDraft">${esc(t('saveDraft'))}</button>
         <button class="primary" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
       </div>
     </div>`;
@@ -1062,11 +1104,22 @@
       const kz = S.kaizenMap[C.cleanGxCode(r.code)] || null;
       let propHtml = '';
       if (r.hasLibProposal && r.lib) {
-        propHtml = `<div class="row" style="gap:4px">
+        const tierPill = r.proposedMatchCode === 'SAME_CUST'
+          ? `<span class="tag t-cust" title="Matched Same Customer">${esc(r.lib.customer || 'Same Cust')}</span>`
+          : (r.proposedMatchCode === 'SAME_PU'
+            ? `<span class="tag t-pu" title="Matched Same PU">${esc(r.lib.pu || 'Same PU')}</span>`
+            : '');
+        const optCount = Array.isArray(r.libOptions) ? r.libOptions.length : 1;
+        const multiBtn = optCount > 1
+          ? `<span class="prop-opt-btn" data-idx="${r.idx}" title="Hover or click to choose from ${optCount} saving options (Same Customer → Same PU → Other)">+${optCount - 1} opt ▾</span>`
+          : '';
+        const srcBits = [r.lib.effDate || r.lib.savedDate, r.lib.sourceStyle || r.lib.savedBy, r.lib.customer, r.lib.pu].filter(Boolean);
+        propHtml = `<div class="prop-multi" data-idx="${r.idx}"${optCount > 1 ? ' data-multi="1"' : ''}>
           <span class="tag t-info"><b>${fmtN(r.proposedSam, 4)}</b></span>
           <button class="sm btn-apply-one" data-idx="${r.idx}" title="Use Proposed Saving as Actual Saved">✓</button>
+          ${tierPill}${multiBtn}
         </div>
-        <div class="small muted">${esc(r.lib.effDate || r.lib.savedDate)} · ${esc(r.lib.sourceStyle || r.lib.savedBy)}</div>`;
+        <div class="small muted">${esc(srcBits.join(' · '))}</div>`;
       } else if (r.stdRule) {
         const ruleSub = r.stdRule.remark ? `${r.stdRule.label} · ${r.stdRule.remark}` : r.stdRule.label;
         propHtml = `<div class="row" style="gap:4px">
@@ -1237,13 +1290,112 @@
     if ($('btnSendReview')) $('btnSendReview').onclick = sendStyleForReview;
     if ($('btnDirectApprove')) $('btnDirectApprove').onclick = () => decideCurrentStyleDirect('APPROVED');
     if ($('btnDirectReject')) $('btnDirectReject').onclick = () => decideCurrentStyleDirect('REJECTED');
+    if ($('btnSaveDraft')) $('btnSaveDraft').onclick = saveDraftStyle;
     $('btnSaveStyle').onclick = saveCurrentStyle;
     $('btnExpStyle').onclick = exportCurrentStyle;
     bindTbodyInputs();
   }
 
+  let _popHideTimer = null;
+  function ensurePropOptPop() {
+    let el = document.getElementById('propOptPop');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'propOptPop';
+      document.body.appendChild(el);
+      el.addEventListener('mouseenter', () => {
+        if (_popHideTimer) { clearTimeout(_popHideTimer); _popHideTimer = null; }
+      });
+      el.addEventListener('mouseleave', () => hidePropOptPopSoon());
+    }
+    return el;
+  }
+  function hidePropOptPopSoon() {
+    if (_popHideTimer) clearTimeout(_popHideTimer);
+    _popHideTimer = setTimeout(() => {
+      const el = document.getElementById('propOptPop');
+      if (el) el.classList.remove('open');
+    }, 150);
+  }
+  function showPropOptPop(anchorEl, rowIdx) {
+    if (!S.draft) return;
+    const r = S.draft.rows[rowIdx];
+    if (!r || !Array.isArray(r.libOptions) || r.libOptions.length <= 1) return;
+    if (_popHideTimer) { clearTimeout(_popHideTimer); _popHideTimer = null; }
+    const pop = ensurePropOptPop();
+    const curMk = r.proposedSam;
+    const curStyle = r.lib ? r.lib.sourceStyle : '';
+    pop.innerHTML = `<div class="pop-hdr">
+      <span>${esc(r.code)} — ${r.libOptions.length} saving options</span>
+      <span style="font-weight:400">Customer → PU → Other</span>
+    </div>` + r.libOptions.map((opt, oi) => {
+      const isCur = curMk !== null && Math.abs(opt.mk - curMk) < 1e-6 && (!curStyle || opt.sourceStyle === curStyle);
+      const tierTag = opt.matchCode === 'SAME_CUST'
+        ? `<span class="tag t-cust">1. Same Customer</span>`
+        : (opt.matchCode === 'SAME_PU'
+          ? `<span class="tag t-pu">2. Same PU</span>`
+          : `<span class="tag" style="font-size:10px;padding:1px 5px">3. Other</span>`);
+      const metaParts = [
+        opt.customer ? `Cust: ${opt.customer}` : '',
+        opt.pu ? `PU: ${opt.pu}` : '',
+        opt.sourceStyle || opt.savedBy || '',
+        opt.effDate || opt.savedDate || '',
+        (opt.styleCount && opt.styleCount > 1) ? `(+${opt.styleCount - 1} styles)` : ''
+      ].filter(Boolean);
+      return `<button type="button" class="pop-opt${isCur ? ' sel' : ''}" data-ridx="${rowIdx}" data-oidx="${oi}">
+        <div class="pop-top">
+          <span class="pop-sam">${isCur ? '✓ ' : ''}${fmtN(opt.mk, 4)} <span class="small" style="color:var(--ok);font-weight:600">(-${fmtPct(opt.savingPct)})</span></span>
+          ${tierTag}
+        </div>
+        <div class="pop-meta">${esc(metaParts.join(' · '))}</div>
+      </button>`;
+    }).join('');
+
+    pop.classList.add('open');
+    const rect = anchorEl.getBoundingClientRect();
+    const pw = Math.min(440, Math.max(320, pop.offsetWidth || 340));
+    const ph = pop.offsetHeight || 220;
+    let left = rect.left;
+    if (left + pw > window.innerWidth - 12) left = Math.max(12, window.innerWidth - pw - 12);
+    let top = rect.bottom + 4;
+    if (top + ph > window.innerHeight - 12 && rect.top - ph - 4 > 12) top = rect.top - ph - 4;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+
+    pop.querySelectorAll('.pop-opt').forEach(btn => {
+      btn.onclick = () => {
+        const ri = Number(btn.dataset.ridx);
+        const oi = Number(btn.dataset.oidx);
+        const row = S.draft && S.draft.rows[ri];
+        const opt = row && row.libOptions && row.libOptions[oi];
+        if (!row || !opt) return;
+        row.lib = opt;
+        row.proposedSam = opt.mk;
+        row.proposedMatchCode = opt.matchCode || 'OTHER';
+        row.proposedMatchLabel = opt.matchLabel || '';
+        row.newSam = opt.mk;
+        row.presetPct = null;
+        row.action = 'APPLY_LIB';
+        S.draft.dirty = true;
+        pop.classList.remove('open');
+        $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+        bindTbodyInputs();
+        updateStyleKpisLive();
+      };
+    });
+  }
+
   function bindTbodyInputs() {
     const PRESETS = [2, 5, 10, 15, 17, 20, 30];
+    $('opsTbody').querySelectorAll('.prop-multi[data-multi="1"]').forEach(el => {
+      const idx = Number(el.dataset.idx);
+      el.addEventListener('mouseenter', () => showPropOptPop(el, idx));
+      el.addEventListener('mouseleave', () => hidePropOptPopSoon());
+      const optBtn = el.querySelector('.prop-opt-btn');
+      if (optBtn) {
+        optBtn.onclick = e => { e.stopPropagation(); showPropOptPop(el, idx); };
+      }
+    });
     $('opsTbody').querySelectorAll('.btn-apply-one').forEach(b => {
       b.onclick = () => {
         const r = S.draft.rows[Number(b.dataset.idx)];
@@ -1612,6 +1764,94 @@
   }
 
   /* ================= SAVE STYLE & UPDATE CORE LIBRARY ================= */
+  async function checkStyleConcurrentEdit(sk) {
+    if (S.localMode || !S.dataDir || !S.draft) return true;
+    try {
+      const stDir = await getSubDir('styles');
+      const raw = await readText(stDir, safe(sk) + '.json');
+      if (!raw) return true;
+      const disk = JSON.parse(raw);
+      const diskStamp = (disk && (disk.savedAt || disk.draftAt)) || '';
+      if (diskStamp && diskStamp !== (S.draft.loadedStamp || '')) {
+        const who = disk.isDraft ? (disk.draftBy || disk.savedBy || 'someone') : (disk.savedBy || 'someone');
+        const kind = disk.isDraft ? 'a draft' : 'a completed save';
+        return confirm(`${who} saved ${kind} for this style at ${dtFmt(diskStamp)} after you opened it.\n\nClick OK to overwrite with your changes, or Cancel to refresh first.`);
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  async function saveDraftStyle() {
+    if (!S.sel || !S.draft) return;
+    setBusy(true);
+    try {
+      if (!(await checkStyleConcurrentEdit(S.sel))) {
+        setBusy(false);
+        return;
+      }
+      const recObj = S.sp.styles[S.sel] || {};
+      const styleName = recObj.style || S.sel;
+      const stylePus = pusOfStyle(recObj);
+      const styleMeta = { customer: recObj.customer || '', pu: stylePus[0] || '', pus: stylePus };
+      const todayIso = C.fmtIsoDate(C.todaySerial());
+      const nowIso = new Date().toISOString();
+      const sum = computeDraftSummary(S.draft.rows);
+      const draftRec = {
+        styleKey: S.sel,
+        style: styleName,
+        customer: styleMeta.customer,
+        pu: styleMeta.pu,
+        pus: styleMeta.pus,
+        isDraft: true,
+        draftAt: nowIso,
+        draftDate: todayIso,
+        draftBy: S.user.name,
+        savedAt: '',
+        savedDate: '',
+        savedBy: '',
+        summary: sum,
+        importedOps: S.importedStyles[S.sel] ? S.importedStyles[S.sel].ops : null,
+        ops: S.draft.rows.map(r => ({
+          opNo: r.opNo,
+          code: r.code,
+          codeKey: r.codeKey,
+          opName: r.opName,
+          machine: r.machine,
+          type: r.type,
+          dept: r.dept,
+          verA: r.verA,
+          proposedSam: r.proposedSam,
+          newSam: r.newSam,
+          presetPct: r.presetPct || null,
+          action: r.action,
+          remark: r.remark
+        }))
+      };
+      S.savedStyles[S.sel] = draftRec;
+
+      if (S.localMode || !S.dataDir) {
+        try {
+          localStorage.setItem('ss_local_saved', JSON.stringify(S.savedStyles));
+        } catch (e) {}
+      } else {
+        const stDir = await getSubDir('styles');
+        await writeText(stDir, safe(S.sel) + '.json', JSON.stringify(draftRec, null, 2));
+      }
+
+      const savedOpsCount = S.draft.rows.filter(r => r.newSam !== null).length;
+      await logActivity('SAVE_DRAFT', styleName, `${savedOpsCount}/${sum.totalOps} ops saved as draft, -${fmtN(sum.totalSaving, 3)} SAM (${fmtPct(sum.savingPct)})`);
+      S.draft.dirty = false;
+      S.draft.loadedStamp = nowIso;
+      toast(t('draftSavedOk', savedOpsCount), 'ok');
+      renderSidebar();
+      renderWork();
+    } catch (e) {
+      toast('Save Draft failed: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveCurrentStyle() {
     if (!S.sel || !S.draft) return;
     const lockInfo = isStyleLockedByReview(S.sel);
@@ -1621,12 +1861,19 @@
     }
     setBusy(true);
     try {
-      const styleName = S.sp.styles[S.sel].style;
+      if (!(await checkStyleConcurrentEdit(S.sel))) {
+        setBusy(false);
+        return;
+      }
+      const recObj = S.sp.styles[S.sel] || {};
+      const styleName = recObj.style;
+      const stylePus = pusOfStyle(recObj);
+      const styleMeta = { customer: recObj.customer || '', pu: stylePus[0] || '', pus: stylePus };
       const todayIso = C.fmtIsoDate(C.todaySerial());
       const nowIso = new Date().toISOString();
 
       // 1. Extract new / improved codes for Core Library
-      const newAdds = C.extractNewLibraryAdditions(styleName, S.draft.rows, S.coreLib.map, S.user.name, todayIso);
+      const newAdds = C.extractNewLibraryAdditions(styleName, S.draft.rows, S.coreLib.map, S.user.name, todayIso, styleMeta);
 
       // 2. Merge into S.additions (replace same codeKey if already in additions)
       if (newAdds.length) {
@@ -1640,6 +1887,10 @@
       const savedRec = {
         styleKey: S.sel,
         style: styleName,
+        customer: styleMeta.customer,
+        pu: styleMeta.pu,
+        pus: styleMeta.pus,
+        isDraft: false,
         savedAt: nowIso,
         savedDate: todayIso,
         savedBy: S.user.name,
@@ -1656,6 +1907,7 @@
           verA: r.verA,
           proposedSam: r.proposedSam,
           newSam: r.newSam,
+          presetPct: r.presetPct || null,
           action: r.action,
           remark: r.remark
         }))
@@ -1673,12 +1925,25 @@
         await writeText(stDir, safe(S.sel) + '.json', JSON.stringify(savedRec, null, 2));
         if (newAdds.length) {
           const addDir = await getSubDir('additions');
-          await writeText(addDir, safe(S.sel) + '.json', JSON.stringify(newAdds, null, 2));
+          // Merge with any previously saved additions for this style so earlier codes are never lost
+          let mergedStyleAdds = newAdds.slice();
+          try {
+            const prevRaw = await readText(addDir, safe(S.sel) + '.json');
+            if (prevRaw) {
+              const prevArr = JSON.parse(prevRaw);
+              if (Array.isArray(prevArr) && prevArr.length) {
+                const mapStyle = new Map(prevArr.map(a => [C.cleanGxCode(a.codeKey || a.code), a]));
+                newAdds.forEach(a => mapStyle.set(a.codeKey, a));
+                mergedStyleAdds = [...mapStyle.values()];
+              }
+            }
+          } catch (e) {}
+          await writeText(addDir, safe(S.sel) + '.json', JSON.stringify(mergedStyleAdds, null, 2));
           const cleanTsv = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
           const tsvLines = [
             ['Department', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'Saved Date', 'Saved By', 'Source Style', 'Remark'].join('\t')
           ];
-          newAdds.forEach(a => {
+          mergedStyleAdds.forEach(a => {
             const sav = C.round4(a.verA - a.mk);
             const pct = a.verA > 0 ? C.round4((sav / a.verA) * 100) : 0;
             tsvLines.push([
@@ -1693,6 +1958,7 @@
 
       // 5. Rebuild Core Library & log activity
       rebuildLibrary();
+      S.draft.loadedStamp = nowIso;
       await logActivity('SAVE_STYLE', styleName, `VerA ${fmtN(sum.totalVerA, 3)} → ${fmtN(sum.totalFinal, 3)} (Saved -${fmtN(sum.totalSaving, 3)} / ${fmtPct(sum.savingPct)}), +${newAdds.length} code(s) to Library`);
       if (newAdds.length) {
         await logActivity('LIB_ADD', styleName, `Added/updated ${newAdds.length} code(s): ${newAdds.slice(0, 8).map(a => a.code).join(', ')}${newAdds.length > 8 ? '…' : ''}`);
@@ -2242,7 +2508,7 @@
 
       const ns = S.newStylesMeta[sk] || null;
       const ds = ns ? String(ns.dataSource || '') : '';
-      const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt);
+      const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt && !S.savedStyles[sk].isDraft);
       const isWaiting = !!(S.reviews[sk] && S.reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);
@@ -2274,7 +2540,7 @@
           savingPct = vSum > 0 ? (totalSaving / vSum) * 100 : 0;
           inLibCount = src.ops.length;
         } else {
-          const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
+          const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk] || { style: r.style }, { customer: r.customer || '', pu: pus[0] || '', pus });
           inLibCount = cmp.summary.inLibCount;
           needSavingCount = cmp.summary.needSavingCount;
           totalVerA = cmp.summary.totalVerA;
@@ -2448,15 +2714,21 @@
       toast(t('revLockedMsg'), 'warn');
       return;
     }
-    const styleName = S.sp.styles[S.sel].style;
-    const aoa = [['StyleNo', 'OperationNo', 'OPN Code', 'Opn Name', 'Machine', 'Type', 'Department', 'MK023', 'Proposed Saving', 'Actual Saved', '% Saving', 'Saving Balance', 'Action', 'Remark', 'Saved By', 'Saved Date']];
+    const rec = S.sp.styles[S.sel] || {};
+    const styleName = rec.style || S.sel;
     const todayIso = C.fmtIsoDate(C.todaySerial());
-    S.draft.rows.forEach(r => {
-      const bal = (r.verA !== null && r.newSam !== null) ? C.round4(r.verA - r.newSam) : '';
-      const pct = (bal !== '' && r.verA > 0) ? C.round4((bal / r.verA) * 100) : '';
-      aoa.push([styleName, r.opNo, r.code, r.opName, r.machine, r.type, r.dept, r.verA, r.proposedSam ?? (r.stdRule ? r.stdRule.proposedSam : ''), r.newSam ?? '', pct, bal, r.action, r.remark, S.user ? S.user.name : '', todayIso]);
+    const ets = C.buildEtsExportSheetData(styleName, S.draft.rows, {
+      customer: rec.customer || '',
+      userName: S.user ? S.user.name : '',
+      effDate: todayIso,
+      version: 'A'
     });
-    exportAoa('SAM Saving', `SAM_Saving_${safe(styleName)}.xlsx`, aoa);
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(ets.aoa);
+    ws['!merges'] = ets.merges;
+    ws['!cols'] = ets.cols;
+    XLSX.utils.book_append_sheet(wb, ws, ets.sheetName);
+    XLSX.writeFile(wb, ets.fileName);
   }
 
   function exportLibrary() {
@@ -2514,6 +2786,7 @@
       const res = C.updateStylePlan(S.sp, plan, loadId, { file: file.name, by: S.user ? S.user.name : '' });
       S.sp = res.sp;
       await saveDailyHistory(plan.daily);
+      rebuildLibrary();
 
       // Jump week selector to plan start if current week has no styles
       if (plan.start && !getWeekStyles('').length) {

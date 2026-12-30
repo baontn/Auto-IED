@@ -128,6 +128,21 @@ tr.tot td{font-weight:700;border-top:2px solid var(--text);border-bottom:none;ba
 [hidden]{display:none!important}
 #busyBar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:90;background:linear-gradient(90deg,transparent,var(--accent),transparent) no-repeat;background-size:40% 100%;animation:busybar 1.1s ease-in-out infinite}
 @keyframes busybar{0%{background-position:-40% 0}100%{background-position:140% 0}}
+/* Multi-option proposed SAM hover picker */
+.prop-multi{position:relative;display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.prop-opt-btn{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:99px;font-size:11px;font-weight:600;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--sel);color:var(--accent);cursor:pointer;line-height:1.4}
+.prop-opt-btn:hover{background:var(--accent);color:var(--accent-tx);border-color:var(--accent)}
+.t-cust{background:var(--okbg);color:var(--ok);font-size:10px;padding:1px 5px}
+.t-pu{background:var(--infobg);color:var(--info);font-size:10px;padding:1px 5px}
+#propOptPop{position:fixed;z-index:120;min-width:320px;max-width:440px;max-height:320px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:6px;display:none}
+#propOptPop.open{display:block}
+#propOptPop .pop-hdr{font-size:11px;font-weight:700;color:var(--muted);padding:4px 8px 6px;border-bottom:1px solid var(--line);margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#propOptPop .pop-opt{width:100%;text-align:left;border:1px solid transparent;border-radius:7px;background:transparent;padding:6px 8px;display:flex;flex-direction:column;gap:2px;cursor:pointer;margin-bottom:2px}
+#propOptPop .pop-opt:hover{background:var(--sel);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+#propOptPop .pop-opt.sel{background:color-mix(in srgb,var(--okbg) 65%,transparent);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+#propOptPop .pop-top{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#propOptPop .pop-sam{font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}
+#propOptPop .pop-meta{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <!--BUTTONS--><style>
 /* Button standard of the IED Tool Box: one look per function in every tool. Edit ONLY src/shared/buttons.css, then run tools/buttons.py and rebuild.
@@ -182,7 +197,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
 <!-- ============ LOGIN ============ -->
 <div class="overlay" id="login">
   <div class="modal">
-    <div class="row"><h2 data-i18n="appTitle"></h2><span class="tag t-info">V1.7.4</span><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
+    <div class="row"><h2 data-i18n="appTitle"></h2><span class="tag t-info">V1.7.5</span><div class="lang" style="margin-left:auto"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div></div>
     <div class="muted small" data-i18n="appSub"></div>
     <label><span data-i18n="yourName"></span><input id="lgName" data-i18n-ph="namePh" autocomplete="name"></label>
     <div><b data-i18n="iAm"></b>
@@ -246,7 +261,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
 
 <!-- ============ TOP BAR ============ -->
 <header>
-  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag">V1.7.4</span>
+  <h1 data-i18n="appTitle"></h1><span class="tag t-info" id="verTag">V1.7.5</span>
   <nav class="tabs">
     <button data-tab="check" class="on"><span data-i18n="tabCheck"></span></button>
     <button data-tab="library"><span data-i18n="tabLib"></span><span class="cnt" id="libBadge">0</span></button>
@@ -290,6 +305,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
       <input id="stSearch" data-i18n-ph="searchStyle" autocomplete="off">
       <select id="stFilter" style="width:110px">
         <option value="" data-i18n="allStatus"></option>
+        <option value="DRAFT" data-i18n="stDraft"></option>
         <option value="READY" data-i18n="stReady"></option>
         <option value="NEED_LOAD" data-i18n="stNeedLoad"></option>
         <option value="SAVED" data-i18n="stSaved"></option>
@@ -639,6 +655,8 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
     const cType = col['TYPE'] ?? 5;
     const cDept = col['DEPARTMENT'] ?? col['DEPT'] ?? 6;
     const cEff = col['MK026 EFF DATE'] ?? col['EFF DATE'] ?? col['EFFDATE'] ?? 9;
+    const cCust = col['CUSTOMER'] ?? col['CUST'] ?? col['CUST_NAME_SHORT'] ?? col['CUSTOMER NAME'] ?? null;
+    const cPu = col['PU'] ?? col['UNIT'] ?? col['PRODUCE UNIT'] ?? col['FACTORY'] ?? null;
 
     // Determine Version A SAM and MK026 SAM columns
     let cVerA = col['VERSION A SAM'] ?? col['ORIGINAL SAM'] ?? null;
@@ -678,6 +696,8 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
       const mk = round4(num(r[cMK]));
       const effSerial = toSerial(r[cEff]);
       const effDate = effSerial !== null ? fmtIsoDate(effSerial) : '';
+      const customer = cCust !== null ? String(r[cCust] ?? '').trim() : '';
+      const pu = cPu !== null ? normalizePU(r[cPu]) : '';
 
       const rec = {
         style: styleRaw,
@@ -692,7 +712,9 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         verA,
         mk,
         effSerial,
-        effDate
+        effDate,
+        customer,
+        pu
       };
       outRows.push(rec);
 
@@ -709,14 +731,64 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
     };
   }
 
+  function resolveStyleMeta(styleName, recCustomer, recPu, styleInfoMap) {
+    const sk = K(styleName);
+    const info = (sk && styleInfoMap && styleInfoMap[sk]) || null;
+    const customer = String(recCustomer || (info && info.customer) || '').trim();
+    const pusSet = new Set();
+    if (recPu) {
+      const np = normalizePU(recPu);
+      if (np && np !== 'ALL') pusSet.add(np);
+    }
+    if (info) {
+      if (info.pu) {
+        const np = normalizePU(info.pu);
+        if (np && np !== 'ALL') pusSet.add(np);
+      }
+      if (Array.isArray(info.pus)) {
+        for (const p of info.pus) {
+          const np = normalizePU(p);
+          if (np && np !== 'ALL') pusSet.add(np);
+        }
+      }
+    }
+    const pus = [...pusSet];
+    return { customer, pu: pus[0] || '', pus };
+  }
+
+  function mergeOptionIntoList(list, opt) {
+    const k = String(opt.mk) + '|' + K(opt.customer) + '|' + K(opt.pu);
+    const idx = list.findIndex(x => (String(x.mk) + '|' + K(x.customer) + '|' + K(x.pu)) === k);
+    if (idx < 0) {
+      list.push(Object.assign({ styleCount: 1 }, opt));
+      return;
+    }
+    const prev = list[idx];
+    const dNew = opt.effSerial !== null && opt.effSerial !== undefined ? opt.effSerial : -1;
+    const dPrev = prev.effSerial !== null && prev.effSerial !== undefined ? prev.effSerial : -1;
+    const sameStyle = K(prev.sourceStyle) === K(opt.sourceStyle);
+    const nextCount = (prev.styleCount || 1) + (sameStyle ? 0 : 1);
+    if (dNew > dPrev || (dNew === dPrev && opt.mk < prev.mk - 1e-9)) {
+      list[idx] = Object.assign({}, opt, { styleCount: nextCount });
+    } else {
+      prev.styleCount = nextCount;
+      if (Array.isArray(opt.pus) && opt.pus.length) {
+        const mergedPus = new Set([...(prev.pus || []), ...opt.pus]);
+        prev.pus = [...mergedPus];
+        if (!prev.pu && prev.pus.length) prev.pu = prev.pus[0];
+      }
+    }
+  }
+
   // Build Core Library from Data Conso + IE manual additions
   // Rules:
   //   1. Unique GxCode
-  //   2. If 1 code has multiple SAM values, pick the most recent based on MK026 Eff Date
-  //      (tie-breaker on same date: lower MK026 SAM)
+  //   2. If 1 code has multiple SAM values, default picks the most recent based on MK026 Eff Date
+  //      (tie-breaker on same date: lower MK026 SAM), while keeping all valid saving options
+  //      (with Customer & PU metadata) so proposals can prioritize Same Customer -> Same PU -> Other.
   //   3. Filter ONLY where MK026 SAM < Original SAM (Version A)
   //   4. Merge manual IE additions (new codes or newer/improved savings)
-  function buildCoreLibrary(parsedConso, additions) {
+  function buildCoreLibrary(parsedConso, additions, styleInfoMap) {
     const groups = new Map();
     const rows = (parsedConso && parsedConso.rows) ? parsedConso.rows : [];
 
@@ -760,6 +832,41 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         }
       }
 
+      const options = [];
+      for (const x of both) {
+        if (!(x.mk < x.verA - 1e-9)) continue;
+        const meta = resolveStyleMeta(x.style, x.customer, x.pu, styleInfoMap);
+        mergeOptionIntoList(options, {
+          code: x.code || codeKey,
+          codeKey,
+          opName: x.opName || opName,
+          machine: x.machine || machine,
+          type: x.type || type,
+          dept: x.dept || dept || mapDepartment(x.type || type),
+          verA: x.verA,
+          mk: x.mk,
+          saving: round4(x.verA - x.mk),
+          savingPct: x.verA > 0 ? round4(((x.verA - x.mk) / x.verA) * 100) : 0,
+          effSerial: x.effSerial,
+          effDate: x.effDate,
+          sourceStyle: x.style,
+          customer: meta.customer,
+          pu: meta.pu,
+          pus: meta.pus,
+          savedDate: x.effDate,
+          savedBy: 'MK026 DB',
+          source: 'Database',
+          remark: ''
+        });
+      }
+      options.sort((a, b) => {
+        const da = a.effSerial !== null && a.effSerial !== undefined ? a.effSerial : -1;
+        const db = b.effSerial !== null && b.effSerial !== undefined ? b.effSerial : -1;
+        if (db !== da) return db - da;
+        return a.mk - b.mk;
+      });
+
+      const bestMeta = resolveStyleMeta(best.style, best.customer, best.pu, styleInfoMap);
       map[codeKey] = {
         code: best.code || codeKey,
         codeKey,
@@ -774,11 +881,15 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         effSerial: best.effSerial,
         effDate: best.effDate,
         sourceStyle: best.style,
+        customer: bestMeta.customer,
+        pu: bestMeta.pu,
+        pus: bestMeta.pus,
         savedDate: best.effDate,
         savedBy: 'MK026 DB',
         source: 'Database',
         remark: '',
-        historyCount: both.length
+        historyCount: both.length,
+        options
       };
       dbCoreCount++;
     }
@@ -801,6 +912,8 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
       // If official MK026 DB has a strictly newer EffDate than this manual saving, MK026 wins
       if (codeKey in latestDbEff && latestDbEff[codeKey] > newDate) continue;
 
+      const srcStyle = String(a.sourceStyle || '').trim();
+      const meta = resolveStyleMeta(srcStyle, a.customer || a.sourceCustomer, a.pu || a.sourcePu, styleInfoMap);
       const entry = {
         code: a.code || codeKey,
         codeKey,
@@ -814,24 +927,41 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         savingPct: verA > 0 ? round4(((verA - mk) / verA) * 100) : 0,
         effSerial,
         effDate,
-        sourceStyle: String(a.sourceStyle || '').trim(),
+        sourceStyle: srcStyle,
+        customer: meta.customer,
+        pu: meta.pu,
+        pus: meta.pus,
         savedDate: String(a.savedDate || effDate || '').trim(),
         savedBy: String(a.savedBy || '').trim(),
         source: 'IE Saving',
         remark: String(a.remark || '').trim(),
-        historyCount: 1
+        historyCount: 1,
+        options: []
       };
 
       const prev = map[codeKey];
       if (!prev) {
+        mergeOptionIntoList(entry.options, entry);
         map[codeKey] = entry;
         manualNewCount++;
       } else {
+        const mergedOptions = Array.isArray(prev.options) ? prev.options.slice() : [prev];
+        mergeOptionIntoList(mergedOptions, entry);
+        mergedOptions.sort((x, y) => {
+          const dx = x.effSerial !== null && x.effSerial !== undefined ? x.effSerial : -1;
+          const dy = y.effSerial !== null && y.effSerial !== undefined ? y.effSerial : -1;
+          if (dy !== dx) return dy - dx;
+          return x.mk - y.mk;
+        });
         const prevDate = prev.effSerial !== null ? prev.effSerial : -1;
         if (newDate > prevDate || (newDate === prevDate && mk < prev.mk - 1e-9)) {
           entry.historyCount = (prev.historyCount || 1) + 1;
+          entry.options = mergedOptions;
           map[codeKey] = entry;
           manualOverrideCount++;
+        } else {
+          prev.options = mergedOptions;
+          prev.historyCount = (prev.historyCount || 1) + 1;
         }
       }
     }
@@ -853,6 +983,68 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         totalCoreCount: list.length
       }
     };
+  }
+
+  // Rank all saving options for a code by priority:
+  //   1. Same Customer
+  //   2. Same PU
+  //   3. Other (fallback to general library)
+  // Within each tier: newest Eff Date first, then lowest MK026 SAM.
+  function rankLibOptions(libEntry, verA, ctx) {
+    if (!libEntry || verA === null || verA === undefined) return [];
+    const rawList = (Array.isArray(libEntry.options) && libEntry.options.length) ? libEntry.options : [libEntry];
+    const tCust = K(ctx && ctx.customer);
+    const tPus = new Set();
+    if (ctx && ctx.pu) {
+      const np = normalizePU(ctx.pu);
+      if (np && np !== 'ALL') tPus.add(np);
+    }
+    if (ctx && Array.isArray(ctx.pus)) {
+      for (const p of ctx.pus) {
+        const np = normalizePU(p);
+        if (np && np !== 'ALL') tPus.add(np);
+      }
+    }
+
+    const ranked = [];
+    for (const opt of rawList) {
+      if (!opt || opt.mk === null || opt.mk === undefined) continue;
+      if (!(opt.mk < verA - 1e-9)) continue;
+      const oCust = K(opt.customer);
+      const oPus = (Array.isArray(opt.pus) && opt.pus.length ? opt.pus : (opt.pu ? [opt.pu] : []))
+        .map(p => normalizePU(p))
+        .filter(p => p && p !== 'ALL');
+
+      let matchTier = 3;
+      let matchCode = 'OTHER';
+      let matchLabel = 'Other';
+      if (tCust && oCust && tCust === oCust) {
+        matchTier = 1;
+        matchCode = 'SAME_CUST';
+        matchLabel = 'Same Customer';
+      } else if (tPus.size && oPus.some(p => tPus.has(p))) {
+        matchTier = 2;
+        matchCode = 'SAME_PU';
+        matchLabel = 'Same PU';
+      }
+
+      ranked.push(Object.assign({}, opt, {
+        matchTier,
+        matchCode,
+        matchLabel,
+        saving: round4(verA - opt.mk),
+        savingPct: verA > 0 ? round4(((verA - opt.mk) / verA) * 100) : 0
+      }));
+    }
+
+    ranked.sort((a, b) => {
+      if (a.matchTier !== b.matchTier) return a.matchTier - b.matchTier;
+      const da = a.effSerial !== null && a.effSerial !== undefined ? a.effSerial : -1;
+      const db = b.effSerial !== null && b.effSerial !== undefined ? b.effSerial : -1;
+      if (db !== da) return db - da;
+      return a.mk - b.mk;
+    });
+    return ranked;
   }
 
   // Parse Master Plan rows — supports 3 formats:
@@ -1353,7 +1545,8 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
   }
 
   // Compare a style's operations against the Core Library + Standard Saving Rules + saved IE decisions
-  function compareStyleWithLibrary(styleOps, coreLibMap, savedRec) {
+  // ctx (optional): { customer, pu, pus } used to prioritize Same Customer -> Same PU -> Other
+  function compareStyleWithLibrary(styleOps, coreLibMap, savedRec, ctx) {
     const savedByKey = {};
     if (savedRec && Array.isArray(savedRec.ops)) {
       for (const s of savedRec.ops) {
@@ -1361,6 +1554,12 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         savedByKey[k] = s;
       }
     }
+
+    const targetCtx = {
+      customer: (ctx && ctx.customer) || (savedRec && savedRec.customer) || '',
+      pu: (ctx && ctx.pu) || (savedRec && savedRec.pu) || '',
+      pus: (ctx && Array.isArray(ctx.pus) ? ctx.pus : ((savedRec && Array.isArray(savedRec.pus)) ? savedRec.pus : []))
+    };
 
     const rows = [];
     let totalVerA = 0;
@@ -1379,12 +1578,16 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
       const op = styleOps[i];
       const codeKey = cleanGxCode(op.codeKey || op.code);
       const verA = round4(num(op.verA));
-      const lib = codeKey && coreLibMap ? coreLibMap[codeKey] : null;
+      const baseLib = codeKey && coreLibMap ? coreLibMap[codeKey] : null;
+      const libOptions = baseLib ? rankLibOptions(baseLib, verA, targetCtx) : [];
+      const lib = libOptions.length ? libOptions[0] : baseLib;
       const rowKey = (op.opNo || '') + '|' + codeKey;
       const prev = savedByKey[rowKey] || null;
 
-      const hasLibProposal = !!(lib && verA !== null && lib.mk < verA - 1e-9);
+      const hasLibProposal = libOptions.length > 0;
       const proposedSam = hasLibProposal ? lib.mk : null;
+      const proposedMatchCode = hasLibProposal ? (lib.matchCode || 'OTHER') : '';
+      const proposedMatchLabel = hasLibProposal ? (lib.matchLabel || '') : '';
       const opStyle = op.style || firstStyleName;
       const opGroup = detectGarmentGroup(opStyle, null, op) || styleGarmentGroup;
       const stdRule = matchStandardSavingRule({
@@ -1439,9 +1642,12 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         verA,
         dbMk: op.mk ?? null,
         hasLibProposal,
-        inLibrary: !!lib,
+        inLibrary: !!baseLib,
         lib,
+        libOptions,
         proposedSam,
+        proposedMatchCode,
+        proposedMatchLabel,
         stdRule,
         potentialSaving,
         action,
@@ -1477,10 +1683,15 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
   }
 
   // Extract new or improved codes from saved style decisions to add to the Core Library
-  function extractNewLibraryAdditions(styleName, comparedRows, coreLibMap, userName, dateIso) {
+  function extractNewLibraryAdditions(styleName, comparedRows, coreLibMap, userName, dateIso, styleMeta) {
     const out = [];
     const effSerial = toSerial(dateIso) ?? todaySerial();
     const savedDate = dateIso || fmtIsoDate(effSerial);
+    const metaCust = String((styleMeta && styleMeta.customer) || '').trim();
+    const metaPu = normalizePU((styleMeta && styleMeta.pu) || '');
+    const metaPus = (styleMeta && Array.isArray(styleMeta.pus))
+      ? styleMeta.pus.map(p => normalizePU(p)).filter(p => p && p !== 'ALL')
+      : (metaPu && metaPu !== 'ALL' ? [metaPu] : []);
 
     for (const r of comparedRows) {
       if (!r.codeKey || r.verA === null || r.newSam === null) continue;
@@ -1505,6 +1716,9 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
           savedDate,
           savedBy: userName || '',
           sourceStyle: styleName || '',
+          customer: metaCust,
+          pu: metaPus[0] || '',
+          pus: metaPus,
           remark: r.remark || '',
           source: 'IE Saving',
           reason: isNewCode ? 'NEW_CODE' : 'IMPROVED'
@@ -1587,15 +1801,17 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
       if (!ops || !ops.length) continue;
 
       const savedRec = savedStyles ? savedStyles[item.key] : null;
-      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style });
       const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
       const cust = item.customer || 'Other';
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style }, { customer: item.customer || '', pu, pus: item.pus || [] });
       const qty = histStyleQty[item.key] !== undefined ? histStyleQty[item.key] : (Number(item.qty) || 0);
 
+      const isFinalSaved = !!(savedRec && savedRec.savedAt && !savedRec.isDraft);
+      const isDraftRec = !!(savedRec && savedRec.isDraft);
       let matchedOpsInStyle = 0;
       let styleHasSaving = false;
       let styleHasMk026 = false;
-      let styleHasIe = !!(savedRec && savedRec.savedAt);
+      let styleHasIe = isFinalSaved;
       const sm = { origSam: 0, finalSam: 0, savedSam: 0, mk026Sam: 0, ieSam: 0, propSam: 0 };
 
       const styleDeptSeen = new Set();
@@ -1613,7 +1829,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         let finalSam = r.verA;
         let srcKind = 'NONE';
 
-        if (r.newSam !== null) {
+        if (r.newSam !== null && isFinalSaved) {
           finalSam = r.newSam;
           srcKind = 'IE';
         } else if (r.dbMk !== null && r.dbMk !== undefined) {
@@ -1621,7 +1837,8 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
           srcKind = 'MK026';
           styleHasMk026 = true;
         } else if (useProp) {
-          if (r.proposedSam !== null) { finalSam = r.proposedSam; srcKind = 'PROP'; }
+          if (r.newSam !== null && isDraftRec) { finalSam = r.newSam; srcKind = 'PROP'; }
+          else if (r.proposedSam !== null) { finalSam = r.proposedSam; srcKind = 'PROP'; }
           else if (r.stdRule && r.stdRule.proposedSam !== null) { finalSam = r.stdRule.proposedSam; srcKind = 'PROP'; }
         }
 
@@ -1829,9 +2046,9 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
       const ops = getOpsFn(item.key);
       if (!ops || !ops.length) continue;
       const savedRec = savedStyles ? savedStyles[item.key] : null;
-      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style });
       const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
       const cust = item.customer || '';
+      const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style }, { customer: cust, pu, pus: item.pus || [] });
       const qty = (histStyleQty && histStyleQty[item.key] !== undefined) ? histStyleQty[item.key] : (Number(item.qty) || 0);
 
       for (const r of cmp.rows) {
@@ -1906,7 +2123,8 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
 
       const ops = getOpsFn ? (getOpsFn(sk) || []) : [];
       const saved = savedStyles ? savedStyles[sk] : null;
-      const isSaved = !!(saved && saved.savedAt);
+      const isSaved = !!(saved && saved.savedAt && !saved.isDraft);
+      const isDraft = !!(saved && saved.isDraft && !isSaved);
 
       let urgency = 'UPCOMING';
       if (daysRemain < 0) urgency = 'OVERDUE';
@@ -1926,8 +2144,8 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         qty: Math.round(Number(rec.qty || (ns ? ns.qty : 0)) || 0),
         dataSource: ds || 'DB2 (Costing)',
         opsCount: ops.length || (ns ? ns.opCount : 0),
-        savingStatus: isSaved ? 'IE Saved' : 'Pending Saving',
-        savedBy: isSaved ? (saved.savedBy || '') : ''
+        savingStatus: isSaved ? 'IE Saved' : (isDraft ? 'Draft' : 'Pending Saving'),
+        savedBy: isSaved ? (saved.savedBy || '') : (isDraft ? (saved.draftBy || saved.savedBy || '') : '')
       });
     }
 
@@ -1978,7 +2196,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
 
       const ns = newStylesMeta ? newStylesMeta[sk] : null;
       const ds = ns ? String(ns.dataSource || '') : '';
-      const isSaved = !!(savedStyles && savedStyles[sk] && savedStyles[sk].savedAt);
+      const isSaved = !!(savedStyles && savedStyles[sk] && savedStyles[sk].savedAt && !savedStyles[sk].isDraft);
       const isWaiting = !!(reviews[sk] && reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);
@@ -2095,16 +2313,233 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
     return { required: false, ownerGroup: 'PU2', reason: '', suggestedTargets: allPus.filter(p => p !== puRaw), defaultTarget: '' };
   }
 
+  // Build ETS Operation Bulletin (款式工序表 / fm_styleGxset1) Excel export matching mk023-OSRS27TRW200.xlsx template
+  // meta: { customer, userName, effDate, nowDate, version }
+  function buildEtsExportSheetData(styleName, rows, meta) {
+    const m = meta || {};
+    const style = String(styleName || '').trim();
+    const customer = String(m.customer || '').trim();
+    const userName = String(m.userName || '').trim();
+    const effDate = String(m.effDate || fmtIsoDate(todaySerial())).trim();
+    const version = String(m.version || 'A').trim();
+    const now = m.nowDate instanceof Date ? m.nowDate : new Date();
+    const dtStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+    const aoa = [];
+    const merges = [];
+    const addMerge = (r1, c1, r2, c2) => merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+
+    // Rows 1-7: Title & style metadata header (0-indexed rows 0-6)
+    aoa.push(['CRYSTAL MARTIN VIETNAM']);
+    addMerge(0, 0, 0, 12); // A1:M1
+    aoa.push(['ETS系统']);
+    addMerge(1, 0, 1, 12); // A2:M2
+    aoa.push([' 款式工序表']);
+    addMerge(2, 0, 2, 12); // A3:M3
+
+    const r4 = new Array(16).fill('');
+    r4[9] = `用  户  ID: ${userName}`;
+    aoa.push(r4);
+    addMerge(3, 9, 3, 11); // J4:L4
+
+    const r5 = new Array(16).fill('');
+    r5[0] = `款号: ${style}`;
+    r5[9] = `生效日期:${effDate}`;
+    aoa.push(r5);
+    addMerge(4, 9, 4, 11); // J5:L5
+
+    const r6 = new Array(16).fill('');
+    r6[0] = `款式描述: ${style}`;
+    r6[9] = `版       本:${version}`;
+    aoa.push(r6);
+    addMerge(5, 0, 5, 2);  // A6:C6
+    addMerge(5, 9, 5, 12); // J6:M6
+
+    const r7 = new Array(16).fill('');
+    r7[0] = `客户: ${customer}`;
+    r7[8] = '日期时间';
+    r7[10] = dtStr;
+    aoa.push(r7);
+    addMerge(6, 8, 6, 9);  // I7:J7
+    addMerge(6, 10, 6, 12); // K7:M7
+
+    // Rows 8-9: Two-row column headers (0-indexed rows 7-8)
+    aoa.push([
+      '工 序 号', '工序代码', '工序名称', '工序类别', '工序等级', 'C&M标志', '机器类型',
+      '大码', '', '小码', '', '目标产量(8H)', '是否更改', '特殊', '备注', '工时分类'
+    ]);
+    aoa.push([
+      '', '', '', '', '', '', '',
+      'SAM', '单价', 'SAM', '单价', '', '', '', '', ''
+    ]);
+    [0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15].forEach(c => addMerge(7, c, 8, c));
+    addMerge(7, 7, 7, 8);  // H8:I8 大码
+    addMerge(7, 9, 7, 10); // J8:K8 小码
+
+    // Row 10: blank spacer row (0-indexed row 9)
+    aoa.push([]);
+
+    // Operation rows (starting at Row 11, 0-indexed row 10)
+    const inferType = r => {
+      const t = String(r.type || '').trim();
+      if (t) return t;
+      const d = K(r.dept);
+      if (d === 'CUTTING') return 'C';
+      if (d === 'QC') return 'I';
+      if (d === 'PACKING') return 'F';
+      if (d === 'STRAPS') return 'T';
+      return 'S';
+    };
+    const deptBucketOf = (type, dept) => {
+      const t = K(type);
+      const d = K(dept);
+      if (t === 'C' || d === 'CUTTING') return 'cutting';
+      if (t === 'F' || t === 'F1' || d === 'PACKING') return 'packing';
+      if (t === 'T' || d === 'STRAPS') return 'straps';
+      if (t === 'S' || t === 'S2' || t === 'I' || d === 'SEWING' || d === 'QC') return 'sewing';
+      if (d.includes('SEAMLESS')) return 'seamless';
+      if (d.includes('HEAT') || d.includes('HOT')) return 'hotfix';
+      return 'sewing';
+    };
+
+    const deptSums = { seamless: 0, cutting: 0, packing: 0, hotfix: 0, sewing: 0, straps: 0 };
+    const machSums = {};
+    let totalSam = 0;
+    let totalCm = 0;
+
+    for (let i = 0; i < (rows || []).length; i++) {
+      const r = rows[i];
+      const finalSam = (r.newSam !== null && r.newSam !== undefined)
+        ? round4(r.newSam)
+        : ((r.verA !== null && r.verA !== undefined) ? round4(r.verA) : 0);
+      const samVal = finalSam !== null ? finalSam : 0;
+      const type = inferType(r);
+      const mach = String(r.machine || '').trim();
+      const tUp = K(type);
+      const grade = tUp === 'S' ? 'C' : (tUp === 'I' ? 'G' : 'H');
+      const isCm = (tUp === 'S') || (tUp === 'C' && mach && !/^(MNHD|ARFM|CBDM)$/i.test(mach));
+      const cmFlag = isCm ? 'Y' : 'N';
+      const target8h = samVal > 0 ? Math.round(480 / samVal) : 0;
+      const opNoNum = (r.opNo !== '' && r.opNo !== null && r.opNo !== undefined && !isNaN(Number(r.opNo)))
+        ? Number(r.opNo)
+        : (r.opNo || (i + 1));
+
+      aoa.push([
+        opNoNum,
+        String(r.code || '').trim(),
+        String(r.opName || '').trim(),
+        type,
+        grade,
+        cmFlag,
+        mach,
+        samVal,
+        0,
+        samVal,
+        0,
+        target8h,
+        'Y',
+        0,
+        String(r.remark || '').trim(),
+        'ACE'
+      ]);
+
+      totalSam += samVal;
+      if (isCm) totalCm += samVal;
+      const bKey = deptBucketOf(type, r.dept);
+      deptSums[bKey] = (deptSums[bKey] || 0) + samVal;
+      if (mach) machSums[mach] = (machSums[mach] || 0) + samVal;
+    }
+
+    totalSam = round4(totalSam);
+    totalCm = round4(totalCm);
+
+    // Footer block matching template rows 56-102
+    const rRem = aoa.length;
+    aoa.push(['备注', style, '', '', '公仔图:']);
+    addMerge(rRem, 1, rRem, 2); // B:C
+
+    const rBig = aoa.length;
+    aoa.push(['大码']);
+    addMerge(rBig, 1, rBig, 4); // B:E
+
+    const rSmall = aoa.length;
+    aoa.push(['小码']);
+    addMerge(rSmall, 1, rSmall, 4); // B:E
+
+    const deptBlocks = [
+      { key: 'seamless', title: '*部门: 无缝' },
+      { key: 'cutting', title: '*部门: 裁床', sign4: { label: '制作:', value: userName } },
+      { key: 'packing', title: '*部门: 包装', sign2: { label: '复审:' } },
+      { key: 'hotfix', title: '*部门: 烫石', sign0: { label: '批核:' } },
+      { key: 'sewing', title: '*部门: 车缝' },
+      { key: 'straps', title: '*部门: 肩带' }
+    ];
+
+    deptBlocks.forEach((blk, idx) => {
+      const sub = round4(deptSums[blk.key] || 0);
+      const row0 = [blk.title];
+      if (blk.sign0) { row0[5] = blk.sign0.label; }
+      aoa.push(row0);
+      aoa.push(['大码 SAM小计:', '', sub]);
+      const row2 = ['小码 SAM小计:', '', sub];
+      if (blk.sign2) { row2[5] = blk.sign2.label; }
+      aoa.push(row2);
+      aoa.push(['大码单价:', '', 0]);
+      const r4Idx = aoa.length;
+      const row4 = ['小码单价:', '', 0];
+      if (blk.sign4) {
+        row4[5] = blk.sign4.label;
+        row4[7] = blk.sign4.value;
+        addMerge(r4Idx, 7, r4Idx, 9); // H:J
+      }
+      aoa.push(row4);
+      if (idx < deptBlocks.length) aoa.push([]);
+    });
+
+    // Grand totals block (总计)
+    aoa.push(['总计']);
+    aoa.push(['大码总 SAM:', '', totalSam]);
+    aoa.push(['小码总 SAM:', '', totalSam]);
+    aoa.push(['大码总 C&M:', '', totalCm]);
+    aoa.push(['小码总 C&M:', '', totalCm]);
+    aoa.push(['大码总单价:', '', 0]);
+    aoa.push(['小码总单价:', '', 0]);
+
+    // Machine SAM summary
+    aoa.push(['机器\n类型', '大码SAM', '小码SAM']);
+    Object.keys(machSums).sort().forEach(mk => {
+      const v = round4(machSums[mk]);
+      aoa.push([mk, v, v]);
+    });
+
+    const cols = [
+      { wch: 7 }, { wch: 17 }, { wch: 36 }, { wch: 9 }, { wch: 9 }, { wch: 9 },
+      { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 12 },
+      { wch: 9 }, { wch: 7 }, { wch: 28 }, { wch: 9 }
+    ];
+
+    const safeStyle = style.replace(/[^A-Za-z0-9._-]+/g, '_') || 'style';
+    return {
+      sheetName: 'fm_styleGxset1',
+      fileName: `mk026-${safeStyle}.xlsx`,
+      aoa,
+      merges,
+      cols,
+      summary: { totalSam, totalCm, opCount: (rows || []).length }
+    };
+  }
+
   return {
     IGNORE_STYLES,
     STANDARD_SAVING_RULES,
     pad, K, cleanGxCode, num, round4,
     toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
     mapDepartment, normalizePU, findHeader,
-    parseDataConso, buildCoreLibrary,
+    parseDataConso, buildCoreLibrary, rankLibOptions,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, extractStyleSuffix2, detectGarmentGroup, matchStandardSavingRule, applyPctDeduct,
-    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows, computeStatusByPU, checkCrossPuRule
+    compareStyleWithLibrary, extractNewLibraryAdditions, computeDashboardData, buildStyleDetailRows, buildCostingStatusRows, computeStatusByPU, checkCrossPuRule,
+    buildEtsExportSheetData
   };
 });
 
@@ -2192,6 +2627,7 @@ const I18N = {
     srcIE: 'IE Saving (New)',
     allStatus: 'All statuses',
     stSaved: 'Saved',
+    stDraft: 'Draft',
     stReady: 'Ready (Has Ops)',
     stNeedLoad: 'Need VBA Load',
     exportXl: '⬇ Export Excel',
@@ -2221,7 +2657,9 @@ const I18N = {
     sourceStyle: 'Source Style',
     applyAll: '✓ Apply All Proposed Saving',
     clearDraft: '↺ Reset',
+    saveDraft: '📝 Save Draft',
     saveStyle: '💾 Save Style & Update Library',
+    draftSavedOk: 'Draft saved! {0} op(s) saved as draft — still waiting to be finished.',
     exportStyle: '⬇ Export Style (.xlsx)',
     importStyle: '📂 Import Style Ops (.xlsx)',
     copyStyleVba: '📋 Copy Style for VBA',
@@ -2363,6 +2801,7 @@ const I18N = {
     srcIE: 'IE Saving (Mới)',
     allStatus: 'Tất cả trạng thái',
     stSaved: 'Đã lưu Saving',
+    stDraft: 'Lưu nháp',
     stReady: 'Sẵn sàng (Có công đoạn)',
     stNeedLoad: 'Cần tải VBA',
     exportXl: '⬇ Xuất Excel',
@@ -2392,7 +2831,9 @@ const I18N = {
     sourceStyle: 'Từ mã hàng',
     applyAll: '✓ Áp dụng tất cả Đề xuất Saving',
     clearDraft: '↺ Đặt lại',
+    saveDraft: '📝 Lưu nháp',
     saveStyle: '💾 Lưu & Cập nhật Thư viện',
+    draftSavedOk: 'Đã lưu nháp! Đã lưu {0} công đoạn — mã hàng vẫn đang chờ hoàn tất.',
     exportStyle: '⬇ Xuất Excel mã hàng',
     importStyle: '📂 Nhập công đoạn (.xlsx)',
     copyStyleVba: '📋 Copy mã hàng cho VBA',
@@ -2755,8 +3196,41 @@ const I18N = {
     toast(t('dbLoaded', S.conso.styleCount, S.coreLib.stats.totalCoreCount) + extra, 'ok');
   }
 
+  function buildStyleInfoMap() {
+    const info = {};
+    const add = (skRaw, customer, puList) => {
+      const sk = C.K(skRaw);
+      if (!sk) return;
+      if (!info[sk]) info[sk] = { customer: '', pu: '', pus: [] };
+      const cust = String(customer || '').trim();
+      if (cust && !info[sk].customer) info[sk].customer = cust;
+      const set = new Set(info[sk].pus);
+      for (const p of (puList || [])) {
+        const np = C.normalizePU(p);
+        if (np && np !== 'ALL') set.add(np);
+      }
+      info[sk].pus = [...set];
+      info[sk].pu = info[sk].pus[0] || '';
+    };
+    for (const [sk, r] of Object.entries((S.sp && S.sp.styles) || {})) {
+      add(sk, r.customer, pusOfStyle(r));
+    }
+    for (const dayMap of Object.values((S.dailyHistory && S.dailyHistory.days) || {})) {
+      for (const rec of Object.values(dayMap || {})) {
+        add(rec.sk || rec.style, rec.customer, rec.pu ? [rec.pu] : []);
+      }
+    }
+    for (const [sk, rec] of Object.entries(S.savedStyles || {})) {
+      add(sk, rec.customer, rec.pus || (rec.pu ? [rec.pu] : []));
+    }
+    for (const [sk, rev] of Object.entries(S.reviews || {})) {
+      add(sk, rev.customer, rev.fromPu ? [rev.fromPu] : []);
+    }
+    return info;
+  }
+
   function rebuildLibrary() {
-    S.coreLib = C.buildCoreLibrary(S.conso, S.additions);
+    S.coreLib = C.buildCoreLibrary(S.conso, S.additions, buildStyleInfoMap());
     $('libBadge').textContent = S.coreLib.stats.totalCoreCount;
   }
 
@@ -3113,7 +3587,9 @@ const I18N = {
   }
 
   function getStyleStatus(styleKey) {
-    if (S.savedStyles[styleKey] && S.savedStyles[styleKey].savedAt) return 'SAVED';
+    const rec = S.savedStyles[styleKey];
+    if (rec && rec.savedAt && !rec.isDraft) return 'SAVED';
+    if (rec && rec.isDraft) return 'DRAFT';
     const src = getStyleOps(styleKey);
     return src.ops.length > 0 ? 'READY' : 'NEED_LOAD';
   }
@@ -3133,7 +3609,7 @@ const I18N = {
       const nsMeta = S.newStylesMeta[sk] || null;
       let cmp = null;
       if (src.ops.length) {
-        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk] || { style: r.style });
+        cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk] || { style: r.style }, { customer: r.customer || '', pu: pus[0] || '', pus });
       }
       out.push({
         key: sk,
@@ -3257,12 +3733,14 @@ const I18N = {
       const kzPill = kzCount ? ` <span class="tag t-ok">🌱 ${kzCount} KZ</span>` : '';
       const badge = it.status === 'SAVED'
         ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
-        : it.status === 'READY'
-          ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
-          : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
+        : it.status === 'DRAFT'
+          ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))}</span>`
+          : it.status === 'READY'
+            ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
+            : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
       const srcTag = it.dataSource ? `<span class="small muted"> · ${esc(it.dataSource)}</span>` : '';
-      const savTxt = it.status === 'SAVED' && it.totalSaving > 0
-        ? `<span class="tag t-ok">-${fmtN(it.totalSaving, 3)}</span>`
+      const savTxt = (it.status === 'SAVED' || it.status === 'DRAFT') && it.totalSaving > 0
+        ? `<span class="tag ${it.status === 'SAVED' ? 't-ok' : 't-warn'}">-${fmtN(it.totalSaving, 3)}</span>`
         : (it.potentialSaving > 0 ? `<span class="muted small">pot. -${fmtN(it.potentialSaving, 3)}</span>` : '');
       return `<div class="item${S.sel === it.key ? ' on' : ''}" data-sk="${esc(it.key)}">
         <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span><span>${badge}${kzPill}</span></div>
@@ -3284,16 +3762,20 @@ const I18N = {
     if (src.ops.length) {
       const rev = S.reviews[sk];
       const recObj = S.sp.styles[sk];
-      const seedSaved = S.savedStyles[sk] || (rev && rev.rows ? { style: recObj ? recObj.style : '', ops: rev.rows } : (recObj ? { style: recObj.style } : null));
-      const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, seedSaved);
-      if (rev && rev.rows && !S.savedStyles[sk]) {
-        const revByKey = new Map(rev.rows.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
+      const saved = S.savedStyles[sk] || null;
+      const pus = recObj ? pusOfStyle(recObj) : [];
+      const styleCtx = { customer: (recObj && recObj.customer) || (rev && rev.customer) || '', pu: pus[0] || '', pus };
+      const seedSaved = saved || (rev && rev.rows ? { style: recObj ? recObj.style : '', ops: rev.rows } : (recObj ? { style: recObj.style } : null));
+      const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, seedSaved, styleCtx);
+      const srcRowsForPct = (saved && saved.ops) || (rev && rev.rows) || null;
+      if (srcRowsForPct) {
+        const pctByKey = new Map(srcRowsForPct.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
         cmp.rows.forEach(r => {
-          const hit = revByKey.get((r.opNo || '') + '|' + C.cleanGxCode(r.codeKey || r.code));
+          const hit = pctByKey.get((r.opNo || '') + '|' + C.cleanGxCode(r.codeKey || r.code));
           if (hit && hit.presetPct) r.presetPct = hit.presetPct;
         });
       }
-      S.draft = { styleKey: sk, rows: cmp.rows, dirty: false };
+      S.draft = { styleKey: sk, rows: cmp.rows, dirty: false, loadedStamp: (saved && (saved.savedAt || saved.draftAt)) || '' };
     } else {
       S.draft = null;
     }
@@ -3341,7 +3823,7 @@ const I18N = {
           <div class="muted small">${esc(t('firstDateCol'))}: <b>${esc(C.fmtDate(rec.firstDate))}</b> · ${esc(t('linesCol'))}: <b>${esc((rec.firstLines || []).join(', '))}</b>${rec.customer ? ' · ' + esc(rec.customer) : ''}${rec.qty ? ' · Qty ' + rec.qty.toLocaleString() : ''}</div>
         </div>
         <div class="row">
-          ${saved && saved.savedAt ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>` : ''}
+          ${saved && saved.savedAt && !saved.isDraft ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>` : (saved && saved.isDraft ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))} · ${esc(saved.draftBy || saved.savedBy)} (${esc(dtFmt(saved.draftAt || saved.savedAt))})</span>` : '')}
           <button class="sm" id="btnCopyOneVba">${esc(t('copyStyleVba'))}</button>
           <button class="sm" id="btnShowVba">${esc(t('showVba'))}</button>
           <button class="sm" id="btnImpStyle">${esc(t('importStyle'))}</button>
@@ -3484,6 +3966,7 @@ const I18N = {
       <div class="row" style="margin-top:12px;align-items:center">
         ${leftActionHtml}
         <button class="bt-xl" id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
+        <button id="btnSaveDraft">${esc(t('saveDraft'))}</button>
         <button class="primary" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
       </div>
     </div>`;
@@ -3520,11 +4003,22 @@ const I18N = {
       const kz = S.kaizenMap[C.cleanGxCode(r.code)] || null;
       let propHtml = '';
       if (r.hasLibProposal && r.lib) {
-        propHtml = `<div class="row" style="gap:4px">
+        const tierPill = r.proposedMatchCode === 'SAME_CUST'
+          ? `<span class="tag t-cust" title="Matched Same Customer">${esc(r.lib.customer || 'Same Cust')}</span>`
+          : (r.proposedMatchCode === 'SAME_PU'
+            ? `<span class="tag t-pu" title="Matched Same PU">${esc(r.lib.pu || 'Same PU')}</span>`
+            : '');
+        const optCount = Array.isArray(r.libOptions) ? r.libOptions.length : 1;
+        const multiBtn = optCount > 1
+          ? `<span class="prop-opt-btn" data-idx="${r.idx}" title="Hover or click to choose from ${optCount} saving options (Same Customer → Same PU → Other)">+${optCount - 1} opt ▾</span>`
+          : '';
+        const srcBits = [r.lib.effDate || r.lib.savedDate, r.lib.sourceStyle || r.lib.savedBy, r.lib.customer, r.lib.pu].filter(Boolean);
+        propHtml = `<div class="prop-multi" data-idx="${r.idx}"${optCount > 1 ? ' data-multi="1"' : ''}>
           <span class="tag t-info"><b>${fmtN(r.proposedSam, 4)}</b></span>
           <button class="sm btn-apply-one" data-idx="${r.idx}" title="Use Proposed Saving as Actual Saved">✓</button>
+          ${tierPill}${multiBtn}
         </div>
-        <div class="small muted">${esc(r.lib.effDate || r.lib.savedDate)} · ${esc(r.lib.sourceStyle || r.lib.savedBy)}</div>`;
+        <div class="small muted">${esc(srcBits.join(' · '))}</div>`;
       } else if (r.stdRule) {
         const ruleSub = r.stdRule.remark ? `${r.stdRule.label} · ${r.stdRule.remark}` : r.stdRule.label;
         propHtml = `<div class="row" style="gap:4px">
@@ -3695,13 +4189,112 @@ const I18N = {
     if ($('btnSendReview')) $('btnSendReview').onclick = sendStyleForReview;
     if ($('btnDirectApprove')) $('btnDirectApprove').onclick = () => decideCurrentStyleDirect('APPROVED');
     if ($('btnDirectReject')) $('btnDirectReject').onclick = () => decideCurrentStyleDirect('REJECTED');
+    if ($('btnSaveDraft')) $('btnSaveDraft').onclick = saveDraftStyle;
     $('btnSaveStyle').onclick = saveCurrentStyle;
     $('btnExpStyle').onclick = exportCurrentStyle;
     bindTbodyInputs();
   }
 
+  let _popHideTimer = null;
+  function ensurePropOptPop() {
+    let el = document.getElementById('propOptPop');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'propOptPop';
+      document.body.appendChild(el);
+      el.addEventListener('mouseenter', () => {
+        if (_popHideTimer) { clearTimeout(_popHideTimer); _popHideTimer = null; }
+      });
+      el.addEventListener('mouseleave', () => hidePropOptPopSoon());
+    }
+    return el;
+  }
+  function hidePropOptPopSoon() {
+    if (_popHideTimer) clearTimeout(_popHideTimer);
+    _popHideTimer = setTimeout(() => {
+      const el = document.getElementById('propOptPop');
+      if (el) el.classList.remove('open');
+    }, 150);
+  }
+  function showPropOptPop(anchorEl, rowIdx) {
+    if (!S.draft) return;
+    const r = S.draft.rows[rowIdx];
+    if (!r || !Array.isArray(r.libOptions) || r.libOptions.length <= 1) return;
+    if (_popHideTimer) { clearTimeout(_popHideTimer); _popHideTimer = null; }
+    const pop = ensurePropOptPop();
+    const curMk = r.proposedSam;
+    const curStyle = r.lib ? r.lib.sourceStyle : '';
+    pop.innerHTML = `<div class="pop-hdr">
+      <span>${esc(r.code)} — ${r.libOptions.length} saving options</span>
+      <span style="font-weight:400">Customer → PU → Other</span>
+    </div>` + r.libOptions.map((opt, oi) => {
+      const isCur = curMk !== null && Math.abs(opt.mk - curMk) < 1e-6 && (!curStyle || opt.sourceStyle === curStyle);
+      const tierTag = opt.matchCode === 'SAME_CUST'
+        ? `<span class="tag t-cust">1. Same Customer</span>`
+        : (opt.matchCode === 'SAME_PU'
+          ? `<span class="tag t-pu">2. Same PU</span>`
+          : `<span class="tag" style="font-size:10px;padding:1px 5px">3. Other</span>`);
+      const metaParts = [
+        opt.customer ? `Cust: ${opt.customer}` : '',
+        opt.pu ? `PU: ${opt.pu}` : '',
+        opt.sourceStyle || opt.savedBy || '',
+        opt.effDate || opt.savedDate || '',
+        (opt.styleCount && opt.styleCount > 1) ? `(+${opt.styleCount - 1} styles)` : ''
+      ].filter(Boolean);
+      return `<button type="button" class="pop-opt${isCur ? ' sel' : ''}" data-ridx="${rowIdx}" data-oidx="${oi}">
+        <div class="pop-top">
+          <span class="pop-sam">${isCur ? '✓ ' : ''}${fmtN(opt.mk, 4)} <span class="small" style="color:var(--ok);font-weight:600">(-${fmtPct(opt.savingPct)})</span></span>
+          ${tierTag}
+        </div>
+        <div class="pop-meta">${esc(metaParts.join(' · '))}</div>
+      </button>`;
+    }).join('');
+
+    pop.classList.add('open');
+    const rect = anchorEl.getBoundingClientRect();
+    const pw = Math.min(440, Math.max(320, pop.offsetWidth || 340));
+    const ph = pop.offsetHeight || 220;
+    let left = rect.left;
+    if (left + pw > window.innerWidth - 12) left = Math.max(12, window.innerWidth - pw - 12);
+    let top = rect.bottom + 4;
+    if (top + ph > window.innerHeight - 12 && rect.top - ph - 4 > 12) top = rect.top - ph - 4;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+
+    pop.querySelectorAll('.pop-opt').forEach(btn => {
+      btn.onclick = () => {
+        const ri = Number(btn.dataset.ridx);
+        const oi = Number(btn.dataset.oidx);
+        const row = S.draft && S.draft.rows[ri];
+        const opt = row && row.libOptions && row.libOptions[oi];
+        if (!row || !opt) return;
+        row.lib = opt;
+        row.proposedSam = opt.mk;
+        row.proposedMatchCode = opt.matchCode || 'OTHER';
+        row.proposedMatchLabel = opt.matchLabel || '';
+        row.newSam = opt.mk;
+        row.presetPct = null;
+        row.action = 'APPLY_LIB';
+        S.draft.dirty = true;
+        pop.classList.remove('open');
+        $('opsTbody').innerHTML = renderOpsRows(S.draft.rows);
+        bindTbodyInputs();
+        updateStyleKpisLive();
+      };
+    });
+  }
+
   function bindTbodyInputs() {
     const PRESETS = [2, 5, 10, 15, 17, 20, 30];
+    $('opsTbody').querySelectorAll('.prop-multi[data-multi="1"]').forEach(el => {
+      const idx = Number(el.dataset.idx);
+      el.addEventListener('mouseenter', () => showPropOptPop(el, idx));
+      el.addEventListener('mouseleave', () => hidePropOptPopSoon());
+      const optBtn = el.querySelector('.prop-opt-btn');
+      if (optBtn) {
+        optBtn.onclick = e => { e.stopPropagation(); showPropOptPop(el, idx); };
+      }
+    });
     $('opsTbody').querySelectorAll('.btn-apply-one').forEach(b => {
       b.onclick = () => {
         const r = S.draft.rows[Number(b.dataset.idx)];
@@ -4070,6 +4663,94 @@ const I18N = {
   }
 
   /* ================= SAVE STYLE & UPDATE CORE LIBRARY ================= */
+  async function checkStyleConcurrentEdit(sk) {
+    if (S.localMode || !S.dataDir || !S.draft) return true;
+    try {
+      const stDir = await getSubDir('styles');
+      const raw = await readText(stDir, safe(sk) + '.json');
+      if (!raw) return true;
+      const disk = JSON.parse(raw);
+      const diskStamp = (disk && (disk.savedAt || disk.draftAt)) || '';
+      if (diskStamp && diskStamp !== (S.draft.loadedStamp || '')) {
+        const who = disk.isDraft ? (disk.draftBy || disk.savedBy || 'someone') : (disk.savedBy || 'someone');
+        const kind = disk.isDraft ? 'a draft' : 'a completed save';
+        return confirm(`${who} saved ${kind} for this style at ${dtFmt(diskStamp)} after you opened it.\n\nClick OK to overwrite with your changes, or Cancel to refresh first.`);
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  async function saveDraftStyle() {
+    if (!S.sel || !S.draft) return;
+    setBusy(true);
+    try {
+      if (!(await checkStyleConcurrentEdit(S.sel))) {
+        setBusy(false);
+        return;
+      }
+      const recObj = S.sp.styles[S.sel] || {};
+      const styleName = recObj.style || S.sel;
+      const stylePus = pusOfStyle(recObj);
+      const styleMeta = { customer: recObj.customer || '', pu: stylePus[0] || '', pus: stylePus };
+      const todayIso = C.fmtIsoDate(C.todaySerial());
+      const nowIso = new Date().toISOString();
+      const sum = computeDraftSummary(S.draft.rows);
+      const draftRec = {
+        styleKey: S.sel,
+        style: styleName,
+        customer: styleMeta.customer,
+        pu: styleMeta.pu,
+        pus: styleMeta.pus,
+        isDraft: true,
+        draftAt: nowIso,
+        draftDate: todayIso,
+        draftBy: S.user.name,
+        savedAt: '',
+        savedDate: '',
+        savedBy: '',
+        summary: sum,
+        importedOps: S.importedStyles[S.sel] ? S.importedStyles[S.sel].ops : null,
+        ops: S.draft.rows.map(r => ({
+          opNo: r.opNo,
+          code: r.code,
+          codeKey: r.codeKey,
+          opName: r.opName,
+          machine: r.machine,
+          type: r.type,
+          dept: r.dept,
+          verA: r.verA,
+          proposedSam: r.proposedSam,
+          newSam: r.newSam,
+          presetPct: r.presetPct || null,
+          action: r.action,
+          remark: r.remark
+        }))
+      };
+      S.savedStyles[S.sel] = draftRec;
+
+      if (S.localMode || !S.dataDir) {
+        try {
+          localStorage.setItem('ss_local_saved', JSON.stringify(S.savedStyles));
+        } catch (e) {}
+      } else {
+        const stDir = await getSubDir('styles');
+        await writeText(stDir, safe(S.sel) + '.json', JSON.stringify(draftRec, null, 2));
+      }
+
+      const savedOpsCount = S.draft.rows.filter(r => r.newSam !== null).length;
+      await logActivity('SAVE_DRAFT', styleName, `${savedOpsCount}/${sum.totalOps} ops saved as draft, -${fmtN(sum.totalSaving, 3)} SAM (${fmtPct(sum.savingPct)})`);
+      S.draft.dirty = false;
+      S.draft.loadedStamp = nowIso;
+      toast(t('draftSavedOk', savedOpsCount), 'ok');
+      renderSidebar();
+      renderWork();
+    } catch (e) {
+      toast('Save Draft failed: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveCurrentStyle() {
     if (!S.sel || !S.draft) return;
     const lockInfo = isStyleLockedByReview(S.sel);
@@ -4079,12 +4760,19 @@ const I18N = {
     }
     setBusy(true);
     try {
-      const styleName = S.sp.styles[S.sel].style;
+      if (!(await checkStyleConcurrentEdit(S.sel))) {
+        setBusy(false);
+        return;
+      }
+      const recObj = S.sp.styles[S.sel] || {};
+      const styleName = recObj.style;
+      const stylePus = pusOfStyle(recObj);
+      const styleMeta = { customer: recObj.customer || '', pu: stylePus[0] || '', pus: stylePus };
       const todayIso = C.fmtIsoDate(C.todaySerial());
       const nowIso = new Date().toISOString();
 
       // 1. Extract new / improved codes for Core Library
-      const newAdds = C.extractNewLibraryAdditions(styleName, S.draft.rows, S.coreLib.map, S.user.name, todayIso);
+      const newAdds = C.extractNewLibraryAdditions(styleName, S.draft.rows, S.coreLib.map, S.user.name, todayIso, styleMeta);
 
       // 2. Merge into S.additions (replace same codeKey if already in additions)
       if (newAdds.length) {
@@ -4098,6 +4786,10 @@ const I18N = {
       const savedRec = {
         styleKey: S.sel,
         style: styleName,
+        customer: styleMeta.customer,
+        pu: styleMeta.pu,
+        pus: styleMeta.pus,
+        isDraft: false,
         savedAt: nowIso,
         savedDate: todayIso,
         savedBy: S.user.name,
@@ -4114,6 +4806,7 @@ const I18N = {
           verA: r.verA,
           proposedSam: r.proposedSam,
           newSam: r.newSam,
+          presetPct: r.presetPct || null,
           action: r.action,
           remark: r.remark
         }))
@@ -4131,12 +4824,25 @@ const I18N = {
         await writeText(stDir, safe(S.sel) + '.json', JSON.stringify(savedRec, null, 2));
         if (newAdds.length) {
           const addDir = await getSubDir('additions');
-          await writeText(addDir, safe(S.sel) + '.json', JSON.stringify(newAdds, null, 2));
+          // Merge with any previously saved additions for this style so earlier codes are never lost
+          let mergedStyleAdds = newAdds.slice();
+          try {
+            const prevRaw = await readText(addDir, safe(S.sel) + '.json');
+            if (prevRaw) {
+              const prevArr = JSON.parse(prevRaw);
+              if (Array.isArray(prevArr) && prevArr.length) {
+                const mapStyle = new Map(prevArr.map(a => [C.cleanGxCode(a.codeKey || a.code), a]));
+                newAdds.forEach(a => mapStyle.set(a.codeKey, a));
+                mergedStyleAdds = [...mapStyle.values()];
+              }
+            }
+          } catch (e) {}
+          await writeText(addDir, safe(S.sel) + '.json', JSON.stringify(mergedStyleAdds, null, 2));
           const cleanTsv = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
           const tsvLines = [
             ['Department', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'Saved Date', 'Saved By', 'Source Style', 'Remark'].join('\t')
           ];
-          newAdds.forEach(a => {
+          mergedStyleAdds.forEach(a => {
             const sav = C.round4(a.verA - a.mk);
             const pct = a.verA > 0 ? C.round4((sav / a.verA) * 100) : 0;
             tsvLines.push([
@@ -4151,6 +4857,7 @@ const I18N = {
 
       // 5. Rebuild Core Library & log activity
       rebuildLibrary();
+      S.draft.loadedStamp = nowIso;
       await logActivity('SAVE_STYLE', styleName, `VerA ${fmtN(sum.totalVerA, 3)} → ${fmtN(sum.totalFinal, 3)} (Saved -${fmtN(sum.totalSaving, 3)} / ${fmtPct(sum.savingPct)}), +${newAdds.length} code(s) to Library`);
       if (newAdds.length) {
         await logActivity('LIB_ADD', styleName, `Added/updated ${newAdds.length} code(s): ${newAdds.slice(0, 8).map(a => a.code).join(', ')}${newAdds.length > 8 ? '…' : ''}`);
@@ -4700,7 +5407,7 @@ const I18N = {
 
       const ns = S.newStylesMeta[sk] || null;
       const ds = ns ? String(ns.dataSource || '') : '';
-      const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt);
+      const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt && !S.savedStyles[sk].isDraft);
       const isWaiting = !!(S.reviews[sk] && S.reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);
@@ -4732,7 +5439,7 @@ const I18N = {
           savingPct = vSum > 0 ? (totalSaving / vSum) * 100 : 0;
           inLibCount = src.ops.length;
         } else {
-          const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk]);
+          const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, S.savedStyles[sk] || { style: r.style }, { customer: r.customer || '', pu: pus[0] || '', pus });
           inLibCount = cmp.summary.inLibCount;
           needSavingCount = cmp.summary.needSavingCount;
           totalVerA = cmp.summary.totalVerA;
@@ -4906,15 +5613,21 @@ const I18N = {
       toast(t('revLockedMsg'), 'warn');
       return;
     }
-    const styleName = S.sp.styles[S.sel].style;
-    const aoa = [['StyleNo', 'OperationNo', 'OPN Code', 'Opn Name', 'Machine', 'Type', 'Department', 'MK023', 'Proposed Saving', 'Actual Saved', '% Saving', 'Saving Balance', 'Action', 'Remark', 'Saved By', 'Saved Date']];
+    const rec = S.sp.styles[S.sel] || {};
+    const styleName = rec.style || S.sel;
     const todayIso = C.fmtIsoDate(C.todaySerial());
-    S.draft.rows.forEach(r => {
-      const bal = (r.verA !== null && r.newSam !== null) ? C.round4(r.verA - r.newSam) : '';
-      const pct = (bal !== '' && r.verA > 0) ? C.round4((bal / r.verA) * 100) : '';
-      aoa.push([styleName, r.opNo, r.code, r.opName, r.machine, r.type, r.dept, r.verA, r.proposedSam ?? (r.stdRule ? r.stdRule.proposedSam : ''), r.newSam ?? '', pct, bal, r.action, r.remark, S.user ? S.user.name : '', todayIso]);
+    const ets = C.buildEtsExportSheetData(styleName, S.draft.rows, {
+      customer: rec.customer || '',
+      userName: S.user ? S.user.name : '',
+      effDate: todayIso,
+      version: 'A'
     });
-    exportAoa('SAM Saving', `SAM_Saving_${safe(styleName)}.xlsx`, aoa);
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(ets.aoa);
+    ws['!merges'] = ets.merges;
+    ws['!cols'] = ets.cols;
+    XLSX.utils.book_append_sheet(wb, ws, ets.sheetName);
+    XLSX.writeFile(wb, ets.fileName);
   }
 
   function exportLibrary() {
@@ -4972,6 +5685,7 @@ const I18N = {
       const res = C.updateStylePlan(S.sp, plan, loadId, { file: file.name, by: S.user ? S.user.name : '' });
       S.sp = res.sp;
       await saveDailyHistory(plan.daily);
+      rebuildLibrary();
 
       // Jump week selector to plan start if current week has no styles
       if (plan.start && !getWeekStyles('').length) {

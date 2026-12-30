@@ -443,4 +443,128 @@ test('normalizePU unifies PU2 INT / PU2 Intimate and computeStatusByPU tracks Wa
   assert.strictEqual(res.byPu[0].pct, 50);
 });
 
+test('multi-version SAM proposals prioritize Same Customer -> Same PU -> Other and retain all options', () => {
+  const rows = [
+    [null, null, null, null, null, null, null, 'Version A', 'MK026', null],
+    ['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'BaseSAM', 'BaseSAM', 'MK026 Eff date'],
+    // Same code OP900 saved in 3 styles across different Customers & PUs
+    ['ST_VSS_OLD', 10, 'OP900', 'Join Band', '4OLM', 'S', 'Sewing', 0.60, 0.45, '2026-08-01'],
+    ['ST_PNK_MID', 10, 'OP900', 'Join Band', '4OLM', 'S', 'Sewing', 0.60, 0.48, '2026-09-01'],
+    ['ST_UQO_NEW', 10, 'OP900', 'Join Band', '4OLM', 'S', 'Sewing', 0.60, 0.40, '2026-11-01']
+  ];
+  const parsed = C.parseDataConso(rows);
+  const styleInfoMap = {
+    ST_VSS_OLD: { customer: 'VSS', pu: 'PU1', pus: ['PU1'] },
+    ST_PNK_MID: { customer: 'PNK', pu: 'PU1', pus: ['PU1'] },
+    ST_UQO_NEW: { customer: 'UQO', pu: 'PU3', pus: ['PU3'] }
+  };
+  const lib = C.buildCoreLibrary(parsed, [], styleInfoMap);
+  assert.strictEqual(lib.map['OP900'].options.length, 3);
+
+  const ops = [{ opNo: '10', code: 'OP900', codeKey: 'OP900', opName: 'Join Band', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 0.60 }];
+
+  // Case 1: Target style is Customer VSS in PU1 -> Same Customer (0.45) wins over newer UQO (0.40) and Same PU PNK (0.48)
+  const c1 = C.compareStyleWithLibrary(ops, lib.map, null, { customer: 'VSS', pu: 'PU1', pus: ['PU1'] });
+  assert.strictEqual(c1.rows[0].proposedSam, 0.45);
+  assert.strictEqual(c1.rows[0].proposedMatchCode, 'SAME_CUST');
+  assert.strictEqual(c1.rows[0].libOptions.length, 3);
+  assert.deepStrictEqual(c1.rows[0].libOptions.map(o => o.matchCode), ['SAME_CUST', 'SAME_PU', 'OTHER']);
+
+  // Case 2: Target style is Customer AEO in PU1 -> No AEO in library, so Same PU (PU1: PNK newer than VSS -> 0.48) wins over UQO (0.40)
+  const c2 = C.compareStyleWithLibrary(ops, lib.map, null, { customer: 'AEO', pu: 'PU1', pus: ['PU1'] });
+  assert.strictEqual(c2.rows[0].proposedSam, 0.48);
+  assert.strictEqual(c2.rows[0].proposedMatchCode, 'SAME_PU');
+  assert.deepStrictEqual(c2.rows[0].libOptions.map(o => o.mk), [0.48, 0.45, 0.40]);
+
+  // Case 3: Target style is Customer H&M in PU2 Intimate -> Neither customer nor PU matches, fallback to newest Other (UQO 0.40)
+  const c3 = C.compareStyleWithLibrary(ops, lib.map, null, { customer: 'H&M', pu: 'PU2 INT', pus: ['PU2 INT'] });
+  assert.strictEqual(c3.rows[0].proposedSam, 0.40);
+  assert.strictEqual(c3.rows[0].proposedMatchCode, 'OTHER');
+});
+
+test('buildEtsExportSheetData matches ETS fm_styleGxset1 template structure and totals', () => {
+  const draftRows = [
+    { opNo: '8', code: 'OSRS27TRWC1', opName: 'Auto cut Main part', machine: '1CSM', type: 'C', dept: 'Cutting', verA: 0.50, newSam: 0.40, remark: 'Auto cut -20%' },
+    { opNo: '31', code: 'LAB0000278', opName: 'SN Attach Label', machine: 'BT1M', type: 'S', dept: 'Sewing', verA: 0.268, newSam: null, remark: '' },
+    { opNo: '110', code: 'PONPB00001', opName: 'Packing polybag', machine: 'MNHD', type: 'F', dept: 'Packing', verA: 0.54, newSam: 0.5292, remark: '-2%' }
+  ];
+  const ets = C.buildEtsExportSheetData('OSRS27TRW200', draftRows, {
+    customer: 'VSS',
+    userName: 'Nguyen Thi My Duyen',
+    effDate: '2026-12-29',
+    nowDate: new Date(2026, 11, 29, 10, 30, 0)
+  });
+
+  assert.strictEqual(ets.sheetName, 'fm_styleGxset1');
+  assert.strictEqual(ets.fileName, 'mk026-OSRS27TRW200.xlsx');
+  assert.strictEqual(ets.aoa[0][0], 'CRYSTAL MARTIN VIETNAM');
+  assert.strictEqual(ets.aoa[1][0], 'ETS系统');
+  assert.strictEqual(ets.aoa[2][0], ' 款式工序表');
+  assert.strictEqual(ets.aoa[3][9], '用  户  ID: Nguyen Thi My Duyen');
+  assert.strictEqual(ets.aoa[4][0], '款号: OSRS27TRW200');
+  assert.strictEqual(ets.aoa[4][9], '生效日期:2026-12-29');
+  assert.strictEqual(ets.aoa[5][0], '款式描述: OSRS27TRW200');
+  assert.strictEqual(ets.aoa[6][0], '客户: VSS');
+  assert.strictEqual(ets.aoa[7][0], '工 序 号');
+  assert.strictEqual(ets.aoa[7][7], '大码');
+  assert.strictEqual(ets.aoa[7][9], '小码');
+  assert.strictEqual(ets.aoa[8][7], 'SAM');
+  assert.strictEqual(ets.aoa[8][9], 'SAM');
+
+  // Row 11 (index 10): first op uses saved SAM 0.40, target 480/0.40 = 1200, C&M = Y
+  assert.strictEqual(ets.aoa[10][0], 8);
+  assert.strictEqual(ets.aoa[10][1], 'OSRS27TRWC1');
+  assert.strictEqual(ets.aoa[10][5], 'Y');
+  assert.strictEqual(ets.aoa[10][7], 0.4);
+  assert.strictEqual(ets.aoa[10][9], 0.4);
+  assert.strictEqual(ets.aoa[10][11], 1200);
+  assert.strictEqual(ets.aoa[10][14], 'Auto cut -20%');
+  assert.strictEqual(ets.aoa[10][15], 'ACE');
+
+  // Row 12 (index 11): second op falls back to verA 0.268, target 480/0.268 = 1791
+  assert.strictEqual(ets.aoa[11][7], 0.268);
+  assert.strictEqual(ets.aoa[11][11], 1791);
+
+  // Totals: totalSam = 0.40 + 0.268 + 0.5292 = 1.1972; totalCm = 0.40 + 0.268 = 0.668
+  assert.strictEqual(ets.summary.totalSam, 1.1972);
+  assert.strictEqual(ets.summary.totalCm, 0.668);
+  const totRow = ets.aoa.find(r => r && r[0] === '大码总 SAM:');
+  const cmRow = ets.aoa.find(r => r && r[0] === '大码总 C&M:');
+  assert.strictEqual(totRow[2], 1.1972);
+  assert.strictEqual(cmRow[2], 0.668);
+});
+
+test('draft saved styles stay pending in Status, Costing Status, and Dashboard ACTUAL_ONLY', () => {
+  const spStyles = {
+    ST_DRAFT: { style: 'ST_DRAFT', firstDate: 46010, firstLines: ['A01'], customer: 'VSS', qty: 1000 }
+  };
+  const nsMeta = { ST_DRAFT: { dataSource: 'DB2 (Costing)', qty: 1000, opCount: 1 } };
+  const opsMap = { ST_DRAFT: [{ opNo: '10', code: 'OP1', codeKey: 'OP1', opName: 'Op 1', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0 }] };
+  const savedStyles = {
+    ST_DRAFT: {
+      styleKey: 'ST_DRAFT', style: 'ST_DRAFT', isDraft: true,
+      draftAt: '2026-12-29T10:00:00Z', draftBy: 'Bao', savedAt: '',
+      ops: [{ opNo: '10', code: 'OP1', codeKey: 'OP1', verA: 1.0, newSam: 0.8, action: 'MANUAL_SAVING', remark: 'wip' }]
+    }
+  };
+  const pusOf = () => ['PU1'];
+
+  // Status by PU: must NOT be counted as complete; stays in costing
+  const st = C.computeStatusByPU(spStyles, {}, nsMeta, savedStyles, pusOf, { wkStart: 46009, wkEnd: 46015 });
+  assert.strictEqual(st.totals.complete, 0);
+  assert.strictEqual(st.totals.costing, 1);
+
+  // Costing status: shows 'Draft' and draftBy
+  const cs = C.buildCostingStatusRows(spStyles, nsMeta, savedStyles, sk => opsMap[sk], pusOf, 46008, { stage: 'COSTING_ONLY' });
+  assert.strictEqual(cs.length, 1);
+  assert.strictEqual(cs[0].savingStatus, 'Draft');
+  assert.strictEqual(cs[0].savedBy, 'Bao');
+
+  // Dashboard ACTUAL_ONLY: draft saving does NOT inflate confirmed IE SAH
+  const items = [{ key: 'ST_DRAFT', style: 'ST_DRAFT', pus: ['PU1'], customer: 'VSS', qty: 1000 }];
+  const dashActual = C.computeDashboardData(items, sk => opsMap[sk], {}, savedStyles, 'ACTUAL_ONLY');
+  assert.strictEqual(dashActual.totals.ieSavedStyles, 0);
+  assert.strictEqual(dashActual.totals.totalSavedSam, 0);
+});
+
 console.log(`All ${passed} tests passed!`);
