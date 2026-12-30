@@ -2336,170 +2336,180 @@
     </tr></tbody></table>`;
   }
 
-  function exportDashboard() {
+  function downloadExcelBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
+  }
+
+  async function exportDashboard() {
     const dash = S._lastDash;
     if (!dash) return;
-    const wb = XLSX.utils.book_new();
-    const tot = dash.totals;
+    if (typeof ExcelJS === 'undefined') {
+      toast('ExcelJS not loaded.', 'err');
+      return;
+    }
+    const wb = new ExcelJS.Workbook();
     const todayIso = C.fmtIsoDate(C.todaySerial());
-    const modeLbl = S.dashMode === 'ACTUAL_ONLY' ? 'Actual Only (MK026 + IE Saved)' : 'Actual + Proposed';
-    const scopeLbl = S.dashScope === 'WEEK' ? `Selected Week (${C.weekText(S.wkS)})` : 'All Plan History';
-    const filterLbl = `Mode: ${modeLbl} | Scope: ${scopeLbl} | PU: ${S.dashPU || 'All'} | Dept: ${S.dashDept || 'All'} | Exported: ${todayIso}`;
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'July', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-    const mkCell = (v, z, f) => {
-      if (f) return { t: 'n', f, v: Number(v) || 0, z };
-      if (typeof v === 'number' && !isNaN(v)) return z ? { t: 'n', v, z } : { t: 'n', v };
-      return { t: 's', v: String(v ?? '') };
-    };
-    const buildSheet = (title, headers, rows, colWidths) => {
-      const aoa = [
-        [title],
-        [filterLbl],
-        [],
-        headers
-      ];
-      rows.forEach(r => aoa.push(r));
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: headers.length - 1 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: headers.length - 1 } }
-      ];
-      ws['!cols'] = colWidths.map(wch => ({ wch }));
-      ws['!rows'] = [{ hpt: 24 }, { hpt: 18 }, { hpt: 10 }, { hpt: 22 }];
-      return ws;
-    };
+    const FILL_GRAY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } };
+    const FILL_CUT  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+    const FILL_SEW  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
+    const FILL_QC   = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } };
+    const FILL_PCK  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EFDA' } };
+    const FILL_TTL  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC000' } };
+    const THIN = { style: 'thin', color: { argb: 'FF7F7F7F' } };
+    const MED  = { style: 'medium', color: { argb: 'FF333333' } };
+    const DBL  = { style: 'double', color: { argb: 'FF333333' } };
 
-    // Helper for standard 11-column summary sheets (By Department, By PU, By Customer)
-    // Cols: A=Label, B=Styles, C=Plan Qty, D=Orig SAM, E=Final SAM, F=Saved SAM (=D-E), G=Saving % (=IFERROR(F/D,0)), H=MK026 SAH, I=IE Saved SAH, J=Proposed SAH, K=Total SAH Saved (=SUM(H:J))
-    const buildStandardSummarySheet = (title, firstColHeader, list, labelKey) => {
-      const headers = [firstColHeader, 'Styles', 'Plan Qty (pcs)', 'Original SAM (MK023)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH (hrs)', 'IE Saved SAH (hrs)', 'Proposed SAH (hrs)', 'Total SAH Saved (hrs)'];
-      const rows = [];
-      const startR = 5; // 1-indexed Excel row (Row 4 is header)
-      list.forEach((r, idx) => {
-        const rn = startR + idx;
-        rows.push([
-          mkCell(r[labelKey] || ''),
-          mkCell(r.styles || 0, '#,##0'),
-          mkCell(r.qty || 0, '#,##0'),
-          mkCell(r.origSam || 0, '0.0000'),
-          mkCell(r.finalSam || 0, '0.0000'),
-          mkCell(r.savedSam || 0, '0.0000', `D${rn}-E${rn}`),
-          mkCell((r.savingPct || 0) / 100, '0.0%', `IFERROR(F${rn}/D${rn},0)`),
-          mkCell(r.mk026Sah || 0, '#,##0.0'),
-          mkCell(r.ieSah || 0, '#,##0.0'),
-          mkCell(r.propSah || 0, '#,##0.0'),
-          mkCell(r.sahSaved || 0, '#,##0.0', `SUM(H${rn}:J${rn})`)
-        ]);
-      });
-      const endR = startR + list.length - 1;
-      const totR = endR + 1;
-      if (list.length > 0) {
-        rows.push([
-          mkCell('TOTAL'),
-          mkCell(tot.styleCount || 0, '#,##0', `SUM(B${startR}:B${endR})`),
-          mkCell(tot.totalQty || 0, '#,##0', `SUM(C${startR}:C${endR})`),
-          mkCell(tot.totalVerA || 0, '0.0000', `SUM(D${startR}:D${endR})`),
-          mkCell(tot.totalFinalSam || 0, '0.0000', `SUM(E${startR}:E${endR})`),
-          mkCell(tot.totalSavedSam || 0, '0.0000', `D${totR}-E${totR}`),
-          mkCell((tot.avgSavingPct || 0) / 100, '0.0%', `IFERROR(F${totR}/D${totR},0)`),
-          mkCell(tot.mk026Sah || 0, '#,##0.0', `SUM(H${startR}:H${endR})`),
-          mkCell(tot.ieSavedSah || 0, '#,##0.0', `SUM(I${startR}:I${endR})`),
-          mkCell(tot.proposedSah || 0, '#,##0.0', `SUM(J${startR}:J${endR})`),
-          mkCell(tot.totalSahSaved || 0, '#,##0.0', `SUM(H${totR}:J${totR})`)
-        ]);
+    const colFillOf = c => {
+      if (c === 1) return FILL_GRAY;
+      if (c <= 4) return FILL_CUT;
+      if (c <= 7) return FILL_SEW;
+      if (c <= 10) return FILL_QC;
+      if (c <= 13) return FILL_PCK;
+      return FILL_TTL;
+    };
+    const colBorderOf = (c, isTop, isBot, isTotRow) => ({
+      top: isTotRow ? MED : (isTop ? MED : THIN),
+      bottom: isTotRow ? DBL : (isBot ? MED : THIN),
+      left: [1, 2, 5, 8, 11, 14].includes(c) ? MED : THIN,
+      right: [1, 4, 7, 10, 13, 16].includes(c) ? MED : THIN
+    });
+
+    const addPuAreaSheet = (sheetTitle, puLabel, monthMap) => {
+      const safeTitle = String(sheetTitle).replace(/[\\/*?:[\]]/g, '_').slice(0, 31);
+      const ws = wb.addWorksheet(safeTitle);
+      ws.views = [{ showGridLines: true }];
+
+      // Row 1: Group headers
+      ws.getRow(1).height = 24;
+      ws.getCell('A1').value = `SAM SAVING _ ${puLabel}`;
+      ws.mergeCells('B1:D1'); ws.getCell('B1').value = 'CUT';
+      ws.mergeCells('E1:G1'); ws.getCell('E1').value = 'SEW';
+      ws.mergeCells('H1:J1'); ws.getCell('H1').value = 'QC';
+      ws.mergeCells('K1:M1'); ws.getCell('K1').value = 'PCK';
+      ws.mergeCells('N1:P1'); ws.getCell('N1').value = 'TTL';
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(1, c);
+        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF000000' } };
+        cell.fill = colFillOf(c);
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = colBorderOf(c, true, false, false);
       }
-      return buildSheet(title, headers, rows, [20, 10, 15, 20, 22, 13, 11, 16, 17, 17, 20]);
+
+      // Row 2: Column sub-headers
+      ws.getRow(2).height = 30;
+      const subH = [
+        'Month',
+        'CUT gain', 'Total SAH cutting /month', '%Saving CUT AREA',
+        'SEW gain', 'Total SAH SEW/month', '%Saving SEW AREA',
+        'QC gain', 'Total SAH QC/month', '%Saving QC AREA',
+        'PCK gain', 'Total SAH PCK/month', '%Saving PCK AREA',
+        'Total SAH gain', 'Total SAH /month', '%Saving whole PU'
+      ];
+      subH.forEach((h, i) => {
+        const c = i + 1;
+        const cell = ws.getCell(2, c);
+        cell.value = h;
+        cell.font = { name: 'Arial', size: 9.5, bold: true, color: { argb: 'FF000000' } };
+        cell.fill = colFillOf(c);
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = colBorderOf(c, false, true, false);
+      });
+
+      // Rows 3..14: Jan..Dec with live Excel formulas
+      let sumCG = 0, sumCT = 0, sumSG = 0, sumST = 0, sumQG = 0, sumQT = 0, sumPG = 0, sumPT = 0;
+      for (let m = 1; m <= 12; m++) {
+        const r = m + 2;
+        ws.getRow(r).height = 20;
+        const d = (monthMap && monthMap[m]) || { cutGain: 0, cutTotal: 0, sewGain: 0, sewTotal: 0, qcGain: 0, qcTotal: 0, pckGain: 0, pckTotal: 0 };
+        const cg = Math.round(d.cutGain || 0), ct = Math.round(d.cutTotal || 0);
+        const sg = Math.round(d.sewGain || 0), st = Math.round(d.sewTotal || 0);
+        const qg = Math.round(d.qcGain || 0),  qt = Math.round(d.qcTotal || 0);
+        const pg = Math.round(d.pckGain || 0), pt = Math.round(d.pckTotal || 0);
+        const tg = cg + sg + qg + pg, tt = ct + st + qt + pt;
+        sumCG += cg; sumCT += ct; sumSG += sg; sumST += st; sumQG += qg; sumQT += qt; sumPG += pg; sumPT += pt;
+
+        ws.getCell(r, 1).value = MONTHS[m - 1];
+        ws.getCell(r, 2).value = cg;
+        ws.getCell(r, 3).value = ct;
+        ws.getCell(r, 4).value = { formula: `IFERROR(B${r}/C${r},0)`, result: ct > 0 ? cg / ct : 0 };
+        ws.getCell(r, 5).value = sg;
+        ws.getCell(r, 6).value = st;
+        ws.getCell(r, 7).value = { formula: `IFERROR(E${r}/F${r},0)`, result: st > 0 ? sg / st : 0 };
+        ws.getCell(r, 8).value = qg;
+        ws.getCell(r, 9).value = qt;
+        ws.getCell(r, 10).value = { formula: `IFERROR(H${r}/I${r},0)`, result: qt > 0 ? qg / qt : 0 };
+        ws.getCell(r, 11).value = pg;
+        ws.getCell(r, 12).value = pt;
+        ws.getCell(r, 13).value = { formula: `IFERROR(K${r}/L${r},0)`, result: pt > 0 ? pg / pt : 0 };
+        ws.getCell(r, 14).value = { formula: `B${r}+E${r}+H${r}+K${r}`, result: tg };
+        ws.getCell(r, 15).value = { formula: `C${r}+F${r}+I${r}+L${r}`, result: tt };
+        ws.getCell(r, 16).value = { formula: `IFERROR(N${r}/O${r},0)`, result: tt > 0 ? tg / tt : 0 };
+
+        for (let c = 1; c <= 16; c++) {
+          const cell = ws.getCell(r, c);
+          const isBold = [1, 2, 5, 8, 11, 14, 15, 16].includes(c);
+          const isPct = [4, 7, 10, 13, 16].includes(c);
+          cell.font = { name: 'Arial', size: 10, bold: isBold, color: { argb: 'FF000000' } };
+          cell.fill = colFillOf(c);
+          cell.alignment = { horizontal: c === 1 || isPct ? 'center' : 'right', vertical: 'middle' };
+          if (c > 1) cell.numFmt = isPct ? '0.00%' : '#,##0';
+          cell.border = colBorderOf(c, false, false, false);
+        }
+      }
+
+      // Row 15: TTL (Year Total)
+      const tr = 15;
+      const sumTG = sumCG + sumSG + sumQG + sumPG;
+      const sumTT = sumCT + sumST + sumQT + sumPT;
+      ws.getRow(tr).height = 22;
+      ws.getCell(tr, 1).value = 'TTL';
+      ws.getCell(tr, 2).value = { formula: 'SUM(B3:B14)', result: sumCG };
+      ws.getCell(tr, 3).value = { formula: 'SUM(C3:C14)', result: sumCT };
+      ws.getCell(tr, 4).value = { formula: 'IFERROR(B15/C15,0)', result: sumCT > 0 ? sumCG / sumCT : 0 };
+      ws.getCell(tr, 5).value = { formula: 'SUM(E3:E14)', result: sumSG };
+      ws.getCell(tr, 6).value = { formula: 'SUM(F3:F14)', result: sumST };
+      ws.getCell(tr, 7).value = { formula: 'IFERROR(E15/F15,0)', result: sumST > 0 ? sumSG / sumST : 0 };
+      ws.getCell(tr, 8).value = { formula: 'SUM(H3:H14)', result: sumQG };
+      ws.getCell(tr, 9).value = { formula: 'SUM(I3:I14)', result: sumQT };
+      ws.getCell(tr, 10).value = { formula: 'IFERROR(H15/I15,0)', result: sumQT > 0 ? sumQG / sumQT : 0 };
+      ws.getCell(tr, 11).value = { formula: 'SUM(K3:K14)', result: sumPG };
+      ws.getCell(tr, 12).value = { formula: 'SUM(L3:L14)', result: sumPT };
+      ws.getCell(tr, 13).value = { formula: 'IFERROR(K15/L15,0)', result: sumPT > 0 ? sumPG / sumPT : 0 };
+      ws.getCell(tr, 14).value = { formula: 'B15+E15+H15+K15', result: sumTG };
+      ws.getCell(tr, 15).value = { formula: 'C15+F15+I15+L15', result: sumTT };
+      ws.getCell(tr, 16).value = { formula: 'IFERROR(N15/O15,0)', result: sumTT > 0 ? sumTG / sumTT : 0 };
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(tr, c);
+        const isPct = [4, 7, 10, 13, 16].includes(c);
+        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF000000' } };
+        cell.fill = colFillOf(c);
+        cell.alignment = { horizontal: c === 1 || isPct ? 'center' : 'right', vertical: 'middle' };
+        if (c > 1) cell.numFmt = isPct ? '0.00%' : '#,##0';
+        cell.border = colBorderOf(c, false, false, true);
+      }
+
+      const widths = [18, 12, 16, 14, 12, 16, 14, 12, 15, 14, 12, 16, 14, 14, 15, 14];
+      widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
     };
 
-    // Sheet 1: By Month (Cols: A=Month, B=Styles, C=Plan Qty, D=Saving %, E=MK026 SAH, F=IE Saved SAH, G=Proposed SAH, H=Total SAH Saved =SUM(E:G))
-    const mHeaders = ['Month', 'Styles', 'Plan Qty (pcs)', 'Saving %', 'MK026 SAH (hrs)', 'IE Saved SAH (hrs)', 'Proposed SAH (hrs)', 'Total SAH Saved (hrs)'];
-    const mRows = [];
-    const mStart = 5;
-    dash.byMonth.forEach((r, idx) => {
-      const rn = mStart + idx;
-      mRows.push([
-        mkCell(r.month || ''),
-        mkCell(r.styles || 0, '#,##0'),
-        mkCell(r.qty || 0, '#,##0'),
-        mkCell((r.savingPct || 0) / 100, '0.0%'),
-        mkCell(r.mk026Sah || 0, '#,##0.0'),
-        mkCell(r.ieSah || 0, '#,##0.0'),
-        mkCell(r.propSah || 0, '#,##0.0'),
-        mkCell(r.sahSaved || 0, '#,##0.0', `SUM(E${rn}:G${rn})`)
-      ]);
-    });
-    if (dash.byMonth.length > 0) {
-      const mEnd = mStart + dash.byMonth.length - 1;
-      const mTot = mEnd + 1;
-      const mQtySum = dash.byMonth.reduce((a, b) => a + (b.qty || 0), 0);
-      const mMkSum = dash.byMonth.reduce((a, b) => a + (b.mk026Sah || 0), 0);
-      const mIeSum = dash.byMonth.reduce((a, b) => a + (b.ieSah || 0), 0);
-      const mPrSum = dash.byMonth.reduce((a, b) => a + (b.propSah || 0), 0);
-      const mSahSum = dash.byMonth.reduce((a, b) => a + (b.sahSaved || 0), 0);
-      mRows.push([
-        mkCell('TOTAL'),
-        mkCell(dash.byMonth.reduce((a, b) => a + (b.styles || 0), 0), '#,##0', `SUM(B${mStart}:B${mEnd})`),
-        mkCell(mQtySum, '#,##0', `SUM(C${mStart}:C${mEnd})`),
-        mkCell((tot.avgSavingPct || 0) / 100, '0.0%', `IFERROR(SUMPRODUCT(C${mStart}:C${mEnd},D${mStart}:D${mEnd})/C${mTot},0)`),
-        mkCell(mMkSum, '#,##0.0', `SUM(E${mStart}:E${mEnd})`),
-        mkCell(mIeSum, '#,##0.0', `SUM(F${mStart}:F${mEnd})`),
-        mkCell(mPrSum, '#,##0.0', `SUM(G${mStart}:G${mEnd})`),
-        mkCell(mSahSum, '#,##0.0', `SUM(E${mTot}:G${mTot})`)
-      ]);
+    const areaMap = dash.byPuMonthArea || {};
+    const puKeys = Object.keys(areaMap).filter(k => k !== 'ALL').sort();
+    const topLabel = S.dashPU ? S.dashPU : 'ALL PU';
+    addPuAreaSheet(S.dashPU ? S.dashPU : 'ALL PU', topLabel, areaMap[S.dashPU || 'ALL'] || areaMap.ALL || {});
+    if (!S.dashPU) {
+      puKeys.forEach(pk => addPuAreaSheet(pk, pk, areaMap[pk]));
     }
-    XLSX.utils.book_append_sheet(wb, buildSheet('SAM Saving Report — By Month', mHeaders, mRows, [14, 10, 15, 11, 16, 17, 17, 20]), 'By Month');
 
-    // Sheet 2: By Department
-    XLSX.utils.book_append_sheet(wb, buildStandardSummarySheet('SAM Saving Report — By Department', 'Department', dash.byDept || [], 'dept'), 'By Department');
-
-    // Sheet 3: By PU
-    XLSX.utils.book_append_sheet(wb, buildStandardSummarySheet('SAM Saving Report — By PU', 'PU', dash.byPU || [], 'pu'), 'By PU');
-
-    // Sheet 4: By PU x Dept (12 cols: A=PU, B=Department, C=Styles, D=Plan Qty, E=Orig SAM, F=Final SAM, G=Saved SAM (=E-F), H=Saving % (=IFERROR(G/E,0)), I=MK026 SAH, J=IE Saved SAH, K=Proposed SAH, L=Total SAH Saved (=SUM(I:K)))
-    const pdHeaders = ['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM (MK023)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH (hrs)', 'IE Saved SAH (hrs)', 'Proposed SAH (hrs)', 'Total SAH Saved (hrs)'];
-    const pdRows = [];
-    const pdStart = 5;
-    (dash.byPuDept || []).forEach((r, idx) => {
-      const rn = pdStart + idx;
-      pdRows.push([
-        mkCell(r.pu || ''),
-        mkCell(r.dept || ''),
-        mkCell(r.styles || 0, '#,##0'),
-        mkCell(r.qty || 0, '#,##0'),
-        mkCell(r.origSam || 0, '0.0000'),
-        mkCell(r.finalSam || 0, '0.0000'),
-        mkCell(r.savedSam || 0, '0.0000', `E${rn}-F${rn}`),
-        mkCell((r.savingPct || 0) / 100, '0.0%', `IFERROR(G${rn}/E${rn},0)`),
-        mkCell(r.mk026Sah || 0, '#,##0.0'),
-        mkCell(r.ieSah || 0, '#,##0.0'),
-        mkCell(r.propSah || 0, '#,##0.0'),
-        mkCell(r.sahSaved || 0, '#,##0.0', `SUM(I${rn}:K${rn})`)
-      ]);
-    });
-    if ((dash.byPuDept || []).length > 0) {
-      const pdEnd = pdStart + dash.byPuDept.length - 1;
-      const pdTot = pdEnd + 1;
-      pdRows.push([
-        mkCell('TOTAL'),
-        mkCell(''),
-        mkCell(tot.styleCount || 0, '#,##0', `SUM(C${pdStart}:C${pdEnd})`),
-        mkCell(tot.totalQty || 0, '#,##0', `SUM(D${pdStart}:D${pdEnd})`),
-        mkCell(tot.totalVerA || 0, '0.0000', `SUM(E${pdStart}:E${pdEnd})`),
-        mkCell(tot.totalFinalSam || 0, '0.0000', `SUM(F${pdStart}:F${pdEnd})`),
-        mkCell(tot.totalSavedSam || 0, '0.0000', `E${pdTot}-F${pdTot}`),
-        mkCell((tot.avgSavingPct || 0) / 100, '0.0%', `IFERROR(G${pdTot}/E${pdTot},0)`),
-        mkCell(tot.mk026Sah || 0, '#,##0.0', `SUM(I${pdStart}:I${pdEnd})`),
-        mkCell(tot.ieSavedSah || 0, '#,##0.0', `SUM(J${pdStart}:J${pdEnd})`),
-        mkCell(tot.proposedSah || 0, '#,##0.0', `SUM(K${pdStart}:K${pdEnd})`),
-        mkCell(tot.totalSahSaved || 0, '#,##0.0', `SUM(I${pdTot}:K${pdTot})`)
-      ]);
-    }
-    XLSX.utils.book_append_sheet(wb, buildSheet('SAM Saving Report — By PU × Department', pdHeaders, pdRows, [16, 16, 10, 15, 20, 22, 13, 11, 16, 17, 17, 20]), 'By PU x Dept');
-
-    // Sheet 5: By Customer
-    XLSX.utils.book_append_sheet(wb, buildStandardSummarySheet('SAM Saving Report — By Customer', 'Customer', dash.byCustomer || [], 'customer'), 'By Customer');
-
-    XLSX.writeFile(wb, `SAM_Saving_Report_${todayIso}.xlsx`);
+    const buf = await wb.xlsx.writeBuffer();
+    downloadExcelBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `SAM_Saving_Report_${todayIso}.xlsx`);
   }
 
   /* ================= TAB 4: COSTING STATUS (CLOSE TO LOADING, <= 3 DAYS URGENT) ================= */
@@ -2908,7 +2918,7 @@
     XLSX.writeFile(wb, fileName);
   }
 
-  function exportCurrentStyle() {
+  async function exportCurrentStyle() {
     if (!S.sel || !S.draft) return;
     const lockInfo = isStyleLockedByReview(S.sel);
     if (lockInfo.locked) {
@@ -2926,13 +2936,123 @@
       version: 'A',
       dataSource: nsMeta ? (nsMeta.dataSource || '') : ''
     });
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet(ets.aoa);
-    ws['!merges'] = ets.merges;
-    ws['!cols'] = ets.cols;
-    if (ets.rowHeights) ws['!rows'] = ets.rowHeights;
-    XLSX.utils.book_append_sheet(wb, ws, ets.sheetName);
-    XLSX.writeFile(wb, ets.fileName);
+
+    if (typeof ExcelJS === 'undefined') {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(ets.aoa);
+      ws['!merges'] = ets.merges;
+      ws['!cols'] = ets.cols;
+      if (ets.rowHeights) ws['!rows'] = ets.rowHeights;
+      XLSX.utils.book_append_sheet(wb, ws, ets.sheetName);
+      XLSX.writeFile(wb, ets.fileName);
+      return;
+    }
+
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet(ets.sheetName);
+    const THIN = { style: 'thin', color: { argb: 'FF000000' } };
+    const ALL_THIN = { top: THIN, bottom: THIN, left: THIN, right: THIN };
+    const opStart = 11;
+    const opEnd = 10 + (ets.summary ? ets.summary.opCount : 0);
+
+    ets.aoa.forEach((rowArr, rIdx) => {
+      const rNum = rIdx + 1;
+      const row = ws.getRow(rNum);
+      if (ets.rowHeights && ets.rowHeights[rIdx]) row.height = ets.rowHeights[rIdx].hpt;
+      (rowArr || []).forEach((val, cIdx) => {
+        if (val !== undefined && val !== '') row.getCell(cIdx + 1).value = val;
+      });
+    });
+
+    // Apply exact ETS template merges
+    (ets.merges || []).forEach(m => {
+      try {
+        ws.mergeCells(m.s.r + 1, m.s.c + 1, m.e.r + 1, m.e.c + 1);
+      } catch (e) {}
+    });
+
+    // Style Rows 1-3 (Title block: 宋体 12/10 bold centered)
+    ws.getCell('A1').font = { name: '宋体', size: 12, bold: true };
+    ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'center' };
+    ws.getCell('A2').font = { name: '宋体', size: 10, bold: true };
+    ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'center' };
+    ws.getCell('A3').font = { name: '宋体', size: 10, bold: true };
+    ws.getCell('A3').alignment = { horizontal: 'center', vertical: 'center' };
+
+    // Style Rows 4-7 (Metadata header: 宋体 9)
+    for (let r = 4; r <= 7; r++) {
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = { name: '宋体', size: 9, bold: r === 4 && c === 10 };
+        cell.alignment = { horizontal: 'left', vertical: 'center' };
+      }
+    }
+
+    // Style Rows 8-9 (Table header: 宋体 9 centered, wrapText, thin black borders)
+    for (let r = 8; r <= 9; r++) {
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = { name: '宋体', size: 9, bold: true };
+        cell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
+        cell.border = ALL_THIN;
+      }
+    }
+
+    // Style Operation Rows (R11..opEnd: 宋体 9, thin borders, proper alignments & number formats)
+    const centerCols = new Set([1, 4, 5, 6, 7, 13, 14, 16]);
+    const samCols = new Set([8, 10]);
+    const intCols = new Set([9, 11, 12]);
+    for (let r = opStart; r <= opEnd; r++) {
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = { name: '宋体', size: 9 };
+        cell.border = ALL_THIN;
+        if (samCols.has(c)) {
+          cell.alignment = { horizontal: 'right', vertical: 'top' };
+          cell.numFmt = '0.0000';
+        } else if (intCols.has(c)) {
+          cell.alignment = { horizontal: 'right', vertical: 'top' };
+          cell.numFmt = '0';
+        } else if (centerCols.has(c)) {
+          cell.alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+        } else {
+          cell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+        }
+      }
+    }
+
+    // Style Footer rows (department subtotals, grand totals with live Excel formulas, machine summary)
+    for (let r = opEnd + 1; r <= ets.aoa.length; r++) {
+      const aVal = String(ws.getCell(r, 1).value || '');
+      const isHdr = aVal.startsWith('*部门:') || aVal === '总计' || aVal.startsWith('机器');
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(r, c);
+        if (cell.value !== null && cell.value !== undefined && cell.value !== '') {
+          cell.font = { name: '宋体', size: 9, bold: isHdr };
+          cell.alignment = { horizontal: c === 1 ? 'left' : (typeof cell.value === 'number' ? 'right' : 'left'), vertical: 'center', wrapText: true };
+          if (typeof cell.value === 'number') cell.numFmt = '0.0000';
+        }
+      }
+      if (opEnd >= opStart) {
+        if (aVal === '大码总 SAM:') {
+          ws.getCell(r, 3).value = { formula: `SUM(H${opStart}:H${opEnd})`, result: ets.summary.totalSam };
+          ws.getCell(r, 3).numFmt = '0.0000';
+        } else if (aVal === '小码总 SAM:') {
+          ws.getCell(r, 3).value = { formula: `SUM(J${opStart}:J${opEnd})`, result: ets.summary.totalSmallSam };
+          ws.getCell(r, 3).numFmt = '0.0000';
+        } else if (aVal === '大码总 C&M:') {
+          ws.getCell(r, 3).value = { formula: `SUMIF(F${opStart}:F${opEnd},"Y",H${opStart}:H${opEnd})`, result: ets.summary.totalCm };
+          ws.getCell(r, 3).numFmt = '0.0000';
+        } else if (aVal === '小码总 C&M:') {
+          ws.getCell(r, 3).value = { formula: `SUMIF(F${opStart}:F${opEnd},"Y",J${opStart}:J${opEnd})`, result: ets.summary.totalSmallCm };
+          ws.getCell(r, 3).numFmt = '0.0000';
+        }
+      }
+    }
+
+    (ets.cols || []).forEach((col, i) => { ws.getColumn(i + 1).width = col.wch; });
+    const buf = await wb.xlsx.writeBuffer();
+    downloadExcelBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), ets.fileName);
   }
 
   function exportLibrary() {

@@ -1437,7 +1437,11 @@
       let styleHasSaving = false;
       let styleHasMk026 = false;
       let styleHasIe = isFinalSaved;
-      const sm = { origSam: 0, finalSam: 0, savedSam: 0, mk026Sam: 0, ieSam: 0, propSam: 0 };
+      const sm = {
+        origSam: 0, finalSam: 0, savedSam: 0, mk026Sam: 0, ieSam: 0, propSam: 0,
+        areaOrig: { cut: 0, sew: 0, qc: 0, pck: 0 },
+        areaSaved: { cut: 0, sew: 0, qc: 0, pck: 0 }
+      };
 
       const styleDeptSeen = new Set();
       const stylePuDeptSeen = new Set();
@@ -1484,6 +1488,13 @@
         if (srcKind === 'MK026') sm.mk026Sam += netSaved;
         if (srcKind === 'IE') sm.ieSam += netSaved;
         if (srcKind === 'PROP') sm.propSam += netSaved;
+        const dUp = K(dept);
+        const areaKey = (dUp === 'CUTTING') ? 'cut'
+          : (dUp === 'QUALITY' || dUp === 'QC') ? 'qc'
+          : (dUp.includes('PACK') || dUp.includes('IRON')) ? 'pck'
+          : 'sew';
+        sm.areaOrig[areaKey] += r.verA;
+        sm.areaSaved[areaKey] += netSaved;
 
         opsCount++;
         totalVerA += r.verA;
@@ -1574,6 +1585,32 @@
       }
     }
 
+    const byPuMonthArea = {};
+    const ensurePuMonth = (puKey, mNum) => {
+      const pk = normalizePU(puKey) || 'ALL';
+      if (!byPuMonthArea[pk]) byPuMonthArea[pk] = {};
+      if (!byPuMonthArea[pk][mNum]) {
+        byPuMonthArea[pk][mNum] = { cutGain: 0, cutTotal: 0, sewGain: 0, sewTotal: 0, qcGain: 0, qcTotal: 0, pckGain: 0, pckTotal: 0 };
+      }
+      return byPuMonthArea[pk][mNum];
+    };
+    const addAreaSah = (puKey, mNum, sm, qty) => {
+      if (!mNum || mNum < 1 || mNum > 12 || !qty) return;
+      const targets = [ensurePuMonth('ALL', mNum)];
+      const normP = normalizePU(puKey);
+      if (normP && normP !== 'ALL') targets.push(ensurePuMonth(normP, mNum));
+      for (const b of targets) {
+        b.cutGain += (sm.areaSaved.cut * qty) / 60;
+        b.cutTotal += (sm.areaOrig.cut * qty) / 60;
+        b.sewGain += (sm.areaSaved.sew * qty) / 60;
+        b.sewTotal += (sm.areaOrig.sew * qty) / 60;
+        b.qcGain += (sm.areaSaved.qc * qty) / 60;
+        b.qcTotal += (sm.areaOrig.qc * qty) / 60;
+        b.pckGain += (sm.areaSaved.pck * qty) / 60;
+        b.pckTotal += (sm.areaOrig.pck * qty) / 60;
+      }
+    };
+
     for (const m of histMonthly) {
       const sm = styleMetrics[m.sk];
       if (!sm) continue;
@@ -1588,6 +1625,21 @@
       mb.mk026Mins += sm.mk026Sam * m.qty;
       mb.ieMins += sm.ieSam * m.qty;
       mb.propMins += sm.propSam * m.qty;
+      const mParts = String(m.ym || '').split('-');
+      const mNum = mParts.length >= 2 ? parseInt(mParts[1], 10) : 0;
+      addAreaSah(m.pu, mNum, sm, m.qty);
+    }
+
+    // Fallback if no dailyHistory was loaded: distribute current items into current month
+    if (!histMonthly.length) {
+      const curM = new Date().getMonth() + 1;
+      for (const item of styleItems) {
+        const sm = styleMetrics[item.key];
+        if (!sm) continue;
+        const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
+        const q = Number(item.qty) || 0;
+        if (q > 0) addAreaSah(pu, curM, sm, q);
+      }
     }
 
     function finalize(b) {
@@ -1660,7 +1712,8 @@
       byDept,
       byPU,
       byCustomer,
-      byPuDept
+      byPuDept,
+      byPuMonthArea
     };
   }
 
