@@ -1820,6 +1820,12 @@
           type: r.type,
           dept: r.dept,
           verA: r.verA,
+          smallSam: r.smallSam ?? null,
+          gxLevel: r.gxLevel || '',
+          cm: r.cm || '',
+          isSpecial: r.isSpecial !== undefined ? r.isSpecial : '',
+          dbRemark: r.dbRemark || '',
+          dataSource: r.dataSource || '',
           proposedSam: r.proposedSam,
           newSam: r.newSam,
           presetPct: r.presetPct || null,
@@ -1905,6 +1911,12 @@
           type: r.type,
           dept: r.dept,
           verA: r.verA,
+          smallSam: r.smallSam ?? null,
+          gxLevel: r.gxLevel || '',
+          cm: r.cm || '',
+          isSpecial: r.isSpecial !== undefined ? r.isSpecial : '',
+          dbRemark: r.dbRemark || '',
+          dataSource: r.dataSource || '',
           proposedSam: r.proposedSam,
           newSam: r.newSam,
           presetPct: r.presetPct || null,
@@ -2715,13 +2727,15 @@
       return;
     }
     const rec = S.sp.styles[S.sel] || {};
+    const nsMeta = S.newStylesMeta[S.sel] || null;
     const styleName = rec.style || S.sel;
     const todayIso = C.fmtIsoDate(C.todaySerial());
     const ets = C.buildEtsExportSheetData(styleName, S.draft.rows, {
       customer: rec.customer || '',
       userName: S.user ? S.user.name : '',
       effDate: todayIso,
-      version: 'A'
+      version: 'A',
+      dataSource: nsMeta ? (nsMeta.dataSource || '') : ''
     });
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(ets.aoa);

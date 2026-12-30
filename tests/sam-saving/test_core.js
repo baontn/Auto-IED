@@ -567,4 +567,56 @@ test('draft saved styles stay pending in Status, Costing Status, and Dashboard A
   assert.strictEqual(dashActual.totals.totalSavedSam, 0);
 });
 
+test('parseDataConso 16-col Big/Small SAM + ETS fields, New Style Ops 14-col, and Option C Small SAM + Costing ETS export', () => {
+  // 1. New 16-col Data Conso layout
+  const consoRows = [
+    [null, null, null, null, null, null, null, 'MK023', null, 'MK026', null, null, null, null, null, null],
+    ['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'Big SAM', 'Small SAM', 'Big SAM', 'Small SAM', 'MK026 Eff date', 'GxLevel', 'CM', 'IsSpecial', 'Remark'],
+    ['ST_MK23', 10, 'OP100', '车缝 Join Side', '4OLM', 'S', 'Sewing', 0.5000, 0.4500, null, null, null, 'B', 'Y', true, 'DB note']
+  ];
+  const parsed = C.parseDataConso(consoRows);
+  const op = parsed.byStyle['ST_MK23'].ops[0];
+  assert.strictEqual(op.opName, '车缝 Join Side');
+  assert.strictEqual(op.verA, 0.5);
+  assert.strictEqual(op.smallSam, 0.45);
+  assert.strictEqual(op.gxLevel, 'B');
+  assert.strictEqual(op.cm, 'Y');
+  assert.strictEqual(op.isSpecial, 1);
+  assert.strictEqual(op.dbRemark, 'DB note');
+
+  // Compare & apply -20% saving (0.50 -> 0.40): Option C scales Small SAM 0.45 * (0.40/0.50) = 0.36
+  const cmp = C.compareStyleWithLibrary([op], {}, null);
+  cmp.rows[0].newSam = 0.40;
+  const etsMk = C.buildEtsExportSheetData('ST_MK23', cmp.rows, { customer: 'VSS', userName: 'Bao', effDate: '2026-12-30' });
+  const r11 = etsMk.aoa[10];
+  assert.strictEqual(r11[4], 'B');       // GxLevel
+  assert.strictEqual(r11[5], 'Y');       // CM
+  assert.strictEqual(r11[7], 0.4);       // Big SAM
+  assert.strictEqual(r11[9], 0.36);      // Small SAM scaled proportionally (-20%)
+  assert.strictEqual(r11[13], 1);        // IsSpecial True -> 1
+  assert.strictEqual(r11[14], 'DB note');// Remark preserved
+  assert.strictEqual(r11[15], 'ACE');    // MK023 -> ACE
+  assert.strictEqual(etsMk.summary.totalSam, 0.4);
+  assert.strictEqual(etsMk.summary.totalSmallSam, 0.36);
+
+  // 2. New 14-col New Style Ops (Costing DB2)
+  const nsoRows = [
+    ['StyleNo', 'OperationNo', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Department', 'Big SAM', 'Small SAM', 'GxLevel', 'CM', 'IsSpecial', 'Remark', 'DataSource'],
+    ['ST_COST', 20, 'OPCOST1', 'Attach Elastic 车橡筋', '2CSM', 'S', 'Sewing', 0.8000, 0.8000, '', 'Y', '', '', 'DB2']
+  ];
+  const bySt = C.parseStyleImportRows(nsoRows);
+  const cOp = bySt['ST_COST'].ops[0];
+  assert.strictEqual(cOp.dataSource, 'DB2');
+  const cmpC = C.compareStyleWithLibrary([cOp], {}, null);
+  cmpC.rows[0].newSam = 0.72;
+  const etsCost = C.buildEtsExportSheetData('ST_COST', cmpC.rows, { customer: 'UQO', userName: 'Bao', effDate: '2026-12-30', dataSource: 'DB2 (Costing)' });
+  const rc11 = etsCost.aoa[10];
+  assert.strictEqual(rc11[4], '');         // Costing GxLevel blank
+  assert.strictEqual(rc11[5], 'Y');        // Costing CM from MD_OperationType
+  assert.strictEqual(rc11[7], 0.72);       // Big SAM
+  assert.strictEqual(rc11[9], 0.72);       // Small SAM = Big SAM
+  assert.strictEqual(rc11[13], '');        // Costing IsSpecial blank
+  assert.strictEqual(rc11[15], 'Costing'); // Costing -> "Costing"
+});
+
 console.log(`All ${passed} tests passed!`);
