@@ -423,6 +423,8 @@ test('normalizePU unifies PU2 INT / PU2 Intimate and computeStatusByPU tracks Wa
   assert.strictEqual(C.normalizePU('pu2 intimate'), 'PU2 Intimate');
   assert.strictEqual(C.normalizePU('PU2 SPORT'), 'PU2 Sport');
   assert.strictEqual(C.normalizePU('PU2 SPT'), 'PU2 Sport');
+  assert.strictEqual(C.normalizePU('PU2 NIK'), 'PU2 Sport');
+  assert.strictEqual(C.normalizePU('PU2 NIKE'), 'PU2 Sport');
 
   const spStyles = {
     S_WK_OK:   { style: 'S_WK_OK',   firstDate: 46010, firstLines: ['G01'] },

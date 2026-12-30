@@ -786,7 +786,7 @@
       // Do NOT overwrite an already-frozen past day
       if (row.d < cutoff && nextDays[iso]) continue;
       if (!incoming[iso]) incoming[iso] = {};
-      const pu = (lineMap && row.ln && lineMap[K(row.ln)]) || row.pu || 'ALL';
+      const pu = normalizePU((lineMap && row.ln && lineMap[K(row.ln)]) || row.pu) || 'ALL';
       const key = row.sk + '|' + pu;
       if (!incoming[iso][key]) {
         incoming[iso][key] = { sk: row.sk, style: row.style || row.sk, pu, customer: row.customer || '', qty: 0 };
@@ -1776,13 +1776,13 @@
     return rows;
   }
 
-  // Normalize PU names so aliases like "PU2 INT" and "PU2 Intimate" merge cleanly
+  // Normalize PU names so aliases like "PU2 INT"/"PU2 Intimate" and "PU2 NIK"/"PU2 Sport" merge cleanly
   function normalizePU(raw) {
     const s = String(raw || '').trim();
     if (!s) return '';
     const u = s.toUpperCase().replace(/[\s_-]+/g, ' ').trim();
     if (/^PU\s*2\s*(INT|INTIMATE)$/.test(u)) return 'PU2 Intimate';
-    if (/^PU\s*2\s*(SPT|SPORT|SPORTS)$/.test(u)) return 'PU2 Sport';
+    if (/^PU\s*2\s*(SPT|SPORT|SPORTS|NIK|NIKE)$/.test(u)) return 'PU2 Sport';
     if (/^PU\s*1$/.test(u)) return 'PU1';
     if (/^PU\s*3$/.test(u)) return 'PU3';
     return s;
