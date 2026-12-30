@@ -688,7 +688,9 @@
   }
 
   function getStyleStatus(styleKey) {
-    if (S.savedStyles[styleKey] && S.savedStyles[styleKey].savedAt) return 'SAVED';
+    const rec = S.savedStyles[styleKey];
+    if (rec && rec.savedAt && !rec.isDraft) return 'SAVED';
+    if (rec && rec.isDraft) return 'DRAFT';
     const src = getStyleOps(styleKey);
     return src.ops.length > 0 ? 'READY' : 'NEED_LOAD';
   }
@@ -832,12 +834,14 @@
       const kzPill = kzCount ? ` <span class="tag t-ok">🌱 ${kzCount} KZ</span>` : '';
       const badge = it.status === 'SAVED'
         ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
-        : it.status === 'READY'
-          ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
-          : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
+        : it.status === 'DRAFT'
+          ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))}</span>`
+          : it.status === 'READY'
+            ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
+            : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
       const srcTag = it.dataSource ? `<span class="small muted"> · ${esc(it.dataSource)}</span>` : '';
-      const savTxt = it.status === 'SAVED' && it.totalSaving > 0
-        ? `<span class="tag t-ok">-${fmtN(it.totalSaving, 3)}</span>`
+      const savTxt = (it.status === 'SAVED' || it.status === 'DRAFT') && it.totalSaving > 0
+        ? `<span class="tag ${it.status === 'SAVED' ? 't-ok' : 't-warn'}">-${fmtN(it.totalSaving, 3)}</span>`
         : (it.potentialSaving > 0 ? `<span class="muted small">pot. -${fmtN(it.potentialSaving, 3)}</span>` : '');
       return `<div class="item${S.sel === it.key ? ' on' : ''}" data-sk="${esc(it.key)}">
         <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span><span>${badge}${kzPill}</span></div>
@@ -859,18 +863,20 @@
     if (src.ops.length) {
       const rev = S.reviews[sk];
       const recObj = S.sp.styles[sk];
+      const saved = S.savedStyles[sk] || null;
       const pus = recObj ? pusOfStyle(recObj) : [];
       const styleCtx = { customer: (recObj && recObj.customer) || (rev && rev.customer) || '', pu: pus[0] || '', pus };
-      const seedSaved = S.savedStyles[sk] || (rev && rev.rows ? { style: recObj ? recObj.style : '', ops: rev.rows } : (recObj ? { style: recObj.style } : null));
+      const seedSaved = saved || (rev && rev.rows ? { style: recObj ? recObj.style : '', ops: rev.rows } : (recObj ? { style: recObj.style } : null));
       const cmp = C.compareStyleWithLibrary(src.ops, S.coreLib.map, seedSaved, styleCtx);
-      if (rev && rev.rows && !S.savedStyles[sk]) {
-        const revByKey = new Map(rev.rows.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
+      const srcRowsForPct = (saved && saved.ops) || (rev && rev.rows) || null;
+      if (srcRowsForPct) {
+        const pctByKey = new Map(srcRowsForPct.map(x => [(x.opNo || '') + '|' + C.cleanGxCode(x.codeKey || x.code), x]));
         cmp.rows.forEach(r => {
-          const hit = revByKey.get((r.opNo || '') + '|' + C.cleanGxCode(r.codeKey || r.code));
+          const hit = pctByKey.get((r.opNo || '') + '|' + C.cleanGxCode(r.codeKey || r.code));
           if (hit && hit.presetPct) r.presetPct = hit.presetPct;
         });
       }
-      S.draft = { styleKey: sk, rows: cmp.rows, dirty: false };
+      S.draft = { styleKey: sk, rows: cmp.rows, dirty: false, loadedStamp: (saved && (saved.savedAt || saved.draftAt)) || '' };
     } else {
       S.draft = null;
     }
@@ -918,7 +924,7 @@
           <div class="muted small">${esc(t('firstDateCol'))}: <b>${esc(C.fmtDate(rec.firstDate))}</b> · ${esc(t('linesCol'))}: <b>${esc((rec.firstLines || []).join(', '))}</b>${rec.customer ? ' · ' + esc(rec.customer) : ''}${rec.qty ? ' · Qty ' + rec.qty.toLocaleString() : ''}</div>
         </div>
         <div class="row">
-          ${saved && saved.savedAt ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>` : ''}
+          ${saved && saved.savedAt && !saved.isDraft ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>` : (saved && saved.isDraft ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))} · ${esc(saved.draftBy || saved.savedBy)} (${esc(dtFmt(saved.draftAt || saved.savedAt))})</span>` : '')}
           <button class="sm" id="btnCopyOneVba">${esc(t('copyStyleVba'))}</button>
           <button class="sm" id="btnShowVba">${esc(t('showVba'))}</button>
           <button class="sm" id="btnImpStyle">${esc(t('importStyle'))}</button>
@@ -1061,6 +1067,7 @@
       <div class="row" style="margin-top:12px;align-items:center">
         ${leftActionHtml}
         <button class="bt-xl" id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
+        <button id="btnSaveDraft">${esc(t('saveDraft'))}</button>
         <button class="primary" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
       </div>
     </div>`;
@@ -1283,6 +1290,7 @@
     if ($('btnSendReview')) $('btnSendReview').onclick = sendStyleForReview;
     if ($('btnDirectApprove')) $('btnDirectApprove').onclick = () => decideCurrentStyleDirect('APPROVED');
     if ($('btnDirectReject')) $('btnDirectReject').onclick = () => decideCurrentStyleDirect('REJECTED');
+    if ($('btnSaveDraft')) $('btnSaveDraft').onclick = saveDraftStyle;
     $('btnSaveStyle').onclick = saveCurrentStyle;
     $('btnExpStyle').onclick = exportCurrentStyle;
     bindTbodyInputs();
@@ -1756,6 +1764,94 @@
   }
 
   /* ================= SAVE STYLE & UPDATE CORE LIBRARY ================= */
+  async function checkStyleConcurrentEdit(sk) {
+    if (S.localMode || !S.dataDir || !S.draft) return true;
+    try {
+      const stDir = await getSubDir('styles');
+      const raw = await readText(stDir, safe(sk) + '.json');
+      if (!raw) return true;
+      const disk = JSON.parse(raw);
+      const diskStamp = (disk && (disk.savedAt || disk.draftAt)) || '';
+      if (diskStamp && diskStamp !== (S.draft.loadedStamp || '')) {
+        const who = disk.isDraft ? (disk.draftBy || disk.savedBy || 'someone') : (disk.savedBy || 'someone');
+        const kind = disk.isDraft ? 'a draft' : 'a completed save';
+        return confirm(`${who} saved ${kind} for this style at ${dtFmt(diskStamp)} after you opened it.\n\nClick OK to overwrite with your changes, or Cancel to refresh first.`);
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  async function saveDraftStyle() {
+    if (!S.sel || !S.draft) return;
+    setBusy(true);
+    try {
+      if (!(await checkStyleConcurrentEdit(S.sel))) {
+        setBusy(false);
+        return;
+      }
+      const recObj = S.sp.styles[S.sel] || {};
+      const styleName = recObj.style || S.sel;
+      const stylePus = pusOfStyle(recObj);
+      const styleMeta = { customer: recObj.customer || '', pu: stylePus[0] || '', pus: stylePus };
+      const todayIso = C.fmtIsoDate(C.todaySerial());
+      const nowIso = new Date().toISOString();
+      const sum = computeDraftSummary(S.draft.rows);
+      const draftRec = {
+        styleKey: S.sel,
+        style: styleName,
+        customer: styleMeta.customer,
+        pu: styleMeta.pu,
+        pus: styleMeta.pus,
+        isDraft: true,
+        draftAt: nowIso,
+        draftDate: todayIso,
+        draftBy: S.user.name,
+        savedAt: '',
+        savedDate: '',
+        savedBy: '',
+        summary: sum,
+        importedOps: S.importedStyles[S.sel] ? S.importedStyles[S.sel].ops : null,
+        ops: S.draft.rows.map(r => ({
+          opNo: r.opNo,
+          code: r.code,
+          codeKey: r.codeKey,
+          opName: r.opName,
+          machine: r.machine,
+          type: r.type,
+          dept: r.dept,
+          verA: r.verA,
+          proposedSam: r.proposedSam,
+          newSam: r.newSam,
+          presetPct: r.presetPct || null,
+          action: r.action,
+          remark: r.remark
+        }))
+      };
+      S.savedStyles[S.sel] = draftRec;
+
+      if (S.localMode || !S.dataDir) {
+        try {
+          localStorage.setItem('ss_local_saved', JSON.stringify(S.savedStyles));
+        } catch (e) {}
+      } else {
+        const stDir = await getSubDir('styles');
+        await writeText(stDir, safe(S.sel) + '.json', JSON.stringify(draftRec, null, 2));
+      }
+
+      const savedOpsCount = S.draft.rows.filter(r => r.newSam !== null).length;
+      await logActivity('SAVE_DRAFT', styleName, `${savedOpsCount}/${sum.totalOps} ops saved as draft, -${fmtN(sum.totalSaving, 3)} SAM (${fmtPct(sum.savingPct)})`);
+      S.draft.dirty = false;
+      S.draft.loadedStamp = nowIso;
+      toast(t('draftSavedOk', savedOpsCount), 'ok');
+      renderSidebar();
+      renderWork();
+    } catch (e) {
+      toast('Save Draft failed: ' + e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveCurrentStyle() {
     if (!S.sel || !S.draft) return;
     const lockInfo = isStyleLockedByReview(S.sel);
@@ -1765,6 +1861,10 @@
     }
     setBusy(true);
     try {
+      if (!(await checkStyleConcurrentEdit(S.sel))) {
+        setBusy(false);
+        return;
+      }
       const recObj = S.sp.styles[S.sel] || {};
       const styleName = recObj.style;
       const stylePus = pusOfStyle(recObj);
@@ -1790,6 +1890,7 @@
         customer: styleMeta.customer,
         pu: styleMeta.pu,
         pus: styleMeta.pus,
+        isDraft: false,
         savedAt: nowIso,
         savedDate: todayIso,
         savedBy: S.user.name,
@@ -1806,6 +1907,7 @@
           verA: r.verA,
           proposedSam: r.proposedSam,
           newSam: r.newSam,
+          presetPct: r.presetPct || null,
           action: r.action,
           remark: r.remark
         }))
@@ -1823,12 +1925,25 @@
         await writeText(stDir, safe(S.sel) + '.json', JSON.stringify(savedRec, null, 2));
         if (newAdds.length) {
           const addDir = await getSubDir('additions');
-          await writeText(addDir, safe(S.sel) + '.json', JSON.stringify(newAdds, null, 2));
+          // Merge with any previously saved additions for this style so earlier codes are never lost
+          let mergedStyleAdds = newAdds.slice();
+          try {
+            const prevRaw = await readText(addDir, safe(S.sel) + '.json');
+            if (prevRaw) {
+              const prevArr = JSON.parse(prevRaw);
+              if (Array.isArray(prevArr) && prevArr.length) {
+                const mapStyle = new Map(prevArr.map(a => [C.cleanGxCode(a.codeKey || a.code), a]));
+                newAdds.forEach(a => mapStyle.set(a.codeKey, a));
+                mergedStyleAdds = [...mapStyle.values()];
+              }
+            }
+          } catch (e) {}
+          await writeText(addDir, safe(S.sel) + '.json', JSON.stringify(mergedStyleAdds, null, 2));
           const cleanTsv = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim();
           const tsvLines = [
             ['Department', 'GxCode', 'Opn Name', 'Machine', 'Type', 'Version A SAM', 'MK026 SAM', 'Saving Delta', 'Saving %', 'Saved Date', 'Saved By', 'Source Style', 'Remark'].join('\t')
           ];
-          newAdds.forEach(a => {
+          mergedStyleAdds.forEach(a => {
             const sav = C.round4(a.verA - a.mk);
             const pct = a.verA > 0 ? C.round4((sav / a.verA) * 100) : 0;
             tsvLines.push([
@@ -1843,6 +1958,7 @@
 
       // 5. Rebuild Core Library & log activity
       rebuildLibrary();
+      S.draft.loadedStamp = nowIso;
       await logActivity('SAVE_STYLE', styleName, `VerA ${fmtN(sum.totalVerA, 3)} → ${fmtN(sum.totalFinal, 3)} (Saved -${fmtN(sum.totalSaving, 3)} / ${fmtPct(sum.savingPct)}), +${newAdds.length} code(s) to Library`);
       if (newAdds.length) {
         await logActivity('LIB_ADD', styleName, `Added/updated ${newAdds.length} code(s): ${newAdds.slice(0, 8).map(a => a.code).join(', ')}${newAdds.length > 8 ? '…' : ''}`);
@@ -2392,7 +2508,7 @@
 
       const ns = S.newStylesMeta[sk] || null;
       const ds = ns ? String(ns.dataSource || '') : '';
-      const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt);
+      const isSaved = !!(S.savedStyles[sk] && S.savedStyles[sk].savedAt && !S.savedStyles[sk].isDraft);
       const isWaiting = !!(S.reviews[sk] && S.reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);

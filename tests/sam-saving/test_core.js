@@ -534,4 +534,37 @@ test('buildEtsExportSheetData matches ETS fm_styleGxset1 template structure and 
   assert.strictEqual(cmRow[2], 0.668);
 });
 
+test('draft saved styles stay pending in Status, Costing Status, and Dashboard ACTUAL_ONLY', () => {
+  const spStyles = {
+    ST_DRAFT: { style: 'ST_DRAFT', firstDate: 46010, firstLines: ['A01'], customer: 'VSS', qty: 1000 }
+  };
+  const nsMeta = { ST_DRAFT: { dataSource: 'DB2 (Costing)', qty: 1000, opCount: 1 } };
+  const opsMap = { ST_DRAFT: [{ opNo: '10', code: 'OP1', codeKey: 'OP1', opName: 'Op 1', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0 }] };
+  const savedStyles = {
+    ST_DRAFT: {
+      styleKey: 'ST_DRAFT', style: 'ST_DRAFT', isDraft: true,
+      draftAt: '2026-12-29T10:00:00Z', draftBy: 'Bao', savedAt: '',
+      ops: [{ opNo: '10', code: 'OP1', codeKey: 'OP1', verA: 1.0, newSam: 0.8, action: 'MANUAL_SAVING', remark: 'wip' }]
+    }
+  };
+  const pusOf = () => ['PU1'];
+
+  // Status by PU: must NOT be counted as complete; stays in costing
+  const st = C.computeStatusByPU(spStyles, {}, nsMeta, savedStyles, pusOf, { wkStart: 46009, wkEnd: 46015 });
+  assert.strictEqual(st.totals.complete, 0);
+  assert.strictEqual(st.totals.costing, 1);
+
+  // Costing status: shows 'Draft' and draftBy
+  const cs = C.buildCostingStatusRows(spStyles, nsMeta, savedStyles, sk => opsMap[sk], pusOf, 46008, { stage: 'COSTING_ONLY' });
+  assert.strictEqual(cs.length, 1);
+  assert.strictEqual(cs[0].savingStatus, 'Draft');
+  assert.strictEqual(cs[0].savedBy, 'Bao');
+
+  // Dashboard ACTUAL_ONLY: draft saving does NOT inflate confirmed IE SAH
+  const items = [{ key: 'ST_DRAFT', style: 'ST_DRAFT', pus: ['PU1'], customer: 'VSS', qty: 1000 }];
+  const dashActual = C.computeDashboardData(items, sk => opsMap[sk], {}, savedStyles, 'ACTUAL_ONLY');
+  assert.strictEqual(dashActual.totals.ieSavedStyles, 0);
+  assert.strictEqual(dashActual.totals.totalSavedSam, 0);
+});
+
 console.log(`All ${passed} tests passed!`);

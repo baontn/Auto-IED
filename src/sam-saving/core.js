@@ -1329,10 +1329,12 @@
       const cmp = compareStyleWithLibrary(ops, coreLibMap, savedRec || { style: item.style }, { customer: item.customer || '', pu, pus: item.pus || [] });
       const qty = histStyleQty[item.key] !== undefined ? histStyleQty[item.key] : (Number(item.qty) || 0);
 
+      const isFinalSaved = !!(savedRec && savedRec.savedAt && !savedRec.isDraft);
+      const isDraftRec = !!(savedRec && savedRec.isDraft);
       let matchedOpsInStyle = 0;
       let styleHasSaving = false;
       let styleHasMk026 = false;
-      let styleHasIe = !!(savedRec && savedRec.savedAt);
+      let styleHasIe = isFinalSaved;
       const sm = { origSam: 0, finalSam: 0, savedSam: 0, mk026Sam: 0, ieSam: 0, propSam: 0 };
 
       const styleDeptSeen = new Set();
@@ -1350,7 +1352,7 @@
         let finalSam = r.verA;
         let srcKind = 'NONE';
 
-        if (r.newSam !== null) {
+        if (r.newSam !== null && isFinalSaved) {
           finalSam = r.newSam;
           srcKind = 'IE';
         } else if (r.dbMk !== null && r.dbMk !== undefined) {
@@ -1358,7 +1360,8 @@
           srcKind = 'MK026';
           styleHasMk026 = true;
         } else if (useProp) {
-          if (r.proposedSam !== null) { finalSam = r.proposedSam; srcKind = 'PROP'; }
+          if (r.newSam !== null && isDraftRec) { finalSam = r.newSam; srcKind = 'PROP'; }
+          else if (r.proposedSam !== null) { finalSam = r.proposedSam; srcKind = 'PROP'; }
           else if (r.stdRule && r.stdRule.proposedSam !== null) { finalSam = r.stdRule.proposedSam; srcKind = 'PROP'; }
         }
 
@@ -1643,7 +1646,8 @@
 
       const ops = getOpsFn ? (getOpsFn(sk) || []) : [];
       const saved = savedStyles ? savedStyles[sk] : null;
-      const isSaved = !!(saved && saved.savedAt);
+      const isSaved = !!(saved && saved.savedAt && !saved.isDraft);
+      const isDraft = !!(saved && saved.isDraft && !isSaved);
 
       let urgency = 'UPCOMING';
       if (daysRemain < 0) urgency = 'OVERDUE';
@@ -1663,8 +1667,8 @@
         qty: Math.round(Number(rec.qty || (ns ? ns.qty : 0)) || 0),
         dataSource: ds || 'DB2 (Costing)',
         opsCount: ops.length || (ns ? ns.opCount : 0),
-        savingStatus: isSaved ? 'IE Saved' : 'Pending Saving',
-        savedBy: isSaved ? (saved.savedBy || '') : ''
+        savingStatus: isSaved ? 'IE Saved' : (isDraft ? 'Draft' : 'Pending Saving'),
+        savedBy: isSaved ? (saved.savedBy || '') : (isDraft ? (saved.draftBy || saved.savedBy || '') : '')
       });
     }
 
@@ -1715,7 +1719,7 @@
 
       const ns = newStylesMeta ? newStylesMeta[sk] : null;
       const ds = ns ? String(ns.dataSource || '') : '';
-      const isSaved = !!(savedStyles && savedStyles[sk] && savedStyles[sk].savedAt);
+      const isSaved = !!(savedStyles && savedStyles[sk] && savedStyles[sk].savedAt && !savedStyles[sk].isDraft);
       const isWaiting = !!(reviews[sk] && reviews[sk].status === 'PENDING');
       const isCosting = /DB2|COSTING/i.test(ds);
       const isMk023 = /DB1|MK023/i.test(ds);
