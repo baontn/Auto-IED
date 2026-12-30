@@ -290,7 +290,7 @@ test('mergeDailyPlanHistory freezes past days (< today) and updates today/future
   // Dashboard byMonth & byCustomer uses full frozen+current qty (500+600+800+900 = 2800)
   const opsByStyle = { ST1: [{ opNo: '1', code: 'C1', codeKey: 'C1', opName: 'Sew', machine: '4OLM', type: 'S', dept: 'Sewing', verA: 1.0, mk: 0.7 }] };
   const items = [{ key: 'ST1', style: 'ST1', pus: ['PU2'], customer: 'M&S', qty: 1700 }];
-  const dash = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY', { dailyHistory: hist2, puChartDept: 'Sewing' });
+  const dash = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY', { dailyHistory: hist2, puChartDept: 'C&M' });
   assert.strictEqual(dash.byMonth.length, 1);
   assert.strictEqual(dash.byMonth[0].month, '2026-12');
   assert.strictEqual(dash.byMonth[0].qty, 2800);
@@ -308,7 +308,7 @@ test('computeDashboardData global deptFilter filters totals, byMonth, byPU, byCu
   };
   const items = [{ key: 'ST1', style: 'ST1', pus: ['PU1'], customer: 'H&M', qty: 600 }];
   const dashCut = C.computeDashboardData(items, k => opsByStyle[k] || [], {}, {}, 'ACTUAL_ONLY', { deptFilter: 'Cutting' });
-  assert.deepStrictEqual(dashCut.allDepts, ['Cutting', 'Sewing']);
+  assert.deepStrictEqual(dashCut.allDepts, ['C&M', 'Cutting']);
   assert.strictEqual(dashCut.totals.totalVerA, 0.5);
   assert.strictEqual(dashCut.totals.totalSavedSam, 0.15);
   assert.strictEqual(dashCut.totals.totalSahSaved, 1.5);
@@ -617,6 +617,15 @@ test('parseDataConso 16-col Big/Small SAM + ETS fields, New Style Ops 14-col, an
   assert.strictEqual(rc11[9], 0.72);       // Small SAM = Big SAM
   assert.strictEqual(rc11[13], '');        // Costing IsSpecial blank
   assert.strictEqual(rc11[15], 'Costing'); // Costing -> "Costing"
+});
+
+test('department grouping maps PUR, Bonding, Sewing, and Strap into C&M', () => {
+  ['S', 'B', 'S2', 'PUR', 'PUR2', 'T'].forEach(t => assert.strictEqual(C.mapDepartment(t), 'C&M'));
+  ['Sewing', 'PUR', 'PUR2', 'Bonding', 'Strap', 'Straps', 'C&M'].forEach(d => assert.strictEqual(C.normalizeDepartment(d, ''), 'C&M'));
+  assert.strictEqual(C.normalizeDepartment('Cutting', 'C'), 'Cutting');
+  assert.strictEqual(C.normalizeDepartment('Quality', 'I'), 'Quality');
+  assert.strictEqual(C.normalizeDepartment('Packing/Iron', 'F'), 'Packing/Iron');
+  assert.strictEqual(C.normalizeDepartment('Moulding', 'M'), 'Moulding');
 });
 
 console.log(`All ${passed} tests passed!`);

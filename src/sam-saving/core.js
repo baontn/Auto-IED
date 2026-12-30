@@ -108,15 +108,23 @@
 
   function mapDepartment(gxType) {
     switch (K(gxType)) {
-      case 'S': case 'B': case 'S2': return 'Sewing';
+      case 'S': case 'B': case 'S2': case 'PUR': case 'PUR2': case 'T': return 'C&M';
       case 'C': case 'C1': case 'C2': case 'C3': case 'C4': case 'H': case 'H1': case 'PP': return 'Cutting';
       case 'M': case 'M1': case 'M2': return 'Moulding';
       case 'I': return 'Quality';
       case 'F': case 'F1': return 'Packing/Iron';
-      case 'PUR': case 'PUR2': return 'PUR';
-      case 'T': return 'Strap';
       default: return '';
     }
+  }
+
+  function normalizeDepartment(rawDept, gxType) {
+    const s = String(rawDept ?? '').trim();
+    const u = K(s).replace(/\s+/g, ' ');
+    if (u === 'SEWING' || u === 'PUR' || u === 'PUR2' || u === 'BONDING' || u === 'BOND' || u === 'STRAP' || u === 'STRAPS' || u === 'C&M' || u === 'CM') {
+      return 'C&M';
+    }
+    if (s) return s;
+    return mapDepartment(gxType);
   }
 
   function findHeader(rows, requiredCols, maxScan) {
@@ -266,7 +274,7 @@
       const opName = String(r[cOpName] ?? '').trim();
       const machine = String(r[cMachine] ?? '').trim();
       const type = String(r[cType] ?? '').trim();
-      const dept = String(r[cDept] ?? '').trim() || mapDepartment(type);
+      const dept = normalizeDepartment(r[cDept], type);
       const verA = round4(num(r[cVerA]));
       const smallSam = cVerASmall !== null ? round4(num(r[cVerASmall])) : null;
       const mk = round4(num(r[cMK]));
@@ -430,7 +438,7 @@
           opName: x.opName || opName,
           machine: x.machine || machine,
           type: x.type || type,
-          dept: x.dept || dept || mapDepartment(x.type || type),
+          dept: normalizeDepartment(x.dept || dept, x.type || type),
           verA: x.verA,
           mk: x.mk,
           saving: round4(x.verA - x.mk),
@@ -461,7 +469,7 @@
         opName,
         machine,
         type,
-        dept: dept || mapDepartment(type),
+        dept: normalizeDepartment(dept, type),
         verA: best.verA,
         mk: best.mk,
         saving: round4(best.verA - best.mk),
@@ -508,7 +516,7 @@
         opName: String(a.opName || '').trim(),
         machine: String(a.machine || '').trim(),
         type: String(a.type || '').trim(),
-        dept: String(a.dept || '').trim() || mapDepartment(a.type),
+        dept: normalizeDepartment(a.dept, a.type),
         verA,
         mk,
         saving: round4(verA - mk),
@@ -945,7 +953,7 @@
     const suf = extractStyleSuffix2(op.style);
 
     const isCutting = dept === 'Cutting' || ['C', 'C1', 'C2', 'C3', 'C4', 'H', 'H1', 'PP'].includes(typ);
-    const isSewing = dept === 'Sewing' || ['S', 'S1', 'S2', 'S3', 'S4', 'A', 'B', 'M', 'O', 'O1', 'P', 'Y'].includes(typ);
+    const isSewing = (dept === 'C&M' && typ !== 'T') || dept === 'Sewing' || ['S', 'S1', 'S2', 'S3', 'S4', 'A', 'B', 'M', 'O', 'O1', 'P', 'Y'].includes(typ);
 
     let rule = null;
 
@@ -1116,7 +1124,7 @@
       const sk = K(stRaw);
       if (!sk) continue;
       const type = cType !== null ? String(r[cType] ?? '').trim() : '';
-      const dept = (cDept !== null ? String(r[cDept] ?? '').trim() : '') || mapDepartment(type);
+      const dept = normalizeDepartment(cDept !== null ? r[cDept] : '', type);
       const verA = round4(num(r[cSam]));
       const smallSam = cSmallSam !== null ? round4(num(r[cSmallSam])) : null;
       const gxLevel = cGxLevel !== null ? String(r[cGxLevel] ?? '').trim() : '';
@@ -1245,7 +1253,7 @@
         opName: op.opName || (lib ? lib.opName : ''),
         machine: op.machine || (lib ? lib.machine : ''),
         type: op.type || (lib ? lib.type : ''),
-        dept: op.dept || (lib ? lib.dept : '') || mapDepartment(op.type),
+        dept: normalizeDepartment(op.dept || (lib ? lib.dept : ''), op.type || (lib ? lib.type : '')),
         verA,
         smallSam: op.smallSam !== undefined ? op.smallSam : (prev && prev.smallSam !== undefined ? prev.smallSam : null),
         dbMk: op.mk ?? null,
@@ -2213,7 +2221,7 @@
     STANDARD_SAVING_RULES,
     pad, K, cleanGxCode, num, round4,
     toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
-    mapDepartment, normalizePU, findHeader,
+    mapDepartment, normalizeDepartment, normalizePU, findHeader,
     parseDataConso, buildCoreLibrary, rankLibOptions,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, extractStyleSuffix2, detectGarmentGroup, matchStandardSavingRule, applyPctDeduct,
