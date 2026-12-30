@@ -2168,11 +2168,33 @@
       aoa.push([mk, round4(machSumsBig[mk]), round4(machSumsSmall[mk] || 0)]);
     });
 
-    const cols = [
-      { wch: 7 }, { wch: 17 }, { wch: 36 }, { wch: 9 }, { wch: 9 }, { wch: 9 },
-      { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 12 },
-      { wch: 9 }, { wch: 7 }, { wch: 28 }, { wch: 9 }
-    ];
+    // CJK-aware visual width calculator so Chinese headers, long op names, and SAM numbers are never clipped
+    const visWidth = v => {
+      const s = String(v ?? '').split('\n')[0];
+      let w = 0;
+      for (let i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 2.1 : 1;
+      return Math.ceil(w);
+    };
+    const minW = [14, 20, 48, 12, 12, 11, 13, 12, 10, 12, 10, 16, 12, 10, 30, 13];
+    const maxW = [20, 34, 75, 16, 16, 14, 18, 15, 12, 15, 12, 18, 14, 12, 52, 16];
+    const widths = minW.slice();
+    const opEndRow = 10 + (rows || []).length;
+    for (let rIdx = 7; rIdx < opEndRow; rIdx++) {
+      const row = aoa[rIdx] || [];
+      for (let cIdx = 0; cIdx < 16; cIdx++) {
+        if (rIdx === 7 && (cIdx === 7 || cIdx === 9)) continue; // merged 大码/小码 header
+        const w = visWidth(row[cIdx]) + 3;
+        if (w > widths[cIdx]) widths[cIdx] = Math.min(maxW[cIdx], w);
+      }
+    }
+    const cols = widths.map(wch => ({ wch }));
+    const rowHeights = aoa.map((_, rIdx) => {
+      if (rIdx <= 2) return { hpt: 22 };
+      if (rIdx >= 3 && rIdx <= 6) return { hpt: 19 };
+      if (rIdx === 7 || rIdx === 8) return { hpt: 22 };
+      if (rIdx >= 10 && rIdx < opEndRow) return { hpt: 22 };
+      return { hpt: 18 };
+    });
 
     const safeStyle = style.replace(/[^A-Za-z0-9._-]+/g, '_') || 'style';
     return {
@@ -2181,6 +2203,7 @@
       aoa,
       merges,
       cols,
+      rowHeights,
       summary: { totalSam: totalBigSam, totalSmallSam, totalCm: totalBigCm, totalSmallCm, opCount: (rows || []).length }
     };
   }

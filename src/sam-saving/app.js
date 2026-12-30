@@ -2715,6 +2715,17 @@
   function exportAoa(sheetName, fileName, aoa) {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const colW = [];
+    for (let r = 0; r < Math.min(aoa.length, 500); r++) {
+      const row = aoa[r] || [];
+      for (let c = 0; c < row.length; c++) {
+        const s = String(row[c] ?? '');
+        let w = 0;
+        for (let i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 2.1 : 1;
+        colW[c] = Math.min(60, Math.max(colW[c] || 10, Math.ceil(w) + 3));
+      }
+    }
+    if (colW.length) ws['!cols'] = colW.map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
     XLSX.writeFile(wb, fileName);
   }
@@ -2741,6 +2752,7 @@
     const ws = XLSX.utils.aoa_to_sheet(ets.aoa);
     ws['!merges'] = ets.merges;
     ws['!cols'] = ets.cols;
+    if (ets.rowHeights) ws['!rows'] = ets.rowHeights;
     XLSX.utils.book_append_sheet(wb, ws, ets.sheetName);
     XLSX.writeFile(wb, ets.fileName);
   }
