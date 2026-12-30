@@ -621,8 +621,11 @@ test('parseDataConso 16-col Big/Small SAM + ETS fields, New Style Ops 14-col, an
   assert.strictEqual(rc11[15], 'Costing'); // Costing -> "Costing"
 });
 
-test('department grouping maps PUR, Bonding, Sewing, and Strap into C&M', () => {
-  ['S', 'B', 'S2', 'PUR', 'PUR2', 'T'].forEach(t => assert.strictEqual(C.mapDepartment(t), 'C&M'));
+test('department grouping maps PUR, Bonding, Sewing, and Strap into C&M and S2 into Manual', () => {
+  ['S', 'B', 'PUR', 'PUR2', 'T'].forEach(t => assert.strictEqual(C.mapDepartment(t), 'C&M'));
+  assert.strictEqual(C.mapDepartment('S2'), 'Manual');
+  assert.strictEqual(C.normalizeDepartment('Sewing', 'S2'), 'Manual');
+  assert.strictEqual(C.normalizeDepartment('C&M', 'S2'), 'Manual');
   ['Sewing', 'PUR', 'PUR2', 'Bonding', 'Strap', 'Straps', 'C&M'].forEach(d => assert.strictEqual(C.normalizeDepartment(d, ''), 'C&M'));
   assert.strictEqual(C.normalizeDepartment('Cutting', 'C'), 'Cutting');
   assert.strictEqual(C.normalizeDepartment('Quality', 'I'), 'Quality');

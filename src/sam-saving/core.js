@@ -108,7 +108,8 @@
 
   function mapDepartment(gxType) {
     switch (K(gxType)) {
-      case 'S': case 'B': case 'S2': case 'PUR': case 'PUR2': case 'T': return 'C&M';
+      case 'S': case 'B': case 'PUR': case 'PUR2': case 'T': return 'C&M';
+      case 'S2': return 'Manual';
       case 'C': case 'C1': case 'C2': case 'C3': case 'C4': case 'H': case 'H1': case 'PP': return 'Cutting';
       case 'M': case 'M1': case 'M2': return 'Moulding';
       case 'I': return 'Quality';
@@ -118,8 +119,10 @@
   }
 
   function normalizeDepartment(rawDept, gxType) {
+    if (K(gxType) === 'S2') return 'Manual';
     const s = String(rawDept ?? '').trim();
     const u = K(s).replace(/\s+/g, ' ');
+    if (u === 'MANUAL' || u === 'HANDWORK' || u === 'S2') return 'Manual';
     if (u === 'SEWING' || u === 'PUR' || u === 'PUR2' || u === 'BONDING' || u === 'BOND' || u === 'STRAP' || u === 'STRAPS' || u === 'C&M' || u === 'CM') {
       return 'C&M';
     }

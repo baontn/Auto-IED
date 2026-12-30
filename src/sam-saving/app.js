@@ -2341,29 +2341,165 @@
     if (!dash) return;
     const wb = XLSX.utils.book_new();
     const tot = dash.totals;
+    const todayIso = C.fmtIsoDate(C.todaySerial());
+    const modeLbl = S.dashMode === 'ACTUAL_ONLY' ? 'Actual Only (MK026 + IE Saved)' : 'Actual + Proposed';
+    const scopeLbl = S.dashScope === 'WEEK' ? `Selected Week (${C.weekText(S.wkS)})` : 'All Plan History';
+    const filterLbl = `Mode: ${modeLbl} | Scope: ${scopeLbl} | PU: ${S.dashPU || 'All'} | Dept: ${S.dashDept || 'All'} | Exported: ${todayIso}`;
 
-    // Sheet 1: By PU x Dept
-    const s1 = [['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM (Ver A)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byPuDept.forEach(r => s1.push([r.pu, r.dept, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
-    s1.push(['TOTAL', '', tot.styleCount, tot.totalQty, tot.totalVerA, tot.totalFinalSam, tot.totalSavedSam, tot.avgSavingPct, tot.mk026Sah, tot.ieSavedSah, tot.proposedSah, tot.totalSahSaved]);
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'By PU x Dept');
+    const mkCell = (v, z, f) => {
+      if (f) return { t: 'n', f, v: Number(v) || 0, z };
+      if (typeof v === 'number' && !isNaN(v)) return z ? { t: 'n', v, z } : { t: 'n', v };
+      return { t: 's', v: String(v ?? '') };
+    };
+    const buildSheet = (title, headers, rows, colWidths) => {
+      const aoa = [
+        [title],
+        [filterLbl],
+        [],
+        headers
+      ];
+      rows.forEach(r => aoa.push(r));
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: headers.length - 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: headers.length - 1 } }
+      ];
+      ws['!cols'] = colWidths.map(wch => ({ wch }));
+      ws['!rows'] = [{ hpt: 24 }, { hpt: 18 }, { hpt: 10 }, { hpt: 22 }];
+      return ws;
+    };
 
-    // Sheet 2: By Month
-    const s2 = [['Month', 'Styles', 'Plan Qty (pcs)', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byMonth.forEach(r => s2.push([r.month, r.styles, r.qty, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s2), 'By Month');
+    // Helper for standard 11-column summary sheets (By Department, By PU, By Customer)
+    // Cols: A=Label, B=Styles, C=Plan Qty, D=Orig SAM, E=Final SAM, F=Saved SAM (=D-E), G=Saving % (=IFERROR(F/D,0)), H=MK026 SAH, I=IE Saved SAH, J=Proposed SAH, K=Total SAH Saved (=SUM(H:J))
+    const buildStandardSummarySheet = (title, firstColHeader, list, labelKey) => {
+      const headers = [firstColHeader, 'Styles', 'Plan Qty (pcs)', 'Original SAM (MK023)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH (hrs)', 'IE Saved SAH (hrs)', 'Proposed SAH (hrs)', 'Total SAH Saved (hrs)'];
+      const rows = [];
+      const startR = 5; // 1-indexed Excel row (Row 4 is header)
+      list.forEach((r, idx) => {
+        const rn = startR + idx;
+        rows.push([
+          mkCell(r[labelKey] || ''),
+          mkCell(r.styles || 0, '#,##0'),
+          mkCell(r.qty || 0, '#,##0'),
+          mkCell(r.origSam || 0, '0.0000'),
+          mkCell(r.finalSam || 0, '0.0000'),
+          mkCell(r.savedSam || 0, '0.0000', `D${rn}-E${rn}`),
+          mkCell((r.savingPct || 0) / 100, '0.0%', `IFERROR(F${rn}/D${rn},0)`),
+          mkCell(r.mk026Sah || 0, '#,##0.0'),
+          mkCell(r.ieSah || 0, '#,##0.0'),
+          mkCell(r.propSah || 0, '#,##0.0'),
+          mkCell(r.sahSaved || 0, '#,##0.0', `SUM(H${rn}:J${rn})`)
+        ]);
+      });
+      const endR = startR + list.length - 1;
+      const totR = endR + 1;
+      if (list.length > 0) {
+        rows.push([
+          mkCell('TOTAL'),
+          mkCell(tot.styleCount || 0, '#,##0', `SUM(B${startR}:B${endR})`),
+          mkCell(tot.totalQty || 0, '#,##0', `SUM(C${startR}:C${endR})`),
+          mkCell(tot.totalVerA || 0, '0.0000', `SUM(D${startR}:D${endR})`),
+          mkCell(tot.totalFinalSam || 0, '0.0000', `SUM(E${startR}:E${endR})`),
+          mkCell(tot.totalSavedSam || 0, '0.0000', `D${totR}-E${totR}`),
+          mkCell((tot.avgSavingPct || 0) / 100, '0.0%', `IFERROR(F${totR}/D${totR},0)`),
+          mkCell(tot.mk026Sah || 0, '#,##0.0', `SUM(H${startR}:H${endR})`),
+          mkCell(tot.ieSavedSah || 0, '#,##0.0', `SUM(I${startR}:I${endR})`),
+          mkCell(tot.proposedSah || 0, '#,##0.0', `SUM(J${startR}:J${endR})`),
+          mkCell(tot.totalSahSaved || 0, '#,##0.0', `SUM(H${totR}:J${totR})`)
+        ]);
+      }
+      return buildSheet(title, headers, rows, [20, 10, 15, 20, 22, 13, 11, 16, 17, 17, 20]);
+    };
 
-    // Sheet 3: By Customer
-    const s3 = [['Customer', 'Styles', 'Plan Qty (pcs)', 'Original SAM', 'Final SAM', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byCustomer.forEach(r => s3.push([r.customer, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s3), 'By Customer');
+    // Sheet 1: By Month (Cols: A=Month, B=Styles, C=Plan Qty, D=Saving %, E=MK026 SAH, F=IE Saved SAH, G=Proposed SAH, H=Total SAH Saved =SUM(E:G))
+    const mHeaders = ['Month', 'Styles', 'Plan Qty (pcs)', 'Saving %', 'MK026 SAH (hrs)', 'IE Saved SAH (hrs)', 'Proposed SAH (hrs)', 'Total SAH Saved (hrs)'];
+    const mRows = [];
+    const mStart = 5;
+    dash.byMonth.forEach((r, idx) => {
+      const rn = mStart + idx;
+      mRows.push([
+        mkCell(r.month || ''),
+        mkCell(r.styles || 0, '#,##0'),
+        mkCell(r.qty || 0, '#,##0'),
+        mkCell((r.savingPct || 0) / 100, '0.0%'),
+        mkCell(r.mk026Sah || 0, '#,##0.0'),
+        mkCell(r.ieSah || 0, '#,##0.0'),
+        mkCell(r.propSah || 0, '#,##0.0'),
+        mkCell(r.sahSaved || 0, '#,##0.0', `SUM(E${rn}:G${rn})`)
+      ]);
+    });
+    if (dash.byMonth.length > 0) {
+      const mEnd = mStart + dash.byMonth.length - 1;
+      const mTot = mEnd + 1;
+      const mQtySum = dash.byMonth.reduce((a, b) => a + (b.qty || 0), 0);
+      const mMkSum = dash.byMonth.reduce((a, b) => a + (b.mk026Sah || 0), 0);
+      const mIeSum = dash.byMonth.reduce((a, b) => a + (b.ieSah || 0), 0);
+      const mPrSum = dash.byMonth.reduce((a, b) => a + (b.propSah || 0), 0);
+      const mSahSum = dash.byMonth.reduce((a, b) => a + (b.sahSaved || 0), 0);
+      mRows.push([
+        mkCell('TOTAL'),
+        mkCell(dash.byMonth.reduce((a, b) => a + (b.styles || 0), 0), '#,##0', `SUM(B${mStart}:B${mEnd})`),
+        mkCell(mQtySum, '#,##0', `SUM(C${mStart}:C${mEnd})`),
+        mkCell((tot.avgSavingPct || 0) / 100, '0.0%', `IFERROR(SUMPRODUCT(C${mStart}:C${mEnd},D${mStart}:D${mEnd})/C${mTot},0)`),
+        mkCell(mMkSum, '#,##0.0', `SUM(E${mStart}:E${mEnd})`),
+        mkCell(mIeSum, '#,##0.0', `SUM(F${mStart}:F${mEnd})`),
+        mkCell(mPrSum, '#,##0.0', `SUM(G${mStart}:G${mEnd})`),
+        mkCell(mSahSum, '#,##0.0', `SUM(E${mTot}:G${mTot})`)
+      ]);
+    }
+    XLSX.utils.book_append_sheet(wb, buildSheet('SAM Saving Report — By Month', mHeaders, mRows, [14, 10, 15, 11, 16, 17, 17, 20]), 'By Month');
 
-    // Sheet 4: By Department
-    const s4 = [['Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM', 'Final SAM', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byDept.forEach(r => s4.push([r.dept, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s4), 'By Department');
+    // Sheet 2: By Department
+    XLSX.utils.book_append_sheet(wb, buildStandardSummarySheet('SAM Saving Report — By Department', 'Department', dash.byDept || [], 'dept'), 'By Department');
 
-    XLSX.writeFile(wb, `SAM_Saving_Dashboard_${C.fmtIsoDate(C.todaySerial())}.xlsx`);
+    // Sheet 3: By PU
+    XLSX.utils.book_append_sheet(wb, buildStandardSummarySheet('SAM Saving Report — By PU', 'PU', dash.byPU || [], 'pu'), 'By PU');
+
+    // Sheet 4: By PU x Dept (12 cols: A=PU, B=Department, C=Styles, D=Plan Qty, E=Orig SAM, F=Final SAM, G=Saved SAM (=E-F), H=Saving % (=IFERROR(G/E,0)), I=MK026 SAH, J=IE Saved SAH, K=Proposed SAH, L=Total SAH Saved (=SUM(I:K)))
+    const pdHeaders = ['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM (MK023)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH (hrs)', 'IE Saved SAH (hrs)', 'Proposed SAH (hrs)', 'Total SAH Saved (hrs)'];
+    const pdRows = [];
+    const pdStart = 5;
+    (dash.byPuDept || []).forEach((r, idx) => {
+      const rn = pdStart + idx;
+      pdRows.push([
+        mkCell(r.pu || ''),
+        mkCell(r.dept || ''),
+        mkCell(r.styles || 0, '#,##0'),
+        mkCell(r.qty || 0, '#,##0'),
+        mkCell(r.origSam || 0, '0.0000'),
+        mkCell(r.finalSam || 0, '0.0000'),
+        mkCell(r.savedSam || 0, '0.0000', `E${rn}-F${rn}`),
+        mkCell((r.savingPct || 0) / 100, '0.0%', `IFERROR(G${rn}/E${rn},0)`),
+        mkCell(r.mk026Sah || 0, '#,##0.0'),
+        mkCell(r.ieSah || 0, '#,##0.0'),
+        mkCell(r.propSah || 0, '#,##0.0'),
+        mkCell(r.sahSaved || 0, '#,##0.0', `SUM(I${rn}:K${rn})`)
+      ]);
+    });
+    if ((dash.byPuDept || []).length > 0) {
+      const pdEnd = pdStart + dash.byPuDept.length - 1;
+      const pdTot = pdEnd + 1;
+      pdRows.push([
+        mkCell('TOTAL'),
+        mkCell(''),
+        mkCell(tot.styleCount || 0, '#,##0', `SUM(C${pdStart}:C${pdEnd})`),
+        mkCell(tot.totalQty || 0, '#,##0', `SUM(D${pdStart}:D${pdEnd})`),
+        mkCell(tot.totalVerA || 0, '0.0000', `SUM(E${pdStart}:E${pdEnd})`),
+        mkCell(tot.totalFinalSam || 0, '0.0000', `SUM(F${pdStart}:F${pdEnd})`),
+        mkCell(tot.totalSavedSam || 0, '0.0000', `E${pdTot}-F${pdTot}`),
+        mkCell((tot.avgSavingPct || 0) / 100, '0.0%', `IFERROR(G${pdTot}/E${pdTot},0)`),
+        mkCell(tot.mk026Sah || 0, '#,##0.0', `SUM(I${pdStart}:I${pdEnd})`),
+        mkCell(tot.ieSavedSah || 0, '#,##0.0', `SUM(J${pdStart}:J${pdEnd})`),
+        mkCell(tot.proposedSah || 0, '#,##0.0', `SUM(K${pdStart}:K${pdEnd})`),
+        mkCell(tot.totalSahSaved || 0, '#,##0.0', `SUM(I${pdTot}:K${pdTot})`)
+      ]);
+    }
+    XLSX.utils.book_append_sheet(wb, buildSheet('SAM Saving Report — By PU × Department', pdHeaders, pdRows, [16, 16, 10, 15, 20, 22, 13, 11, 16, 17, 17, 20]), 'By PU x Dept');
+
+    // Sheet 5: By Customer
+    XLSX.utils.book_append_sheet(wb, buildStandardSummarySheet('SAM Saving Report — By Customer', 'Customer', dash.byCustomer || [], 'customer'), 'By Customer');
+
+    XLSX.writeFile(wb, `SAM_Saving_Report_${todayIso}.xlsx`);
   }
 
   /* ================= TAB 4: COSTING STATUS (CLOSE TO LOADING, <= 3 DAYS URGENT) ================= */
