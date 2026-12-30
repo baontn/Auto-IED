@@ -615,7 +615,7 @@
   }
 
   function isStyleLockedByReview(sk) {
-    const rec = S.sp.styles[sk];
+    const rec = getStyleRec(sk);
     if (!rec) return { locked: false, isMainPuUser: false, rule: { required: false, suggestedTargets: [], defaultTarget: '' }, rev: null, stylePu: '' };
     const pus = pusOfStyle(rec);
     const stylePu = pus[0] || '';
@@ -656,9 +656,39 @@
   }
 
   function pusOfStyle(rec) {
+    if (!rec) return ['ALL'];
     const set = new Set();
     (rec.firstLines || []).forEach(l => set.add(puOfLine(l)));
+    if (!set.size && Array.isArray(rec.pus) && rec.pus.length) {
+      rec.pus.forEach(p => { const n = C.normalizePU(p); if (n) set.add(n); });
+    }
     return set.size ? [...set] : ['ALL'];
+  }
+
+  function getStyleRec(sk) {
+    if (!sk) return null;
+    if (S.sp && S.sp.styles && S.sp.styles[sk]) return S.sp.styles[sk];
+    const saved = S.savedStyles && S.savedStyles[sk];
+    const conso = S.conso && S.conso.byStyle && S.conso.byStyle[sk];
+    const imp = S.importedStyles && S.importedStyles[sk];
+    const rev = S.reviews && S.reviews[sk];
+    const ns = S.newStylesMeta && S.newStylesMeta[sk];
+    if (!saved && !conso && !imp && !rev && !ns) return null;
+    const style = (saved && saved.style) || (conso && conso.style) || (imp && imp.style) || (rev && rev.style) || (ns && ns.style) || sk;
+    const customer = (saved && saved.customer) || (rev && rev.customer) || C.inferCustomerFromStyle(style) || '';
+    const pu = (saved && saved.pu) || (rev && rev.fromPu) || '';
+    const pus = (saved && Array.isArray(saved.pus) && saved.pus.length) ? saved.pus : (pu ? [pu] : []);
+    const firstDate = (rev && rev.firstDate) || null;
+    const firstLines = (rev && rev.lines) ? String(rev.lines).split(',').map(x => x.trim()).filter(Boolean) : [];
+    return {
+      style,
+      firstDate,
+      firstLines,
+      customer,
+      qty: (rev && rev.qty) || 0,
+      pus,
+      fromConsoOnly: true
+    };
   }
 
   function allPUs() {
@@ -692,6 +722,7 @@
     if (rec && rec.savedAt && !rec.isDraft) return 'SAVED';
     if (rec && rec.isDraft) return 'DRAFT';
     const src = getStyleOps(styleKey);
+    if (src.ops.length > 0 && src.ops.some(o => o.mk !== null && o.mk !== undefined)) return 'MK026';
     return src.ops.length > 0 ? 'READY' : 'NEED_LOAD';
   }
 
@@ -806,6 +837,43 @@
     });
   }
 
+  function buildSidebarItem(sk, scopeLabel) {
+    const r = getStyleRec(sk);
+    if (!r) return null;
+    const status = getStyleStatus(sk);
+    const src = getStyleOps(sk);
+    const nsMeta = S.newStylesMeta[sk] || null;
+    const pus = pusOfStyle(r);
+    const saved = S.savedStyles[sk];
+    let totalSaving = (saved && saved.summary) ? (saved.summary.totalSaving || 0) : 0;
+    if (!saved && status === 'MK026' && src.ops.length) {
+      let va = 0, mk = 0;
+      for (const o of src.ops) {
+        if (o.verA !== null && o.verA !== undefined) {
+          va += o.verA;
+          mk += (o.mk !== null && o.mk !== undefined) ? o.mk : o.verA;
+        }
+      }
+      totalSaving = C.round4(va - mk);
+    }
+    return {
+      key: sk,
+      style: r.style,
+      firstDate: r.firstDate,
+      firstLines: r.firstLines || [],
+      pus,
+      customer: r.customer || '',
+      qty: r.qty || 0,
+      dataSource: (nsMeta && nsMeta.dataSource) || (r.fromConsoOnly ? 'Data Conso' : ''),
+      status,
+      opsCount: src.ops.length,
+      inLibCount: 0,
+      totalSaving,
+      potentialSaving: 0,
+      scopeLabel: scopeLabel || (r.fromConsoOnly ? 'Data Conso' : 'Other week')
+    };
+  }
+
   function renderSidebar() {
     const list = getWeekStyles(S.pu);
     const lines = allLinesInPU(S.pu);
@@ -816,19 +884,51 @@
     const sf = $('stFilter').value;
     const filtered = list.filter(it => {
       if (S.myLines && S.myLines.size && !it.firstLines.some(l => S.myLines.has(l))) return false;
-      if (sf && it.status !== sf) return false;
+      if (sf && it.status !== sf && !(sf === 'SAVED' && it.status === 'MK026')) return false;
       if (q && !C.K(it.style).includes(q) && !it.firstLines.some(l => C.K(l).includes(q))) return false;
       return true;
     });
 
+    const seenKeys = new Set(filtered.map(it => it.key));
+    const extras = [];
+
+    // Pin currently opened style if it came from Style Detail / Status / another week / Data Conso
+    if (S.sel && !seenKeys.has(S.sel)) {
+      const pinned = buildSidebarItem(S.sel);
+      if (pinned && (!q || C.K(pinned.style).includes(q))) {
+        extras.push(pinned);
+        seenKeys.add(S.sel);
+      }
+    }
+
+    // Global style search: when user types >= 2 chars, also search all planned styles, savedStyles, and Data Conso
+    if (q.length >= 2) {
+      const MAX_EXTRA = 50;
+      const addIfMatch = (sk, scopeLabel) => {
+        if (extras.length >= MAX_EXTRA || seenKeys.has(sk)) return;
+        const r = getStyleRec(sk);
+        if (!r || !C.K(r.style).includes(q)) return;
+        const it = buildSidebarItem(sk, scopeLabel);
+        if (!it) return;
+        if (sf && it.status !== sf && !(sf === 'SAVED' && it.status === 'MK026')) return;
+        extras.push(it);
+        seenKeys.add(sk);
+      };
+      for (const sk of Object.keys(S.sp.styles || {})) addIfMatch(sk, 'Other week');
+      for (const sk of Object.keys(S.savedStyles || {})) addIfMatch(sk, 'Saved');
+      for (const sk of Object.keys(S.conso.byStyle || {})) addIfMatch(sk, 'Data Conso');
+      for (const sk of Object.keys(S.importedStyles || {})) addIfMatch(sk, 'Imported');
+    }
+
     const nsTag = (S.onlyNewStyles && S.newStylesSet && S.newStylesSet.size) ? ` <span class="tag t-warn">${esc(t('newStylesBadge'))}</span>` : '';
-    $('listTitle').innerHTML = `${esc(t('styles'))} (${filtered.length})${nsTag}`;
-    if (!filtered.length) {
+    const totalShown = filtered.length + extras.length;
+    $('listTitle').innerHTML = `${esc(t('styles'))} (${totalShown})${nsTag}`;
+    if (!totalShown) {
       $('list').innerHTML = `<div class="muted small" style="padding:14px">${esc(t('noStyles'))}</div>`;
       return;
     }
 
-    $('list').innerHTML = filtered.map(it => {
+    const renderItemHtml = (it) => {
       const srcOps = getStyleOps(it.key).ops || [];
       const kzCount = srcOps.filter(o => S.kaizenMap[C.cleanGxCode(o.code || o.gxCode)]).length;
       const kzPill = kzCount ? ` <span class="tag t-ok">🌱 ${kzCount} KZ</span>` : '';
@@ -836,21 +936,35 @@
         ? `<span class="tag t-ok">${esc(t('stSaved'))}</span>`
         : it.status === 'DRAFT'
           ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))}</span>`
-          : it.status === 'READY'
-            ? `<span class="tag t-info">${it.inLibCount}/${it.opsCount} Lib</span>`
-            : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
-      const srcTag = it.dataSource ? `<span class="small muted"> · ${esc(it.dataSource)}</span>` : '';
-      const savTxt = (it.status === 'SAVED' || it.status === 'DRAFT') && it.totalSaving > 0
-        ? `<span class="tag ${it.status === 'SAVED' ? 't-ok' : 't-warn'}">-${fmtN(it.totalSaving, 3)}</span>`
+          : it.status === 'MK026'
+            ? `<span class="tag t-info">MK026</span>`
+            : it.status === 'READY'
+              ? `<span class="tag t-info">${it.inLibCount ? (it.inLibCount + '/' + it.opsCount + ' Lib') : (it.opsCount + ' ops')}</span>`
+              : `<span class="tag t-warn">${esc(t('stNeedLoad'))}</span>`;
+      const scopeTag = it.scopeLabel ? ` <span class="tag" style="font-size:10px">${esc(it.scopeLabel)}</span>` : '';
+      const srcTag = it.dataSource && it.dataSource !== it.scopeLabel ? `<span class="small muted"> · ${esc(it.dataSource)}</span>` : '';
+      const savTxt = (it.status === 'SAVED' || it.status === 'DRAFT' || it.status === 'MK026') && it.totalSaving > 0
+        ? `<span class="tag ${it.status === 'DRAFT' ? 't-warn' : 't-ok'}">-${fmtN(it.totalSaving, 3)}</span>`
         : (it.potentialSaving > 0 ? `<span class="muted small">pot. -${fmtN(it.potentialSaving, 3)}</span>` : '');
+      const dateStr = it.firstDate ? C.fmtDate(it.firstDate) : (it.customer || '—');
+      const lineStr = it.firstLines && it.firstLines.length ? ' · ' + it.firstLines.join(', ') : '';
       return `<div class="item${S.sel === it.key ? ' on' : ''}" data-sk="${esc(it.key)}">
-        <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span><span>${badge}${kzPill}</span></div>
+        <div class="row" style="justify-content:space-between"><span class="st">${esc(it.style)}</span><span>${badge}${scopeTag}${kzPill}</span></div>
         <div class="row small muted" style="justify-content:space-between;margin-top:3px">
-          <span>${esc(C.fmtDate(it.firstDate))} · ${esc(it.firstLines.join(', '))}${srcTag}</span>
+          <span>${esc(dateStr)}${esc(lineStr)}${srcTag}</span>
           ${savTxt}
         </div>
       </div>`;
-    }).join('');
+    };
+
+    let html = filtered.map(renderItemHtml).join('');
+    if (extras.length) {
+      if (filtered.length) {
+        html += `<div class="small muted" style="padding:6px 10px;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-weight:600">All Styles / Data Conso (${extras.length})</div>`;
+      }
+      html += extras.map(renderItemHtml).join('');
+    }
+    $('list').innerHTML = html;
 
     $('list').querySelectorAll('.item').forEach(el => {
       el.onclick = () => selectStyle(el.dataset.sk);
@@ -862,7 +976,7 @@
     const src = getStyleOps(sk);
     if (src.ops.length) {
       const rev = S.reviews[sk];
-      const recObj = S.sp.styles[sk];
+      const recObj = getStyleRec(sk);
       const saved = S.savedStyles[sk] || null;
       const pus = recObj ? pusOfStyle(recObj) : [];
       const styleCtx = { customer: (recObj && recObj.customer) || (rev && rev.customer) || '', pu: pus[0] || '', pus };
@@ -875,6 +989,14 @@
           const hit = pctByKey.get((r.opNo || '') + '|' + C.cleanGxCode(r.codeKey || r.code));
           if (hit && hit.presetPct) r.presetPct = hit.presetPct;
         });
+      } else if (src.ops.some(o => o.mk !== null && o.mk !== undefined)) {
+        // Style already has MK026 saved SAM in Data Conso — prefill Actual Saved so user can inspect the exact saving
+        cmp.rows.forEach(r => {
+          if (r.dbMk !== null && r.dbMk !== undefined) {
+            r.newSam = r.dbMk;
+            r.action = 'MK026';
+          }
+        });
       }
       S.draft = { styleKey: sk, rows: cmp.rows, dirty: false, loadedStamp: (saved && (saved.savedAt || saved.draftAt)) || '' };
     } else {
@@ -884,8 +1006,30 @@
     renderWork();
   }
 
+  function openStyleInCheck(sk) {
+    if (!sk) return;
+    switchTab('check');
+    selectStyle(sk);
+    const work = $('work');
+    if (work) work.scrollTop = 0;
+  }
+
+  function calcSmallFinal(r) {
+    const bigOrig = r.verA;
+    const smallOrig = (r.smallSam !== null && r.smallSam !== undefined) ? r.smallSam : null;
+    if (smallOrig === null) return r.newSam !== null ? r.newSam : bigOrig;
+    if (r.newSam === null || r.newSam === undefined) return smallOrig;
+    if (bigOrig !== null && bigOrig > 0) return C.round4(smallOrig * (r.newSam / bigOrig));
+    return r.newSam;
+  }
+
+  function hasSmallDiffRow(r) {
+    return r && r.smallSam !== null && r.smallSam !== undefined && r.verA !== null && r.verA !== undefined && Math.abs(r.smallSam - r.verA) > 1e-6;
+  }
+
   function computeDraftSummary(rows) {
-    let totalVerA = 0, totalFinal = 0, inLib = 0, stdRule = 0, kaizen = 0, need = 0, applied = 0, manual = 0;
+    let totalVerA = 0, totalFinal = 0, totalSmallVerA = 0, totalSmallFinal = 0, smallDiffOps = 0;
+    let inLib = 0, stdRule = 0, kaizen = 0, need = 0, applied = 0, manual = 0;
     for (const r of rows) {
       if (S.kaizenMap[C.cleanGxCode(r.code)]) kaizen++;
       if (r.hasLibProposal) inLib++;
@@ -896,35 +1040,66 @@
       if (r.verA !== null) totalVerA += r.verA;
       const eff = r.newSam !== null ? r.newSam : r.verA;
       if (eff !== null) totalFinal += eff;
+      const sOrig = (r.smallSam !== null && r.smallSam !== undefined) ? r.smallSam : r.verA;
+      if (sOrig !== null) totalSmallVerA += sOrig;
+      const sEff = calcSmallFinal(r);
+      if (sEff !== null) totalSmallFinal += sEff;
+      if (hasSmallDiffRow(r)) smallDiffOps++;
       if (r.action === 'APPLY_LIB') applied++;
-      if ((r.action === 'MANUAL_SAVING' || r.action === 'STD_RULE' || r.action === 'PCT_DEDUCT' || r.action === 'KAIZEN') && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
+      if ((r.action === 'MANUAL_SAVING' || r.action === 'STD_RULE' || r.action === 'PCT_DEDUCT' || r.action === 'KAIZEN' || r.action === 'MK026') && r.newSam !== null && r.verA !== null && r.newSam < r.verA - 1e-9) manual++;
     }
     totalVerA = C.round4(totalVerA);
     totalFinal = C.round4(totalFinal);
+    totalSmallVerA = C.round4(totalSmallVerA);
+    totalSmallFinal = C.round4(totalSmallFinal);
     const totalSaving = C.round4(totalVerA - totalFinal);
+    const totalSmallSaving = C.round4(totalSmallVerA - totalSmallFinal);
     const savingPct = totalVerA > 0 ? C.round4((totalSaving / totalVerA) * 100) : 0;
-    return { totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct, inLib, stdRule, kaizen, need, applied, manual };
+    const hasSmallDiff = smallDiffOps > 0 || Math.abs(totalSmallVerA - totalVerA) > 1e-6;
+    return {
+      totalOps: rows.length, totalVerA, totalFinal, totalSaving, savingPct,
+      totalSmallVerA, totalSmallFinal, totalSmallSaving, smallDiffOps, hasSmallDiff,
+      inLib, stdRule, kaizen, need, applied, manual
+    };
+  }
+
+  function renderKpisHtml(sum) {
+    const sOrigSub = sum.hasSmallDiff ? `<div class="small" style="color:var(--info);margin-top:2px">Small: <b>${fmtN(sum.totalSmallVerA, 3)}</b> (${sum.smallDiffOps} op diff)</div>` : '';
+    const sFinSub = sum.hasSmallDiff ? `<div class="small" style="color:var(--info);margin-top:2px">Small: <b>${fmtN(sum.totalSmallFinal, 3)}</b></div>` : '';
+    const sSavSub = sum.hasSmallDiff ? `<div class="small" style="color:var(--ok);margin-top:2px">Small: <b>${sum.totalSmallSaving > 0 ? '-' : ''}${fmtN(sum.totalSmallSaving, 3)}</b></div>` : '';
+    return `
+      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}${sum.hasSmallDiff ? ' (Big)' : ''}</div><div class="big">${fmtN(sum.totalVerA, 3)}</div>${sOrigSub}</div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiFinal'))}${sum.hasSmallDiff ? ' (Big)' : ''}</div><div class="big">${fmtN(sum.totalFinal, 3)}</div>${sFinSub}</div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">${sum.totalSaving > 0 ? '-' : ''}${fmtN(sum.totalSaving, 3)} <span class="small">(${fmtPct(sum.savingPct)})</span></div>${sSavSub}</div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiInLib'))}</div><div class="big" style="color:var(--info)">${sum.inLib} / ${sum.totalOps}</div></div>
+      <div class="kpi"><div class="muted small">${esc(t('kpiNeed'))}</div><div class="big" style="color:var(--warn)">${sum.need}</div></div>`;
   }
 
   function renderWork() {
     const work = $('work');
-    if (!S.sel || !S.sp.styles[S.sel]) {
+    const rec = getStyleRec(S.sel);
+    if (!S.sel || !rec) {
       work.innerHTML = `<div class="card"><div class="muted">${esc(t('pickStyle'))}</div></div>`;
       return;
     }
-    const rec = S.sp.styles[S.sel];
     const saved = S.savedStyles[S.sel];
     const nsMeta = S.newStylesMeta[S.sel] || null;
     const src = getStyleOps(S.sel);
+    const hasMk026 = !!(src.ops && src.ops.some(o => o.mk !== null && o.mk !== undefined));
+    const statusPill = saved && saved.savedAt && !saved.isDraft
+      ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>`
+      : (saved && saved.isDraft
+        ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))} · ${esc(saved.draftBy || saved.savedBy)} (${esc(dtFmt(saved.draftAt || saved.savedAt))})</span>`
+        : (hasMk026 ? `<span class="tag t-info">MK026 (Data Conso)</span>` : ''));
 
     let html = `<div class="card">
       <div class="row" style="justify-content:space-between">
         <div>
-          <div class="title">${esc(rec.style)} ${nsMeta && nsMeta.dataSource ? `<span class="tag t-warn">${esc(nsMeta.dataSource)}</span>` : ''}</div>
-          <div class="muted small">${esc(t('firstDateCol'))}: <b>${esc(C.fmtDate(rec.firstDate))}</b> · ${esc(t('linesCol'))}: <b>${esc((rec.firstLines || []).join(', '))}</b>${rec.customer ? ' · ' + esc(rec.customer) : ''}${rec.qty ? ' · Qty ' + rec.qty.toLocaleString() : ''}</div>
+          <div class="title">${esc(rec.style)} ${nsMeta && nsMeta.dataSource ? `<span class="tag t-warn">${esc(nsMeta.dataSource)}</span>` : (rec.fromConsoOnly ? `<span class="tag">Data Conso</span>` : '')}</div>
+          <div class="muted small">${esc(t('firstDateCol'))}: <b>${esc(rec.firstDate ? C.fmtDate(rec.firstDate) : '—')}</b> · ${esc(t('linesCol'))}: <b>${esc((rec.firstLines || []).join(', ') || '—')}</b>${rec.customer ? ' · ' + esc(rec.customer) : ''}${rec.qty ? ' · Qty ' + rec.qty.toLocaleString() : ''}</div>
         </div>
         <div class="row">
-          ${saved && saved.savedAt && !saved.isDraft ? `<span class="tag t-ok">${esc(t('stSaved'))} · ${esc(saved.savedBy)} (${esc(dtFmt(saved.savedAt))})</span>` : (saved && saved.isDraft ? `<span class="tag t-warn">📝 ${esc(t('stDraft'))} · ${esc(saved.draftBy || saved.savedBy)} (${esc(dtFmt(saved.draftAt || saved.savedAt))})</span>` : '')}
+          ${statusPill}
           <button class="sm" id="btnCopyOneVba">${esc(t('copyStyleVba'))}</button>
           <button class="sm" id="btnShowVba">${esc(t('showVba'))}</button>
           <button class="sm" id="btnImpStyle">${esc(t('importStyle'))}</button>
@@ -950,13 +1125,7 @@
     const sum = computeDraftSummary(S.draft.rows);
     const depts = [...new Set(S.draft.rows.map(r => r.dept).filter(Boolean))].sort();
 
-    html += `<div class="kpis" id="styleKpis">
-      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}</div><div class="big">${fmtN(sum.totalVerA, 3)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiFinal'))}</div><div class="big">${fmtN(sum.totalFinal, 3)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">${sum.totalSaving > 0 ? '-' : ''}${fmtN(sum.totalSaving, 3)} <span class="small">(${fmtPct(sum.savingPct)})</span></div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiInLib'))}</div><div class="big" style="color:var(--info)">${sum.inLib} / ${sum.totalOps}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiNeed'))}</div><div class="big" style="color:var(--warn)">${sum.need}</div></div>
-    </div>`;
+    html += `<div class="kpis" id="styleKpis">${renderKpisHtml(sum)}</div>`;
 
     html += `<div class="card">
       <h3><span class="num">2</span>${esc(t('tabCheck'))} <span class="muted small">(${esc(src.source)} · ${sum.totalOps} ops)</span></h3>
@@ -1163,15 +1332,23 @@
       const pctStyle = hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : 'color:var(--muted)');
       const balText = savBal !== null ? (savBal < 0 ? '-' : '') + fmtN(Math.abs(savBal), 4) : '—';
       const balStyle = hasSav ? 'color:var(--ok);font-weight:600' : (isBad ? 'color:var(--bad)' : '');
+      const diffSmall = hasSmallDiffRow(r);
+      const smallOrigHtml = diffSmall
+        ? `<div class="small" style="color:var(--info);font-weight:600" title="Small Size SAM (MK023)">S: ${fmtN(r.smallSam, 4)}</div>`
+        : '';
+      const smallSavedVal = diffSmall ? calcSmallFinal(r) : null;
+      const smallSavedHtml = diffSmall
+        ? `<div class="small small-sam-live" style="color:${r.newSam !== null ? 'var(--ok)' : 'var(--muted)'};font-weight:${r.newSam !== null ? '600' : '400'};margin-top:2px" title="Small Size SAM after saving (proportional)">S: ${fmtN(smallSavedVal, 4)}</div>`
+        : '';
       return `<tr class="${rowCls}" data-idx="${r.idx}">
         <td>${esc(r.opNo)}</td>
         <td><b>${esc(r.code)}</b></td>
         <td>${esc(r.opName)}</td>
         <td class="small">${esc(r.machine)}</td>
         <td class="small">${esc(r.dept)}</td>
-        <td class="n">${fmtN(r.verA, 4)}</td>
+        <td class="n">${fmtN(r.verA, 4)}${smallOrigHtml}</td>
         <td>${propHtml}</td>
-        <td class="n"><input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${ph}"></td>
+        <td class="n"><input class="sam-in${hasSav ? ' saved' : ''}${isBad ? ' bad' : ''}" type="number" step="0.0001" min="0" data-idx="${r.idx}" value="${r.newSam !== null ? r.newSam : ''}" placeholder="${ph}">${smallSavedHtml}</td>
         <td class="n"><span class="pct-wrap">
           <span class="pct-val" style="${pctStyle}">${pctText}</span>
           <select class="pct-sel" data-idx="${r.idx}" title="Pre-set % saving">
@@ -1202,12 +1379,7 @@
     const sum = computeDraftSummary(S.draft.rows);
     const k = $('styleKpis');
     if (!k) return;
-    k.innerHTML = `
-      <div class="kpi"><div class="muted small">${esc(t('kpiVerA'))}</div><div class="big">${fmtN(sum.totalVerA, 3)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiFinal'))}</div><div class="big">${fmtN(sum.totalFinal, 3)}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiSaved'))}</div><div class="big" style="color:var(--ok)">${sum.totalSaving > 0 ? '-' : ''}${fmtN(sum.totalSaving, 3)} <span class="small">(${fmtPct(sum.savingPct)})</span></div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiInLib'))}</div><div class="big" style="color:var(--info)">${sum.inLib} / ${sum.totalOps}</div></div>
-      <div class="kpi"><div class="muted small">${esc(t('kpiNeed'))}</div><div class="big" style="color:var(--warn)">${sum.need}</div></div>`;
+    k.innerHTML = renderKpisHtml(sum);
   }
 
   function bindWorkTableEvents() {
@@ -1514,6 +1686,12 @@
         savCell.textContent = d !== null ? (d < 0 ? '-' : '') + fmtN(Math.abs(d), 4) : '—';
         savCell.style.color = hasSav ? 'var(--ok)' : (isBad ? 'var(--bad)' : '');
         savCell.style.fontWeight = hasSav ? '600' : '';
+        const smLive = tr.querySelector('.small-sam-live');
+        if (smLive) {
+          smLive.textContent = 'S: ' + fmtN(calcSmallFinal(r), 4);
+          smLive.style.color = r.newSam !== null ? 'var(--ok)' : 'var(--muted)';
+          smLive.style.fontWeight = r.newSam !== null ? '600' : '400';
+        }
         updateStyleKpisLive();
       };
     });
@@ -1529,7 +1707,8 @@
   /* ================= MAIN PU CROSS-CHECK REVIEW WORKFLOW ================= */
   async function sendStyleForReview() {
     if (!S.sel || !S.draft) return;
-    const rec = S.sp.styles[S.sel];
+    const rec = getStyleRec(S.sel);
+    if (!rec) return;
     const targetPu = ($('selTargetPu') && $('selTargetPu').value) || '';
     if (!targetPu) { toast('Please select a Target Main PU.', 'warn'); return; }
     const sum = computeDraftSummary(S.draft.rows);
@@ -1584,7 +1763,8 @@
       toast('Please enter a reason before rejecting.', 'warn');
       return;
     }
-    const rec = S.sp.styles[S.sel];
+    const rec = getStyleRec(S.sel);
+    if (!rec) return;
     const existing = S.reviews[S.sel];
     const sum = computeDraftSummary(S.draft.rows);
     const stylePu = (pusOfStyle(rec) || [])[0] || '';
@@ -1745,7 +1925,7 @@
     }).join('');
 
     $('revList').querySelectorAll('.btn-open-rev').forEach(b => {
-      b.onclick = () => { switchTab('check'); selectStyle(b.dataset.sk); };
+      b.onclick = () => openStyleInCheck(b.dataset.sk);
     });
     $('revList').querySelectorAll('.btn-rev-approve').forEach(b => {
       b.onclick = () => {
@@ -1789,7 +1969,7 @@
         setBusy(false);
         return;
       }
-      const recObj = S.sp.styles[S.sel] || {};
+      const recObj = getStyleRec(S.sel) || {};
       const styleName = recObj.style || S.sel;
       const stylePus = pusOfStyle(recObj);
       const styleMeta = { customer: recObj.customer || '', pu: stylePus[0] || '', pus: stylePus };
@@ -1820,6 +2000,12 @@
           type: r.type,
           dept: r.dept,
           verA: r.verA,
+          smallSam: r.smallSam ?? null,
+          gxLevel: r.gxLevel || '',
+          cm: r.cm || '',
+          isSpecial: r.isSpecial !== undefined ? r.isSpecial : '',
+          dbRemark: r.dbRemark || '',
+          dataSource: r.dataSource || '',
           proposedSam: r.proposedSam,
           newSam: r.newSam,
           presetPct: r.presetPct || null,
@@ -1865,8 +2051,8 @@
         setBusy(false);
         return;
       }
-      const recObj = S.sp.styles[S.sel] || {};
-      const styleName = recObj.style;
+      const recObj = getStyleRec(S.sel) || {};
+      const styleName = recObj.style || S.sel;
       const stylePus = pusOfStyle(recObj);
       const styleMeta = { customer: recObj.customer || '', pu: stylePus[0] || '', pus: stylePus };
       const todayIso = C.fmtIsoDate(C.todaySerial());
@@ -1905,6 +2091,12 @@
           type: r.type,
           dept: r.dept,
           verA: r.verA,
+          smallSam: r.smallSam ?? null,
+          gxLevel: r.gxLevel || '',
+          cm: r.cm || '',
+          isSpecial: r.isSpecial !== undefined ? r.isSpecial : '',
+          dbRemark: r.dbRemark || '',
+          dataSource: r.dataSource || '',
           proposedSam: r.proposedSam,
           newSam: r.newSam,
           presetPct: r.presetPct || null,
@@ -2282,34 +2474,180 @@
     </tr></tbody></table>`;
   }
 
-  function exportDashboard() {
+  function downloadExcelBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
+  }
+
+  async function exportDashboard() {
     const dash = S._lastDash;
     if (!dash) return;
-    const wb = XLSX.utils.book_new();
-    const tot = dash.totals;
+    if (typeof ExcelJS === 'undefined') {
+      toast('ExcelJS not loaded.', 'err');
+      return;
+    }
+    const wb = new ExcelJS.Workbook();
+    const todayIso = C.fmtIsoDate(C.todaySerial());
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'July', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-    // Sheet 1: By PU x Dept
-    const s1 = [['PU', 'Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM (Ver A)', 'Final SAM (MK026/Saved)', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byPuDept.forEach(r => s1.push([r.pu, r.dept, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
-    s1.push(['TOTAL', '', tot.styleCount, tot.totalQty, tot.totalVerA, tot.totalFinalSam, tot.totalSavedSam, tot.avgSavingPct, tot.mk026Sah, tot.ieSavedSah, tot.proposedSah, tot.totalSahSaved]);
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'By PU x Dept');
+    const FILL_GRAY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } };
+    const FILL_CUT  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+    const FILL_SEW  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
+    const FILL_QC   = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } };
+    const FILL_PCK  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EFDA' } };
+    const FILL_TTL  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC000' } };
+    const THIN = { style: 'thin', color: { argb: 'FF7F7F7F' } };
+    const MED  = { style: 'medium', color: { argb: 'FF333333' } };
+    const DBL  = { style: 'double', color: { argb: 'FF333333' } };
 
-    // Sheet 2: By Month
-    const s2 = [['Month', 'Styles', 'Plan Qty (pcs)', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byMonth.forEach(r => s2.push([r.month, r.styles, r.qty, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s2), 'By Month');
+    const colFillOf = c => {
+      if (c === 1) return FILL_GRAY;
+      if (c <= 4) return FILL_CUT;
+      if (c <= 7) return FILL_SEW;
+      if (c <= 10) return FILL_QC;
+      if (c <= 13) return FILL_PCK;
+      return FILL_TTL;
+    };
+    const colBorderOf = (c, isTop, isBot, isTotRow) => ({
+      top: isTotRow ? MED : (isTop ? MED : THIN),
+      bottom: isTotRow ? DBL : (isBot ? MED : THIN),
+      left: [1, 2, 5, 8, 11, 14].includes(c) ? MED : THIN,
+      right: [1, 4, 7, 10, 13, 16].includes(c) ? MED : THIN
+    });
 
-    // Sheet 3: By Customer
-    const s3 = [['Customer', 'Styles', 'Plan Qty (pcs)', 'Original SAM', 'Final SAM', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byCustomer.forEach(r => s3.push([r.customer, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s3), 'By Customer');
+    const addPuAreaSheet = (sheetTitle, puLabel, monthMap) => {
+      const safeTitle = String(sheetTitle).replace(/[\\/*?:[\]]/g, '_').slice(0, 31);
+      const ws = wb.addWorksheet(safeTitle);
+      ws.views = [{ showGridLines: true }];
 
-    // Sheet 4: By Department
-    const s4 = [['Department', 'Styles', 'Plan Qty (pcs)', 'Original SAM', 'Final SAM', 'Saved SAM', 'Saving %', 'MK026 SAH', 'IE Saved SAH', 'Proposed SAH', 'Total SAH Saved (hrs)']];
-    dash.byDept.forEach(r => s4.push([r.dept, r.styles, r.qty, r.origSam, r.finalSam, r.savedSam, r.savingPct, r.mk026Sah, r.ieSah, r.propSah, r.sahSaved]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s4), 'By Department');
+      // Row 1: Group headers
+      ws.getRow(1).height = 24;
+      ws.getCell('A1').value = `SAM SAVING _ ${puLabel}`;
+      ws.mergeCells('B1:D1'); ws.getCell('B1').value = 'CUT';
+      ws.mergeCells('E1:G1'); ws.getCell('E1').value = 'SEW';
+      ws.mergeCells('H1:J1'); ws.getCell('H1').value = 'QC';
+      ws.mergeCells('K1:M1'); ws.getCell('K1').value = 'PCK';
+      ws.mergeCells('N1:P1'); ws.getCell('N1').value = 'TTL';
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(1, c);
+        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF000000' } };
+        cell.fill = colFillOf(c);
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = colBorderOf(c, true, false, false);
+      }
 
-    XLSX.writeFile(wb, `SAM_Saving_Dashboard_${C.fmtIsoDate(C.todaySerial())}.xlsx`);
+      // Row 2: Column sub-headers
+      ws.getRow(2).height = 30;
+      const subH = [
+        'Month',
+        'CUT gain', 'Total SAH cutting /month', '%Saving CUT AREA',
+        'SEW gain', 'Total SAH SEW/month', '%Saving SEW AREA',
+        'QC gain', 'Total SAH QC/month', '%Saving QC AREA',
+        'PCK gain', 'Total SAH PCK/month', '%Saving PCK AREA',
+        'Total SAH gain', 'Total SAH /month', '%Saving whole PU'
+      ];
+      subH.forEach((h, i) => {
+        const c = i + 1;
+        const cell = ws.getCell(2, c);
+        cell.value = h;
+        cell.font = { name: 'Arial', size: 9.5, bold: true, color: { argb: 'FF000000' } };
+        cell.fill = colFillOf(c);
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = colBorderOf(c, false, true, false);
+      });
+
+      // Rows 3..14: Jan..Dec with live Excel formulas
+      let sumCG = 0, sumCT = 0, sumSG = 0, sumST = 0, sumQG = 0, sumQT = 0, sumPG = 0, sumPT = 0;
+      for (let m = 1; m <= 12; m++) {
+        const r = m + 2;
+        ws.getRow(r).height = 20;
+        const d = (monthMap && monthMap[m]) || { cutGain: 0, cutTotal: 0, sewGain: 0, sewTotal: 0, qcGain: 0, qcTotal: 0, pckGain: 0, pckTotal: 0 };
+        const cg = Math.round(d.cutGain || 0), ct = Math.round(d.cutTotal || 0);
+        const sg = Math.round(d.sewGain || 0), st = Math.round(d.sewTotal || 0);
+        const qg = Math.round(d.qcGain || 0),  qt = Math.round(d.qcTotal || 0);
+        const pg = Math.round(d.pckGain || 0), pt = Math.round(d.pckTotal || 0);
+        const tg = cg + sg + qg + pg, tt = ct + st + qt + pt;
+        sumCG += cg; sumCT += ct; sumSG += sg; sumST += st; sumQG += qg; sumQT += qt; sumPG += pg; sumPT += pt;
+
+        ws.getCell(r, 1).value = MONTHS[m - 1];
+        ws.getCell(r, 2).value = cg;
+        ws.getCell(r, 3).value = ct;
+        ws.getCell(r, 4).value = { formula: `IFERROR(B${r}/C${r},0)`, result: ct > 0 ? cg / ct : 0 };
+        ws.getCell(r, 5).value = sg;
+        ws.getCell(r, 6).value = st;
+        ws.getCell(r, 7).value = { formula: `IFERROR(E${r}/F${r},0)`, result: st > 0 ? sg / st : 0 };
+        ws.getCell(r, 8).value = qg;
+        ws.getCell(r, 9).value = qt;
+        ws.getCell(r, 10).value = { formula: `IFERROR(H${r}/I${r},0)`, result: qt > 0 ? qg / qt : 0 };
+        ws.getCell(r, 11).value = pg;
+        ws.getCell(r, 12).value = pt;
+        ws.getCell(r, 13).value = { formula: `IFERROR(K${r}/L${r},0)`, result: pt > 0 ? pg / pt : 0 };
+        ws.getCell(r, 14).value = { formula: `B${r}+E${r}+H${r}+K${r}`, result: tg };
+        ws.getCell(r, 15).value = { formula: `C${r}+F${r}+I${r}+L${r}`, result: tt };
+        ws.getCell(r, 16).value = { formula: `IFERROR(N${r}/O${r},0)`, result: tt > 0 ? tg / tt : 0 };
+
+        for (let c = 1; c <= 16; c++) {
+          const cell = ws.getCell(r, c);
+          const isBold = [1, 2, 5, 8, 11, 14, 15, 16].includes(c);
+          const isPct = [4, 7, 10, 13, 16].includes(c);
+          cell.font = { name: 'Arial', size: 10, bold: isBold, color: { argb: 'FF000000' } };
+          cell.fill = colFillOf(c);
+          cell.alignment = { horizontal: c === 1 || isPct ? 'center' : 'right', vertical: 'middle' };
+          if (c > 1) cell.numFmt = isPct ? '0.00%' : '#,##0';
+          cell.border = colBorderOf(c, false, false, false);
+        }
+      }
+
+      // Row 15: TTL (Year Total)
+      const tr = 15;
+      const sumTG = sumCG + sumSG + sumQG + sumPG;
+      const sumTT = sumCT + sumST + sumQT + sumPT;
+      ws.getRow(tr).height = 22;
+      ws.getCell(tr, 1).value = 'TTL';
+      ws.getCell(tr, 2).value = { formula: 'SUM(B3:B14)', result: sumCG };
+      ws.getCell(tr, 3).value = { formula: 'SUM(C3:C14)', result: sumCT };
+      ws.getCell(tr, 4).value = { formula: 'IFERROR(B15/C15,0)', result: sumCT > 0 ? sumCG / sumCT : 0 };
+      ws.getCell(tr, 5).value = { formula: 'SUM(E3:E14)', result: sumSG };
+      ws.getCell(tr, 6).value = { formula: 'SUM(F3:F14)', result: sumST };
+      ws.getCell(tr, 7).value = { formula: 'IFERROR(E15/F15,0)', result: sumST > 0 ? sumSG / sumST : 0 };
+      ws.getCell(tr, 8).value = { formula: 'SUM(H3:H14)', result: sumQG };
+      ws.getCell(tr, 9).value = { formula: 'SUM(I3:I14)', result: sumQT };
+      ws.getCell(tr, 10).value = { formula: 'IFERROR(H15/I15,0)', result: sumQT > 0 ? sumQG / sumQT : 0 };
+      ws.getCell(tr, 11).value = { formula: 'SUM(K3:K14)', result: sumPG };
+      ws.getCell(tr, 12).value = { formula: 'SUM(L3:L14)', result: sumPT };
+      ws.getCell(tr, 13).value = { formula: 'IFERROR(K15/L15,0)', result: sumPT > 0 ? sumPG / sumPT : 0 };
+      ws.getCell(tr, 14).value = { formula: 'B15+E15+H15+K15', result: sumTG };
+      ws.getCell(tr, 15).value = { formula: 'C15+F15+I15+L15', result: sumTT };
+      ws.getCell(tr, 16).value = { formula: 'IFERROR(N15/O15,0)', result: sumTT > 0 ? sumTG / sumTT : 0 };
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(tr, c);
+        const isPct = [4, 7, 10, 13, 16].includes(c);
+        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF000000' } };
+        cell.fill = colFillOf(c);
+        cell.alignment = { horizontal: c === 1 || isPct ? 'center' : 'right', vertical: 'middle' };
+        if (c > 1) cell.numFmt = isPct ? '0.00%' : '#,##0';
+        cell.border = colBorderOf(c, false, false, true);
+      }
+
+      const widths = [18, 12, 16, 14, 12, 16, 14, 12, 15, 14, 12, 16, 14, 14, 15, 14];
+      widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    };
+
+    const areaMap = dash.byPuMonthArea || {};
+    const puKeys = Object.keys(areaMap).filter(k => k !== 'ALL').sort();
+    const topLabel = S.dashPU ? S.dashPU : 'ALL PU';
+    addPuAreaSheet(S.dashPU ? S.dashPU : 'ALL PU', topLabel, areaMap[S.dashPU || 'ALL'] || areaMap.ALL || {});
+    if (!S.dashPU) {
+      puKeys.forEach(pk => addPuAreaSheet(pk, pk, areaMap[pk]));
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    downloadExcelBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `SAM_Saving_Report_${todayIso}.xlsx`);
   }
 
   /* ================= TAB 4: COSTING STATUS (CLOSE TO LOADING, <= 3 DAYS URGENT) ================= */
@@ -2385,7 +2723,7 @@
     }).join('') + `</tbody></table>`;
 
     $('costTable').querySelectorAll('tbody tr').forEach(tr => {
-      tr.onclick = () => { switchTab('check'); selectStyle(tr.dataset.sk); };
+      tr.onclick = () => openStyleInCheck(tr.dataset.sk);
     });
   }
 
@@ -2460,8 +2798,8 @@
 
     html += slice.map(r => {
       const tagCls = r.status === 'MK026' ? 't-info' : (r.status === 'IE Saved' ? 't-ok' : (r.status === 'Proposed' || r.status === 'Std Rule' ? 't-warn' : ''));
-      return `<tr>
-        <td><b>${esc(r.style)}</b></td>
+      return `<tr style="cursor:pointer" data-sk="${esc(r.styleKey)}" title="Click to open ${esc(r.style)} in Style Saving">
+        <td><b style="color:var(--pri)">${esc(r.style)} ↗</b></td>
         <td class="small">${esc(r.pu)}</td>
         <td class="small">${esc(r.customer)}</td>
         <td class="small"><b>${esc(r.dept)}</b></td>
@@ -2483,6 +2821,9 @@
       html += `<div style="padding:10px;text-align:center"><button id="btnDetMore">${esc(t('loadMore'))} (${slice.length} / ${filtered.length.toLocaleString()})</button></div>`;
     }
     $('detTable').innerHTML = html;
+    $('detTable').querySelectorAll('tbody tr').forEach(tr => {
+      tr.onclick = () => openStyleInCheck(tr.dataset.sk);
+    });
     if ($('btnDetMore')) $('btnDetMore').onclick = () => { S.detLimit += 400; renderStyleDetail(); };
   }
 
@@ -2664,7 +3005,7 @@
     }).join('') + `</tbody></table>`;
 
     $('stTable').querySelectorAll('tbody tr').forEach(tr => {
-      tr.onclick = () => { switchTab('check'); selectStyle(tr.dataset.sk); };
+      tr.onclick = () => openStyleInCheck(tr.dataset.sk);
     });
   }
 
@@ -2703,32 +3044,156 @@
   function exportAoa(sheetName, fileName, aoa) {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const colW = [];
+    for (let r = 0; r < Math.min(aoa.length, 500); r++) {
+      const row = aoa[r] || [];
+      for (let c = 0; c < row.length; c++) {
+        const s = String(row[c] ?? '');
+        let w = 0;
+        for (let i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 2.1 : 1;
+        colW[c] = Math.min(60, Math.max(colW[c] || 10, Math.ceil(w) + 3));
+      }
+    }
+    if (colW.length) ws['!cols'] = colW.map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
     XLSX.writeFile(wb, fileName);
   }
 
-  function exportCurrentStyle() {
+  async function exportCurrentStyle() {
     if (!S.sel || !S.draft) return;
     const lockInfo = isStyleLockedByReview(S.sel);
     if (lockInfo.locked) {
       toast(t('revLockedMsg'), 'warn');
       return;
     }
-    const rec = S.sp.styles[S.sel] || {};
+    const rec = getStyleRec(S.sel) || {};
+    const nsMeta = S.newStylesMeta[S.sel] || null;
     const styleName = rec.style || S.sel;
     const todayIso = C.fmtIsoDate(C.todaySerial());
     const ets = C.buildEtsExportSheetData(styleName, S.draft.rows, {
       customer: rec.customer || '',
       userName: S.user ? S.user.name : '',
       effDate: todayIso,
-      version: 'A'
+      version: 'A',
+      dataSource: nsMeta ? (nsMeta.dataSource || '') : ''
     });
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet(ets.aoa);
-    ws['!merges'] = ets.merges;
-    ws['!cols'] = ets.cols;
-    XLSX.utils.book_append_sheet(wb, ws, ets.sheetName);
-    XLSX.writeFile(wb, ets.fileName);
+
+    if (typeof ExcelJS === 'undefined') {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(ets.aoa);
+      ws['!merges'] = ets.merges;
+      ws['!cols'] = ets.cols;
+      if (ets.rowHeights) ws['!rows'] = ets.rowHeights;
+      XLSX.utils.book_append_sheet(wb, ws, ets.sheetName);
+      XLSX.writeFile(wb, ets.fileName);
+      return;
+    }
+
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet(ets.sheetName);
+    const THIN = { style: 'thin', color: { argb: 'FF000000' } };
+    const ALL_THIN = { top: THIN, bottom: THIN, left: THIN, right: THIN };
+    const opStart = 11;
+    const opEnd = 10 + (ets.summary ? ets.summary.opCount : 0);
+
+    ets.aoa.forEach((rowArr, rIdx) => {
+      const rNum = rIdx + 1;
+      const row = ws.getRow(rNum);
+      if (ets.rowHeights && ets.rowHeights[rIdx]) row.height = ets.rowHeights[rIdx].hpt;
+      (rowArr || []).forEach((val, cIdx) => {
+        if (val !== undefined && val !== '') row.getCell(cIdx + 1).value = val;
+      });
+    });
+
+    // Apply exact ETS template merges
+    (ets.merges || []).forEach(m => {
+      try {
+        ws.mergeCells(m.s.r + 1, m.s.c + 1, m.e.r + 1, m.e.c + 1);
+      } catch (e) {}
+    });
+
+    // Style Rows 1-3 (Title block: 宋体 12/10 bold centered)
+    ws.getCell('A1').font = { name: '宋体', size: 12, bold: true };
+    ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'center' };
+    ws.getCell('A2').font = { name: '宋体', size: 10, bold: true };
+    ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'center' };
+    ws.getCell('A3').font = { name: '宋体', size: 10, bold: true };
+    ws.getCell('A3').alignment = { horizontal: 'center', vertical: 'center' };
+
+    // Style Rows 4-7 (Metadata header: 宋体 9)
+    for (let r = 4; r <= 7; r++) {
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = { name: '宋体', size: 9, bold: r === 4 && c === 10 };
+        cell.alignment = { horizontal: 'left', vertical: 'center' };
+      }
+    }
+
+    // Style Rows 8-9 (Table header: 宋体 9 centered, wrapText, thin black borders)
+    for (let r = 8; r <= 9; r++) {
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = { name: '宋体', size: 9, bold: true };
+        cell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
+        cell.border = ALL_THIN;
+      }
+    }
+
+    // Style Operation Rows (R11..opEnd: 宋体 9, thin borders, proper alignments & number formats)
+    const centerCols = new Set([1, 4, 5, 6, 7, 13, 14, 16]);
+    const samCols = new Set([8, 10]);
+    const intCols = new Set([9, 11, 12]);
+    for (let r = opStart; r <= opEnd; r++) {
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = { name: '宋体', size: 9 };
+        cell.border = ALL_THIN;
+        if (samCols.has(c)) {
+          cell.alignment = { horizontal: 'right', vertical: 'top' };
+          cell.numFmt = '0.0000';
+        } else if (intCols.has(c)) {
+          cell.alignment = { horizontal: 'right', vertical: 'top' };
+          cell.numFmt = '0';
+        } else if (centerCols.has(c)) {
+          cell.alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+        } else {
+          cell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+        }
+      }
+    }
+
+    // Style Footer rows (department subtotals, grand totals with live Excel formulas, machine summary)
+    for (let r = opEnd + 1; r <= ets.aoa.length; r++) {
+      const aVal = String(ws.getCell(r, 1).value || '');
+      const isHdr = aVal.startsWith('*部门:') || aVal === '总计' || aVal.startsWith('机器');
+      for (let c = 1; c <= 16; c++) {
+        const cell = ws.getCell(r, c);
+        if (cell.value !== null && cell.value !== undefined && cell.value !== '') {
+          cell.font = { name: '宋体', size: 9, bold: isHdr };
+          cell.alignment = { horizontal: c === 1 ? 'left' : (typeof cell.value === 'number' ? 'right' : 'left'), vertical: 'center', wrapText: true };
+          if (typeof cell.value === 'number') cell.numFmt = '0.0000';
+        }
+      }
+      if (opEnd >= opStart) {
+        if (aVal === '大码总 SAM:') {
+          ws.getCell(r, 3).value = { formula: `SUM(H${opStart}:H${opEnd})`, result: ets.summary.totalSam };
+          ws.getCell(r, 3).numFmt = '0.0000';
+        } else if (aVal === '小码总 SAM:') {
+          ws.getCell(r, 3).value = { formula: `SUM(J${opStart}:J${opEnd})`, result: ets.summary.totalSmallSam };
+          ws.getCell(r, 3).numFmt = '0.0000';
+        } else if (aVal === '大码总 C&M:') {
+          ws.getCell(r, 3).value = { formula: `SUMIF(F${opStart}:F${opEnd},"Y",H${opStart}:H${opEnd})`, result: ets.summary.totalCm };
+          ws.getCell(r, 3).numFmt = '0.0000';
+        } else if (aVal === '小码总 C&M:') {
+          ws.getCell(r, 3).value = { formula: `SUMIF(F${opStart}:F${opEnd},"Y",J${opStart}:J${opEnd})`, result: ets.summary.totalSmallCm };
+          ws.getCell(r, 3).numFmt = '0.0000';
+        }
+      }
+    }
+
+    (ets.cols || []).forEach((col, i) => { ws.getColumn(i + 1).width = col.wch; });
+    const buf = await wb.xlsx.writeBuffer();
+    downloadExcelBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), ets.fileName);
   }
 
   function exportLibrary() {
@@ -2813,7 +3278,8 @@
       const wb = await readWbFromFile(file);
       const sh = findSheetCI(wb, 'New Style Ops') || findSheetCI(wb, 'Data Conso') || wb.SheetNames[0];
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sh], { header: 1, raw: true, defval: null });
-      const fallback = S.sel && S.sp.styles[S.sel] ? S.sp.styles[S.sel].style : '';
+      const curRec = S.sel ? getStyleRec(S.sel) : null;
+      const fallback = curRec ? curRec.style : '';
       const imported = C.parseStyleImportRows(aoa, fallback);
       let totalOps = 0, stCount = 0;
       for (const [sk, obj] of Object.entries(imported)) {

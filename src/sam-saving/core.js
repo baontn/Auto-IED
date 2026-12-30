@@ -108,15 +108,26 @@
 
   function mapDepartment(gxType) {
     switch (K(gxType)) {
-      case 'S': case 'B': case 'S2': return 'Sewing';
+      case 'S': case 'B': case 'PUR': case 'PUR2': case 'T': return 'C&M';
+      case 'S2': return 'Manual';
       case 'C': case 'C1': case 'C2': case 'C3': case 'C4': case 'H': case 'H1': case 'PP': return 'Cutting';
       case 'M': case 'M1': case 'M2': return 'Moulding';
       case 'I': return 'Quality';
       case 'F': case 'F1': return 'Packing/Iron';
-      case 'PUR': case 'PUR2': return 'PUR';
-      case 'T': return 'Strap';
       default: return '';
     }
+  }
+
+  function normalizeDepartment(rawDept, gxType) {
+    if (K(gxType) === 'S2') return 'Manual';
+    const s = String(rawDept ?? '').trim();
+    const u = K(s).replace(/\s+/g, ' ');
+    if (u === 'MANUAL' || u === 'HANDWORK' || u === 'S2') return 'Manual';
+    if (u === 'SEWING' || u === 'PUR' || u === 'PUR2' || u === 'BONDING' || u === 'BOND' || u === 'STRAP' || u === 'STRAPS' || u === 'C&M' || u === 'CM') {
+      return 'C&M';
+    }
+    if (s) return s;
+    return mapDepartment(gxType);
   }
 
   function findHeader(rows, requiredCols, maxScan) {
@@ -137,8 +148,32 @@
 
   // Parse "Data Conso" sheet from SAM Saving Template.xlsm
   // Expected layout from GetDataConso2:
-  //   Row 1: H1="Version A", I1="MK026"
-  //   Row 2: StyleNo | OperationNo | GxCode | Opn Name | Machine | Type | Department | BaseSAM | BaseSAM | MK026 Eff date
+  function normCmFlag(v) {
+    if (v === true || v === 1) return 'Y';
+    if (v === false || v === 0) return 'N';
+    const s = K(v);
+    if (!s) return '';
+    if (s === 'Y' || s === 'YES' || s === 'TRUE' || s === '1') return 'Y';
+    if (s === 'N' || s === 'NO' || s === 'FALSE' || s === '0') return 'N';
+    return s;
+  }
+
+  function normIsSpecial(v) {
+    if (v === null || v === undefined || v === '') return '';
+    if (v === true || v === 1) return 1;
+    if (v === false || v === 0) return 0;
+    const s = K(v);
+    if (!s) return '';
+    if (s === 'TRUE' || s === '1' || s === 'Y' || s === 'YES') return 1;
+    if (s === 'FALSE' || s === '0' || s === 'N' || s === 'NO') return 0;
+    return v;
+  }
+
+  // Parse Data Conso sheet (supports both new 16-col Big/Small SAM + ETS metadata format and legacy 10-col format)
+  //   New Row 1: H1:I1="MK023", J1:K1="MK026"
+  //   New Row 2: StyleNo | OperationNo | GxCode | Opn Name | Machine | Type | Department | Big SAM | Small SAM | Big SAM | Small SAM | MK026 Eff date | GxLevel | CM | IsSpecial | Remark
+  //   Legacy Row 1: H1="Version A", I1="MK026"
+  //   Legacy Row 2: StyleNo | OperationNo | GxCode | Opn Name | Machine | Type | Department | BaseSAM | BaseSAM | MK026 Eff date
   function parseDataConso(rows) {
     if (!rows || !rows.length) {
       throw new Error('Data Conso sheet is empty.');
@@ -154,7 +189,8 @@
       for (let c = 0; c < r.length; c++) {
         const h = K(r[c]).replace(/\s+/g, ' ');
         if (!h) continue;
-        if (h === 'BASESAM' || h === 'BASE SAM' || h === 'SAM' || h === 'VERSION A SAM' || h === 'MK026 SAM') {
+        if (h === 'BASESAM' || h === 'BASE SAM' || h === 'SAM' || h === 'VERSION A SAM' || h === 'MK026 SAM' ||
+            h === 'BIG SAM' || h === 'SMALL SAM' || h === 'SAMVALUE' || h === 'SMALLSAM') {
           sams.push({ c, h });
         }
         if (!(h in map)) map[h] = c;
@@ -174,29 +210,56 @@
     const cOpNo = col['OPERATIONNO'] ?? col['OPERATION NO'] ?? col['OPNO'] ?? 1;
     const cCode = col['GXCODE'] ?? col['OPN CODE'] ?? col['OPNCODE'] ?? col['CODE'];
     const cOpName = col['OPN NAME'] ?? col['OPERATIONNAME'] ?? col['OPERATION NAME'] ?? 3;
-    const cMachine = col['MACHINE'] ?? 4;
-    const cType = col['TYPE'] ?? 5;
+    const cMachine = col['MACHINE'] ?? col['VIEKIND'] ?? 4;
+    const cType = col['TYPE'] ?? col['GXTYPE'] ?? 5;
     const cDept = col['DEPARTMENT'] ?? col['DEPT'] ?? 6;
-    const cEff = col['MK026 EFF DATE'] ?? col['EFF DATE'] ?? col['EFFDATE'] ?? 9;
+    const cEff = col['MK026 EFF DATE'] ?? col['EFF DATE'] ?? col['EFFDATE'] ?? null;
+    const cGxLevel = col['GXLEVEL'] ?? col['GX LEVEL'] ?? col['OP LEVEL'] ?? null;
+    const cCM = col['CM'] ?? col['C&M'] ?? null;
+    const cIsSpecial = col['ISSPECIAL'] ?? col['IS SPECIAL'] ?? col['SPECIAL'] ?? null;
+    const cRemark = col['REMARK'] ?? col['REMARKS'] ?? null;
     const cCust = col['CUSTOMER'] ?? col['CUST'] ?? col['CUST_NAME_SHORT'] ?? col['CUSTOMER NAME'] ?? null;
     const cPu = col['PU'] ?? col['UNIT'] ?? col['PRODUCE UNIT'] ?? col['FACTORY'] ?? null;
 
-    // Determine Version A SAM and MK026 SAM columns
+    // Determine MK023 (Version A) Big/Small SAM and MK026 Big/Small SAM columns
     let cVerA = col['VERSION A SAM'] ?? col['ORIGINAL SAM'] ?? null;
+    let cVerASmall = null;
     let cMK = col['MK026 SAM'] ?? null;
-    if (cVerA === null || cMK === null) {
-      // Check group header row above hdrRow (e.g. Row 1: "Version A", "MK026")
-      const grp = hdrRow > 0 ? (rows[hdrRow - 1] || []) : [];
-      for (const s of samCols) {
-        const g = K(grp[s.c]);
-        if (g.includes('VERSION A') || g.includes('ORIG')) cVerA = s.c;
-        else if (g.includes('MK026')) cMK = s.c;
-      }
-      if (cVerA === null && samCols.length >= 1) cVerA = samCols[0].c;
-      if (cMK === null && samCols.length >= 2) cMK = samCols[1].c;
+    let cMKSmall = null;
+
+    const grp = hdrRow > 0 ? (rows[hdrRow - 1] || []) : [];
+    const effGrp = {};
+    let curGrp = '';
+    for (let c = 0; c < Math.max(grp.length, (rows[hdrRow] || []).length); c++) {
+      const g = K(grp[c]);
+      if (g) curGrp = g;
+      effGrp[c] = curGrp;
     }
+
+    const bigCols = [];
+    const smallCols = [];
+    for (const s of samCols) {
+      const isSmall = (s.h === 'SMALL SAM' || s.h === 'SMALLSAM');
+      if (isSmall) smallCols.push(s);
+      else bigCols.push(s);
+      const g = effGrp[s.c] || '';
+      const isMk23Grp = g.includes('MK023') || g.includes('VERSION A') || g.includes('ORIG');
+      const isMk26Grp = g.includes('MK026');
+      if (isSmall) {
+        if (isMk23Grp && cVerASmall === null) cVerASmall = s.c;
+        else if (isMk26Grp && cMKSmall === null) cMKSmall = s.c;
+      } else {
+        if (isMk23Grp && cVerA === null) cVerA = s.c;
+        else if (isMk26Grp && cMK === null) cMK = s.c;
+      }
+    }
+    if (cVerA === null && bigCols.length >= 1) cVerA = bigCols[0].c;
+    if (cMK === null && bigCols.length >= 2) cMK = bigCols[1].c;
+    if (cVerASmall === null && smallCols.length >= 1) cVerASmall = smallCols[0].c;
+    if (cMKSmall === null && smallCols.length >= 2) cMKSmall = smallCols[1].c;
     if (cVerA === null) cVerA = 7;
-    if (cMK === null) cMK = 8;
+    if (cMK === null) cMK = (cVerASmall !== null ? 9 : 8);
+    const effCol = cEff !== null ? cEff : (cMKSmall !== null ? 11 : 9);
 
     const outRows = [];
     const byStyle = {};
@@ -214,11 +277,17 @@
       const opName = String(r[cOpName] ?? '').trim();
       const machine = String(r[cMachine] ?? '').trim();
       const type = String(r[cType] ?? '').trim();
-      const dept = String(r[cDept] ?? '').trim() || mapDepartment(type);
+      const dept = normalizeDepartment(r[cDept], type);
       const verA = round4(num(r[cVerA]));
+      const smallSam = cVerASmall !== null ? round4(num(r[cVerASmall])) : null;
       const mk = round4(num(r[cMK]));
-      const effSerial = toSerial(r[cEff]);
+      const mkSmall = cMKSmall !== null ? round4(num(r[cMKSmall])) : null;
+      const effSerial = toSerial(r[effCol]);
       const effDate = effSerial !== null ? fmtIsoDate(effSerial) : '';
+      const gxLevel = cGxLevel !== null ? String(r[cGxLevel] ?? '').trim() : '';
+      const cm = cCM !== null ? normCmFlag(r[cCM]) : '';
+      const isSpecial = cIsSpecial !== null ? normIsSpecial(r[cIsSpecial]) : '';
+      const dbRemark = cRemark !== null ? String(r[cRemark] ?? '').trim() : '';
       const customer = cCust !== null ? String(r[cCust] ?? '').trim() : '';
       const pu = cPu !== null ? normalizePU(r[cPu]) : '';
 
@@ -233,9 +302,16 @@
         type,
         dept,
         verA,
+        smallSam,
         mk,
+        mkSmall,
         effSerial,
         effDate,
+        gxLevel,
+        cm,
+        isSpecial,
+        dbRemark,
+        dataSource: mk !== null ? 'MK026' : 'MK023',
         customer,
         pu
       };
@@ -365,7 +441,7 @@
           opName: x.opName || opName,
           machine: x.machine || machine,
           type: x.type || type,
-          dept: x.dept || dept || mapDepartment(x.type || type),
+          dept: normalizeDepartment(x.dept || dept, x.type || type),
           verA: x.verA,
           mk: x.mk,
           saving: round4(x.verA - x.mk),
@@ -396,7 +472,7 @@
         opName,
         machine,
         type,
-        dept: dept || mapDepartment(type),
+        dept: normalizeDepartment(dept, type),
         verA: best.verA,
         mk: best.mk,
         saving: round4(best.verA - best.mk),
@@ -443,7 +519,7 @@
         opName: String(a.opName || '').trim(),
         machine: String(a.machine || '').trim(),
         type: String(a.type || '').trim(),
-        dept: String(a.dept || '').trim() || mapDepartment(a.type),
+        dept: normalizeDepartment(a.dept, a.type),
         verA,
         mk,
         saving: round4(verA - mk),
@@ -713,7 +789,7 @@
       // Do NOT overwrite an already-frozen past day
       if (row.d < cutoff && nextDays[iso]) continue;
       if (!incoming[iso]) incoming[iso] = {};
-      const pu = (lineMap && row.ln && lineMap[K(row.ln)]) || row.pu || 'ALL';
+      const pu = normalizePU((lineMap && row.ln && lineMap[K(row.ln)]) || row.pu) || 'ALL';
       const key = row.sk + '|' + pu;
       if (!incoming[iso][key]) {
         incoming[iso][key] = { sk: row.sk, style: row.style || row.sk, pu, customer: row.customer || '', qty: 0 };
@@ -880,7 +956,7 @@
     const suf = extractStyleSuffix2(op.style);
 
     const isCutting = dept === 'Cutting' || ['C', 'C1', 'C2', 'C3', 'C4', 'H', 'H1', 'PP'].includes(typ);
-    const isSewing = dept === 'Sewing' || ['S', 'S1', 'S2', 'S3', 'S4', 'A', 'B', 'M', 'O', 'O1', 'P', 'Y'].includes(typ);
+    const isSewing = (dept === 'C&M' && typ !== 'T') || dept === 'Sewing' || ['S', 'S1', 'S2', 'S3', 'S4', 'A', 'B', 'M', 'O', 'O1', 'P', 'Y'].includes(typ);
 
     let rule = null;
 
@@ -1017,7 +1093,7 @@
         if (h && !(h in map)) map[h] = c;
       }
       if (('GXCODE' in map || 'CODE' in map || 'OPN CODE' in map) &&
-          ('BASESAM' in map || 'BASE SAM' in map || 'SAM' in map || 'VERSION A' in map || 'ORIGINAL SAM' in map || 'SAMVALUE' in map)) {
+          ('BASESAM' in map || 'BASE SAM' in map || 'BIG SAM' in map || 'SAM' in map || 'VERSION A' in map || 'ORIGINAL SAM' in map || 'SAMVALUE' in map)) {
         hdrRow = i;
         col = map;
         break;
@@ -1033,7 +1109,13 @@
     const cMach = col['MACHINE'] ?? col['VIEKIND'] ?? null;
     const cType = col['TYPE'] ?? col['GXTYPE'] ?? null;
     const cDept = col['DEPARTMENT'] ?? col['DEPT'] ?? null;
-    const cSam = col['VERSION A'] ?? col['ORIGINAL SAM'] ?? col['BASESAM'] ?? col['BASE SAM'] ?? col['SAMVALUE'] ?? col['SAM'];
+    const cSam = col['BIG SAM'] ?? col['VERSION A'] ?? col['ORIGINAL SAM'] ?? col['BASESAM'] ?? col['BASE SAM'] ?? col['SAMVALUE'] ?? col['SAM'];
+    const cSmallSam = col['SMALL SAM'] ?? col['SMALLSAM'] ?? null;
+    const cGxLevel = col['GXLEVEL'] ?? col['GX LEVEL'] ?? col['OP LEVEL'] ?? null;
+    const cCM = col['CM'] ?? col['C&M'] ?? null;
+    const cIsSpecial = col['ISSPECIAL'] ?? col['IS SPECIAL'] ?? col['SPECIAL'] ?? null;
+    const cRemark = col['REMARK'] ?? col['REMARKS'] ?? null;
+    const cDataSrc = col['DATASOURCE'] ?? col['DATA SOURCE'] ?? null;
 
     const byStyle = {};
     for (let i = hdrRow + 1; i < rows.length; i++) {
@@ -1045,8 +1127,14 @@
       const sk = K(stRaw);
       if (!sk) continue;
       const type = cType !== null ? String(r[cType] ?? '').trim() : '';
-      const dept = (cDept !== null ? String(r[cDept] ?? '').trim() : '') || mapDepartment(type);
+      const dept = normalizeDepartment(cDept !== null ? r[cDept] : '', type);
       const verA = round4(num(r[cSam]));
+      const smallSam = cSmallSam !== null ? round4(num(r[cSmallSam])) : null;
+      const gxLevel = cGxLevel !== null ? String(r[cGxLevel] ?? '').trim() : '';
+      const cm = cCM !== null ? normCmFlag(r[cCM]) : '';
+      const isSpecial = cIsSpecial !== null ? normIsSpecial(r[cIsSpecial]) : '';
+      const dbRemark = cRemark !== null ? String(r[cRemark] ?? '').trim() : '';
+      const dataSource = cDataSrc !== null ? String(r[cDataSrc] ?? '').trim() : '';
       if (!byStyle[sk]) byStyle[sk] = { style: stRaw, ops: [] };
       byStyle[sk].ops.push({
         style: stRaw,
@@ -1059,9 +1147,16 @@
         type,
         dept,
         verA,
+        smallSam,
         mk: null,
+        mkSmall: null,
         effSerial: null,
-        effDate: ''
+        effDate: '',
+        gxLevel,
+        cm,
+        isSpecial,
+        dbRemark,
+        dataSource
       });
     }
     return byStyle;
@@ -1161,9 +1256,16 @@
         opName: op.opName || (lib ? lib.opName : ''),
         machine: op.machine || (lib ? lib.machine : ''),
         type: op.type || (lib ? lib.type : ''),
-        dept: op.dept || (lib ? lib.dept : '') || mapDepartment(op.type),
+        dept: normalizeDepartment(op.dept || (lib ? lib.dept : ''), op.type || (lib ? lib.type : '')),
         verA,
+        smallSam: op.smallSam !== undefined ? op.smallSam : (prev && prev.smallSam !== undefined ? prev.smallSam : null),
         dbMk: op.mk ?? null,
+        dbMkSmall: op.mkSmall ?? null,
+        gxLevel: op.gxLevel || (prev && prev.gxLevel) || '',
+        cm: op.cm || (prev && prev.cm) || '',
+        isSpecial: (op.isSpecial !== undefined && op.isSpecial !== '') ? op.isSpecial : (prev && prev.isSpecial !== undefined ? prev.isSpecial : ''),
+        dbRemark: op.dbRemark || (prev && prev.dbRemark) || '',
+        dataSource: op.dataSource || (prev && prev.dataSource) || '',
         hasLibProposal,
         inLibrary: !!baseLib,
         lib,
@@ -1335,7 +1437,11 @@
       let styleHasSaving = false;
       let styleHasMk026 = false;
       let styleHasIe = isFinalSaved;
-      const sm = { origSam: 0, finalSam: 0, savedSam: 0, mk026Sam: 0, ieSam: 0, propSam: 0 };
+      const sm = {
+        origSam: 0, finalSam: 0, savedSam: 0, mk026Sam: 0, ieSam: 0, propSam: 0,
+        areaOrig: { cut: 0, sew: 0, qc: 0, pck: 0 },
+        areaSaved: { cut: 0, sew: 0, qc: 0, pck: 0 }
+      };
 
       const styleDeptSeen = new Set();
       const stylePuDeptSeen = new Set();
@@ -1382,6 +1488,13 @@
         if (srcKind === 'MK026') sm.mk026Sam += netSaved;
         if (srcKind === 'IE') sm.ieSam += netSaved;
         if (srcKind === 'PROP') sm.propSam += netSaved;
+        const dUp = K(dept);
+        const areaKey = (dUp === 'CUTTING') ? 'cut'
+          : (dUp === 'QUALITY' || dUp === 'QC') ? 'qc'
+          : (dUp.includes('PACK') || dUp.includes('IRON')) ? 'pck'
+          : 'sew';
+        sm.areaOrig[areaKey] += r.verA;
+        sm.areaSaved[areaKey] += netSaved;
 
         opsCount++;
         totalVerA += r.verA;
@@ -1472,6 +1585,32 @@
       }
     }
 
+    const byPuMonthArea = {};
+    const ensurePuMonth = (puKey, mNum) => {
+      const pk = normalizePU(puKey) || 'ALL';
+      if (!byPuMonthArea[pk]) byPuMonthArea[pk] = {};
+      if (!byPuMonthArea[pk][mNum]) {
+        byPuMonthArea[pk][mNum] = { cutGain: 0, cutTotal: 0, sewGain: 0, sewTotal: 0, qcGain: 0, qcTotal: 0, pckGain: 0, pckTotal: 0 };
+      }
+      return byPuMonthArea[pk][mNum];
+    };
+    const addAreaSah = (puKey, mNum, sm, qty) => {
+      if (!mNum || mNum < 1 || mNum > 12 || !qty) return;
+      const targets = [ensurePuMonth('ALL', mNum)];
+      const normP = normalizePU(puKey);
+      if (normP && normP !== 'ALL') targets.push(ensurePuMonth(normP, mNum));
+      for (const b of targets) {
+        b.cutGain += (sm.areaSaved.cut * qty) / 60;
+        b.cutTotal += (sm.areaOrig.cut * qty) / 60;
+        b.sewGain += (sm.areaSaved.sew * qty) / 60;
+        b.sewTotal += (sm.areaOrig.sew * qty) / 60;
+        b.qcGain += (sm.areaSaved.qc * qty) / 60;
+        b.qcTotal += (sm.areaOrig.qc * qty) / 60;
+        b.pckGain += (sm.areaSaved.pck * qty) / 60;
+        b.pckTotal += (sm.areaOrig.pck * qty) / 60;
+      }
+    };
+
     for (const m of histMonthly) {
       const sm = styleMetrics[m.sk];
       if (!sm) continue;
@@ -1486,6 +1625,21 @@
       mb.mk026Mins += sm.mk026Sam * m.qty;
       mb.ieMins += sm.ieSam * m.qty;
       mb.propMins += sm.propSam * m.qty;
+      const mParts = String(m.ym || '').split('-');
+      const mNum = mParts.length >= 2 ? parseInt(mParts[1], 10) : 0;
+      addAreaSah(m.pu, mNum, sm, m.qty);
+    }
+
+    // Fallback if no dailyHistory was loaded: distribute current items into current month
+    if (!histMonthly.length) {
+      const curM = new Date().getMonth() + 1;
+      for (const item of styleItems) {
+        const sm = styleMetrics[item.key];
+        if (!sm) continue;
+        const pu = (item.pus && item.pus.length) ? item.pus[0] : 'ALL';
+        const q = Number(item.qty) || 0;
+        if (q > 0) addAreaSah(pu, curM, sm, q);
+      }
     }
 
     function finalize(b) {
@@ -1558,7 +1712,8 @@
       byDept,
       byPU,
       byCustomer,
-      byPuDept
+      byPuDept,
+      byPuMonthArea
     };
   }
 
@@ -1677,13 +1832,13 @@
     return rows;
   }
 
-  // Normalize PU names so aliases like "PU2 INT" and "PU2 Intimate" merge cleanly
+  // Normalize PU names so aliases like "PU2 INT"/"PU2 Intimate" and "PU2 NIK"/"PU2 Sport" merge cleanly
   function normalizePU(raw) {
     const s = String(raw || '').trim();
     if (!s) return '';
     const u = s.toUpperCase().replace(/[\s_-]+/g, ' ').trim();
     if (/^PU\s*2\s*(INT|INTIMATE)$/.test(u)) return 'PU2 Intimate';
-    if (/^PU\s*2\s*(SPT|SPORT|SPORTS)$/.test(u)) return 'PU2 Sport';
+    if (/^PU\s*2\s*(SPT|SPORT|SPORTS|NIK|NIKE)$/.test(u)) return 'PU2 Sport';
     if (/^PU\s*1$/.test(u)) return 'PU1';
     if (/^PU\s*3$/.test(u)) return 'PU3';
     return s;
@@ -1925,24 +2080,56 @@
       return 'sewing';
     };
 
-    const deptSums = { seamless: 0, cutting: 0, packing: 0, hotfix: 0, sewing: 0, straps: 0 };
-    const machSums = {};
-    let totalSam = 0;
-    let totalCm = 0;
+    const deptSumsBig = { seamless: 0, cutting: 0, packing: 0, hotfix: 0, sewing: 0, straps: 0 };
+    const deptSumsSmall = { seamless: 0, cutting: 0, packing: 0, hotfix: 0, sewing: 0, straps: 0 };
+    const machSumsBig = {};
+    const machSumsSmall = {};
+    let totalBigSam = 0;
+    let totalSmallSam = 0;
+    let totalBigCm = 0;
+    let totalSmallCm = 0;
+
+    const styleSrc = String(m.dataSource || '').trim();
 
     for (let i = 0; i < (rows || []).length; i++) {
       const r = rows[i];
-      const finalSam = (r.newSam !== null && r.newSam !== undefined)
+      const rowSrc = String(r.dataSource || styleSrc || '').trim();
+      const isCosting = /DB2|COSTING/i.test(rowSrc);
+
+      const verAVal = (r.verA !== null && r.verA !== undefined) ? round4(r.verA) : null;
+      const finalBigRaw = (r.newSam !== null && r.newSam !== undefined)
         ? round4(r.newSam)
-        : ((r.verA !== null && r.verA !== undefined) ? round4(r.verA) : 0);
-      const samVal = finalSam !== null ? finalSam : 0;
+        : (verAVal !== null ? verAVal : 0);
+      const bigSam = finalBigRaw !== null ? finalBigRaw : 0;
+
+      // Option C: scale Small SAM by the exact same % saving as Big SAM (for Costing, Small SAM = Big SAM)
+      let smallSam = bigSam;
+      if (!isCosting && r.smallSam !== null && r.smallSam !== undefined) {
+        const origSmall = round4(r.smallSam);
+        if (origSmall !== null) {
+          if (verAVal !== null && verAVal > 0) {
+            smallSam = round4(origSmall * (bigSam / verAVal));
+          } else if (r.newSam === null || r.newSam === undefined) {
+            smallSam = origSmall;
+          }
+        }
+      }
+
       const type = inferType(r);
       const mach = String(r.machine || '').trim();
       const tUp = K(type);
-      const grade = tUp === 'S' ? 'C' : (tUp === 'I' ? 'G' : 'H');
-      const isCm = (tUp === 'S') || (tUp === 'C' && mach && !/^(MNHD|ARFM|CBDM)$/i.test(mach));
-      const cmFlag = isCm ? 'Y' : 'N';
-      const target8h = samVal > 0 ? Math.round(480 / samVal) : 0;
+      const grade = isCosting
+        ? ''
+        : (String(r.gxLevel || '').trim() || (tUp === 'S' ? 'C' : (tUp === 'I' ? 'G' : 'H')));
+      const cmRaw = normCmFlag(r.cm);
+      const cmFlag = cmRaw || ((tUp === 'S' || (tUp === 'C' && mach && !/^(MNHD|ARFM|CBDM)$/i.test(mach))) ? 'Y' : 'N');
+      const isCm = cmFlag === 'Y';
+      const target8h = bigSam > 0 ? Math.round(480 / bigSam) : 0;
+      const isSpec = isCosting
+        ? ''
+        : ((r.isSpecial !== undefined && r.isSpecial !== null && r.isSpecial !== '') ? normIsSpecial(r.isSpecial) : 0);
+      const remOut = String(r.remark || r.dbRemark || '').trim();
+      const samCat = isCosting ? 'Costing' : 'ACE';
       const opNoNum = (r.opNo !== '' && r.opNo !== null && r.opNo !== undefined && !isNaN(Number(r.opNo)))
         ? Number(r.opNo)
         : (r.opNo || (i + 1));
@@ -1955,26 +2142,36 @@
         grade,
         cmFlag,
         mach,
-        samVal,
+        bigSam,
         0,
-        samVal,
+        smallSam,
         0,
         target8h,
         'Y',
-        0,
-        String(r.remark || '').trim(),
-        'ACE'
+        isSpec,
+        remOut,
+        samCat
       ]);
 
-      totalSam += samVal;
-      if (isCm) totalCm += samVal;
+      totalBigSam += bigSam;
+      totalSmallSam += smallSam;
+      if (isCm) {
+        totalBigCm += bigSam;
+        totalSmallCm += smallSam;
+      }
       const bKey = deptBucketOf(type, r.dept);
-      deptSums[bKey] = (deptSums[bKey] || 0) + samVal;
-      if (mach) machSums[mach] = (machSums[mach] || 0) + samVal;
+      deptSumsBig[bKey] = (deptSumsBig[bKey] || 0) + bigSam;
+      deptSumsSmall[bKey] = (deptSumsSmall[bKey] || 0) + smallSam;
+      if (mach) {
+        machSumsBig[mach] = (machSumsBig[mach] || 0) + bigSam;
+        machSumsSmall[mach] = (machSumsSmall[mach] || 0) + smallSam;
+      }
     }
 
-    totalSam = round4(totalSam);
-    totalCm = round4(totalCm);
+    totalBigSam = round4(totalBigSam);
+    totalSmallSam = round4(totalSmallSam);
+    totalBigCm = round4(totalBigCm);
+    totalSmallCm = round4(totalSmallCm);
 
     // Footer block matching template rows 56-102
     const rRem = aoa.length;
@@ -1999,12 +2196,13 @@
     ];
 
     deptBlocks.forEach((blk, idx) => {
-      const sub = round4(deptSums[blk.key] || 0);
+      const subBig = round4(deptSumsBig[blk.key] || 0);
+      const subSmall = round4(deptSumsSmall[blk.key] || 0);
       const row0 = [blk.title];
       if (blk.sign0) { row0[5] = blk.sign0.label; }
       aoa.push(row0);
-      aoa.push(['大码 SAM小计:', '', sub]);
-      const row2 = ['小码 SAM小计:', '', sub];
+      aoa.push(['大码 SAM小计:', '', subBig]);
+      const row2 = ['小码 SAM小计:', '', subSmall];
       if (blk.sign2) { row2[5] = blk.sign2.label; }
       aoa.push(row2);
       aoa.push(['大码单价:', '', 0]);
@@ -2021,25 +2219,46 @@
 
     // Grand totals block (总计)
     aoa.push(['总计']);
-    aoa.push(['大码总 SAM:', '', totalSam]);
-    aoa.push(['小码总 SAM:', '', totalSam]);
-    aoa.push(['大码总 C&M:', '', totalCm]);
-    aoa.push(['小码总 C&M:', '', totalCm]);
+    aoa.push(['大码总 SAM:', '', totalBigSam]);
+    aoa.push(['小码总 SAM:', '', totalSmallSam]);
+    aoa.push(['大码总 C&M:', '', totalBigCm]);
+    aoa.push(['小码总 C&M:', '', totalSmallCm]);
     aoa.push(['大码总单价:', '', 0]);
     aoa.push(['小码总单价:', '', 0]);
 
     // Machine SAM summary
     aoa.push(['机器\n类型', '大码SAM', '小码SAM']);
-    Object.keys(machSums).sort().forEach(mk => {
-      const v = round4(machSums[mk]);
-      aoa.push([mk, v, v]);
+    Object.keys(machSumsBig).sort().forEach(mk => {
+      aoa.push([mk, round4(machSumsBig[mk]), round4(machSumsSmall[mk] || 0)]);
     });
 
-    const cols = [
-      { wch: 7 }, { wch: 17 }, { wch: 36 }, { wch: 9 }, { wch: 9 }, { wch: 9 },
-      { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 12 },
-      { wch: 9 }, { wch: 7 }, { wch: 28 }, { wch: 9 }
-    ];
+    // CJK-aware visual width calculator so Chinese headers, long op names, and SAM numbers are never clipped
+    const visWidth = v => {
+      const s = String(v ?? '').split('\n')[0];
+      let w = 0;
+      for (let i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 2.1 : 1;
+      return Math.ceil(w);
+    };
+    const minW = [14, 20, 48, 12, 12, 11, 13, 12, 10, 12, 10, 16, 12, 10, 30, 13];
+    const maxW = [20, 34, 75, 16, 16, 14, 18, 15, 12, 15, 12, 18, 14, 12, 52, 16];
+    const widths = minW.slice();
+    const opEndRow = 10 + (rows || []).length;
+    for (let rIdx = 7; rIdx < opEndRow; rIdx++) {
+      const row = aoa[rIdx] || [];
+      for (let cIdx = 0; cIdx < 16; cIdx++) {
+        if (rIdx === 7 && (cIdx === 7 || cIdx === 9)) continue; // merged 大码/小码 header
+        const w = visWidth(row[cIdx]) + 3;
+        if (w > widths[cIdx]) widths[cIdx] = Math.min(maxW[cIdx], w);
+      }
+    }
+    const cols = widths.map(wch => ({ wch }));
+    const rowHeights = aoa.map((_, rIdx) => {
+      if (rIdx <= 2) return { hpt: 22 };
+      if (rIdx >= 3 && rIdx <= 6) return { hpt: 19 };
+      if (rIdx === 7 || rIdx === 8) return { hpt: 22 };
+      if (rIdx >= 10 && rIdx < opEndRow) return { hpt: 22 };
+      return { hpt: 18 };
+    });
 
     const safeStyle = style.replace(/[^A-Za-z0-9._-]+/g, '_') || 'style';
     return {
@@ -2048,7 +2267,8 @@
       aoa,
       merges,
       cols,
-      summary: { totalSam, totalCm, opCount: (rows || []).length }
+      rowHeights,
+      summary: { totalSam: totalBigSam, totalSmallSam, totalCm: totalBigCm, totalSmallCm, opCount: (rows || []).length }
     };
   }
 
@@ -2057,7 +2277,7 @@
     STANDARD_SAVING_RULES,
     pad, K, cleanGxCode, num, round4,
     toSerial, dateOf, fmtDate, fmtIsoDate, todaySerial, weekStart, isoWeekNum, weekText,
-    mapDepartment, normalizePU, findHeader,
+    mapDepartment, normalizeDepartment, normalizePU, findHeader,
     parseDataConso, buildCoreLibrary, rankLibOptions,
     parseMasterPlanRows, mergeDailyPlanHistory, parseNewStylesSheet, updateStylePlan,
     parseStyleImportRows, extractStyleSuffix2, detectGarmentGroup, matchStandardSavingRule, applyPctDeduct,

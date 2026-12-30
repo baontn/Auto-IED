@@ -7,8 +7,10 @@ import pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src' / 'sam-saving'
+VENDOR = ROOT / 'vendor'
 OUT = ROOT / 'sam-saving' / 'SamSaving.html'
 PARTS = [
+    ('EXCELJS', VENDOR / 'exceljs.min.js'),
     ('CORE', SRC / 'core.js'),
     ('I18N', SRC / 'i18n.js'),
     ('APP', SRC / 'app.js'),
@@ -19,12 +21,12 @@ def main():
     html = (SRC / 'tpl.html').read_text(encoding='utf-8')
     for name, path in PARTS:
         code = path.read_text(encoding='utf-8')
-        if '</script' in code.lower():
+        if name != 'EXCELJS' and '</script' in code.lower():
             sys.exit('ERROR: "</script" found in %s' % path.name)
         marker = '/*__%s__*/' % name
         if marker not in html:
             sys.exit('ERROR: placeholder %s missing in tpl.html' % marker)
-        html = html.replace(marker, code)
+        html = html.replace(marker, code.replace('</script', '<\\/script') if name == 'EXCELJS' else code, 1)
     version = (SRC / 'VERSION').read_text(encoding='utf-8').strip()
     html = html.replace('{{VERSION}}', version)
     if '/*__' in html:
