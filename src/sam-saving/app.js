@@ -600,7 +600,6 @@
 
   function isUserMainPuFor(targetPu, ownerGroup) {
     if (!S.user) return false;
-    if (S.user.role === 'Supervisor') return true;
     const uPu = String(S.user.pu || '').trim().toUpperCase();
     if (!uPu || uPu === 'ALL') return true;
     const tPu = String(targetPu || '').trim().toUpperCase();
@@ -1204,8 +1203,9 @@
         <b>❌ Rejected by ${esc(rev.reviewedBy)} (${esc(rev.targetPu)})</b> on ${esc(dtFmt(rev.reviewedAt))}${rev.reviewNote ? ': "' + esc(rev.reviewNote) + '"' : ''}. Please revise and resend.
       </div>`;
     } else if (rule.required && isMainPuUser) {
+      const mainPuDisp = (S.user && S.user.pu && S.user.pu !== 'ALL') ? S.user.pu : curTarget;
       revBanner = `<div class="banner ok" style="margin-top:10px;margin-bottom:0">
-        <b>✅ Main PU (${esc(S.user.pu || curTarget)}):</b> You belong to the Main PU for ${esc(rec.customer || 'this customer')} — you can approve, export Excel, and save directly without sending back.
+        <b>✅ Main PU (${esc(mainPuDisp)}):</b> You belong to the Main PU for ${esc(rec.customer || 'this customer')} — you can approve, export Excel, and save directly without sending back.
       </div>`;
     } else if (rule.required) {
       revBanner = `<div class="banner warn" style="margin-top:10px;margin-bottom:0">
@@ -1919,7 +1919,7 @@
             <input class="rev-note-in" data-sk="${esc(r.styleKey)}" value="${esc(r.reviewNote || '')}" placeholder="Main PU review remark (required when rejecting)…" style="flex:1;min-width:220px">
             <button class="okbtn btn-rev-approve" data-sk="${esc(r.styleKey)}">${esc(t('btnApproveRev'))}</button>
             <button class="bt-bad btn-rev-reject" data-sk="${esc(r.styleKey)}">${esc(t('btnRejectRev'))}</button>
-          ` : `<span class="small muted">🔒 Only Main PU (<b>${esc(r.targetPu)}</b>) or Supervisor can approve/reject this request.</span>`}
+          ` : `<span class="small muted">🔒 Only Main PU (<b>${esc(r.targetPu)}</b>) can approve/reject this request.</span>`}
         </div>
       </div>`;
     }).join('');
