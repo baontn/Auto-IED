@@ -2475,7 +2475,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         return {
           required: true,
           ownerGroup: 'PU1',
-          reason: `${puRaw} running ${custRaw} (Main PU: PU1 — VSS/PNK/AEO) requires PU1 approval before Excel export & database save.`,
+          reason: `${puRaw} running ${custRaw} (Main PU: PU1 — VSS/PNK/AEO) requires PU1 approval before saving to database (Excel export is still allowed).`,
           suggestedTargets: targets,
           defaultTarget: targets[0]
         };
@@ -2490,7 +2490,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
         return {
           required: true,
           ownerGroup: 'PU3',
-          reason: `${puRaw} running ${custRaw} (Main PU: PU3 — UQO) requires PU3 approval before Excel export & database save.`,
+          reason: `${puRaw} running ${custRaw} (Main PU: PU3 — UQO) requires PU3 approval before saving to database (Excel export is still allowed).`,
           suggestedTargets: targets,
           defaultTarget: targets[0]
         };
@@ -2504,7 +2504,7 @@ a.btn.sec{background:var(--bt-bg);color:var(--bt-tx);border-color:var(--bt-line)
       return {
         required: true,
         ownerGroup: 'PU2',
-        reason: `${puRaw} running ${custRaw} (Main PU: PU2 Sport & Intimate) requires PU2 approval before Excel export & database save.`,
+        reason: `${puRaw} running ${custRaw} (Main PU: PU2 Sport & Intimate) requires PU2 approval before saving to database (Excel export is still allowed).`,
         suggestedTargets: targets,
         defaultTarget: targets[0]
       };
@@ -2984,7 +2984,7 @@ const I18N = {
     revSentOk: 'Sent {0} to {1} for Main PU review.',
     revApprovedOk: 'Approved {0}! The requesting PU can now export Excel and save to database.',
     revRejectedOk: 'Rejected {0}. Sent back for revision.',
-    revLockedMsg: 'Locked until Main PU approves this saving proposal.'
+    revLockedMsg: 'Save is locked until Main PU approves this saving proposal (Excel export is still allowed).'
   },
   vi: {
     appTitle: 'SAM Saving',
@@ -3158,7 +3158,7 @@ const I18N = {
     revSentOk: 'Đã gửi mã {0} tới {1} để PU chính kiểm tra duyệt.',
     revApprovedOk: 'Đã duyệt mã {0}! PU thực hiện đã có thể xuất Excel và lưu vào CSDL.',
     revRejectedOk: 'Đã từ chối mã {0} và trả lại để chỉnh sửa.',
-    revLockedMsg: 'Đang khóa cho tới khi PU chính duyệt bản Saving này.'
+    revLockedMsg: 'Đang khóa nút Lưu cho tới khi PU chính duyệt bản Saving này (vẫn có thể xuất Excel).'
   }
 };
 
@@ -4399,7 +4399,7 @@ const I18N = {
     html += `${revBanner}
       <div class="row" style="margin-top:12px;align-items:center">
         ${leftActionHtml}
-        <button class="bt-xl" id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
+        <button class="bt-xl" id="btnExpStyle" style="margin-left:auto">${esc(t('exportStyle'))}</button>
         <button id="btnSaveDraft">${esc(t('saveDraft'))}</button>
         <button class="primary" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
       </div>
@@ -6225,11 +6225,6 @@ const I18N = {
 
   async function exportCurrentStyle() {
     if (!S.sel || !S.draft) return;
-    const lockInfo = isStyleLockedByReview(S.sel);
-    if (lockInfo.locked) {
-      toast(t('revLockedMsg'), 'warn');
-      return;
-    }
     const rec = getStyleRec(S.sel) || {};
     const nsMeta = S.newStylesMeta[S.sel] || null;
     const styleName = rec.style || S.sel;

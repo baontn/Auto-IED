@@ -1953,7 +1953,7 @@
         return {
           required: true,
           ownerGroup: 'PU1',
-          reason: `${puRaw} running ${custRaw} (Main PU: PU1 — VSS/PNK/AEO) requires PU1 approval before Excel export & database save.`,
+          reason: `${puRaw} running ${custRaw} (Main PU: PU1 — VSS/PNK/AEO) requires PU1 approval before saving to database (Excel export is still allowed).`,
           suggestedTargets: targets,
           defaultTarget: targets[0]
         };
@@ -1968,7 +1968,7 @@
         return {
           required: true,
           ownerGroup: 'PU3',
-          reason: `${puRaw} running ${custRaw} (Main PU: PU3 — UQO) requires PU3 approval before Excel export & database save.`,
+          reason: `${puRaw} running ${custRaw} (Main PU: PU3 — UQO) requires PU3 approval before saving to database (Excel export is still allowed).`,
           suggestedTargets: targets,
           defaultTarget: targets[0]
         };
@@ -1982,7 +1982,7 @@
       return {
         required: true,
         ownerGroup: 'PU2',
-        reason: `${puRaw} running ${custRaw} (Main PU: PU2 Sport & Intimate) requires PU2 approval before Excel export & database save.`,
+        reason: `${puRaw} running ${custRaw} (Main PU: PU2 Sport & Intimate) requires PU2 approval before saving to database (Excel export is still allowed).`,
         suggestedTargets: targets,
         defaultTarget: targets[0]
       };

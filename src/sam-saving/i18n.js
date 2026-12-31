@@ -174,7 +174,7 @@ const I18N = {
     revSentOk: 'Sent {0} to {1} for Main PU review.',
     revApprovedOk: 'Approved {0}! The requesting PU can now export Excel and save to database.',
     revRejectedOk: 'Rejected {0}. Sent back for revision.',
-    revLockedMsg: 'Locked until Main PU approves this saving proposal.'
+    revLockedMsg: 'Save is locked until Main PU approves this saving proposal (Excel export is still allowed).'
   },
   vi: {
     appTitle: 'SAM Saving',
@@ -348,6 +348,6 @@ const I18N = {
     revSentOk: 'Đã gửi mã {0} tới {1} để PU chính kiểm tra duyệt.',
     revApprovedOk: 'Đã duyệt mã {0}! PU thực hiện đã có thể xuất Excel và lưu vào CSDL.',
     revRejectedOk: 'Đã từ chối mã {0} và trả lại để chỉnh sửa.',
-    revLockedMsg: 'Đang khóa cho tới khi PU chính duyệt bản Saving này.'
+    revLockedMsg: 'Đang khóa nút Lưu cho tới khi PU chính duyệt bản Saving này (vẫn có thể xuất Excel).'
   }
 };
