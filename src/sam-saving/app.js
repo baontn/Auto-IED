@@ -1235,7 +1235,7 @@
     html += `${revBanner}
       <div class="row" style="margin-top:12px;align-items:center">
         ${leftActionHtml}
-        <button class="bt-xl" id="btnExpStyle" style="margin-left:auto"${lockAttr}>${lockIcon}${esc(t('exportStyle'))}</button>
+        <button class="bt-xl" id="btnExpStyle" style="margin-left:auto">${esc(t('exportStyle'))}</button>
         <button id="btnSaveDraft">${esc(t('saveDraft'))}</button>
         <button class="primary" id="btnSaveStyle"${lockAttr}>${lockIcon}${esc(t('saveStyle'))}</button>
       </div>
@@ -3061,11 +3061,6 @@
 
   async function exportCurrentStyle() {
     if (!S.sel || !S.draft) return;
-    const lockInfo = isStyleLockedByReview(S.sel);
-    if (lockInfo.locked) {
-      toast(t('revLockedMsg'), 'warn');
-      return;
-    }
     const rec = getStyleRec(S.sel) || {};
     const nsMeta = S.newStylesMeta[S.sel] || null;
     const styleName = rec.style || S.sel;
